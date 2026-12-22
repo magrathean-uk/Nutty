@@ -8,6 +8,65 @@ struct ViewPose {
     var stride: Float
     var time: Float
     var turning: Float = 0
+    /// Without holds, the paws are placed as if this height, angle and turn had been steady.
+    var leftHold: Climb.Hold? = nil
+    var rightHold: Climb.Hold? = nil
+}
+
+extension ViewPose {
+    /// The narrowest phones need extra horizontal room to read the gripping paw.
+    static func projectionScale(aspect: Float) -> Float {
+        max(tan(Float.pi*38/180), min(0.96,0.42/max(aspect,0.1)))
+    }
+    init(run: Climb) { self.init(from: run, to: run, blend: 1) }
+
+    /// Part way through one simulation step, `blend` in 0...1.
+    init(from previous: Climb, to run: Climb, blend: Float) {
+        func between(_ a: Float, _ b: Float) -> Float { a + (b - a) * blend }
+        let stride = between(previous.stride, run.stride)
+        self.init(height: between(previous.height, run.height), angle: between(previous.angle, run.angle),
+                  stride: stride, time: between(previous.elapsed, run.elapsed),
+                  turning: between(previous.lean, run.lean))
+        // A paw that lands during this step keeps its old hold until the drawn stride gets there.
+        func hold(_ side: Float, _ path: KeyPath<Climb, Climb.Hold>) -> Climb.Hold {
+            let landed = Self.landings(side, stride) == Self.landings(side, run.stride)
+            return (landed ? run : previous)[keyPath: path]
+        }
+        leftHold = hold(-1, \.leftHold)
+        rightHold = hold(1, \.rightHold)
+    }
+
+    /// Counts the same half-cycle edges as the simulation's `.left` and `.right`.
+    private static func landings(_ side: Float, _ stride: Float) -> Int {
+        (Int(stride * 2) + (side < 0 ? 1 : 0)) / 2
+    }
+
+    /// The paw's place on the bark and its lift in metres; `side` is -1 or 1.
+    /// It stays on its hold while loaded, then swings to where the body will be at its next contact.
+    func paw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
+        let landings = Self.landings(side, stride), cycle = Climb.Tuning.strideLength
+        let phase = stride + (side < 0 ? 0.5 : 0) - Float(landings)
+        func landing(after distance: Float) -> Climb.Hold {
+            Climb.Gait.landing(side, body: Climb.Hold(height: height, angle: angle), lean: turning * min(1, 2*stride), after: distance)
+        }
+        var hold = (side < 0 ? leftHold : rightHold) ?? landing(after: -cycle * phase)
+        if leftHold == nil && rightHold == nil && landings == 0 {
+            // A still from before this paw's first contact.
+            let start = side < 0 ? Climb.Gait.leftStart : Climb.Gait.rightStart
+            hold = Climb.Hold(height: start.height + height - cycle * stride, angle: start.angle + angle)
+        }
+        guard phase > Climb.Gait.loaded else { return (hold.angle, hold.height, 0) }
+
+        // Leaves early, so that the paw does not trail out of the picture, and sooner still
+        // sideways, so that it clears the other arm in a hard turn.
+        let t = min(1, (phase - Climb.Gait.loaded) / (1 - Climb.Gait.loaded))
+        func ease(_ w: Float) -> Float { w * w * (3 - 2 * w) }
+        let along = ease(pow(t, 0.75)), across = ease(t.squareRoot()), arch = sin(.pi * t)
+        // The body's remaining travel shrinks to nothing at contact, so the paw meets still bark.
+        let next = landing(after: cycle * (1 - phase))
+        return (hold.angle + (next.angle - hold.angle) * across + side * arch * 0.005 / Course.radius,
+                hold.height + (next.height - hold.height) * along, 0.012 * arch)
+    }
 }
 
 private typealias F4 = SIMD4<Float>
@@ -124,21 +183,12 @@ final class Renderer {
         let pitch: Float = 0.32
         let forward = axis*cos(pitch) - radial*sin(pitch)
         let up = radial*cos(pitch) + axis*sin(pitch)
-        let fov = tan(Float.pi*38/180)
+        let fov = ViewPose.projectionScale(aspect:aspect)
         let eyeRadius = max(Course.radius, bark.radius(a,h)) + 0.095
         let eye = radial * eyeRadius + axis*h
         func paw(_ side: Float) -> F4 {
-            // Plant for the early stance. Return the wrist above the bark for the next plant.
-            let cycle = pose.stride + (side < 0 ? 0.5 : 0)
-            let phase = cycle - floor(cycle)
-            let lift = max(0, (phase-0.24)/0.76)
-            let step = lift*lift*(3-2*lift)
-            let slide = (step - phase) * 0.28
-            let reach = h + 0.128 + slide
-            let t = a + (0.034 + 0.005*sin(lift * .pi)) * side / Course.radius
-                + pose.turning * slide / 1.5
-            let r = bark.radius(t, reach)
-            return F4(t,reach,r+0.0015,0.012*sin(.pi*lift))
+            let p = pose.paw(side)
+            return F4(p.angle,p.height,bark.radius(p.angle,p.height)+0.0015,p.lift)
         }
         let light = simd_normalize(SIMD3<Float>(-0.59,0.66,0.61))
         let focus = axis * (round((h + 1.17) * 256)/256)

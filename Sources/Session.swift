@@ -47,7 +47,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     private var drag: Float?
     private var remoteTurn: Float = 0
     private var remoteUntil: TimeInterval = 0
-    private var hasPlayed = false
     private var oldButton = false
     #if os(iOS)
     private let motion = CMMotionManager()
@@ -136,7 +135,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         fps = 0
         fpsStart = 0
         drag = nil
-        hasPlayed = true
         setCadence()
         audio.start()
     }
@@ -246,10 +244,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         }
         guard let pass=view.currentRenderPassDescriptor,let drawable=view.currentDrawable else {return}
         let blend = phase == .climbing ? Float(min(debt*120,1)) : 1
-        func between(_ a: Float, _ b: Float) -> Float {a+(b-a)*blend}
-        let pose=ViewPose(height:between(previous.height,run.height),angle:between(previous.angle,run.angle),
-                          stride:hasPlayed ? between(previous.stride,run.stride) : 0.045,
-                          time:between(previous.elapsed,run.elapsed),turning:run.angularVelocity)
+        let pose=ViewPose(from:previous,to:run,blend:blend)
         do {
             let cmd = try render.encode(pose,into:pass,aspect:Float(view.drawableSize.width/view.drawableSize.height))
             #if !targetEnvironment(simulator)

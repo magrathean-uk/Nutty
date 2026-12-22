@@ -141,19 +141,30 @@ struct Grove {
                 var n = e*cos(u*turn) + f*sin(u*turn)
                 let variation = 1 + 0.047*sin(u*turn*7+distance*1.5) + 0.018*cos(u*turn*13-distance*1.9)
                 var v = p + n * (variation * widths[j])
-                if let limb = collar, j < 2 {
+                if let limb = collar, j < 5 {
                     // Extrude the same ellipse that Climb tests, in unrolled bark
                     // coordinates. Defer the sideways lean until clear of the player.
                     let c = cos(u*turn), s = sin(u*turn)
                     let theta = limb.angle - c*limb.halfWidth
                     let height = limb.height - s*limb.radius
-                    let r = Course.radius + (j == 0 ? -0.095 : 0.115)
-                    v = Course.radial(theta) * r + up*height
-                    n = simd_normalize(-Course.tangent(theta)*(c/(r*limb.halfWidth)) - up*(s/limb.radius))
+                    let lip = Course.radius + 0.058
+                    let r = j == 0 ? Course.radius - 0.065 : lip
+                    let root = Course.radial(theta) * r + up*height
+                    let edge = simd_normalize(-Course.tangent(theta)*(c/(r*limb.halfWidth)) - up*(s/limb.radius))
+                    // Ease the shading across the flared lip rather than lighting a right-angle cut.
+                    let flare: Float = j == 0 ? 1.85 : j == 1 ? 0.82 : j == 2 ? 0.19 : 0
+                    let rootNormal = simd_normalize(edge + Course.radial(theta)*flare)
+                    let blend = max(0, Float(j-1)*0.25)
+                    let t = blend*blend*(3-2*blend)
+                    let away = max(0, distance - 0.153)
+                    let extensionPoint = root + Course.radial(limb.angle) * away
+                    v = extensionPoint + (v - extensionPoint) * t
+                    n = simd_normalize(rootNormal + (n-rootNormal)*t)
                 }
                 let uv = SIMD2<Float>(u0 + u*widths[0]*Float.pi, (18 - elevation - distance)/18)
-                let edgeAO: Float = j == 0 ? 0.47 : j == 1 ? 0.78 : 1
-                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO))
+                let edgeAO: Float = j == 0 ? 0.52 : j == 1 ? 0.81 : 1
+                let rim: Float = collar == nil ? 0 : (j <= 1 ? 1 : (j == 2 ? 0.54 : 0))
+                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO,aux:[rim,0]))
                 if j < points.count-1 && k < sides {
                     let m = start + UInt32(k), b = m + UInt32(sides+1)
                     wood.indices += [m,m+1,b,b,m+1,b+1]
@@ -166,7 +177,7 @@ struct Grove {
         var points = [V](), widths = [Float]()
         let axis = simd_normalize(dir)
         let side = simd_normalize(simd_cross(axis,up))
-        let samples = depth >= 2 ? 16 : 5
+        let samples = collar != nil ? 32 : (depth >= 2 ? 16 : 5)
         let phase = random.next()*turn
         for j in 0...samples {
             let t = Float(j)/Float(samples)

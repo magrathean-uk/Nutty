@@ -30,6 +30,33 @@ struct Climb: Equatable, Sendable {
 
         static let strideLength: Float = 0.42         // m per left/right pair
         static let sweepSamples = 4
+        static let leanResponse: Float = 12           // 1/s, how soon a reaching paw follows the turn
+    }
+
+    /// Where a paw goes relative to the body as it lands, and how long it then bears weight.
+    enum Gait {
+        static let reach: Float = 0.128               // m above the body centre
+        static let spread: Float = 0.034 / Course.radius   // radians either side
+        static let loaded: Float = 0.17               // of that paw's cycle, from its contact
+
+        /// At rest the right paw bears weight a little below full reach. The left is halfway
+        /// through its return, so its hold is only where that return would have begun.
+        static let leftStart = Hold(height: -0.19011, angle: -spread)
+        static let rightStart = Hold(height: 0.1154, angle: spread)
+
+        /// Where a paw lands once the body has gone `distance` further, turning at `lean`.
+        /// It reaches into a turn by half of what the body then swings past it under load.
+        static func landing(_ side: Float, body: Hold, lean: Float, after distance: Float) -> Hold {
+            let pace = hypotf(Tuning.climbSpeed, lean * Course.radius)
+            return Hold(height: body.height + reach + distance * Tuning.climbSpeed / pace,
+                        angle: body.angle + side * spread + (distance + loaded * Tuning.strideLength / 2) * lean / pace)
+        }
+    }
+
+    /// A paw's fixed place on the bark, in the same continuous angle as the body.
+    struct Hold: Equatable, Sendable {
+        var height: Float
+        var angle: Float
     }
 
     private(set) var phase: RunPhase = .ready
@@ -40,6 +67,11 @@ struct Climb: Equatable, Sendable {
     private(set) var angularVelocity: Float = 0
     /// Gait cycles. The left paw lands at each half cycle and the right at each whole one.
     private(set) var stride: Float = 0
+    /// Each paw's latest contact.
+    private(set) var leftHold = Gait.leftStart
+    private(set) var rightHold = Gait.rightStart
+    /// The turn rate, eased so that a scrape cannot jerk a paw in the air. For drawing only.
+    private(set) var lean: Float = 0
     /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.
     /// Side limbs are solid but are not counted.
     private(set) var passed: Int = 0
@@ -74,8 +106,10 @@ struct Climb: Equatable, Sendable {
     mutating func step(steer: Float) -> [Contact] {
         guard phase == .climbing else { return [] }
         ticks += 1
+        let leaned = lean
         turn(steer.isFinite ? min(max(steer, -1), 1) : 0)
         speed = min(Tuning.climbSpeed, speed + Tuning.climbAcceleration * Tuning.dt)
+        lean += (angularVelocity - lean) * Tuning.leanResponse * Tuning.dt
 
         let from = (height: height, angle: angle)
         let rise = min(speed * Tuning.dt, Course.length - height)
@@ -90,7 +124,7 @@ struct Climb: Equatable, Sendable {
             if phase == .impact { break }
         }
 
-        var contacts = advanceStride(by: hypotf(height - from.height, (angle - from.angle) * Course.radius))
+        var contacts = advanceStride(from: Hold(height: from.height, angle: from.angle), lean: leaned)
         contacts += obstacles
         if phase == .impact { return contacts }
 
@@ -120,12 +154,20 @@ struct Climb: Equatable, Sendable {
         angularVelocity += copysign(min(abs(change), eased, grip), change)
     }
 
-    private mutating func advanceStride(by distance: Float) -> [Contact] {
-        let before = Int(stride * 2)
-        stride += distance / Tuning.strideLength
+    private mutating func advanceStride(from body: Hold, lean leaned: Float) -> [Contact] {
+        let start = stride
+        stride += hypotf(height - body.height, (angle - body.angle) * Course.radius) / Tuning.strideLength
         let after = Int(stride * 2)
-        guard after > before else { return [] }
-        return [after.isMultiple(of: 2) ? .right : .left]
+        guard after > Int(start * 2) else { return [] }
+
+        // The body's place at the contact itself, part way through this step.
+        let part = (Float(after) / 2 - start) / (stride - start)
+        let right = after.isMultiple(of: 2)
+        let place = Hold(height: body.height + (height - body.height) * part,
+                         angle: body.angle + (angle - body.angle) * part)
+        let hold = Gait.landing(right ? 1 : -1, body: place, lean: leaned + (lean - leaned) * part, after: 0)
+        if right { rightHold = hold } else { leftHold = hold }
+        return [right ? .right : .left]
     }
 
     // MARK: - Limbs

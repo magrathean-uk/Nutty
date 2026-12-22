@@ -30,13 +30,20 @@ struct Inspect {
             try Replay.export(renderer, pass, target, folder, encoder: ffmpeg)
             return
         }
+        // All saved poses are real simulation states. The second pose uses a
+        // smaller turn so the branch is visible over both paws.
+        func climb(_ ticks: Int, late: Bool = false) -> ViewPose {
+            var run = Climb()
+            run.start()
+            for i in 0..<ticks {
+                _ = run.step(steer: late ? ((190..<238).contains(i) ? -0.36 : 0) : traceSteer(i))
+            }
+            precondition(run.phase != .impact)
+            return ViewPose(run:run)
+        }
         let views:[ViewPose] = [
-            ViewPose(height:0,angle:0,stride:0.02,time:0),
-            ViewPose(height:3.02,angle:-0.20,stride:7.12,time:2.4),
-            ViewPose(height:3.35,angle:-0.62,stride:7.64,time:2.7),
-            ViewPose(height:7.0,angle:-0.23,stride:16.23,time:5.4),
-            ViewPose(height:14.4,angle:0.08,stride:34.96,time:10.5),
-            ViewPose(height:17.96,angle:-0.56,stride:42.21,time:12.6)
+            ViewPose(run:Climb()),
+            climb(295, late:true), climb(371), climb(620), climb(1210), climb(1500)
         ]
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
@@ -44,7 +51,7 @@ struct Inspect {
             try autoreleasepool {
                 var pose = views[i % views.count]
                 if i >= views.count {
-                    pose.height = Float(i % 720)*0.025
+                    pose = ViewPose(height: Float(i % 720)*0.025,angle:0,stride:0,time:0)
                     pose.angle = 0.7*sin(Float(i)*0.024)
                     pose.stride = pose.height / 0.42
                     pose.time = Float(i)/60
@@ -55,7 +62,7 @@ struct Inspect {
                 if let error = cmd.error {throw error}
                 let ms = (cmd.gpuEndTime-cmd.gpuStartTime)*1000
                 if i>=views.count { samples.append(ms); return }
-                print(gpu.name, "pose",i,"GPU ms",ms)
+                print(gpu.name, "pose",i,"height",pose.height,"angle",pose.angle,"GPU ms",ms)
                 var bytes=Data(count:width*height*4)
                 bytes.withUnsafeMutableBytes { ptr in
                     target.getBytes(ptr.baseAddress!,bytesPerRow:width*4,from:MTLRegionMake2D(0,0,width,height),mipmapLevel:0)

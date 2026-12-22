@@ -52,6 +52,13 @@ inline Raster place(Vertex v,constant Frame& f,uint object) {
     float3 n=v.n.xyz;
     if(object>0) {
         float4 a=f.paw[object-1];
+        // The digits draw in on recovery. Use the same deformation in the
+        // shadow pass so the claws and their shadows meet on contact.
+        float curl=saturate(a.w/0.012f);
+        float digit=smoothstep(0.006f,0.028f,p.y)*curl;
+        p.x*=1.f-.19f*digit;
+        p.z+=.0038f*digit + .002f*curl*smoothstep(.002f,.035f,-p.y);
+        p.y-=.002f*digit;
         float turn=a.x+p.x/.30f;
         float3 r=float3(sin(turn),0,cos(turn));
         float3 t=float3(r.z,0,-r.x);
@@ -103,16 +110,29 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     if(i.kind<1.5f){
         float3 wmap=grain.sample(tile,uv).rgb;
         base=bark.sample(tile,uv).rgb;
+        if(i.kind>.5f && i.uv.z>0.f) {
+            float2 rootUV=float2(.5f+atan2(p.x,p.z)*.15915494f,1.f-p.y/18.f);
+            // Explicit gradients avoid a large mip switch at the back seam.
+            float2 proj=float2(p.z,-p.x)*.15915494f/max(dot(p.xz,p.xz),.01f);
+            float2 gx=float2(dot(proj,dx.xz),-dx.y/18.f);
+            float2 gy=float2(dot(proj,dy.xz),-dy.y/18.f);
+            float3 collar=bark.sample(tile,rootUV,gradient2d(gx,gy)).rgb;
+            base=mix(base,collar,.78f*i.uv.z);
+        }
         float3 tangent = i.kind<.5f ? float3(p.z,0,-p.x) : (dx*ty.y-dy*tx.y)*(tx.x*ty.y<ty.x*tx.y?-1.f:1.f);
         tangent-=dot(tangent,N)*N;
         float3 T=normalize(tangent+float3(.0000001,0,0));
         float3 B=cross(N,T);
-        float3 micro = detail.sample(tile,uv*float2(8.f,36.f)).rgb;
+        // Preserve the scan's upright grain. Bend it gently with the broad
+        // surface to break the straight repeat between adjacent swatches.
+        float2 uvFine=uv*float2(7.f,32.f);
+        uvFine+=float2(.042f,.018f)*sin(float2(uv.y*26.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*14.f));
+        float3 micro = detail.sample(tile,uvFine).rgb;
         float2 d=micro.xy*2-1;
-        float contrast = clamp((micro.z - .5f)*1.64f,-.59f,.70f);
-        base *= 1.f + contrast;
+        float contrast = clamp((micro.z - .5f)*2.32f,-.70f,1.03f);
+        base *= (1.f + contrast)*float3(1.14f,1.20f,1.24f);
         ao *= .94f + min(0.f, contrast)*.32f;
-        float2 slopes=(wmap.xy*2-1)*.95f+d*.68f;
+        float2 slopes=(wmap.xy*2-1)*.92f+d*.85f;
         N=normalize(N*sqrt(max(.14f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
         ao*=mix(.66f,1.10f,smoothstep(.21f,.60f,wmap.b));
         base*=float3(1.08f,1.01f,.91f);
@@ -121,8 +141,9 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
             float4 a=f.paw[j];
             float3 r=float3(sin(a.x),0,cos(a.x));
             float3 offset=p-r*a.z-float3(0,a.y,0);
-            float3 s=offset*float3(52,28,52);
-            ao*=1-.65f*exp(-dot(s,s))*(1.f-saturate(a.w*32));
+            float3 s=offset*float3(54,31,54);
+            s.y-=.32f;
+            ao*=1-.76f*exp(-dot(s,s))*(1.f-saturate(a.w*49));
         }
     } else if(i.kind>5.5f) {
         float4 albedo=leaf.sample(leafSampler,uv);
@@ -139,9 +160,9 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     } else {
         float hair=detail.sample(soft,float2(uv.x*1.8f,uv.y*.32f)).r;
         float var=saturate(i.uv.z*.53f+i.uv.w*.35f+hair*.32f);
-        base=mix(float3(.065,.015,.006),float3(.36,.097,.028),var);
-        base*=.68f+.46f*hair;
-        if(i.kind==5)base=mix(base,float3(.61,.245,.074),.50f*i.uv.w);
+        base=mix(float3(.065,.015,.006),float3(.294,.104,.040),var);
+        base*=.65f+.40f*hair;
+        if(i.kind==5)base=mix(base,float3(.54,.265,.117),.50f*i.uv.w);
         rough=.72f;
         fuzz=.24f;
     }

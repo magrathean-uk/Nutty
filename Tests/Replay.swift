@@ -35,7 +35,7 @@ enum Replay {
                         "-video_size","\(w)x\(h)","-framerate","60","-i","pipe:0","-i",wav.path,
                         "-vf","scale=out_color_matrix=bt709,format=yuv420p","-colorspace","bt709",
                         "-color_primaries","bt709","-color_trc","bt709","-c:v","libx264","-threads","3",
-                        "-crf","15","-preset","veryfast","-c:a","aac","-b:a","256k","-movflags","+faststart",
+                        "-crf","18","-preset","veryfast","-c:a","aac","-b:a","256k","-movflags","+faststart",
                         folder.appendingPathComponent(name+".mp4").path]
         ff.standardInput = pipe
         try ff.run()
@@ -65,7 +65,7 @@ enum Replay {
     }
 
     private static func pose(_ run: Climb) -> ViewPose {
-        ViewPose(height:run.height,angle:run.angle,stride:run.stride,time:run.elapsed,turning:run.angularVelocity)
+        ViewPose(run:run)
     }
 
     /// Reconstruct the stereo track from the game's decoded samples and exact
