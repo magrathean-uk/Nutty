@@ -282,6 +282,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                 }
             }
             #endif
+            #if targetEnvironment(simulator)
+            cmd.present(drawable)
+            #else
             // A fast panel can present a 60 Hz frame a refresh too early,
             // producing alternating short and long gaps. Leave a small clock tolerance.
             if phase == .climbing && fastDisplay && !highRate {
@@ -289,6 +292,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             } else {
                 cmd.present(drawable)
             }
+            #endif
             cmd.commit()
         } catch {
             pause()
