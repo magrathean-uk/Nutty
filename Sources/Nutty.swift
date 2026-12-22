@@ -1,0 +1,169 @@
+import SwiftUI
+import MetalKit
+
+@main
+struct Nutty: App {
+    var body: some Scene {
+        WindowGroup {
+            ForestView()
+                #if os(macOS)
+                .frame(minWidth: 400, minHeight: 600)
+                #endif
+        }
+        #if os(macOS)
+        .defaultSize(width: 480, height: 830)
+        .windowResizability(.contentMinSize)
+        .commands { CommandGroup(replacing:.newItem) {} }
+        #endif
+    }
+}
+
+#if os(macOS)
+struct Surface: NSViewRepresentable {
+    let session: Session
+    func makeNSView(context: Context) -> MTKView {
+        let v = MTKView(frame:.zero,device:MTLCreateSystemDefaultDevice())
+        DispatchQueue.main.async { session.attach(v) }
+        return v
+    }
+    func updateNSView(_ nsView: MTKView, context: Context) {}
+}
+#else
+struct Surface: UIViewRepresentable {
+    let session: Session
+    func makeUIView(context: Context) -> MTKView {
+        let v = MTKView(frame:.zero,device:MTLCreateSystemDefaultDevice())
+        DispatchQueue.main.async { session.attach(v) }
+        return v
+    }
+    func updateUIView(_ uiView: MTKView, context: Context) {}
+}
+#endif
+
+struct ForestView: View {
+    @StateObject private var session = Session()
+    @Environment(\.scenePhase) private var scene
+    private let ivory = Color(red:1,green:0.98,blue:0.89)
+    private let accent = Color(red:0.84,green:0.97,blue:0.52)
+    private let pine = Color(red:0.055,green:0.12,blue:0.074)
+    private var title: String {
+        switch session.phase {
+        case .ready: return "Nutty"
+        case .paused: return "Paused"
+        case .impact: return "Lost grip"
+        case .summit: return "Crown reached"
+        case .climbing: return ""
+        }
+    }
+    private var actionName: String {
+        switch session.phase {
+        case .paused: return "Resume"
+        case .ready: return "Start climb"
+        default: return "Climb again"
+        }
+    }
+    private var instruction: String {
+        #if os(macOS)
+        return "Use ← and → to dodge branches"
+        #elseif os(tvOS)
+        return "Steer with the remote or left stick"
+        #else
+        return session.tiltAvailable ? "Hold steady to start, then tilt to steer" : "Drag left or right to steer"
+        #endif
+    }
+    var body: some View {
+        ZStack {
+            pine.ignoresSafeArea()
+            Surface(session:session).ignoresSafeArea()
+            if session.phase == .climbing {
+                #if !os(tvOS)
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    .gesture(DragGesture(minimumDistance:4).onChanged { event in
+                        session.dragInput(Float(event.translation.width)/75)
+                    }.onEnded { _ in session.dragInput(nil) })
+                #endif
+                VStack {
+                    HStack(spacing:14) {
+                        Text("\(session.metres, specifier:"%.1f") m")
+                            .font(.system(size:19,weight:.bold,design:.rounded)).monospacedDigit()
+                            .padding(.horizontal,16).frame(height:42)
+                            .background(.black.opacity(0.49),in: Capsule())
+                            .accessibilityLabel("Height \(session.metres, specifier:"%.1f") metres")
+                        if session.telemetry {
+                            Text("\(session.fps) fps").font(.footnote.monospacedDigit()).shadow(radius:3)
+                        }
+                        Spacer()
+                        Button { session.pause() } label: {
+                            Image(systemName:"pause.fill").frame(width:44,height:44)
+                                .background(.black.opacity(0.49),in:Circle())
+                        }.accessibilityLabel("Pause")
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }.padding(.horizontal,20).padding(.top,8)
+            } else {
+                LinearGradient(colors:[.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
+                               startPoint:.top,endPoint:.bottom).ignoresSafeArea().allowsHitTesting(false)
+                VStack(spacing:12) {
+                    HStack(spacing:12) {
+                        if session.fastDisplay {
+                            Button(session.highRate ? "120 Hz" : "60 Hz") {session.highRate.toggle()}
+                                .accessibilityLabel("Change requested refresh rate")
+                        }
+                        Spacer()
+                        #if !targetEnvironment(simulator)
+                        Button {session.telemetry.toggle()} label: {
+                            Image(systemName:"gauge.with.needle").symbolVariant(session.telemetry ? .fill : .none)
+                                .foregroundStyle(session.telemetry ? accent : ivory).frame(width:44,height:44)
+                                .background(.black.opacity(0.35),in:Circle())
+                        }.accessibilityLabel("Toggle frame counter")
+                        #endif
+                    }.buttonStyle(.plain).font(.headline).shadow(color:.black,radius:5)
+                    Spacer()
+                    VStack(spacing:10) {
+                        HStack(spacing:7) {
+                            Image(systemName:"leaf.fill")
+                            Text(session.phase == .ready ? "THE OLD OAK     18 M" : String(format:"%.1f M     BEST %.1f M",session.metres,session.best))
+                                .font(.system(size:13,weight:.bold,design:.rounded)).tracking(1.9)
+                        }.foregroundStyle(accent)
+                        Text(title).font(.system(size:session.phase == .ready ? 84 : 52,weight:.black,design:.serif))
+                            .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
+                        if session.phase == .ready && session.best>0 {
+                            Text("Best climb  \(session.best, specifier:"%.1f") m").font(.headline)
+                        }
+                        if let issue = session.failure {
+                            Text(issue).font(.body).multilineTextAlignment(.center)
+                        } else if session.loaded {
+                            Text(session.warning ?? instruction)
+                                .font(.system(size:16,weight:.medium,design:.rounded))
+                                .multilineTextAlignment(.center)
+                            Button {session.action()} label:{
+                                HStack(spacing:10) {
+                                    Text(actionName)
+                                    Image(systemName:session.phase == .impact ? "arrow.clockwise" : "arrow.up")
+                                }.font(.system(size:19,weight:.bold,design:.rounded))
+                                    .foregroundStyle(pine).frame(maxWidth:320,minHeight:58)
+                                    .background(accent,in:Capsule())
+                            }.buttonStyle(.plain).padding(.top,13)
+                        } else {
+                            ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
+                        }
+                    }
+                    .frame(maxWidth:470)
+                }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
+            }
+        }
+        .foregroundStyle(ivory).preferredColorScheme(.dark)
+        .onChange(of: scene) { _, value in session.setActive(value == .active) }
+        #if os(iOS)
+        .statusBarHidden().persistentSystemOverlays(.hidden)
+        #elseif os(tvOS)
+        .onPlayPauseCommand {session.action()}
+        .onExitCommand {session.pause()}
+        .onMoveCommand { d in
+            if d == .left {session.pulse(-1)}
+            if d == .right {session.pulse(1)}
+        }
+        #endif
+    }
+}

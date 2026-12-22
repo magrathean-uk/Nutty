@@ -1,18 +1,20 @@
 import Foundation
 
-/// Standalone checks:
-///   swiftc -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/RunChecks.swift -o <out> && <out>
+/// Standalone checks, optimised because the bypass sweeps climb the course many times:
+///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/RunChecks.swift -o <out> && <out>
+/// Name groups to run only those, for example `<out> leftturns` beside `<out> rightturns`.
 ///
 /// Winning trace. The course is a slalom: left of limb 1, right of 2 and 3, left of 4.
+/// Three tilts of one strength, each let go so that the squirrel brakes and holds its line.
 /// Each entry is (120 Hz steps, steer) and the last one is held until the run ends.
 let winningTrace: [(steps: Int, steer: Float)] = [
     (120, 0),        // 1.0 s: gather speed straight up the front
-    (55, -1),        // swing left, clear of limb 1 at 3.6 m
-    (215, -0.2),     // a light left tilt balances the lean at about -0.55 rad
-    (105, 1),        // cross to the right before limb 2 at 7.6 m
-    (565, 0.2),      // hold right past limb 2 and limb 3 at 12.0 m
-    (105, -1),       // cross back to the left before limb 4 at 15.0 m
-    (1, -0.2)        // hold left past limb 4 and on to 18 m
+    (85, -0.75),     // left to about -0.8 rad, clear of limb 1 at 3.6 m
+    (185, 0),        // hold
+    (157, 0.75),     // right to about 0.7 rad, clear of limb 2 at 7.6 m
+    (503, 0),        // hold past limb 3 at 12.0 m
+    (157, -0.75),    // left to about -0.8 rad again, clear of limb 4 at 15.0 m
+    (1, 0)           // hold on to 18 m
 ]
 
 struct Log {
@@ -22,8 +24,8 @@ struct Log {
     func count(_ contact: Contact) -> Int { contacts.filter { $0 == contact }.count }
 }
 
-/// Runs until the climb ends, asking `steer` for each step's input. Bounded at 200 s,
-/// longer than crawling the whole trunk on the overhang.
+/// Runs until the climb ends, asking `steer` for each step's input. Bounded at 200 s, far
+/// longer than any climb.
 func run(_ climb: Climb = Climb(), steer: (Int, Climb) -> Float) -> Log {
     var log = Log(climb: climb)
     log.climb.start()
@@ -34,6 +36,23 @@ func run(_ climb: Climb = Climb(), steer: (Int, Climb) -> Float) -> Log {
         tick += 1
     }
     return log
+}
+
+/// As `run`, keeping only the final state, for the sweeps.
+func finish(_ climb: Climb = Climb(), steer: (Int) -> Float) -> Climb {
+    var climb = climb
+    climb.start()
+    var tick = 0
+    while climb.phase == .climbing && tick < 24000 {
+        _ = climb.step(steer: steer(tick))
+        tick += 1
+    }
+    return climb
+}
+
+/// Radians of clear bark between the body and the edge of a limb at its own height.
+func clearance(_ angle: Float, _ limb: Limb) -> Float {
+    abs(Climb.wrap(angle - limb.angle)) - limb.halfWidth - Climb.Tuning.bodyHalfWidth
 }
 
 func traceSteer(_ tick: Int) -> Float {
@@ -66,15 +85,16 @@ struct RunChecks {
     static func near(_ a: Float, _ b: Float, _ tolerance: Float) -> Bool { abs(a - b) <= tolerance }
 
     static func main() {
-        lifecycle()
-        movement()
-        gait()
-        neutralHit()
-        winningRun()
-        replay()
-        limbContacts()
-        seam()
-        bypass()
+        let groups: [(String, () -> Void)] = [
+            ("lifecycle", lifecycle), ("movement", movement), ("holding", holding), ("gait", gait),
+            ("layout", layout), ("neutral", neutralHit), ("winning", winningRun), ("replay", replay),
+            ("contacts", limbContacts), ("fairness", heldTurnFairness), ("visible", visibleContacts),
+            ("seam", seam), ("back", backRoute), ("held", heldTilts), ("leftturns", { singleTurns(-1) }), ("rightturns", { singleTurns(1) })
+        ]
+        let wanted = CommandLine.arguments.dropFirst()
+        let unknown = wanted.filter { name in !groups.contains { $0.0 == name } }
+        expect(unknown.isEmpty, "unknown groups \(unknown)")
+        for (name, group) in groups where wanted.isEmpty || wanted.contains(name) { group() }
         print("\(checks - failures)/\(checks) checks passed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -151,13 +171,11 @@ struct RunChecks {
         let drop = reversal.states[59].angularVelocity - reversal.states[60].angularVelocity
         expect(drop <= 9.0 / 120 + 1e-4 && drop > 5.5 / 120, "reversal brakes at the braking limit")
 
-        // The far side: slow to climb, and an idle squirrel slips back to the front.
+        // Climb speed depends on nothing but time: full tilt either way climbs like neutral.
         for side: Float in [1, -1] {
-            let back = run(open) { tick, _ in tick < 300 ? side : 0 }
-            expect(abs(Climb.wrap(back.states[299].angle)) > 2, "2.5 seconds of tilt reaches the far side")
-            expect(back.states.contains { near($0.speed, 0.1, 1e-4) }, "overhang slows the climb")
-            expect(abs(Climb.wrap(back.climb.angle)) < 0.4, "letting go returns to the front")
-            expect(back.states[back.states.count - 2].speed == 1.5, "front restores climb speed")
+            let round = run(open) { _, _ in side }
+            expect(round.states.map(\.speed) == straight.states.map(\.speed), "no slowdown round the trunk")
+            expect(round.climb.elapsed == straight.climb.elapsed, "no time penalty round the trunk")
         }
 
         // Bad input is contained.
@@ -167,6 +185,41 @@ struct RunChecks {
         expect(run(open) { _, _ in .nan }.climb == straight.climb, "NaN steer is neutral")
     }
 
+    /// Neutral stops the turn and then holds that exact angle anywhere on the trunk.
+    static func holding() {
+        let open = Climb(limbs: [])
+        var reached: [Float] = []
+        for side: Float in [1, -1] {
+            for tilt: Float in [0.05, 0.3, 1] {
+                for length in stride(from: 5, through: 600, by: 35) {
+                    let log = run(open) { tick, _ in tick < length ? side * tilt : 0 }
+                    let release = log.states[length - 1], after = log.states[length...].dropLast()
+                    guard let rest = after.firstIndex(where: { $0.angularVelocity == 0 }) else {
+                        expect(false, "turn never stops")
+                        continue
+                    }
+                    let held = log.states[rest].angle
+                    reached.append(Climb.wrap(held))
+                    expect(rest - length < 60, "turn is at rest within 0.5 s")
+                    expect((held - release.angle) * side >= 0 && abs(held - release.angle) < 0.2, "short coast, same way")
+                    expect(log.states[rest...].allSatisfy { $0.angle == held }, "held angle never drifts")
+                }
+            }
+        }
+        for sector in 0..<12 {
+            let low = -Float.pi + Float(sector) * .pi / 6
+            expect(reached.contains { $0 >= low && $0 < low + .pi / 6 }, "held angles cover sector \(sector)")
+        }
+
+        // The turn itself is the same from any angle: nothing pulls towards the front.
+        let press: (Int) -> Float = { $0 < 40 ? 0.7 : 0 }
+        for offset in [0, 150, 300, 450] {
+            let log = run(open) { tick, _ in tick < offset ? 1 : tick < offset + 100 ? 0 : press(tick - offset - 100) }
+            let from = log.states[offset + 99].angle
+            expect(near(log.climb.angle - from, finish(open, steer: press).angle, 1e-3), "same press, same turn from \(from)")
+        }
+    }
+
     static func gait() {
         let log = run(Climb(limbs: [])) { tick, _ in tick % 300 < 150 ? 1 : -1 }
         let paws = log.contacts.filter { $0 == .left || $0 == .right }
@@ -174,6 +227,37 @@ struct RunChecks {
         expect(zip(paws, paws.dropFirst()).allSatisfy { $0 != $1 }, "paws alternate")
         expect(paws.count == Int(log.climb.stride * 2), "one left/right pair per cycle")
         expect(zip(log.states, log.states.dropFirst()).allSatisfy { $0.stride < $1.stride }, "stride only increases")
+    }
+
+    static func layout() {
+        expect(Course.limbs == [
+            Limb(height: 3.6, angle: 0.22, halfWidth: 0.51, radius: 0.136),
+            Limb(height: 7.6, angle: -0.58, halfWidth: 0.62, radius: 0.155),
+            Limb(height: 12.0, angle: -0.35, halfWidth: 0.57, radius: 0.15),
+            Limb(height: 15.0, angle: 0.47, halfWidth: 0.65, radius: 0.166)
+        ], "front limbs are unchanged")
+        for limb in Course.sideLimbs {
+            expect(Course.limbs.contains { $0.height == limb.height }, "side limbs share the primary heights")
+            expect(abs(Climb.wrap(limb.angle)) - limb.halfWidth >= 1.199, "side limbs stay off the front corridor")
+        }
+        // Clear openings for the centre of the body, by angle, at each height.
+        for height in Course.limbs.map(\.height) {
+            let limbs = (Course.limbs + Course.sideLimbs).filter { $0.height == height }
+            for (i, a) in limbs.enumerated() {
+                for b in limbs[(i + 1)...] {
+                    expect(abs(Climb.wrap(a.angle - b.angle)) > a.halfWidth + b.halfWidth, "limbs do not overlap")
+                }
+            }
+            var opening = 0, widest = 0
+            for step in 0...300 {
+                let angle = 1.3 + Float(step) / 300 * (2 * .pi - 2.6)
+                opening = limbs.allSatisfy { clearance(angle, $0) > 0 } ? opening + 1 : 0
+                widest = max(widest, opening)
+            }
+            let width = Float(widest) / 300 * (2 * .pi - 2.6)
+            print("opening round the back at \(height) m: \(width) rad")
+            expect(width > 0.65, "the back stays open at \(height) m")
+        }
     }
 
     static func neutralHit() {
@@ -194,12 +278,26 @@ struct RunChecks {
         expect(log.climb.passed == 4 && log.count(.clear) == 4, "each of four limbs is passed once")
         expect(log.count(.scrape) == 0 && log.count(.collision) == 0, "trace is clean")
         expect(log.count(.finish) == 1 && log.contacts.last == .finish, "finish is reported once, last")
-        for limb in Course.limbs {
-            if let state = log.states.first(where: { $0.height >= limb.height }) {
-                let miss = abs(Climb.wrap(state.angle - limb.angle)) - limb.halfWidth - Climb.Tuning.bodyHalfWidth
-                print("winning trace: \(limb.height) m at angle \(state.angle), clearance \(miss) rad")
-            }
+        for (limb, left) in zip(Course.limbs, [true, false, false, true]) {
+            let state = log.states.first { $0.height >= limb.height }!
+            let miss = (Course.limbs + Course.sideLimbs).filter { $0.height == limb.height }
+                .map { clearance(state.angle, $0) }.min()!
+            expect((state.angle < limb.angle) == left && abs(state.angle) < 1.2, "route is left, right, right, left on the front")
+            expect(miss > 0.2, "trace has room at \(limb.height) m")
+            print("winning trace: \(limb.height) m at angle \(state.angle), clearance \(miss) rad")
         }
+
+        // Not a knife edge: the same three tilts, each early or late and a little weak or strong.
+        var wins = 0, tried = 0
+        for a in [-12, 0, 12] { for b in [-12, 0, 12] { for c in [-12, 0, 12] { for gain: Float in [0.93, 1, 1.07] {
+            tried += 1
+            let end = finish { tick in
+                traceSteer(tick < 300 ? max(0, tick - a) : tick < 800 ? tick - b : tick - c) * gain
+            }
+            if end.phase == .summit { wins += 1 }
+        } } } }
+        print("winning trace with 0.1 s and 7% errors: \(wins)/\(tried) summits")
+        expect(wins == tried, "trace tolerates small errors of hand")
         print("winning trace: \(log.climb.phase) at \(log.climb.height) m, \(log.climb.elapsed) s, passed \(log.climb.passed)")
     }
 
@@ -211,6 +309,17 @@ struct RunChecks {
     }
 
     static func limbContacts() {
+        expect(Climb(limbs: []) == Climb(limbs: [], sideLimbs: []), "custom layouts have no side limbs by default")
+
+        // A side limb is as solid as any other, but is not counted.
+        let ahead = Limb(height: 6, angle: 0, halfWidth: 0.4, radius: 0.15)
+        let solid = run(Climb(limbs: [], sideLimbs: [ahead])) { _, _ in 0 }
+        expect(solid.climb.phase == .impact && solid.count(.collision) == 1, "side limb stops the climb")
+        let aside = Limb(height: 6, angle: 0.4 + Climb.Tuning.bodyHalfWidth - 0.06, halfWidth: 0.4, radius: 0.15)
+        let brushed = run(Climb(limbs: [], sideLimbs: [aside])) { _, _ in 0 }
+        expect(brushed.climb.phase == .summit && brushed.count(.scrape) == 1, "side limb scrapes once")
+        expect(brushed.climb.passed == 0 && brushed.count(.clear) == 0, "side limb is not counted")
+
         // One limb on the right; the body holds 0 and the limb's edge is moved across it.
         func meet(overlap: Float) -> Log {
             let body = Climb.Tuning.bodyHalfWidth
@@ -249,6 +358,71 @@ struct RunChecks {
         expect(sideways.climb.phase == .impact, "pushing on into the side is an impact")
     }
 
+    /// Leaning on the side of a limb: the first touch is a warning with time to let go.
+    static func heldTurnFairness() {
+        for side: Float in [1, -1] {
+            let limb = Limb(height: 6, angle: 0, halfWidth: 0.5, radius: 0.15)
+            func lean(letGoAfter reaction: Int, then steer: Float) -> Log {
+                var touched: Int?
+                return run(Climb(limbs: [limb])) { tick, climb in
+                    if climb.height < 5.89 { return toward(0.67 * side)(tick, climb) }
+                    if touched == nil && climb.speed < 1.4 { touched = tick }
+                    if let touched, tick - touched >= reaction { return steer * side }
+                    return -side
+                }
+            }
+            let held = lean(letGoAfter: 24000, then: 0)
+            expect(held.count(.scrape) == 1 && held.climb.phase == .impact, "held turn scrapes, then hits")
+            guard let first = held.states.firstIndex(where: { $0.height > 5.89 && $0.speed < 1.4 }) else {
+                expect(false, "held turn registers a warning")
+                continue
+            }
+            expect(held.states.count - first > 18, "over 0.15 s between scrape and impact")
+            for steer: Float in [0, 1] {
+                let saved = lean(letGoAfter: 12, then: steer)
+                expect(saved.climb.phase == .summit && saved.count(.scrape) == 1, "letting go within 0.1 s survives")
+            }
+        }
+    }
+
+    /// Whatever the steering, contacts happen only on limbs the renderer is given, and every
+    /// climb goes up at the fixed speed unless it scraped.
+    static func visibleContacts() {
+        let drawn = Course.limbs + Course.sideLimbs
+        var state: UInt64 = 0x9E3779B97F4A7C15
+        func random() -> Float {
+            state ^= state << 13; state ^= state >> 7; state ^= state << 17
+            return Float(state >> 40) / Float(1 << 24)
+        }
+        var impacts = 0, summits = 0, sound = true, steady = true
+        for _ in 0..<2000 {
+            let plan = (0..<14).map { _ in random() < 0.4 ? 0 : random() * 2 - 1 }
+            var climb = Climb()
+            climb.start()
+            var tick = 0, scraped = false
+            while climb.phase == .climbing {
+                let before = climb.height
+                let contacts = climb.step(steer: plan[min(tick / 120, 13)])
+                tick += 1
+                if contacts.contains(.scrape) || contacts.contains(.collision) {
+                    scraped = true
+                    let touching = drawn.contains {
+                        abs(climb.height - $0.height) < $0.radius + Climb.Tuning.bodyHalfLength + 0.013
+                            && clearance(climb.angle, $0) < 0.014
+                    }
+                    sound = sound && touching
+                }
+                if climb.phase == .climbing {
+                    steady = steady && climb.height > before && (scraped || near(climb.speed, min(1.5, Float(tick) / 80), 1e-4))
+                }
+            }
+            if climb.phase == .impact { impacts += 1 } else { summits += 1 }
+        }
+        print("random steering: \(impacts) impacts, \(summits) summits")
+        expect(impacts > 100 && sound, "every contact is on a drawn limb")
+        expect(steady, "never backwards, and never slowed without a scrape")
+    }
+
     static func seam() {
         // Approach a limb that straddles ±π from both sides of the seam.
         let limb = Limb(height: 9, angle: 3.1, halfWidth: 0.4, radius: 0.15)
@@ -259,57 +433,76 @@ struct RunChecks {
         let clear = run(Climb(limbs: [limb]), steer: toward(-2.5))
         expect(clear.climb.phase == .summit, "beside the seam limb is free")
 
-        // The real course after a whole turn: the angle is near ±2π, not 0.
+        // The limb is also there on the next turn, when the angle is near ±2π, not 0.
+        let front = Limb(height: 9, angle: 0, halfWidth: 0.4, radius: 0.15)
         for turn: Float in [2 * .pi, -2 * .pi] {
-            let log = run { tick, climb in
-                climb.height < 7 ? toward(turn / 2)(tick, climb) : toward(turn)(tick, climb)
-            }
-            expect(log.climb.phase == .impact, "whole turn does not escape the limbs")
-            expect(abs(log.climb.angle) > 4, "impact happens on the next turn")
+            let log = run(Climb(limbs: [front]), steer: toward(turn))
+            expect(log.climb.phase == .impact && abs(log.climb.angle) > 6, "whole turn does not escape a limb")
+        }
+
+        // On the course, the side limb over the seam at 3.6 m is met from both directions.
+        let over = Climb(limbs: [], sideLimbs: Course.sideLimbs.filter { $0.height == 3.6 })
+        for target: Float in [3.3, 3.3 - 2 * .pi] {
+            let log = run(over, steer: toward(target))
+            expect(log.climb.phase == .impact && near(log.climb.height, 3.6, 0.3), "course seam is solid at \(target)")
         }
     }
 
-    /// Going round the back is allowed but must not be a dependable way past the limbs.
-    static func bypass() {
-        var held: [Float] = []
-        var streak = 0, widest = 0
-        for i in -200...200 {
-            let steer = Float(i) / 200
-            if run(steer: { _, _ in steer }).climb.phase == .summit {
-                held.append(steer)
-                streak += 1
-                widest = max(widest, streak)
-            } else {
-                streak = 0
-            }
+    /// The back is a route of its own, but it has to be steered.
+    static func backRoute() {
+        func follow(_ targets: [Float]) -> Log {
+            run { tick, climb in toward(targets[climb.passed < 4 ? climb.passed : 3])(tick, climb) }
         }
-        print("held tilt summits: \(held.count)/401 \(held)")
-        // Four fixed limbs cannot block every spiral. Keep the survivors rare and too
-        // narrow to hold by hand, and keep them away from the tilt stops.
-        expect(held.count <= 12, "held tilts rarely reach the summit")
-        expect(widest <= 6, "no comfortable range of held tilt wins")
-        expect(!held.contains(1) && !held.contains(-1), "full tilt does not spiral past the course")
+        let back = follow([2.0, 2.7, 3.0, 1.9])
+        expect(back.climb.phase == .summit && back.count(.scrape) == 0, "the back can be climbed cleanly")
+        expect(back.climb.passed == 4 && back.count(.clear) == 4, "limbs count from the back too")
+        // On round past the seam, joining the front route from behind after a whole turn.
+        let round = follow([2.0, 2.95, 0.5 + 2 * .pi, -0.8 + 2 * .pi])
+        expect(round.climb.phase == .summit && round.count(.scrape) == 0, "a whole turn joins the front route")
+        let slalom = finish(steer: traceSteer)
+        expect(back.climb.elapsed == slalom.elapsed && round.climb.elapsed == slalom.elapsed, "no route is slower")
+        expect(finish { -traceSteer($0) }.phase == .impact, "the route steered backwards fails")
+    }
 
-        var pulses: [String] = []
+    static func heldTilts() {
+        var wins: [Float] = []
+        for i in -2000...2000 {
+            let steer = Float(i) / 2000
+            if finish(steer: { _ in steer }).phase == .summit { wins.append(steer) }
+        }
+        print("held tilt summits: \(wins.count)/4001 \(wins.prefix(12))")
+        expect(wins.isEmpty, "no held tilt, full, partial or neutral, reaches the summit")
+    }
+
+    /// One turn of any useful start, length and strength, then neutral.
+    static func singleTurns(_ side: Float) {
+        func end(_ tilt: Float, _ start: Int, _ length: Int) -> RunPhase {
+            finish { $0 >= start && $0 < start + length ? tilt : 0 }.phase
+        }
+        var wins: [(tilt: Float, start: Int, length: Int)] = []
         var total = 0
-        for side: Float in [-1, 1] {
-            for start in stride(from: 0, through: 240, by: 40) {
-                for length in 1...400 {
+        for tilt in [0.25, 0.5, 0.75, 1].map({ $0 * side }) {
+            // Limb 1 ends a run that is still neutral after 2.8 s.
+            for start in stride(from: 0, through: 340, by: 10) {
+                for length in stride(from: 1, through: 1500, by: 4) {
                     total += 1
-                    let log = run { tick, _ in tick >= start && tick < start + length ? side : 0 }
-                    if log.climb.phase == .summit { pulses.append("\(side)@\(start)+\(length)") }
+                    if end(tilt, start, length) == .summit { wins.append((tilt, start, length)) }
                 }
             }
         }
-        print("single turn summits: \(pulses.count)/\(total) \(pulses.prefix(12))")
-        expect(pulses.isEmpty, "no single turn then neutral reaches the summit")
-
-        // Actively balancing on the far side stays possible; it has to cost far more time.
-        let slalom = run { tick, _ in traceSteer(tick) }.climb.elapsed
-        for target: Float in [1.15, 1.2, 1.25, 1.3, 1.5, .pi, -1.2, -1.25, -1.3, -1.35, -1.5] {
-            let lurk = run(steer: toward(target)).climb
-            print("balancing at \(target): \(lurk.phase) after \(lurk.elapsed) s")
-            expect(lurk.phase != .summit || lurk.elapsed > slalom * 4, "far side is no shortcut at \(target)")
+        print("single turn summits, side \(side): \(wins.count)/\(total) \(wins.prefix(12))")
+        // Fixed limbs cannot stand across every timed spiral. The few left over must be rare,
+        // and none may survive the errors of hand that the winning trace takes without a miss.
+        expect(wins.count * 2000 <= total, "at most one single turn in 2000 reaches the summit")
+        var sturdiest = 0
+        for win in wins {
+            var held = 0
+            for start in [-12, 0, 12] { for length in [-12, 0, 12] { for gain: Float in [0.93, 1, 1.07] {
+                if end(win.tilt * gain, win.start + start, win.length + length) == .summit { held += 1 }
+            } } }
+            sturdiest = max(sturdiest, held)
         }
+        print("sturdiest single turn with 0.1 s and 7% errors: \(sturdiest)/27 summits")
+        expect(sturdiest <= 9, "no single turn can be relied on")
     }
 }

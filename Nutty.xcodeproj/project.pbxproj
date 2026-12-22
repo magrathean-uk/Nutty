@@ -1,0 +1,761 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01DFCD1876729B7272E5A802 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
+		05F1458657E23360BD85212A /* Grain.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB2567751C6116191CDC33C4 /* Grain.jpg */; };
+		06B008336CBC6B09D8118C68 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
+		0D070AAE1732CAC8F759E77A /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
+		0DDE19C7FA4DF416812183F6 /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
+		17BE1098A70EDF93201F7BE7 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
+		254A1B82DD9F735FE452BFD1 /* Canopy.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 111BDFACB7C0F323B8072683 /* Canopy.jpg */; };
+		259BDE32852547C8871AAD2F /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
+		2C3D5823F5103366EF7C55D1 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
+		2DAC907D20344D1FC548A16C /* Bark.jpg in Resources */ = {isa = PBXBuildFile; fileRef = FF5EC503943B8D469F174B6A /* Bark.jpg */; };
+		2F81B6BE6CED6DE80DC5FF65 /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
+		32FEBCC970B4FB9EE331D67E /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
+		3338A452ACFD10164202AE01 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
+		339847544EF0578C1045234F /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
+		34435D2992AAD68C8D01FBB3 /* Forest.metal in Sources */ = {isa = PBXBuildFile; fileRef = EDCF4FBD42F608B8CA60B423 /* Forest.metal */; };
+		35EA2613649CF7D3C442CC83 /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
+		3EED8973D2D0BC163760D856 /* grip4.wav in Resources */ = {isa = PBXBuildFile; fileRef = B5BA43B668405F5815E73AAD /* grip4.wav */; };
+		3EF8C8F3DEBA9C58B9FF5E70 /* Grain.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB2567751C6116191CDC33C4 /* Grain.jpg */; };
+		4764E096FD5C86CC5306A64E /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
+		49D2020CB2E422CA4EECD5EB /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
+		49F882904D93CBD1C3D3F20C /* Detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9EB6C9444064A05F10F46755 /* Detail.jpg */; };
+		4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF2760C1469064E64E05031 /* Nutty.swift */; };
+		4E642F7847C76BB7366774AF /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
+		528E41DB5C97281BE9D35B91 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
+		56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
+		57400012270DA12777BB6EEC /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
+		60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
+		6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
+		6CF4F2983859C038021AACCE /* Forest.metal in Sources */ = {isa = PBXBuildFile; fileRef = EDCF4FBD42F608B8CA60B423 /* Forest.metal */; };
+		72E987B77E33F0CB2D7C6C8E /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
+		7447C0DCF4BD23DBF2F03207 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
+		77D564EC8C5498285FF50348 /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
+		7E2C72B35EB8926039943BB2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
+		7F8632A5484BC577FF932C16 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
+		847BD480313B6FF6423BBE1A /* Detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9EB6C9444064A05F10F46755 /* Detail.jpg */; };
+		9418DAA73BAC60B6DF4BEF6B /* Grain.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB2567751C6116191CDC33C4 /* Grain.jpg */; };
+		9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
+		98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
+		9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
+		9C4CF8F7FE9E06B881B0601E /* Canopy.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 111BDFACB7C0F323B8072683 /* Canopy.jpg */; };
+		9C80D7FEA51CCDFF49C2457F /* Bark.jpg in Resources */ = {isa = PBXBuildFile; fileRef = FF5EC503943B8D469F174B6A /* Bark.jpg */; };
+		9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF2760C1469064E64E05031 /* Nutty.swift */; };
+		A068AE7203DA4DCDBA2C9677 /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
+		A185BD7083624D060230A3A7 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
+		A4651BA290720523978BE9B6 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
+		A7430609E92D564A38F0A8E5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
+		A784D3AAADB5777EDFED33C1 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
+		AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
+		B238ACDD16C04F4FDAB5AB19 /* ClimbUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36168EA168E470E1DD79834C /* ClimbUI.swift */; };
+		B2C43F2F8DCEB66E6D17D8B4 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
+		B81AC0CA5735A59D2A0F5080 /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
+		B8FD543D4436AD39EC27A0ED /* Forest.metal in Sources */ = {isa = PBXBuildFile; fileRef = EDCF4FBD42F608B8CA60B423 /* Forest.metal */; };
+		BBC9B97A64DC5C740584264E /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
+		C11F32E3B403D040EA722E1E /* Nutty.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF2760C1469064E64E05031 /* Nutty.swift */; };
+		C583F11FAE90B9C8F1EDF825 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
+		C89B1BB1A8105EDFB22C2DAE /* Bark.jpg in Resources */ = {isa = PBXBuildFile; fileRef = FF5EC503943B8D469F174B6A /* Bark.jpg */; };
+		C8A02F26EFF143EDC7EC5B2F /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
+		CB41B8E3C62DCF9D45822050 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
+		CC3213457A84D96CE300BF55 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
+		D15D96472D36A9C9A56982A2 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
+		D161EA2592848CE0BED92CF7 /* Detail.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9EB6C9444064A05F10F46755 /* Detail.jpg */; };
+		D36BB4539688FED43344D75D /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
+		D7AF24AA20D61406C9A98196 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
+		D96102C5F965117A305D80D2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
+		DBFABD5681B9EA28435E31F0 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
+		E874745CB63EB794D1170E2D /* Canopy.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 111BDFACB7C0F323B8072683 /* Canopy.jpg */; };
+		EA6A1DC5BD846DFA03973854 /* grip4.wav in Resources */ = {isa = PBXBuildFile; fileRef = B5BA43B668405F5815E73AAD /* grip4.wav */; };
+		F6645A2DA2CD590C218B5B5F /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
+		F8F7994DD73A1F3DECC7618C /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
+		FD3666AFB0F47C1611E07B4E /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
+		FECAA678D872235EA00B1CC0 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
+		FFD1D8D0D4CFFFCC5DBE4A0B /* grip4.wav in Resources */ = {isa = PBXBuildFile; fileRef = B5BA43B668405F5815E73AAD /* grip4.wav */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D9C354C845EFD934E1D9C851 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87ED958C0CECEC598A883DEE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A09351175107F47976C52259;
+			remoteInfo = Nutty;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		111BDFACB7C0F323B8072683 /* Canopy.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Canopy.jpg; sourceTree = "<group>"; };
+		23775AE7CA9ED803BB355247 /* NuttyMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NuttyMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A397C82E94857ECFFFC5747 /* Leaf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Leaf.png; sourceTree = "<group>"; };
+		36168EA168E470E1DD79834C /* ClimbUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClimbUI.swift; sourceTree = "<group>"; };
+		427AB8C85655B80B4F267E47 /* Climb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Climb.swift; sourceTree = "<group>"; };
+		5C77E2052503ACCB640277CE /* World.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
+		7EEA9C5A8D3D108444BDC53A /* grip2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip2.wav; sourceTree = "<group>"; };
+		878818DA9C64F76BDDBC1207 /* Oak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Oak.swift; sourceTree = "<group>"; };
+		8DA380F353CA75424070BBCD /* crack.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = crack.wav; sourceTree = "<group>"; };
+		8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tilt.swift; sourceTree = "<group>"; };
+		9A0F787CA91EAD6D91CB5A04 /* NuttyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuttyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9EB6C9444064A05F10F46755 /* Detail.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Detail.jpg; sourceTree = "<group>"; };
+		B45EFCEAC9A47B503F9F9B2C /* NuttyTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = NuttyTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5BA43B668405F5815E73AAD /* grip4.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip4.wav; sourceTree = "<group>"; };
+		BB2567751C6116191CDC33C4 /* Grain.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Grain.jpg; sourceTree = "<group>"; };
+		BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WoodlandAudio.swift; sourceTree = "<group>"; };
+		BD6E598179562FAB06DA2730 /* grip3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip3.wav; sourceTree = "<group>"; };
+		C3FC738F09F16FF6B0BBAB81 /* Height.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = Height.bin; sourceTree = "<group>"; };
+		C67FAA23E48277077F3E14F2 /* forest.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = forest.wav; sourceTree = "<group>"; };
+		C8F9B8C1487A608AC64BDAD1 /* Paws.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paws.swift; sourceTree = "<group>"; };
+		CBF2760C1469064E64E05031 /* Nutty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nutty.swift; sourceTree = "<group>"; };
+		D0930870216A7367B48F55EA /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip1.wav; sourceTree = "<group>"; };
+		D4F832E0507D7FDBF835D957 /* Nutty.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Nutty.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D7F761F189CF6D3B992D16A0 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		DFEA24947CB87181B6236BC6 /* Icons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icons.xcassets; sourceTree = "<group>"; };
+		E2F56D5E7FE9FBD6726E8C02 /* friction.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = friction.wav; sourceTree = "<group>"; };
+		EDCF4FBD42F608B8CA60B423 /* Forest.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Forest.metal; sourceTree = "<group>"; };
+		FF5EC503943B8D469F174B6A /* Bark.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Bark.jpg; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		7BDD7068424CA80D9A234ADE = {
+			isa = PBXGroup;
+			children = (
+				DFEA24947CB87181B6236BC6 /* Icons.xcassets */,
+				C5AAB2C01F837CE83B2E826C /* Assets */,
+				D0C642520D973DA13A72479B /* Sources */,
+				EEAF2E526F3522B6FA6FED26 /* UITests */,
+				F17DF54E35DD6214D8BF7C03 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C5AAB2C01F837CE83B2E826C /* Assets */ = {
+			isa = PBXGroup;
+			children = (
+				FF5EC503943B8D469F174B6A /* Bark.jpg */,
+				111BDFACB7C0F323B8072683 /* Canopy.jpg */,
+				8DA380F353CA75424070BBCD /* crack.wav */,
+				9EB6C9444064A05F10F46755 /* Detail.jpg */,
+				C67FAA23E48277077F3E14F2 /* forest.wav */,
+				E2F56D5E7FE9FBD6726E8C02 /* friction.wav */,
+				BB2567751C6116191CDC33C4 /* Grain.jpg */,
+				D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */,
+				7EEA9C5A8D3D108444BDC53A /* grip2.wav */,
+				BD6E598179562FAB06DA2730 /* grip3.wav */,
+				B5BA43B668405F5815E73AAD /* grip4.wav */,
+				C3FC738F09F16FF6B0BBAB81 /* Height.bin */,
+				2A397C82E94857ECFFFC5747 /* Leaf.png */,
+			);
+			path = Assets;
+			sourceTree = "<group>";
+		};
+		D0C642520D973DA13A72479B /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				427AB8C85655B80B4F267E47 /* Climb.swift */,
+				EDCF4FBD42F608B8CA60B423 /* Forest.metal */,
+				CBF2760C1469064E64E05031 /* Nutty.swift */,
+				878818DA9C64F76BDDBC1207 /* Oak.swift */,
+				C8F9B8C1487A608AC64BDAD1 /* Paws.swift */,
+				D0930870216A7367B48F55EA /* Renderer.swift */,
+				D7F761F189CF6D3B992D16A0 /* Session.swift */,
+				8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */,
+				BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */,
+				5C77E2052503ACCB640277CE /* World.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		EEAF2E526F3522B6FA6FED26 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				36168EA168E470E1DD79834C /* ClimbUI.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		F17DF54E35DD6214D8BF7C03 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D4F832E0507D7FDBF835D957 /* Nutty.app */,
+				23775AE7CA9ED803BB355247 /* NuttyMac.app */,
+				B45EFCEAC9A47B503F9F9B2C /* NuttyTV.app */,
+				9A0F787CA91EAD6D91CB5A04 /* NuttyUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0FA849234E2863068C7261B6 /* NuttyTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE3C95F560FF1EE9AD3A4A57 /* Build configuration list for PBXNativeTarget "NuttyTV" */;
+			buildPhases = (
+				5509227BE0AD4A778CA46FF0 /* Sources */,
+				AFF3E7C4F82558D7760BF0E9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NuttyTV;
+			packageProductDependencies = (
+			);
+			productName = NuttyTV;
+			productReference = B45EFCEAC9A47B503F9F9B2C /* NuttyTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2FD77C12D67FCF9AB2327EAF /* NuttyMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A45702143FA8802AC1CF8295 /* Build configuration list for PBXNativeTarget "NuttyMac" */;
+			buildPhases = (
+				4E4261605FFD888C9C9CFC2E /* Sources */,
+				CB00A9A899BFEA30BE90FDD9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NuttyMac;
+			packageProductDependencies = (
+			);
+			productName = NuttyMac;
+			productReference = 23775AE7CA9ED803BB355247 /* NuttyMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A09351175107F47976C52259 /* Nutty */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A847A9B30FEEDFDBE31E6B74 /* Build configuration list for PBXNativeTarget "Nutty" */;
+			buildPhases = (
+				F7B0CB4C28A7233C922A14DD /* Sources */,
+				A2A98F2FCDAB7D84A3F538A6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Nutty;
+			packageProductDependencies = (
+			);
+			productName = Nutty;
+			productReference = D4F832E0507D7FDBF835D957 /* Nutty.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FBEBDECC66A09EC1E98CE98B /* NuttyUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D2BB6FB23439B456337E752E /* Build configuration list for PBXNativeTarget "NuttyUITests" */;
+			buildPhases = (
+				DE5B9589844AB1411F0B2B80 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2F005B5F2030DE813AC6F468 /* PBXTargetDependency */,
+			);
+			name = NuttyUITests;
+			packageProductDependencies = (
+			);
+			productName = NuttyUITests;
+			productReference = 9A0F787CA91EAD6D91CB5A04 /* NuttyUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		87ED958C0CECEC598A883DEE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					FBEBDECC66A09EC1E98CE98B = {
+						TestTargetID = A09351175107F47976C52259;
+					};
+				};
+			};
+			buildConfigurationList = 58F129BFBFDBECB58147182C /* Build configuration list for PBXProject "Nutty" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7BDD7068424CA80D9A234ADE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F17DF54E35DD6214D8BF7C03 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A09351175107F47976C52259 /* Nutty */,
+				2FD77C12D67FCF9AB2327EAF /* NuttyMac */,
+				FBEBDECC66A09EC1E98CE98B /* NuttyUITests */,
+				0FA849234E2863068C7261B6 /* NuttyTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A2A98F2FCDAB7D84A3F538A6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9C80D7FEA51CCDFF49C2457F /* Bark.jpg in Resources */,
+				E874745CB63EB794D1170E2D /* Canopy.jpg in Resources */,
+				49F882904D93CBD1C3D3F20C /* Detail.jpg in Resources */,
+				05F1458657E23360BD85212A /* Grain.jpg in Resources */,
+				D96102C5F965117A305D80D2 /* Height.bin in Resources */,
+				9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */,
+				7447C0DCF4BD23DBF2F03207 /* Leaf.png in Resources */,
+				C8A02F26EFF143EDC7EC5B2F /* crack.wav in Resources */,
+				49D2020CB2E422CA4EECD5EB /* forest.wav in Resources */,
+				A4651BA290720523978BE9B6 /* friction.wav in Resources */,
+				A185BD7083624D060230A3A7 /* grip1.wav in Resources */,
+				B2C43F2F8DCEB66E6D17D8B4 /* grip2.wav in Resources */,
+				0D070AAE1732CAC8F759E77A /* grip3.wav in Resources */,
+				FFD1D8D0D4CFFFCC5DBE4A0B /* grip4.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFF3E7C4F82558D7760BF0E9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2DAC907D20344D1FC548A16C /* Bark.jpg in Resources */,
+				254A1B82DD9F735FE452BFD1 /* Canopy.jpg in Resources */,
+				847BD480313B6FF6423BBE1A /* Detail.jpg in Resources */,
+				3EF8C8F3DEBA9C58B9FF5E70 /* Grain.jpg in Resources */,
+				7E2C72B35EB8926039943BB2 /* Height.bin in Resources */,
+				A784D3AAADB5777EDFED33C1 /* Leaf.png in Resources */,
+				9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */,
+				2F81B6BE6CED6DE80DC5FF65 /* forest.wav in Resources */,
+				D15D96472D36A9C9A56982A2 /* friction.wav in Resources */,
+				06B008336CBC6B09D8118C68 /* grip1.wav in Resources */,
+				17BE1098A70EDF93201F7BE7 /* grip2.wav in Resources */,
+				0DDE19C7FA4DF416812183F6 /* grip3.wav in Resources */,
+				EA6A1DC5BD846DFA03973854 /* grip4.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB00A9A899BFEA30BE90FDD9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C89B1BB1A8105EDFB22C2DAE /* Bark.jpg in Resources */,
+				9C4CF8F7FE9E06B881B0601E /* Canopy.jpg in Resources */,
+				D161EA2592848CE0BED92CF7 /* Detail.jpg in Resources */,
+				9418DAA73BAC60B6DF4BEF6B /* Grain.jpg in Resources */,
+				528E41DB5C97281BE9D35B91 /* Height.bin in Resources */,
+				339847544EF0578C1045234F /* Icons.xcassets in Resources */,
+				7F8632A5484BC577FF932C16 /* Leaf.png in Resources */,
+				72E987B77E33F0CB2D7C6C8E /* crack.wav in Resources */,
+				A068AE7203DA4DCDBA2C9677 /* forest.wav in Resources */,
+				FECAA678D872235EA00B1CC0 /* friction.wav in Resources */,
+				DBFABD5681B9EA28435E31F0 /* grip1.wav in Resources */,
+				CB41B8E3C62DCF9D45822050 /* grip2.wav in Resources */,
+				35EA2613649CF7D3C442CC83 /* grip3.wav in Resources */,
+				3EED8973D2D0BC163760D856 /* grip4.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4E4261605FFD888C9C9CFC2E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				32FEBCC970B4FB9EE331D67E /* Climb.swift in Sources */,
+				34435D2992AAD68C8D01FBB3 /* Forest.metal in Sources */,
+				4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */,
+				CC3213457A84D96CE300BF55 /* Oak.swift in Sources */,
+				77D564EC8C5498285FF50348 /* Paws.swift in Sources */,
+				56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */,
+				D7AF24AA20D61406C9A98196 /* Session.swift in Sources */,
+				BBC9B97A64DC5C740584264E /* Tilt.swift in Sources */,
+				57400012270DA12777BB6EEC /* WoodlandAudio.swift in Sources */,
+				4E642F7847C76BB7366774AF /* World.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5509227BE0AD4A778CA46FF0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F6645A2DA2CD590C218B5B5F /* Climb.swift in Sources */,
+				6CF4F2983859C038021AACCE /* Forest.metal in Sources */,
+				9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */,
+				01DFCD1876729B7272E5A802 /* Oak.swift in Sources */,
+				98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */,
+				3338A452ACFD10164202AE01 /* Renderer.swift in Sources */,
+				4764E096FD5C86CC5306A64E /* Session.swift in Sources */,
+				60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */,
+				B81AC0CA5735A59D2A0F5080 /* WoodlandAudio.swift in Sources */,
+				A7430609E92D564A38F0A8E5 /* World.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DE5B9589844AB1411F0B2B80 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B238ACDD16C04F4FDAB5AB19 /* ClimbUI.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F7B0CB4C28A7233C922A14DD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D36BB4539688FED43344D75D /* Climb.swift in Sources */,
+				B8FD543D4436AD39EC27A0ED /* Forest.metal in Sources */,
+				C11F32E3B403D040EA722E1E /* Nutty.swift in Sources */,
+				2C3D5823F5103366EF7C55D1 /* Oak.swift in Sources */,
+				AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */,
+				6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */,
+				C583F11FAE90B9C8F1EDF825 /* Session.swift in Sources */,
+				F8F7994DD73A1F3DECC7618C /* Tilt.swift in Sources */,
+				FD3666AFB0F47C1611E07B4E /* WoodlandAudio.swift in Sources */,
+				259BDE32852547C8871AAD2F /* World.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2F005B5F2030DE813AC6F468 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A09351175107F47976C52259 /* Nutty */;
+			targetProxy = D9C354C845EFD934E1D9C851 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		11A8232770997A2B28398EE9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak.uitests;
+				PRODUCT_NAME = NuttyUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Nutty;
+			};
+			name = Release;
+		};
+		29E48ADC08A85768DB486BCE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.action-games";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		4EC370BDF80FD7ECAA8916BF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.action-games";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		7452CA663A7220D6F65E5505 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak.uitests;
+				PRODUCT_NAME = NuttyUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Nutty;
+			};
+			name = Debug;
+		};
+		9274B18A7F6DB71E12991DA1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Tilt your iPhone to steer around branches.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		96E5A9C5CE06E4F0CBE00BFB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		B0244BB0B69CD3ABC1EEDD20 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Tilt your iPhone to steer around branches.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		CABA40C1D69BCE5A2EC9C5EE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		D6A9EAF9DA2BF52260DC365B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nutty;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak;
+				PRODUCT_NAME = Nutty;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		F073921FC616F48F79381EBA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nutty;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak;
+				PRODUCT_NAME = Nutty;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		58F129BFBFDBECB58147182C /* Build configuration list for PBXProject "Nutty" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D6A9EAF9DA2BF52260DC365B /* Debug */,
+				F073921FC616F48F79381EBA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A45702143FA8802AC1CF8295 /* Build configuration list for PBXNativeTarget "NuttyMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				29E48ADC08A85768DB486BCE /* Debug */,
+				4EC370BDF80FD7ECAA8916BF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A847A9B30FEEDFDBE31E6B74 /* Build configuration list for PBXNativeTarget "Nutty" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9274B18A7F6DB71E12991DA1 /* Debug */,
+				B0244BB0B69CD3ABC1EEDD20 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D2BB6FB23439B456337E752E /* Build configuration list for PBXNativeTarget "NuttyUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7452CA663A7220D6F65E5505 /* Debug */,
+				11A8232770997A2B28398EE9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EE3C95F560FF1EE9AD3A4A57 /* Build configuration list for PBXNativeTarget "NuttyTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				96E5A9C5CE06E4F0CBE00BFB /* Debug */,
+				CABA40C1D69BCE5A2EC9C5EE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 87ED958C0CECEC598A883DEE /* Project object */;
+}

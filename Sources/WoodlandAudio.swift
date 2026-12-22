@@ -1,33 +1,84 @@
 import AVFoundation
 import Foundation
+import os
 
 /// Close bark contacts over a quiet woodland bed. Call every method on the main thread.
 ///
 /// All sound is rendered or loaded once, in the background, into immutable PCM buffers.
 /// Playback uses only AVAudioPlayerNode, so no code of ours runs on the render thread.
+/// Calls return at once: the session, engine and graph live on one private serial queue.
 ///
 /// Optional bundle clips (missing or unreadable ones are synthesised):
 /// `forest.wav` (seamless loop), `crack.wav`, `friction.wav`, `grip1.wav` ... `grip4.wav`.
 final class WoodlandAudio {
+    private let conductor = Conductor()
+
+    init() {}
+
+    deinit {
+        // The block keeps the conductor alive until its engine has stopped on its own queue.
+        let conductor = conductor
+        conductor.queue.async { conductor.shutDown() }
+    }
+
+    /// Starts or resumes. Safe to repeat, and the way back from a system interruption.
+    func start() {
+        conductor.queue.async { [conductor] in conductor.start() }
+    }
+
+    /// Climbing speed in metres per second. Cheap enough to call every frame.
+    func setSpeed(_ speed: Float) { conductor.setSpeed(speed) }
+
+    /// Fades out. A collision or summit sound that is already playing finishes first.
+    func pause() {
+        conductor.queue.async { [conductor] in conductor.pause() }
+    }
+
+    /// Fades out quickly and releases the audio engine. `start()` works again afterwards.
+    func stop() {
+        conductor.setSpeed(0)
+        conductor.queue.async { [conductor] in conductor.stop() }
+    }
+
+    func play(_ contact: Contact) {
+        let now = ProcessInfo.processInfo.systemUptime
+        conductor.queue.async { [conductor] in conductor.play(contact, at: now) }
+    }
+}
+
+// MARK: - Playback control
+
+/// Sole owner of the audio session, engine and mix. Apart from `init` and `setSpeed`,
+/// everything here runs on `queue`, which is what makes the unchecked conformance sound.
+private final class Conductor: @unchecked Sendable {
     private enum State { case stopped, running, pausing, paused, stopping }
+    private typealias Action = @Sendable (Conductor) -> Void
 
     /// Automatic climbing speed, in metres per second, at which the air rush is full.
     private static let fullSpeed: Float = 1.5
     private static let tick: TimeInterval = 1.0 / 50.0
+    /// Launches tried before waiting for `start()` or a system event. About half a minute.
+    private static let maxAttempts = 8
+
+    let queue = DispatchQueue(label: "WoodlandAudio", qos: .userInitiated, autoreleaseFrequency: .workItem)
 
     private var state = State.stopped
     private var bank: SoundBank?
     private var graph: AudioGraph?
     private var needsRebuild = false
     private var interrupted = false
+    private var activating = false
+    private var attempts = 0
     private var nextAttempt: TimeInterval = 0
     private var retryDelay: TimeInterval = 0.5
+    private var settledAt: TimeInterval = 0
 
-    private var timer: Timer?
+    private var timer: DispatchSourceTimer?
     private var lastTick: TimeInterval = 0
     private var observers: [NSObjectProtocol] = []
 
-    private var targetSpeed: Float = 0
+    /// Set every frame and read once a tick, so frames never pile up work on the queue.
+    private let targetSpeed = OSAllocatedUnfairLock(initialState: Float(0))
     private var speed: Float = 0
     private var ambience: Float = 0
     private var contacts: Float = 0
@@ -47,60 +98,59 @@ final class WoodlandAudio {
         observeSystem()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let loaded = SoundBank.load()
-            DispatchQueue.main.async {
-                guard let self else { return }
+            guard let self else { return }
+            self.queue.async {
                 self.bank = loaded
-                self.launchIfNeeded()
+                self.resume()
             }
         }
     }
 
-    deinit {
-        timer?.invalidate()
+    func shutDown() {
+        state = .stopped
+        stopTimer()
         observers.forEach(NotificationCenter.default.removeObserver)
-        graph?.shutDown()
+        observers = []
+        retireGraph()
     }
 
     // MARK: Control
 
-    /// Starts or resumes. Safe to repeat, and the way back from a system interruption.
     func start() {
         interrupted = false
         state = .running
         contacts = 1
         tailUntil = 0
-        nextAttempt = 0
-        retryDelay = 0.5
-        startTimer()
-        launchIfNeeded()
+        resetRetries()
+        resume()
     }
 
-    /// Climbing speed in metres per second. Cheap enough to call every frame.
+    /// Called from the main thread. The lock is only ever held to copy one number.
     func setSpeed(_ speed: Float) {
-        targetSpeed = speed.isFinite ? min(max(speed / Self.fullSpeed, 0), 1) : 0
+        let target = speed.isFinite ? min(max(speed / Self.fullSpeed, 0), 1) : 0
+        targetSpeed.withLock { $0 = target }
     }
 
-    /// Fades out. A collision or summit sound that is already playing finishes first.
     func pause() {
         guard state == .running else { return }
         state = .pausing
         startTimer()
     }
 
-    /// Fades out quickly and releases the audio engine. `start()` works again afterwards.
     func stop() {
-        targetSpeed = 0
         guard state != .stopped else { return }
         state = .stopping
         startTimer()
     }
 
-    func play(_ contact: Contact) {
+    /// `now` is when the contact happened, so spacing is right even if the queue was busy.
+    func play(_ contact: Contact, at now: TimeInterval) {
+        // A contact held up behind an engine launch is dropped, not heard late.
+        guard ProcessInfo.processInfo.systemUptime - now < 0.1 else { return }
         // Impact and summit are often reported in the same frame as the pause.
         let ending = contact == .collision || contact == .finish
         guard state == .running || (state == .pausing && ending),
               let bank, let graph, graph.engine.isRunning else { return }
-        let now = ProcessInfo.processInfo.systemUptime
 
         switch contact {
         case .left: playGrip(right: false, now, bank, graph)
@@ -163,78 +213,157 @@ final class WoodlandAudio {
 
     // MARK: Engine lifetime
 
-    private func launchIfNeeded() {
-        guard state == .running, !interrupted, let bank else { return }
-        if let graph, !needsRebuild {
-            if graph.engine.isRunning || graph.run() { return }
-        }
-        discardGraph()
-        nextAttempt = ProcessInfo.processInfo.systemUptime + retryDelay
-        retryDelay = min(retryDelay * 2, 8)
+    private var canLaunch: Bool {
+        state == .running && !interrupted && bank != nil && attempts < Self.maxAttempts
+    }
 
-        guard activateSession(), let fresh = AudioGraph(bank: bank) else { return }
-        ambience = 0
-        fresh.setLevels(ambience: 0, contacts: contacts, speed: speed)
-        guard fresh.run() else {
-            fresh.shutDown()
-            return
-        }
-        graph = fresh
-        needsRebuild = false
+    private func resume() {
+        guard state == .running else { return }
+        startTimer()
+        launchIfNeeded()
+    }
+
+    private func resetRetries() {
+        attempts = 0
+        nextAttempt = 0
         retryDelay = 0.5
     }
 
-    private func discardGraph() {
-        graph?.shutDown()
-        graph = nil
+    private func launchIfNeeded() {
+        guard canLaunch, !activating else { return }
+        if let graph, !needsRebuild {
+            if graph.engine.isRunning || graph.run() { return }
+        }
+        retireGraph()
+        attempts += 1
+        nextAttempt = ProcessInfo.processInfo.systemUptime + retryDelay
+        retryDelay = min(retryDelay * 2, 8)
+        activating = true
+        activateSession { [weak self] in self?.finishLaunch(activated: $0) }
     }
 
-    private func activateSession() -> Bool {
+    /// The game may have paused, stopped or been interrupted while the session activated.
+    private func finishLaunch(activated: Bool) {
+        activating = false
+        guard activated, state == .running, !interrupted,
+              let bank, let fresh = AudioGraph(bank: bank) else { return }
+        ambience = 0
+        fresh.setLevels(ambience: 0, contacts: contacts, speed: speed)
+        graph = fresh
+        guard fresh.run() else {
+            retireGraph()
+            return
+        }
+        needsRebuild = false
+        settledAt = ProcessInfo.processInfo.systemUptime + 2
+        // The timer may have stopped if this was the last attempt allowed.
+        startTimer()
+    }
+
+    /// Stops the engine now but releases it later. A configuration notification in flight can
+    /// hold the last reference, and freeing the engine on its own notifying thread can deadlock.
+    private func retireGraph() {
+        guard let old = graph else { return }
+        graph = nil
+        old.shutDown()
+        queue.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(old) {} }
+    }
+
+    /// Always completes on `queue`.
+    private func activateSession(_ completion: @escaping @Sendable (Bool) -> Void) {
         #if os(macOS)
-        return true
+        completion(true)
         #else
         // Ambient obeys the silent switch and mixes with the player's own music.
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.ambient, mode: .default)
-            try session.setActive(true)
-            return true
+            if #available(iOS 27.0, tvOS 27.0, *) {
+                session.activate(options: []) { [queue] activated, _ in
+                    queue.async { completion(activated) }
+                }
+            } else {
+                try session.setActive(true)
+                completion(true)
+            }
         } catch {
-            return false
+            completion(false)
         }
         #endif
     }
 
+    /// Handlers run on whichever thread posts, so each only reads the note and hops to `queue`.
     private func observeSystem() {
-        let center = NotificationCenter.default
-        // Posted on an audio thread, and the engine must not be released inside the handler.
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange,
-                                            object: nil, queue: nil) { [weak self] note in
+        observe(.AVAudioEngineConfigurationChange) { note -> Action? in
             let changed = (note.object as AnyObject?).map(ObjectIdentifier.init)
-            DispatchQueue.main.async { self?.configurationChanged(changed) }
-        })
+            return { $0.configurationChanged(changed) }
+        }
         #if !os(macOS)
-        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
-                                            object: nil, queue: .main) { [weak self] note in
-            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
-            self?.interrupted = true
-            self?.needsRebuild = true
-        })
-        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
-                                            object: nil, queue: .main) { [weak self] _ in
-            self?.needsRebuild = true
-            self?.nextAttempt = 0
-        })
+        if #available(iOS 27.0, tvOS 27.0, *) {
+            observe(AVAudioSession.didBecomeInactiveNotification) { note -> Action? in
+                let context = note.userInfo?[AVAudioSession.deactivationContextKey]
+                    as? AVAudioSession.DeactivationContext
+                guard context?.source != .app else { return nil }
+                return { $0.interruptionBegan() }
+            }
+            observe(AVAudioSession.resumptionRecommendationNotification) { note -> Action? in
+                let context = note.userInfo?[AVAudioSession.resumptionContextKey]
+                    as? AVAudioSession.ResumptionContext
+                guard context?.recommendation == .shouldResume else { return nil }
+                return { $0.interruptionEnded() }
+            }
+        } else {
+            observe(AVAudioSession.interruptionNotification) { note -> Action? in
+                let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                if type == AVAudioSession.InterruptionType.began.rawValue { return { $0.interruptionBegan() } }
+                let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                guard AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) else { return nil }
+                return { $0.interruptionEnded() }
+            }
+        }
+        observe(AVAudioSession.mediaServicesWereResetNotification) { _ -> Action? in
+            return { conductor in
+                conductor.needsRebuild = true
+                conductor.resetRetries()
+                conductor.resume()
+            }
+        }
         #endif
+    }
+
+    private func observe(_ name: Notification.Name,
+                         _ read: @escaping @Sendable (Notification) -> Action?) {
+        observers.append(NotificationCenter.default.addObserver(forName: name, object: nil,
+                                                                queue: nil) { [weak self, queue] note in
+            guard let action = read(note) else { return }
+            queue.async { [weak self] in self.map(action) }
+        })
+    }
+
+    private func interruptionBegan() {
+        interrupted = true
+        needsRebuild = true
+    }
+
+    /// Only resumes a climb that is still running; a paused game waits for `start()`.
+    private func interruptionEnded() {
+        guard interrupted else { return }
+        interrupted = false
+        resetRetries()
+        resume()
     }
 
     private func configurationChanged(_ changed: ObjectIdentifier?) {
         // The engine stops itself for a real change. One still running needs no rebuild.
         guard let graph, changed == ObjectIdentifier(graph.engine), !graph.engine.isRunning else { return }
+        engineStopped()
+    }
+
+    private func engineStopped() {
+        guard !needsRebuild else { return }
         needsRebuild = true
         // Route changes arrive in bursts, so let the hardware settle first.
-        nextAttempt = ProcessInfo.processInfo.systemUptime + 0.25
+        nextAttempt = max(nextAttempt, ProcessInfo.processInfo.systemUptime + 0.25)
     }
 
     // MARK: Mixing
@@ -242,13 +371,15 @@ final class WoodlandAudio {
     private func startTimer() {
         guard timer == nil else { return }
         lastTick = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: Self.tick, repeats: true) { [weak self] _ in self?.update() }
-        RunLoop.main.add(timer, forMode: .common)
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + Self.tick, repeating: Self.tick, leeway: .milliseconds(2))
+        timer.setEventHandler { [weak self] in self?.update() }
+        timer.activate()
         self.timer = timer
     }
 
     private func stopTimer() {
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
     }
 
@@ -257,9 +388,15 @@ final class WoodlandAudio {
         let dt = Float(min(max(now - lastTick, 0), 0.1))
         lastTick = now
 
-        if state == .running, now >= nextAttempt,
-           needsRebuild || graph == nil || graph?.engine.isRunning == false {
-            launchIfNeeded()
+        if state == .running {
+            if needsRebuild || graph?.engine.isRunning != true {
+                // Nothing to do until `start()` or a system event, so do not keep ticking.
+                guard canLaunch else { return stopTimer() }
+                if graph != nil { engineStopped() }
+                if now >= nextAttempt { launchIfNeeded() }
+            } else if attempts > 0, now >= settledAt {
+                resetRetries()
+            }
         }
 
         let running = state == .running
@@ -267,7 +404,7 @@ final class WoodlandAudio {
         let bed: Float = running ? (now < duckUntil ? 0.45 : 1) : 0
         approach(&ambience, bed, dt, tau: bed > ambience ? 0.4 : 0.05)
         approach(&contacts, running || holdingTail ? 1 : 0, dt, tau: 0.03)
-        approach(&speed, targetSpeed, dt, tau: 0.15)
+        approach(&speed, targetSpeed.withLock { $0 }, dt, tau: 0.15)
         graph?.setLevels(ambience: ambience, contacts: contacts, speed: speed)
 
         guard !running else { return }
@@ -277,7 +414,7 @@ final class WoodlandAudio {
             graph?.engine.pause()
             state = .paused
         } else if state == .stopping {
-            discardGraph()
+            retireGraph()
             state = .stopped
         }
         stopTimer()
@@ -291,7 +428,8 @@ final class WoodlandAudio {
 // MARK: - Playback graph
 
 /// Fixed set of players feeding two buses. Rebuilt whole when the output route changes.
-private final class AudioGraph {
+/// Built, used and released only on the conductor's queue.
+private final class AudioGraph: @unchecked Sendable {
     /// Round-robin players that stay started, so a contact only has to schedule a buffer.
     final class Voices {
         let players: [AVAudioPlayerNode]
@@ -324,13 +462,17 @@ private final class AudioGraph {
         let output = engine.outputNode.outputFormat(forBus: 0)
         guard output.sampleRate > 0, output.channelCount > 0 else { return nil }
 
-        for bus in [ambienceBus, contactBus] {
-            engine.attach(bus)
-            engine.connect(bus, to: engine.mainMixerNode, format: bank.format)
-        }
-        for (index, player) in players.enumerated() {
-            engine.attach(player)
-            engine.connect(player, to: index < 3 ? ambienceBus : contactBus, format: bank.format)
+        do {
+            for bus in [ambienceBus, contactBus] {
+                engine.attach(bus)
+                try connect(bus, to: engine.mainMixerNode, format: bank.format)
+            }
+            for (index, player) in players.enumerated() {
+                engine.attach(player)
+                try connect(player, to: index < 3 ? ambienceBus : contactBus, format: bank.format)
+            }
+        } catch {
+            return nil
         }
         for (player, loop) in [(forest, bank.forest), (lowAir, bank.lowAir), (highAir, bank.highAir)] {
             player.scheduleBuffer(loop, at: nil, options: .loops, completionHandler: nil)
@@ -338,12 +480,29 @@ private final class AudioGraph {
         engine.prepare()
     }
 
-    /// Starts or resumes the engine. AVAudioPlayerNode.play() raises if the engine is not running.
+    /// Before the 27 systems a bad connection raises an exception that Swift cannot catch.
+    private func connect(_ node: AVAudioNode, to mixer: AVAudioMixerNode, format: AVAudioFormat) throws {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
+            try engine.connectNode(node, to: mixer, format: format)
+        } else {
+            engine.connect(node, to: mixer, format: format)
+        }
+    }
+
+    /// Starts or resumes the engine. The older play() raises if the engine is not running.
     func run() -> Bool {
-        do { try engine.start() } catch { return false }
-        for player in players where !player.isPlaying {
-            guard engine.isRunning else { return false }
-            player.play()
+        do {
+            try engine.start()
+            for player in players where !player.isPlaying {
+                guard engine.isRunning else { return false }
+                if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
+                    try player.playAudio()
+                } else {
+                    player.play()
+                }
+            }
+        } catch {
+            return false
         }
         return engine.isRunning
     }

@@ -7,6 +7,9 @@ import Foundation
 /// `(angle, height)`. Each limb is an ellipse there: `Limb.halfWidth` radians across and
 /// `Limb.radius` metres along. `angle` is continuous and is never wrapped, so a renderer
 /// can interpolate it; only the limb tests wrap.
+///
+/// Only the steer turns the body. Neutral brakes it to rest at whatever angle it has reached,
+/// and the climb is equally fast all the way round the trunk.
 struct Climb: Equatable, Sendable {
     enum Tuning {
         static let dt: Float = 1 / 120
@@ -14,25 +17,16 @@ struct Climb: Equatable, Sendable {
 
         static let climbSpeed: Float = 1.5            // m/s
         static let climbAcceleration: Float = 1.5     // m/s²
-        static let climbBraking: Float = 4            // m/s²
         static let turnSpeed: Float = 1.57            // rad/s, 0.47 m/s across the bark
         static let turnAcceleration: Float = 5.5      // rad/s², paws driving sideways
         static let turnBraking: Float = 9             // rad/s², claws set against the slide
         static let turnResponse: Float = 12           // 1/s, eases the last part of a change
+        static let turnSettling: Float = 0.5          // rad/s², slowest easing, so a turn ends at rest
 
         static let bodyHalfWidth: Float = 0.045 / Course.radius   // radians
         static let bodyHalfLength: Float = 0.11       // m
         static let scrapeDepth: Float = 0.10          // radians of overlap a shoulder can shrug off
         static let scrapeSpeedKept: Float = 0.45
-
-        /// The oak leans, so the far side overhangs and an idle squirrel slips round to
-        /// the front. Level bark within `leanStart` holds still.
-        static let leanSlip: Float = 0.70             // rad/s
-        static let leanStart: Float = 0.25            // radians from the front
-        static let leanFull: Float = 0.9
-        /// Climbing the overhang is slow, so circling is free but is no shortcut past the limbs.
-        static let overhangFull: Float = 1.2           // radians from the front
-        static let overhangSpeed: Float = 0.1         // m/s
 
         static let strideLength: Float = 0.42         // m per left/right pair
         static let sweepSamples = 4
@@ -46,23 +40,30 @@ struct Climb: Equatable, Sendable {
     private(set) var angularVelocity: Float = 0
     /// Gait cycles. The left paw lands at each half cycle and the right at each whole one.
     private(set) var stride: Float = 0
-    /// Limbs left behind, scraped or not. Each one also reports a single `.clear`.
+    /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.
+    /// Side limbs are solid but are not counted.
     private(set) var passed: Int = 0
     /// Seconds spent climbing; pauses are excluded.
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
     private var ticks = 0
-    private var scraped: Int?
-    /// Ordered by height, spaced so that the body meets only one at a time.
+    /// Indices into `limbs + sideLimbs`; each limb scrapes at most once.
+    private var scraped: Set<Int> = []
+    /// Ordered by height.
     private let limbs: [Limb]
+    private let sideLimbs: [Limb]
 
-    init() { self.init(limbs: Course.limbs) }
+    init() { self.init(limbs: Course.limbs, sideLimbs: Course.sideLimbs) }
 
-    /// Alternative limbs let the checks place obstacles precisely.
-    init(limbs: [Limb]) { self.limbs = limbs }
+    /// Alternative limbs let the checks place obstacles precisely. There are no side limbs
+    /// unless they are given.
+    init(limbs: [Limb], sideLimbs: [Limb] = []) {
+        self.limbs = limbs
+        self.sideLimbs = sideLimbs
+    }
 
     mutating func start() {
-        self = Climb(limbs: limbs)
+        self = Climb(limbs: limbs, sideLimbs: sideLimbs)
         phase = .climbing
     }
 
@@ -74,7 +75,7 @@ struct Climb: Equatable, Sendable {
         guard phase == .climbing else { return [] }
         ticks += 1
         turn(steer.isFinite ? min(max(steer, -1), 1) : 0)
-        climb()
+        speed = min(Tuning.climbSpeed, speed + Tuning.climbAcceleration * Tuning.dt)
 
         let from = (height: height, angle: angle)
         let rise = min(speed * Tuning.dt, Course.length - height)
@@ -85,10 +86,8 @@ struct Climb: Equatable, Sendable {
             let t = Float(sample) / Float(Tuning.sweepSamples)
             height = from.height + rise * t
             angle = from.angle + swing * t
-            if let contact = touchLimb() {
-                obstacles.append(contact)
-                if contact == .collision { break }
-            }
+            obstacles += touchLimbs()
+            if phase == .impact { break }
         }
 
         var contacts = advanceStride(by: hypotf(height - from.height, (angle - from.angle) * Course.radius))
@@ -113,33 +112,12 @@ struct Climb: Equatable, Sendable {
     // MARK: - Movement
 
     private mutating func turn(_ steer: Float) {
-        let driven = steer * Tuning.turnSpeed + Self.slip(at: angle)
-        let target = min(max(driven, -Tuning.turnSpeed), Tuning.turnSpeed)
+        let target = steer * Tuning.turnSpeed
         let change = target - angularVelocity
         let braking = change * angularVelocity < 0
         let grip = (braking ? Tuning.turnBraking : Tuning.turnAcceleration) * Tuning.dt
-        let eased = change * Tuning.turnResponse * Tuning.dt
-        angularVelocity += min(max(eased, -grip), grip)
-    }
-
-    private mutating func climb() {
-        let overhang = Self.ease(abs(Self.wrap(angle)), from: Tuning.leanFull, to: Tuning.overhangFull)
-        let target = Tuning.climbSpeed + (Tuning.overhangSpeed - Tuning.climbSpeed) * overhang
-        speed = speed < target
-            ? min(target, speed + Tuning.climbAcceleration * Tuning.dt)
-            : max(target, speed - Tuning.climbBraking * Tuning.dt)
-    }
-
-    /// Idle turn rate towards the front. Beyond `leanFull` it stays level instead of growing,
-    /// so no held tilt can balance against it on the clear far side of the trunk.
-    private static func slip(at angle: Float) -> Float {
-        let offset = wrap(angle)
-        return -copysign(Tuning.leanSlip * ease(abs(offset), from: Tuning.leanStart, to: Tuning.leanFull), offset)
-    }
-
-    private static func ease(_ value: Float, from low: Float, to high: Float) -> Float {
-        let t = min(max((value - low) / (high - low), 0), 1)
-        return t * t * (3 - 2 * t)
+        let eased = max(abs(change) * Tuning.turnResponse, Tuning.turnSettling) * Tuning.dt
+        angularVelocity += copysign(min(abs(change), eased, grip), change)
     }
 
     private mutating func advanceStride(by distance: Float) -> [Contact] {
@@ -152,9 +130,18 @@ struct Climb: Equatable, Sendable {
 
     // MARK: - Limbs
 
-    private mutating func touchLimb() -> Contact? {
-        guard passed < limbs.count else { return nil }
-        let limb = limbs[passed]
+    private mutating func touchLimbs() -> [Contact] {
+        var contacts: [Contact] = []
+        for index in 0..<(limbs.count + sideLimbs.count) {
+            let limb = index < limbs.count ? limbs[index] : sideLimbs[index - limbs.count]
+            guard let contact = touch(limb, index: index) else { continue }
+            contacts.append(contact)
+            if contact == .collision { break }
+        }
+        return contacts
+    }
+
+    private mutating func touch(_ limb: Limb, index: Int) -> Contact? {
         let gap = max(0, abs(height - limb.height) - Tuning.bodyHalfLength)
         guard gap < limb.radius else { return nil }
 
@@ -168,8 +155,7 @@ struct Climb: Equatable, Sendable {
             halt(.impact)
             return .collision
         }
-        guard scraped != passed else { return nil }
-        scraped = passed
+        guard scraped.insert(index).inserted else { return nil }
         speed *= Tuning.scrapeSpeedKept
         // The limb stops any slide into it; movement away from it is kept.
         if angularVelocity * Self.wrap(limb.angle - angle) > 0 { angularVelocity = 0 }

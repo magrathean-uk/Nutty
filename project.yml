@@ -1,0 +1,71 @@
+name: Nutty
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+    tvOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+    PRODUCT_NAME: Nutty
+    PRODUCT_BUNDLE_IDENTIFIER: dev.nutty.oak
+    INFOPLIST_KEY_CFBundleDisplayName: Nutty
+    MTL_FAST_MATH: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targetTemplates:
+  Game:
+    type: application
+    sources:
+      - path: Sources
+      - path: Assets
+        buildPhase: resources
+    scheme:
+      gatherCoverageData: false
+targets:
+  Nutty:
+    templates: [Game]
+    platform: iOS
+    sources: [Icons.xcassets]
+    scheme:
+      testTargets: [NuttyUITests]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSMotionUsageDescription: Tilt your iPhone to steer around branches.
+        INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  NuttyMac:
+    templates: [Game]
+    platform: macOS
+    sources: [Icons.xcassets]
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.action-games
+        ENABLE_HARDENED_RUNTIME: YES
+  NuttyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Nutty
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: NuttyUITests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nutty.oak.uitests
+        TEST_TARGET_NAME: Nutty
+  NuttyTV:
+    templates: [Game]
+    platform: tvOS
+    settings:
+      base:
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES

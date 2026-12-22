@@ -19,6 +19,21 @@ enum Course {
         .init(height: 12.0, angle: -0.35, halfWidth: 0.57, radius: 0.15),
         .init(height: 15.0, angle: 0.47, halfWidth: 0.65, radius: 0.166)
     ]
+    /// Side boughs, two at each primary height. They are ordinary solid limbs and must all be
+    /// drawn. None comes within 1.2 rad of the front, so the front route is left to `limbs`;
+    /// together with `limbs` they block the tested fixed tilts and most lines followed
+    /// after a single timed turn. Each height keeps an opening round the back, staggered from the next.
+    /// The angles were searched for that; rerun the bypass checks after changing any of them.
+    static let sideLimbs: [Limb] = [
+        .init(height: 3.6, angle: 3.00, halfWidth: 0.50, radius: 0.15),
+        .init(height: 3.6, angle: -1.83, halfWidth: 0.60, radius: 0.15),
+        .init(height: 7.6, angle: 1.70, halfWidth: 0.50, radius: 0.15),
+        .init(height: 7.6, angle: -2.43, halfWidth: 0.65, radius: 0.15),
+        .init(height: 12.0, angle: 1.80, halfWidth: 0.60, radius: 0.15),
+        .init(height: 12.0, angle: -1.93, halfWidth: 0.65, radius: 0.15),
+        .init(height: 15.0, angle: 3.00, halfWidth: 0.60, radius: 0.15),
+        .init(height: 15.0, angle: -1.63, halfWidth: 0.40, radius: 0.15)
+    ]
     static func radial(_ theta: Float) -> SIMD3<Float> { SIMD3(sin(theta), 0, cos(theta)) }
     static func tangent(_ theta: Float) -> SIMD3<Float> { SIMD3(cos(theta), 0, -sin(theta)) }
 }
