@@ -14,6 +14,9 @@ struct Raster {
     float4 uv;
     float kind [[flat]];
     float rim;
+#if defined(CHECK_CULLING)
+    float collar [[flat]];
+#endif
 };
 struct Sky { float4 p [[position]]; float2 uv; };
 constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
@@ -100,6 +103,9 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         p.xz+=float2(.009f,.004f)*w*v.uv.w;
     }
     Raster o;
+    #if defined(CHECK_CULLING)
+    o.collar=max(0.f,-v.n.w);
+    #endif
     o.world=p;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
     float3 delta=p-f.eyeTime.xyz;
     float z=dot(delta,f.look.xyz);
@@ -182,6 +188,12 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
     texture2d<float> leaf [[texture(4)]],texture2d<float> coat [[texture(5)]],
     depth2d<float> shadows [[texture(6)]]) {
+    #if defined(CHECK_CULLING)
+    if(f.feedback.w>0){
+        if(i.kind==6.f && leaf.sample(leafSampler,i.uv.xy).a<.46f)discard_fragment();
+        return half4(0,0,0,half(i.collar/255.f));
+    }
+    #endif
     float3 p=i.world, N=normalize(i.normal.xyz),L=f.light.xyz;
     float3 V=normalize(f.eyeTime.xyz-p);
     float3 base;

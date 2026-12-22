@@ -86,12 +86,79 @@ struct ForestFrame {
     var grid: F4
 }
 
+/// Static bounds around consecutive triangles. The extra two centimetres
+/// cover the leaf-tip sway and conservative clipping at the screen edge.
+private struct SectionBounds {
+    let slice: Range<Int>
+    let centre, half: SIMD3<Float>
+    init(_ mesh: OakMesh, _ slice: Range<Int>) {
+        var lo = SIMD3<Float>(repeating:Float.infinity), hi = -lo
+        for index in mesh.indices[slice] {
+            let p = mesh.vertices[Int(index)].position
+            let q = SIMD3(p.x,p.y,p.z)
+            lo = simd_min(lo,q)
+            hi = simd_max(hi,q)
+        }
+        self.slice = slice
+        centre = (hi+lo)*0.5
+        half = (hi-lo)*0.5+SIMD3(repeating:0.02)
+    }
+}
+
+private struct ClipVolume {
+    private typealias V = SIMD3<Float>
+    private struct Plane {
+        let axis, absolute: V
+        let distance: Float
+        init(_ axis: V, _ distance: Float = 0) {
+            self.axis = axis
+            absolute = abs(axis)
+            self.distance = distance
+        }
+        func includes(_ offset: V, _ span: V) -> Bool {
+            simd_dot(axis,offset)+simd_dot(absolute,span)+distance >= 0
+        }
+    }
+    private let origin: V
+    private let a,b,c,d,e,g: Plane
+    init(_ f: ForestFrame, shadow: Bool) {
+        func xyz(_ p: F4) -> V { V(p.x,p.y,p.z) }
+        if shadow {
+            // Same basis as shadowNdc in Forest.metal.
+            origin = xyz(f.focus)
+            let z = xyz(f.light), x = simd_normalize(simd_cross(V(0,1,0),z))
+            let y = simd_cross(z,x)
+            a = Plane(x,2.05); b = Plane(-x,2.05)
+            c = Plane(y,2.05); d = Plane(-y,2.05)
+            e = Plane(z,0.5/0.071); g = Plane(-z,0.5/0.071)
+        } else {
+            origin = xyz(f.eyeTime)
+            let z = xyz(f.look), x = xyz(f.rightX), y = xyz(f.upY)
+            a = Plane(z*f.rightX.w+x); b = Plane(z*f.rightX.w-x)
+            c = Plane(z*f.upY.w+y); d = Plane(z*f.upY.w-y)
+            e = Plane(z); g = Plane(-z,40.1)
+        }
+    }
+    func touches(_ box: SectionBounds) -> Bool {
+        let p = box.centre-origin, h = box.half
+        return a.includes(p,h) && b.includes(p,h) && c.includes(p,h)
+            && d.includes(p,h) && e.includes(p,h) && g.includes(p,h)
+    }
+}
+
 private struct GpuMesh {
+    private let sections: [SectionBounds]
     let vertices: MTLBuffer
     let indices: MTLBuffer
     let count: Int
 
-    init(_ device: MTLDevice, _ mesh: OakMesh, label: String) throws {
+    init(_ device: MTLDevice, _ mesh: OakMesh, label: String, batchSize: Int = 0) throws {
+        if batchSize > 0 {
+            let strideCount = batchSize * 3
+            sections = stride(from:0,to:mesh.indices.count,by:strideCount).map {
+                SectionBounds(mesh, $0..<min(mesh.indices.count,$0+strideCount))
+            }
+        } else {sections = []}
         guard let v = device.makeBuffer(bytes: mesh.vertices, length: mesh.vertices.count * MemoryLayout<OakVertex>.stride),
               let i = device.makeBuffer(bytes: mesh.indices, length: mesh.indices.count * MemoryLayout<UInt32>.stride) else {
             throw Renderer.Failure.noBuffer
@@ -103,13 +170,28 @@ private struct GpuMesh {
         count = mesh.indices.count
     }
 
-    func draw(_ e: MTLRenderCommandEncoder, part: UInt32 = 0, span: Range<Int>? = nil) {
+    func draw(_ e: MTLRenderCommandEncoder, part: UInt32 = 0, span: Range<Int>? = nil,
+              volume: ClipVolume? = nil) {
         var index = part
         e.setVertexBuffer(vertices, offset: 0, index: 0)
         e.setVertexBytes(&index, length: 4, index: 2)
-        let slice = span ?? 0..<count
-        e.drawIndexedPrimitives(type: .triangle, indexCount: slice.count, indexType: .uint32,
-                                indexBuffer: indices, indexBufferOffset: slice.lowerBound * 4)
+        func send(_ slice: Range<Int>) {
+            e.drawIndexedPrimitives(type:.triangle,indexCount:slice.count,indexType:.uint32,
+                                    indexBuffer:indices,indexBufferOffset:slice.lowerBound * 4)
+        }
+        guard let volume, !sections.isEmpty else {send(span ?? 0..<count);return}
+        // Keep submission order. Batch across short gaps so a tiny discarded
+        // section cannot cost more in draw calls than it saves on screen.
+        var start = -1, end = 0
+        for chunk in sections where volume.touches(chunk) {
+            if start < 0 { start = chunk.slice.lowerBound }
+            else if chunk.slice.lowerBound-end > 850 {
+                send(start..<end)
+                start = chunk.slice.lowerBound
+            }
+            end = chunk.slice.upperBound
+        }
+        if start >= 0 { send(start..<end) }
     }
 }
 
@@ -188,8 +270,8 @@ final class Renderer {
         radii.label = "Bark radii for claw placement"
         radialSamples = radii
         trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
-        wood = try GpuMesh(device, grove.wood, label: "Boughs")
-        leaves = try GpuMesh(device, grove.leaves, label: "Canopy")
+        wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384)
+        leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192)
         left = try GpuMesh(device,Paws.make(side: -1), label: "Left paw")
         right = try GpuMesh(device,Paws.make(side: 1), label: "Right paw")
     }
@@ -218,11 +300,29 @@ final class Renderer {
                                    Float(Grove.trunkRows)/Grove.trunkHeight))
     }
 
+    #if CHECK_CULLING
+    var checkAll = false
+    private var marking = false
+    func markCollars() {
+        // Only used by the isolated visibility test after all colour frames.
+        let data = wood.vertices.contents().bindMemory(to:OakVertex.self,capacity:wood.vertices.length/MemoryLayout<OakVertex>.stride)
+        for (index,collar) in Grove(bark:bark).collars.enumerated() {
+            for j in collar.base..<(collar.base+(Grove.shoulderEnd+5)*(Grove.collarSides+1)) {
+                data[j].normal.w = -Float(index+1)
+            }
+        }
+        marking = true
+    }
+    #endif
+
     /// Offscreen captures and the interactive view share the same two passes.
     func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
         guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
         command.label = "Climb"
         var frame = parameters(pose,aspect:aspect)
+        #if CHECK_CULLING
+        frame.feedback.w = marking ? 1 : 0
+        #endif
         func world(_ encoder: MTLRenderCommandEncoder, near: Bool) {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setDepthStencilState(depthState)
@@ -231,10 +331,15 @@ final class Renderer {
             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
             trunk.draw(encoder,span:bottom*row..<top*row)
-            wood.draw(encoder)
+            #if CHECK_CULLING
+            let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
+            #else
+            let clip = ClipVolume(frame,shadow:near)
+            #endif
+            wood.draw(encoder,volume:clip)
             left.draw(encoder,part:1)
             right.draw(encoder,part:2)
-            if !near { leaves.draw(encoder) }
+            if !near { leaves.draw(encoder,volume:clip) }
         }
         let depth = MTLRenderPassDescriptor()
         depth.depthAttachment.texture = shadow

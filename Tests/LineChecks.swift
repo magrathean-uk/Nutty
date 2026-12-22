@@ -3,7 +3,9 @@ import Foundation
 // A finite, conservative recoverability search. Each candidate is executed
 // again with unmodified physics, including both gates and every side bough.
 // We rotate the course, never teleport the player or change the turn model.
+#if !CHECK_CULLING
 @main
+#endif
 struct LineChecks {
     static let dt = Climb.Tuning.dt
     static let lag = 12                        // 100 ms stress budget, in addition to filtering
