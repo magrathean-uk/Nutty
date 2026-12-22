@@ -13,6 +13,12 @@ struct Tilt {
               b.time - a.time >= 0.38 else {return false}
         return recent.allSatisfy { abs(Self.wrap($0.angle-b.angle)) < .pi/36 }
     }
+    /// Motion timestamps and CACurrentMediaTime share the boot clock. Allow a
+    /// small query race but never keep steering with an old gravity sample.
+    func fresh(at now: Double) -> Bool {
+        guard let last, now.isFinite else { return false }
+        return (-0.005...0.100).contains(now-last)
+    }
     private static func wrap(_ x: Double) -> Double { atan2(sin(x),cos(x)) }
     mutating func read(x: Double, y: Double, at time: Double, idle: Bool) -> Float {
         guard time.isFinite, x.isFinite, y.isFinite, hypot(x,y)>0.28 else {
@@ -20,7 +26,7 @@ struct Tilt {
             return 0
         }
         let dt = last.map {time-$0} ?? 0.01
-        if dt > 0.14 || dt <= 0 { recent.removeAll(keepingCapacity:true) }
+        if dt > 0.10 || dt <= 0 { recent.removeAll(keepingCapacity:true) }
         last = time
         isUpright = true
         let a = atan2(x,-y)

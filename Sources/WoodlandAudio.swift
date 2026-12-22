@@ -477,6 +477,9 @@ private final class AudioGraph: @unchecked Sendable {
         for (player, loop) in [(forest, bank.forest), (lowAir, bank.lowAir), (highAir, bank.highAir)] {
             player.scheduleBuffer(loop, at: nil, options: .loops, completionHandler: nil)
         }
+        #if PRESENTATION_TEST
+        engine.mainMixerNode.outputVolume = 0
+        #endif
         engine.prepare()
     }
 

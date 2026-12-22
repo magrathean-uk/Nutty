@@ -12,6 +12,8 @@ struct TiltChecks {
             let s = Double(hz)
             precondition(!tilt.calibrate())
             for step in 0...hz { _ = sample(7,Double(step)/s,true,&tilt) }
+            precondition(tilt.fresh(at:1.099) && !tilt.fresh(at:1.101))
+            precondition(!tilt.fresh(at:0.5) && !tilt.fresh(at:.nan))
             precondition(tilt.ready && tilt.calibrate())
             var value: Float = 0
             for i in 1...hz { value = sample(8.8,1+Double(i)/s,false,&tilt) }
@@ -29,6 +31,8 @@ struct TiltChecks {
             precondition(!tilt.ready && !tilt.isUpright)
             for i in 1...hz { _ = sample(i%2==0 ? 0 : 9,7+Double(i)/s,true,&tilt) }
             precondition(!tilt.ready)
+            _ = sample(7,9,true,&tilt)
+            precondition(!tilt.ready && tilt.fresh(at:9))
             print("Passed gravity, calibration and response at",hz,"Hz")
         }
     }

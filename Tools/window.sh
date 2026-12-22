@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-window.XXXXXXXX")
+trap 'rm -rf "$p"' EXIT
+root="$p/Window.app/Contents"
+mkdir -p "$root/MacOS" "$root/Resources"
+cp Assets/{*.jpg,Leaf.png,Height.bin,*.wav} "$root/Resources/"
+cat >"$root/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Window</string><key>CFBundleIdentifier</key><string>dev.nutty.presentation-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
+PLIST
+xcrun -sdk macosx metal -c Sources/Forest.metal -o "$p/forest.air"
+xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
+xcrun swiftc -O -swift-version 5 -j 3 -D PRESENTATION_TEST -parse-as-library \
+  Sources/{World,Climb,Paws,Oak,Renderer,Session,Tilt,WoodlandAudio}.swift Tests/{SampleRun,Window}.swift -o "$root/MacOS/Window"
+"$root/MacOS/Window"

@@ -20,6 +20,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     @Published var telemetry = false
     @Published private(set) var fastDisplay = false
     @Published private(set) var tiltAvailable = false
+    @Published var dragOnly = false {
+        didSet {
+            tilt = Tilt()
+            warning = nil
+            #if os(iOS)
+            motionSteer = 0
+            #endif
+        }
+    }
     private var run = Climb()
     private var render: Renderer?
     private let audio = WoodlandAudio()
@@ -28,6 +37,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     private var isActive = true
     private var previous = Climb()
     private var rateEpoch = 0
+    #if PRESENTATION_TEST
+    var measurePresentation: ((Int, Double) -> Void)?
+    var measureGPU: ((Int, Double) -> Void)?
+    private(set) var serial = 0
+    #endif
     private var tilt = Tilt()
     private var held: Set<UInt16> = []
     private var drag: Float?
@@ -103,7 +117,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         guard isActive && loaded else { return }
         if phase == .climbing {pause();return}
         #if os(iOS)
-        if tiltAvailable && GCController.current?.extendedGamepad == nil && !tilt.calibrate() {
+        if tiltAvailable && !dragOnly && GCController.current?.extendedGamepad == nil
+            && (!tilt.fresh(at:CACurrentMediaTime()) || !tilt.calibrate()) {
             warning = "Hold steady for a moment, then try again."
             return
         }
@@ -118,6 +133,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         lastTime = 0
         debt = 0
         frameCount = 0
+        fps = 0
         fpsStart = 0
         drag = nil
         hasPlayed = true
@@ -141,7 +157,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         if !active {pause(); tilt = Tilt()}
         view?.isPaused = !active || !loaded
         #if os(iOS)
-        if !active { motion.stopDeviceMotionUpdates() }
+        if !active {
+            motion.stopDeviceMotionUpdates()
+            lastSample = -1
+            motionSteer = 0
+        }
         else if tiltAvailable && !motion.isDeviceMotionActive {motion.startDeviceMotionUpdates()}
         #endif
     }
@@ -155,17 +175,26 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         if let sample = motion.deviceMotion, sample.timestamp != lastSample {
             lastSample = sample.timestamp
             motionSteer = tilt.read(x:sample.gravity.x,y:sample.gravity.y,at:sample.timestamp,idle:phase != .climbing)
-            if !tilt.isUpright && phase == .climbing && drag == nil && GCController.current?.extendedGamepad == nil {
-                pause()
-                warning = "Hold the phone upright to resume."
-            } else if tilt.ready && warning != nil { warning = nil }
+            if tilt.ready && warning != nil { warning = nil }
         }
-        value = motionSteer
+        if tiltAvailable && !dragOnly && GCController.current?.extendedGamepad == nil {
+            if phase == .climbing && (!tilt.isUpright || !tilt.fresh(at:now)) {
+                pause()
+                warning = tilt.isUpright ? "Motion stopped. Hold still or switch to drag." : "Hold the phone upright to resume."
+                motionSteer = 0
+                tilt = Tilt()
+            }
+            value = motionSteer
+        }
         #endif
         if let pad = GCController.current?.extendedGamepad {
+            // tvOS sends Select and Menu through the focus system. Polling A
+            // here as well would start and pause on a single press.
+            #if !os(tvOS)
             let pressed=pad.buttonA.isPressed || pad.buttonMenu.isPressed
             if pressed && !oldButton {action()}
             oldButton = pressed
+            #endif
             let x = pad.leftThumbstick.xAxis.value, d = pad.dpad.xAxis.value
             if abs(d) > 0.1 {return d}
             if abs(x) > 0.1 {return x}
@@ -183,7 +212,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard let render = render, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
+        #if !PRESENTATION_TEST
         let input = steer(at:now)
+        #endif
         let delta = lastTime == 0 ? 0 : min(0.1,max(0,now-lastTime))
         lastTime = now
         if phase == .climbing {
@@ -191,7 +222,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             while debt >= 1.0/120 && run.phase == .climbing {
                 debt -= 1.0/120
                 previous = run
-                for event in run.step(steer:input) {audio.play(event)}
+                #if PRESENTATION_TEST
+                let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
+                #else
+                let demand = input
+                #endif
+                for event in run.step(steer:demand) {audio.play(event)}
             }
             if abs(run.height-metres) > 0.045 {metres = run.height}
             audio.setSpeed(run.speed)
@@ -233,6 +269,21 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                             s.frameCount = 0
                         }
                     }
+                }
+            }
+            #endif
+            #if PRESENTATION_TEST
+            if phase == .climbing {
+                let number = serial
+                serial += 1
+                drawable.addPresentedHandler { [weak self] frame in
+                    let time = frame.presentedTime
+                    guard time > 0 else { return }
+                    DispatchQueue.main.async { self?.measurePresentation?(number,time) }
+                }
+                cmd.addCompletedHandler { [weak self] result in
+                    let ms = (result.gpuEndTime-result.gpuStartTime)*1000
+                    DispatchQueue.main.async { self?.measureGPU?(number,ms) }
                 }
             }
             #endif

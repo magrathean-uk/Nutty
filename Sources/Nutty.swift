@@ -68,7 +68,7 @@ struct ForestView: View {
         #elseif os(tvOS)
         return "Steer with the remote or left stick"
         #else
-        return session.tiltAvailable ? "Hold steady to start, then tilt to steer" : "Drag left or right to steer"
+        return session.tiltAvailable && !session.dragOnly ? "Hold steady to start, then tilt to steer" : "Drag left or right to steer"
         #endif
     }
     var body: some View {
@@ -89,7 +89,7 @@ struct ForestView: View {
                             .padding(.horizontal,16).frame(height:42)
                             .background(.black.opacity(0.49),in: Capsule())
                             .accessibilityLabel("Height \(session.metres, specifier:"%.1f") metres")
-                        if session.telemetry {
+                        if session.telemetry && session.fps > 0 {
                             Text("\(session.fps) fps").font(.footnote.monospacedDigit()).shadow(radius:3)
                         }
                         Spacer()
@@ -110,6 +110,16 @@ struct ForestView: View {
                             Button(session.highRate ? "120 Hz" : "60 Hz") {session.highRate.toggle()}
                                 .accessibilityLabel("Change requested refresh rate")
                         }
+                        #if os(iOS)
+                        if session.tiltAvailable {
+                            Button { session.dragOnly.toggle() } label: {
+                                Label(session.dragOnly ? "Drag" : "Tilt", systemImage:session.dragOnly ? "hand.draw" : "gyroscope")
+                                    .font(.subheadline.bold()).padding(.horizontal,14).frame(height:44)
+                                    .background(.black.opacity(0.45),in:Capsule())
+                            }
+                            .accessibilityHint(session.dragOnly ? "Switch to tilt steering" : "Switch to drag steering")
+                        }
+                        #endif
                         Spacer()
                         #if !targetEnvironment(simulator)
                         Button {session.telemetry.toggle()} label: {
