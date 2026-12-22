@@ -180,7 +180,8 @@ float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
 fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
     texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
-    texture2d<float> leaf [[texture(4)]],depth2d<float> shadows [[texture(5)]]) {
+    texture2d<float> leaf [[texture(4)]],texture2d<float> coat [[texture(5)]],
+    depth2d<float> shadows [[texture(6)]]) {
     float3 p=i.world, N=normalize(i.normal.xyz),L=f.light.xyz;
     float3 V=normalize(f.eyeTime.xyz-p);
     float3 base;
@@ -228,13 +229,18 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         base=float3(.108,.042,.022);
         rough=.64f;
     } else {
-        float hair=detail.sample(soft,float2(uv.x*1.8f,uv.y*.32f)).r;
-        float var=saturate(i.uv.z*.53f+i.uv.w*.35f+hair*.32f);
-        base=mix(float3(.065,.015,.006),float3(.294,.104,.040),var);
-        base*=.65f+.40f*hair;
-        if(i.kind==5)base=mix(base,float3(.54,.265,.117),.50f*i.uv.w);
-        rough=.72f;
-        fuzz=.24f;
+        float3 hairs=coat.sample(tile,uv).rgb;
+        float guardHair=i.kind==5 ? 1.f : 0.f;
+        float pale=guardHair*smoothstep(.25f,.93f,i.uv.w);
+        float variation=saturate((hairs.r-.46f)*1.4f+.62f*i.uv.z+.18f*hairs.b+.04f+pale*.09f);
+        base=mix(float3(.056,.019,.009),float3(.286,.106,.040),variation);
+        base*=1.f+clamp((hairs.r-.48f)*2.5f,-.6f,.8f);
+        base=mix(base,float3(.375,.225,.128),.26f*pale+.18f*smoothstep(.75f,.96f,hairs.b));
+        ao=mix(ao,sqrt(ao),.4f);
+        float3 axis=normalize(float3(p.z,0,-p.x));
+        N=normalize(N+axis*(hairs.y-.5f)*.66f);
+        rough=.77f;
+        fuzz=.17f;
     }
     // Static, world-anchored canopy occlusion. Never sticks to the eye on a turn.
     float3 planar=p-L*p.y/max(.1f,L.y);

@@ -159,7 +159,7 @@ final class Renderer {
         shadow.label = "Near sun"
         depthState = state
         let loader = MTKTextureLoader(device: device)
-        textures = try ["Bark","Grain","Detail","Canopy","Leaf"].map { name in
+        textures = try ["Bark","Grain","Detail","Canopy","Leaf","Coat"].map { name in
             try autoreleasepool {
                 let leaf = name == "Leaf"
                 guard let url = bundle.url(forResource:name, withExtension:leaf ? "png" : "ktx") else {
@@ -251,7 +251,7 @@ final class Renderer {
         render.label = "Up the oak"
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
         for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}
-        render.setFragmentTexture(shadow,index:5)
+        render.setFragmentTexture(shadow,index:6)
         render.setRenderPipelineState(sky)
         render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         render.setRenderPipelineState(main)

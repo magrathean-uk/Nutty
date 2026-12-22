@@ -10,6 +10,7 @@
 		01DFCD1876729B7272E5A802 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
 		06B008336CBC6B09D8118C68 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
 		09CA74D85F3A26325FECD698 /* Growth.bin in Resources */ = {isa = PBXBuildFile; fileRef = 44B5368097FF042719DB332C /* Growth.bin */; };
+		0C4066DE13A4F515B9B2F64B /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
 		0D070AAE1732CAC8F759E77A /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
 		0DDE19C7FA4DF416812183F6 /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
 		17BE1098A70EDF93201F7BE7 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
@@ -33,6 +34,7 @@
 		4955301A539B8C0494500C7C /* Canopy.ktx in Resources */ = {isa = PBXBuildFile; fileRef = A88C025BEC553C654B4498CD /* Canopy.ktx */; };
 		49D2020CB2E422CA4EECD5EB /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
 		4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF2760C1469064E64E05031 /* Nutty.swift */; };
+		4D15B3849A0E3A37DCBECE4C /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
 		4E642F7847C76BB7366774AF /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
 		528E41DB5C97281BE9D35B91 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
 		56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
@@ -51,6 +53,7 @@
 		9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
 		98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
 		9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
+		9D0E30FC73027B40EB554C1C /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
 		9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF2760C1469064E64E05031 /* Nutty.swift */; };
 		A068AE7203DA4DCDBA2C9677 /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
 		A185BD7083624D060230A3A7 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
@@ -124,6 +127,7 @@
 		D7F761F189CF6D3B992D16A0 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		DFEA24947CB87181B6236BC6 /* Icons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icons.xcassets; sourceTree = "<group>"; };
 		E2F56D5E7FE9FBD6726E8C02 /* friction.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = friction.wav; sourceTree = "<group>"; };
+		E4DD2269FEB64B6DB16DE233 /* Coat.ktx */ = {isa = PBXFileReference; path = Coat.ktx; sourceTree = "<group>"; };
 		EDCF4FBD42F608B8CA60B423 /* Forest.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Forest.metal; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -144,6 +148,7 @@
 			children = (
 				8EBAEE9885A179AC07AEA58F /* Bark.ktx */,
 				A88C025BEC553C654B4498CD /* Canopy.ktx */,
+				E4DD2269FEB64B6DB16DE233 /* Coat.ktx */,
 				8DA380F353CA75424070BBCD /* crack.wav */,
 				44BE2D2183FE797EB81D496C /* Detail.ktx */,
 				C67FAA23E48277077F3E14F2 /* forest.wav */,
@@ -314,6 +319,7 @@
 			files = (
 				A26D5487D6A4A01539959997 /* Bark.ktx in Resources */,
 				19027A72A00A75D3D2C2181C /* Canopy.ktx in Resources */,
+				9D0E30FC73027B40EB554C1C /* Coat.ktx in Resources */,
 				5E37A09E65959EE9950EDEEF /* Detail.ktx in Resources */,
 				8ABE144979D14BC2F51B48AE /* Grain.ktx in Resources */,
 				328F16676B75E74265F4C8E2 /* Growth.bin in Resources */,
@@ -336,6 +342,7 @@
 			files = (
 				7BC333021910CD354F62EE48 /* Bark.ktx in Resources */,
 				2826B799542F16647DD6143B /* Canopy.ktx in Resources */,
+				0C4066DE13A4F515B9B2F64B /* Coat.ktx in Resources */,
 				187EA59A6401B73074AD86CD /* Detail.ktx in Resources */,
 				B05982DE1315B42311DC698E /* Grain.ktx in Resources */,
 				09CA74D85F3A26325FECD698 /* Growth.bin in Resources */,
@@ -357,6 +364,7 @@
 			files = (
 				48FB08FBEDCCD53E1326D01E /* Bark.ktx in Resources */,
 				4955301A539B8C0494500C7C /* Canopy.ktx in Resources */,
+				4D15B3849A0E3A37DCBECE4C /* Coat.ktx in Resources */,
 				3D48B542B7E9E061EC6B53B6 /* Detail.ktx in Resources */,
 				219BBDBC5825A891BAD25117 /* Grain.ktx in Resources */,
 				BA4F7F1CC13AF25267A2EDC0 /* Growth.bin in Resources */,

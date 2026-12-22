@@ -9,8 +9,7 @@ import simd
 /// Every triangle carries one material, so interpolating `position.w` is safe:
 /// 2 fur, 3 claw, 4 dark skin, 5 guard hair.
 /// `normal.w` is occlusion. `uvAux.z` is warm colour variation, `uvAux.w` runs root to tip.
-/// uv on fur and skin: x is 0 on the back of the limb and 1 on the bark side, without a seam,
-/// y is 0 at the elbow and 1 at the toes. On hairs: across and along. On claws: around and along.
+/// The undercoat texture follows the arm and spreads across the toes. On claws UV runs around and along.
 ///
 /// The body is one implicit surface (bones, joints, pads), so toes, palm and wrist flow together.
 /// All sculpting below is in millimetres for a right paw; the left paw is its mirror
@@ -526,7 +525,7 @@ enum Paws {
                 let lift = 0.12 + 0.20 * random.next() + (stray > 0.94 ? 0.3 : 0)
                 let sweep = tuft * 0.24 + random.signed() * 0.16
                 let direction = Paws.unit(lie + n * lift + sideways * sweep, or: lie)
-                let width = Paws.mix(0.58, 0.36, Paws.ramp(-30, 14, p.y)) * (0.75 + 0.5 * random.next())
+                let width = Paws.mix(0.31, 0.22, Paws.ramp(-30, 14, p.y)) * (0.75 + 0.5 * random.next())
                 let tone = Paws.clamp01(warm + random.signed() * 0.24 - (stray < 0.07 ? 0.3 : 0))
                 addHair(root: p - n * 0.15, normal: n, direction: direction, length: length, width: width,
                         bend: n * -0.12 + sideways * (random.signed() * 0.08), segments: strand ? 2 : 1, open: open / 0.62, warm: tone)
@@ -539,6 +538,17 @@ enum Paws {
             for i in result.vertices.indices {
                 let p = result.vertices[i].position
                 result.vertices[i].position = SIMD4(mirrored ? -p.x * 0.001 : p.x * 0.001, p.y * 0.001, p.z * 0.001, p.w)
+                if p.w == Surface.fur || p.w == Surface.guardHair {
+                    // A continuous coat across skin and strands. Let the grain
+                    // turn with the elbow and fan out like the digits.
+                    let reach = min(77,max(0,-p.y-13))
+                    let centre = 1.5 + reach * 0.12 - max(0,-p.y-91) * 0.08
+                    let spread = 1 + Paws.ramp(2,30,p.y) * 0.78
+                    let across = (p.x-centre)/spread
+                    let stripe = across + 0.38*sin(p.y*0.21 + across*0.35)
+                    result.vertices[i].uvAux.x = stripe/16 + (mirrored ? 0.415 : 0)
+                    result.vertices[i].uvAux.y = (p.y + 0.25*across)/24 + (mirrored ? 0.27 : 0)
+                }
                 if mirrored { result.vertices[i].normal.x.negate() }
             }
             if mirrored {
