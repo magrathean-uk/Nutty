@@ -164,14 +164,15 @@ enum Paws {
 
         init() {
             let wrist = V3(1.5, -13, 9)
-            let reach = simd_normalize(V3(0.30, -0.80, 0.52))
+            let reach = simd_normalize(V3(0.115, -0.96, 0.247))
             let elbow = wrist + reach * 80
             arm = [
                 // Ulna and radius side by side keep the wrist broader than it is deep.
                 Bone(wrist + V3(2.7, 0, 0), elbow, 4.3, 9.0),
                 Bone(wrist + V3(-2.7, 0.6, 0), wrist + reach * 48 + V3(-2.4, 0, 0), 4.1, 6.6),
                 // Flexor belly.
-                Bone(wrist + reach * 32 + V3(-0.8, -1.2, -1), wrist + reach * 66, 6.4, 8.8)
+                Bone(wrist + reach * 32 + V3(-0.8, -1.2, -1), wrist + reach * 66, 6.4, 8.8),
+                Bone(elbow, V3(4,-172,55), 9.5, 13.5)
             ]
             var hand = toes.map { toe in
                 Bone(V3(toe.knuckle.x * 0.45 + 0.9, -11, 8.8), toe.knuckle, 3.0, 2.75)
@@ -274,8 +275,8 @@ enum Paws {
         /// Surface nets over a stretched grid. Distant blocks are rejected by one distance sample.
         mutating func addBody() {
             let xs = Self.spacing(from: -19.3, to: 42, fine: -19.3...16, 1.2, 3.1)
-            let ys = Self.spacing(from: -91.7, to: 37, fine: -11...37, 1.3, 4.2)
-            let zs = Self.spacing(from: -1.3, to: 66, fine: -1.3...11, 1.2, 3.1)
+            let ys = Self.spacing(from: -198.7, to: 37, fine: -11...37, 1.3, 4.2)
+            let zs = Self.spacing(from: -1.3, to: 75, fine: -1.3...11, 1.2, 3.1)
             let nx = xs.count, ny = ys.count, nz = zs.count
             var field = [Float](repeating: .nan, count: nx * ny * nz)
             var cellVertex = [Int32](repeating: -1, count: nx * ny * nz)

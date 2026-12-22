@@ -14,6 +14,9 @@ struct ViewPose {
 }
 
 extension ViewPose {
+    static let pitch: Float = 0.34
+    static let eyeOffset: Float = 0.116
+
     /// The narrowest phones need extra horizontal room to read the gripping paw.
     static func projectionScale(aspect: Float) -> Float {
         max(tan(Float.pi*38/180), min(0.96,0.42/max(aspect,0.1)))
@@ -69,8 +72,8 @@ extension ViewPose {
     }
 }
 
-private typealias F4 = SIMD4<Float>
-private struct ForestFrame {
+typealias F4 = SIMD4<Float>
+struct ForestFrame {
     var eyeTime: F4
     var rightX: F4
     var upY: F4
@@ -80,6 +83,7 @@ private struct ForestFrame {
     var right: F4
     var focus: F4
     var feedback: F4
+    var grid: F4
 }
 
 private struct GpuMesh {
@@ -118,6 +122,7 @@ final class Renderer {
     private let sky, main, shade: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
+    let radialSamples: MTLBuffer
     private let wood, trunk, leaves, left, right: GpuMesh
     private let textures: [MTLTexture]
 
@@ -176,6 +181,12 @@ final class Renderer {
         bark = Bark(bundle)
         guard bark.complete else { throw Failure.missingAsset("Height or Growth") }
         let grove = Grove(bark: bark)
+        let samples = grove.trunk.vertices.map { hypotf($0.position.x,$0.position.z) }
+        guard let radii = device.makeBuffer(bytes:samples,length:samples.count * MemoryLayout<Float>.stride) else {
+            throw Failure.noBuffer
+        }
+        radii.label = "Bark radii for claw placement"
+        radialSamples = radii
         trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
         wood = try GpuMesh(device, grove.wood, label: "Boughs")
         leaves = try GpuMesh(device, grove.leaves, label: "Canopy")
@@ -183,25 +194,28 @@ final class Renderer {
         right = try GpuMesh(device,Paws.make(side: 1), label: "Right paw")
     }
 
-    private func parameters(_ pose: ViewPose, aspect: Float) -> ForestFrame {
+    func parameters(_ pose: ViewPose, aspect: Float) -> ForestFrame {
         let a = pose.angle
         let h = pose.height
         let radial = Course.radial(a), axis = SIMD3<Float>(0,1,0)
-        let pitch: Float = 0.32
+        let pitch = ViewPose.pitch
         let forward = axis*cos(pitch) - radial*sin(pitch)
         let up = radial*cos(pitch) + axis*sin(pitch)
         let fov = ViewPose.projectionScale(aspect:aspect)
-        let eyeRadius = max(Course.radius, bark.radius(a,h)) + 0.095
+        let eyeRadius = max(Course.radius, bark.radius(a,h)) + ViewPose.eyeOffset
         let eye = radial * eyeRadius + axis*h
         func paw(_ side: Float) -> F4 {
             let p = pose.paw(side)
-            return F4(p.angle,p.height,bark.radius(p.angle,p.height)+0.0015,p.lift)
+            return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)
         }
         let light = simd_normalize(SIMD3<Float>(-0.59,0.66,0.61))
         let focus = axis * (round((h + 1.17) * 256)/256)
         return ForestFrame(eyeTime:F4(eye,pose.time),rightX:F4(Course.tangent(a),aspect*fov),
                            upY:F4(up,fov),look:F4(forward,0),light:F4(light,0),
-                           left:paw(-1),right:paw(1),focus:F4(focus,0),feedback:.zero)
+                           left:paw(-1),right:paw(1),focus:F4(focus,0),
+                           feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
+                           grid:F4(Float(Grove.trunkColumns),Float(Grove.trunkRows),Grove.trunkBase,
+                                   Float(Grove.trunkRows)/Grove.trunkHeight))
     }
 
     /// Offscreen captures and the interactive view share the same two passes.
@@ -212,6 +226,7 @@ final class Renderer {
         func world(_ encoder: MTLRenderCommandEncoder, near: Bool) {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setDepthStencilState(depthState)
+            encoder.setVertexBuffer(radialSamples,offset:0,index:3)
             let row = Grove.trunkColumns*6
             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows

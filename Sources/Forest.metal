@@ -5,7 +5,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
-    float4 focus, feedback;
+    float4 focus, feedback, grid;
 };
 struct Raster {
     float4 clip [[position]];
@@ -48,7 +48,23 @@ float3 shadowNdc(float3 p,constant Frame& f) {
     float3 v=p-f.focus.xyz;
     return float3(dot(v,A)/2.05f,dot(v,B)/2.05f,.5f-dot(v,L)*.071f);
 }
-inline Raster place(Vertex v,constant Frame& f,uint object) {
+// At a given height the two actual trunk triangles form a pair of segments.
+// Intersect the radial ray with the relevant segment. Interpolating in UV alone
+// would leave the claw floating on the chord, most visibly beside a branch.
+inline float surfaceRadius(float angle,float height,constant Frame& f,device const float* radii) {
+    constexpr float tau=6.28318530718f;
+    float x=fract(angle/tau+.5f)*f.grid.x;
+    float y=clamp((height-f.grid.z)*f.grid.w,0.f,f.grid.y-.001f);
+    uint stride=uint(f.grid.x)+1;
+    uint k=uint(y)*stride+uint(x);
+    float a=radii[k], b=radii[k+1], c=radii[k+stride], d=radii[k+stride+1];
+    float step=tau/f.grid.x, v=fract(y);
+    float left=sin(fract(x)*step),right=sin((1.f-fract(x))*step);
+    if(right*b*(1-v) >= left*c*v)
+        return sin(step)*mix(a,c,v)*b/(left*a+right*b);
+    return sin(step)*mix(b,d,v)*c/(left*c+right*d);
+}
+inline Raster place(Vertex v,constant Frame& f,uint object,device const float* radii) {
     float3 p=v.p.xyz;
     float3 n=v.n.xyz;
     if(object>0) {
@@ -60,11 +76,24 @@ inline Raster place(Vertex v,constant Frame& f,uint object) {
         p.x*=1.f-.19f*digit;
         p.z+=.0038f*digit + .002f*curl*smoothstep(.002f,.035f,-p.y);
         p.y-=.002f*digit;
-        float turn=a.x+p.x/.30f;
-        float3 r=float3(sin(turn),0,cos(turn));
+        // The loaded paw is anchored to a specific piece of bark. Move the
+        // proximal end with the squirrel so it cannot swing through the eye.
+        float shoulder=smoothstep(.019f,.114f,-p.y);
+        float home=f.feedback.x+(object==1 ? -1.f : 1.f)*.117f;
+        float angle=mix(a.x,home,shoulder)+p.x*f.feedback.z;
+        float3 r=float3(sin(angle),0,cos(angle));
         float3 t=float3(r.z,0,-r.x);
-        float extension=saturate(-p.y*9.f);
-        p=r*(a.z+p.z+a.w*(1.f-.45f*extension)) + float3(0,p.y+a.y,0);
+        float height=p.y+a.y;
+        float radius=mix(a.z,f.feedback.y,shoulder);
+        if(p.y>-.037f){
+            float surface=surfaceRadius(angle,height,f,radii);
+            float follow=smoothstep(-.037f,-.009f,p.y)*(1-.78f*smoothstep(.0025f,.016f,p.z));
+            radius=mix(radius,surface,follow);
+            // A claw enters the surface by a quarter of a millimetre at full load.
+            if(v.p.w==3.f) p.z-=.00025f*(1.f-curl);
+        }
+        float lift=a.w*(1.f-.45f*saturate(-p.y*9.f));
+        p=r*(radius+p.z+lift) + float3(0,height,0);
         n=t*n.x+float3(0,n.y,0)+r*n.z;
     } else if(v.p.w==6.f){
         float w=sin(f.eyeTime.w*1.13f+p.x*4.f+p.z*2.8f);
@@ -78,12 +107,14 @@ inline Raster place(Vertex v,constant Frame& f,uint object) {
     return o;
 }
 vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& f [[buffer(1)]],
-                          constant uint& part [[buffer(2)]],uint i [[vertex_id]]) {
-    return place(v[i],f,part);
+                          constant uint& part [[buffer(2)]], device const float* radii [[buffer(3)]],
+                          uint i [[vertex_id]]) {
+    return place(v[i],f,part,radii);
 }
 vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                           constant uint& part [[buffer(2)]],uint i [[vertex_id]]) {
-    return float4(shadowNdc(place(v[i],f,part).world,f),1);
+                           constant uint& part [[buffer(2)]], device const float* radii [[buffer(3)]],
+                          uint i [[vertex_id]]) {
+    return float4(shadowNdc(place(v[i],f,part,radii).world,f),1);
 }
 inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
     float3 q=shadowNdc(p,f);
@@ -227,3 +258,14 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     c+=float3(.98f,.72f,.35f)*pow(saturate(dot(-V,L)),38.f)*.065f;
     return half4(half3(finishLight(c)),1);
 }
+
+#if defined(CHECK_GRIPS)
+// Test the actual vertex placement on Metal, independent of raster coverage.
+kernel void inspectGrips(device const Vertex* v [[buffer(0)]],constant Frame* frames [[buffer(1)]],
+                         device float4* result [[buffer(2)]],device const float* radii [[buffer(3)]],
+                         uint2 i [[thread_position_in_grid]]) {
+    uint part=i.x/4+1;
+    float3 p=place(v[i.x],frames[i.y],part,radii).world;
+    result[i.y*8+i.x]=float4(p,frames[i.y].paw[part-1].w);
+}
+#endif

@@ -194,7 +194,8 @@ struct PlantChecks {
         }
     }
 
-    /// The real meshes, placed as the vertex shader places them, against the eye and each other.
+    /// Broad clearance against the eye and between arms. The vertex shader also
+    /// conforms the tips to individual triangles, measured in a separate Metal check.
     static func clearances(_ bark: Bark) {
         let sides: [Float] = [-1, 1]
         let points = sides.map { side -> [SIMD3<Float>] in
@@ -214,12 +215,12 @@ struct PlantChecks {
                 guard tick % 3 == 0 else { continue }
                 let pose = ViewPose(run: run)
                 let radial = Course.radial(pose.angle), up = SIMD3<Float>(0, 1, 0)
-                let eye = radial * (max(Course.radius, bark.radius(pose.angle, pose.height)) + 0.095) + up * pose.height
-                let look = up * cos(Float(0.32)) - radial * sin(Float(0.32))
-                let top = radial * cos(Float(0.32)) + up * sin(Float(0.32))
+                let eye = radial * (max(Course.radius, bark.radius(pose.angle, pose.height)) + ViewPose.eyeOffset) + up * pose.height
+                let look = up * cos(ViewPose.pitch) - radial * sin(ViewPose.pitch)
+                let top = radial * cos(ViewPose.pitch) + up * sin(ViewPose.pitch)
                 func place(_ p: SIMD3<Float>, _ side: Float) -> SIMD3<Float> {
                     let paw = pose.paw(side)
-                    let r = bark.radius(paw.angle, paw.height) + 0.0015
+                    let r = bark.radius(paw.angle, paw.height)
                     func ramp(_ x:Float, _ a:Float, _ b:Float) -> Float {
                         let u = max(0,min(1,(x-a)/(b-a)))
                         return u*u*(3-2*u)
@@ -231,7 +232,12 @@ struct PlantChecks {
                     p.z += 0.0038*digit + 0.002*curl*ramp(-p.y,0.002,0.035)
                     p.y -= 0.002*digit
                     let lift = paw.lift * (1 - 0.45 * min(1, max(0, -p.y * 9)))
-                    return Course.radial(paw.angle + p.x / 0.3) * (r + p.z + lift) + up * (p.y + paw.height)
+                    let shoulder = ramp(-p.y,0.019,0.114)
+                    let root = max(Course.radius,bark.radius(pose.angle,pose.height))
+                    let radius = r + (root-r)*shoulder
+                    let home = pose.angle+side*0.117
+                    let angle = paw.angle + (home-paw.angle)*shoulder + p.x / Course.radius
+                    return Course.radial(angle) * (radius + p.z + lift) + up * (p.y + paw.height)
                 }
                 for (i, side) in sides.enumerated() {
                     for p in points[i] { nearest = min(nearest, simd_distance(place(p, side), eye)) }
@@ -246,7 +252,7 @@ struct PlantChecks {
                 // Along each arm, as spheres.
                 func arm(_ side: Float) -> [SIMD3<Float>] {
                     [SIMD3(0, 0.02, 0.006), SIMD3(0, 0.004, 0.006), SIMD3(0.0015 * side, -0.013, 0.009),
-                     SIMD3(0.0095 * side, -0.034, 0.023), SIMD3(0.0175 * side, -0.056, 0.037)].map { place($0, side) }
+                     SIMD3(0.004 * side, -0.034, 0.014), SIMD3(0.0067 * side, -0.056, 0.020)].map { place($0, side) }
                 }
                 for a in arm(-1) { for b in arm(1) where simd_distance(a, b) < apart { apart = simd_distance(a, b); when = tick } }
             }

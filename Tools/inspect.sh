@@ -11,7 +11,17 @@ cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
-xcrun -sdk macosx metal -c Sources/Forest.metal -o "$p/forest.air"
+if [[ ${2:-} == --grips ]]; then
+  xcrun -sdk macosx metal -c -DCHECK_GRIPS Sources/Forest.metal -o "$p/forest.air"
+else
+  xcrun -sdk macosx metal -c Sources/Forest.metal -o "$p/forest.air"
+fi
 xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
-xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift Tests/{SampleRun,Replay,Inspect}.swift -o "$root/MacOS/Inspect"
+if [[ ${2:-} == --grips ]]; then
+  xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
+    Tests/{SampleRun,TrunkSlice,GripChecks}.swift -o "$root/MacOS/Inspect"
+else
+  xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
+    Tests/{SampleRun,Replay,Inspect}.swift -o "$root/MacOS/Inspect"
+fi
 "$root/MacOS/Inspect" "$1"

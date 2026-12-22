@@ -12,8 +12,9 @@ xcrun swiftc -swift-version 5 -O -j 2 -parse-as-library Sources/{World,Oak}.swif
 xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift Tests/{SampleRun,Replay,SoundChecks}.swift -o "$p/sound"
 "$p/sound" "$PWD/Assets"
 cp Assets/{Height,Growth}.bin "$p/"
-xcrun swiftc -swift-version 5 -O -D CHECK_COLLARS Sources/{World,Climb,Oak}.swift Tests/CollarChecks.swift -o "$p/collars"
+xcrun swiftc -swift-version 5 -O -D CHECK_COLLARS Sources/{World,Climb,Oak}.swift Tests/{TrunkSlice,CollarChecks}.swift -o "$p/collars"
 "$p/collars"
+Tools/inspect.sh "$p" --grips
 xcrun swiftc -O -j 2 -swift-version 5 Sources/{World,Climb}.swift Tests/ContactChecks.swift -o "$p/contact"
 "$p/contact"
 xcrun swiftc -swift-version 5 -O Sources/{World,Climb}.swift Tests/{SampleRun,RunChecks}.swift -o "$p/run"
