@@ -156,18 +156,25 @@ final class Renderer {
         let loader = MTKTextureLoader(device: device)
         textures = try ["Bark","Grain","Detail","Canopy","Leaf"].map { name in
             try autoreleasepool {
-                guard let url = bundle.url(forResource: name, withExtension: name == "Leaf" ? "png" : "jpg") else {
+                let leaf = name == "Leaf"
+                guard let url = bundle.url(forResource:name, withExtension:leaf ? "png" : "ktx") else {
                     throw Failure.missingAsset(name)
                 }
-                let tex = try loader.newTexture(URL: url, options: [
-                    .SRGB: name != "Grain" && name != "Detail", .generateMipmaps: true,
-                    .origin: MTKTextureLoader.Origin.topLeft, .textureUsage: MTLTextureUsage.shaderRead.rawValue
-                ])
+                // KTX files already contain all levels, the orientation and sRGB flag.
+                // Asking MetalKit to flip a compressed texture makes loading fail.
+                var options: [MTKTextureLoader.Option:Any] = [.textureUsage: MTLTextureUsage.shaderRead.rawValue]
+                if leaf {
+                    options[.SRGB] = true
+                    options[.generateMipmaps] = true
+                    options[.origin] = MTKTextureLoader.Origin.topLeft
+                }
+                let tex = try loader.newTexture(URL:url,options:options)
                 tex.label = name
                 return tex
             }
         }
         bark = Bark(bundle)
+        guard bark.complete else { throw Failure.missingAsset("Height or Growth") }
         let grove = Grove(bark: bark)
         trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
         wood = try GpuMesh(device, grove.wood, label: "Boughs")

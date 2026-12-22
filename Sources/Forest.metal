@@ -102,23 +102,43 @@ struct Wood {
     float dark;
 };
 inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<float> detail,
-                       float2 uv,float2 tx,float2 ty,float3 tangent,float3 N) {
-    float3 wmap=grain.sample(tile,uv,gradient2d(tx,ty)).rgb;
+                       float2 uv,float2 tx,float2 ty,float3 tangent,float3 N,float3 V) {
+    float4 g=grain.sample(tile,uv,gradient2d(tx,ty));
     float3 base=bark.sample(tile,uv,gradient2d(tx,ty)).rgb;
+    float moss=smoothstep(.51f,.92f,g.a),lichen=1.f-smoothstep(.08f,.49f,g.a);
     tangent-=dot(tangent,N)*N;
     float3 T=normalize(tangent+float3(.0000001,0,0));
     float3 B=cross(N,T);
-    float2 uvFine=uv*float2(7.f,32.f);
-    uvFine+=float2(.042f,.018f)*sin(float2(uv.y*26.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*14.f));
-    float3 micro=detail.sample(tile,uvFine,gradient2d(tx*float2(7,32),ty*float2(7,32))).rgb;
-    float2 d=micro.xy*2-1;
-    float contrast=clamp((micro.z-.5f)*2.32f,-.70f,1.03f);
-    base*=(1.f+contrast)*float3(1.14f,1.20f,1.24f);
-    float ao=.94f+min(0.f,contrast)*.32f;
-    float2 slopes=(wmap.xy*2-1)*.92f+d*.85f;
-    float3 n=normalize(N*sqrt(max(.14f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
-    ao*=mix(.66f,1.10f,smoothstep(.21f,.60f,wmap.b));
-    return Wood{base*float3(1.08f,1.01f,.91f),n,ao};
+
+    // Aperiodic bends slide along the grain. At the back u+1 remains the same bark.
+    float2 scale=float2(10.f,56.f);
+    float2 fine=uv*scale;
+    fine+=float2(.062f,.108f)*sin(float2(uv.y*93.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*55.f));
+    fine+=float2(.15f,.063f)*sin(float2(uv.y*19.1f+sin(uv.x*6.28319f),uv.x*6.28319f-uv.y*31.f));
+    float2 fx=tx*scale,fy=ty*scale;
+    float4 cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
+    // Local relief folds under the tops of dry plates. Limit the shift at grazing angles.
+    float2 dir=float2(dot(V,T),-dot(V,B));
+    float facing=saturate(dot(V,N));
+    float relief=(cut.w-.50f)*(.75f-.48f*moss)/(.46f+.54f*facing);
+    float weight=1-smoothstep(.001f,.004f,max(length(fx),length(fy)));
+    if(weight>.001f) {
+        fine+=relief*weight*dir*float2(.022f,.012f);
+        cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
+    }
+    float ridge=smoothstep(.23f,.56f,cut.w);
+    float plate=(1-moss);
+    float lum=dot(base,float3(.24f,.65f,.11f));
+    float3 pale=float3(.164f,.125f,.094f)*clamp(.69f+lum*2.5f,.7f,1.46f);
+    base=mix(base,pale,.48f*plate*(1-.68f*lichen));
+    float white=smoothstep(.58f,.91f,cut.z)*(1-.85f*moss);
+    float reflectance=clamp((cut.z-.5f)*2.65f+1.f,.28f,2.12f);
+    base=mix(base,float3(.22f,.216f,.185f),.5f*white);
+    base*=reflectance*float3(1.08f,1.13f,1.19f);
+    float ao=mix(.30f,1.08f,ridge+.21f*(1-ridge)*moss)*mix(.77f,1.12f,smoothstep(.30f,.63f,g.z));
+    float2 slopes=(g.xy*2-1)*.51f+(cut.xy*2-1)*(1.10f-.20f*moss);
+    float3 n=normalize(N*sqrt(max(.12f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
+    return Wood{base,n,ao};
 }
 float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
     float det=tx.x*ty.y-ty.x*tx.y;
@@ -143,10 +163,10 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     if(i.kind<1.5f){
         float3 around=float3(p.z,0,-p.x);
         float3 tangent=i.kind<.5f ? around : surfaceU(dx,dy,tx,ty,around);
-        Wood w=sampleWood(bark,grain,detail,uv,tx,ty,tangent,N);
+        Wood w=sampleWood(bark,grain,detail,uv,tx,ty,tangent,N,V);
         if(i.rim>0.f){
             float3 axis=surfaceU(dx,dy,rx,ry,around);
-            Wood root=sampleWood(bark,grain,detail,i.uv.zw,rx,ry,axis,N);
+            Wood root=sampleWood(bark,grain,detail,i.uv.zw,rx,ry,axis,N,V);
             float mixIn=saturate(i.rim);
             w.colour=mix(w.colour,root.colour,mixIn);
             w.normal=normalize(mix(w.normal,root.normal,mixIn));

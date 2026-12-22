@@ -5,7 +5,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-window.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 root="$p/Window.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
-cp Assets/{*.jpg,Leaf.png,Height.bin,*.wav} "$root/Resources/"
+cp Assets/{*.ktx,Leaf.png,*.bin,*.wav} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Window</string><key>CFBundleIdentifier</key><string>dev.nutty.presentation-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>

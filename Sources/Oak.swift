@@ -8,26 +8,38 @@ private let courseBoughs = Course.limbs + Course.sideLimbs
 
 /// Low-frequency shape, sampled once here for the wood, paws and eye clearance.
 struct Bark {
-    private let data: [UInt8]
+    private let heightField, organisms: [UInt8]
+    var complete: Bool { !heightField.isEmpty && !organisms.isEmpty }
+
     init(_ bundle: Bundle = .main) {
-        if let url = bundle.url(forResource: "Height", withExtension: "bin"),
-           let bytes = try? Data(contentsOf: url), bytes.count == 256 * 2304 {
-            data = Array(bytes)
-        } else { data = [] }
+        func grid(_ name: String) -> [UInt8] {
+            guard let url = bundle.url(forResource: name, withExtension: "bin"),
+                  let bytes = try? Data(contentsOf: url), bytes.count == 256 * 2304 else {return []}
+            return Array(bytes)
+        }
+        heightField = grid("Height")
+        organisms = grid("Growth")
+    }
+
+    private func sample(_ data: [UInt8], _ theta: Float, _ height: Float) -> Float {
+        guard !data.isEmpty else {return 127.5}
+        let x = (theta / turn + 0.5) * 256 - 0.5
+        let y = min(2303, max(0, (18 - height) * 128 - 0.5))
+        let a = Int(floor(x)), b = min(2302,Int(y))
+        let f = x - floor(x), g = y - Float(b)
+        let i = a & 255, k = (a + 1) & 255
+        let lower = Float(data[b * 256 + i]) * (1 - f) + Float(data[b * 256 + k]) * f
+        let upper = Float(data[(b + 1) * 256 + i]) * (1 - f) + Float(data[(b + 1) * 256 + k]) * f
+        return lower * (1 - g) + upper * g
+    }
+
+    /// The scan stores lichen below 128 and moss above. Only moss cushions a grip.
+    func growth(_ theta: Float, _ height: Float) -> Float {
+        max(0,(sample(organisms,theta,height) - 128) / 127)
     }
 
     func radius(_ theta: Float, _ height: Float) -> Float {
-        let x = (theta / turn + 0.5) * 256 - 0.5
-        let y = min(2302.99, max(0, (18 - height) * 128 - 0.5))
-        var detail: Float = 0
-        if !data.isEmpty {
-            let a = Int(floor(x)), b = Int(y)
-            let f = x - floor(x), g = y - floor(y)
-            let i = a & 255, k = (a + 1) & 255
-            let lower = Float(data[b * 256 + i]) * (1 - f) + Float(data[b * 256 + k]) * f
-            let upper = Float(data[(b + 1) * 256 + i]) * (1 - f) + Float(data[(b + 1) * 256 + k]) * f
-            detail = ((lower * (1 - g) + upper * g) / 255 - 0.5) * 0.036
-        }
+        let detail = (sample(heightField,theta,height) / 255 - 0.5) * 0.036
         let rib = sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
         var collar: Float = 0
         for limb in courseBoughs where abs(height - limb.height) < 0.65 {

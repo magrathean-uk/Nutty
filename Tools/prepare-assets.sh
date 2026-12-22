@@ -9,17 +9,15 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$o"
 export MAGICK_THREAD_LIMIT=3
 if [[ ${1:-all} != audio ]]; then
-  clang++ -O3 -std=c++17 -I"$(brew --prefix libpng)/include" -L"$(brew --prefix libpng)/lib" Tools/Bake.cpp -lpng -o "$tmp/bake"
-  "$tmp/bake" "$tmp"
-  for name in Bark Grain; do
-    magick -size 1024x9216 -depth 8 "rgb:$tmp/$name.rgb" -filter Lanczos -resize 1024x8192! -sampling-factor 4:4:4 -quality 96 "$o/$name.jpg"
-  done
-  cp "$tmp/height.raw" "$o/Height.bin"
-  Tools/detail.sh
-  magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -sampling-factor 4:4:4 -quality 94 "$o/Canopy.jpg"
+  mkdir "$tmp/output"
+  Tools/panels.sh "$tmp" "$tmp/output"
+  Tools/detail.sh "$tmp/output"
+  magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -depth 8 "PNG24:$tmp/Canopy.png"
+  Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/output/Canopy.ktx"
   unzip -p "$src/Leaves/LeafSet016_2K-PNG.zip" '*_Color.png' > "$tmp/leaf.png"
   unzip -p "$src/Leaves/LeafSet016_2K-PNG.zip" '*_Opacity.png' > "$tmp/alpha.png"
-  magick "$tmp/leaf.png" "$tmp/alpha.png" -alpha off -compose CopyOpacity -composite -resize 1024x1024 -depth 8 "$o/Leaf.png"
+  magick "$tmp/leaf.png" "$tmp/alpha.png" -alpha off -compose CopyOpacity -composite -resize 1024x1024 -depth 8 "$tmp/output/Leaf.png"
+  cp "$tmp/output/"* "$o/"
 fi
 if [[ ${1:-all} != textures ]]; then
   media=("$src"/Sound/100*zip)

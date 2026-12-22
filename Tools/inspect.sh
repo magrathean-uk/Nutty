@@ -6,7 +6,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 root="$p/Inspect.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
-cp Assets/{*.jpg,Leaf.png,Height.bin,*.wav} "$root/Resources/"
+cp Assets/{*.ktx,Leaf.png,*.bin,*.wav} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
