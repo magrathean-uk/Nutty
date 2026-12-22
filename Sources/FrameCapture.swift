@@ -353,6 +353,7 @@ final class FrameCapture {
         system \(ProcessInfo.processInfo.operatingSystemVersionString), GPU \(view?.device?.name ?? "unknown"), display \(display?.hz ?? 0) Hz
         drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
         timing \(driver), Metal allocated bytes at end \(allocated)
+        branch_heights_m \(Course.limbs.map { String($0.height) }.joined(separator:","))
         first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
         submissions \(frames.count), climbs started \(run)
         footprint_bytes first \(memory.first ?? 0), max \(memory.max() ?? 0), last \(memory.last ?? 0)

@@ -28,6 +28,9 @@ def analyse(folder, output):
     require(report.startswith("COMPLETE\n"), "Not a complete capture")
     seconds, hz = map(int, re.search(r"requested (\d+) s at (\d+) Hz", report).groups())
     due = float(re.search(r"first_due_s ([0-9.]+),", report)[1])
+    labels = re.search(r"branch_heights_m ([0-9.,]+)",report)
+    heights = [float(x) for x in labels[1].split(",")] if labels else [3.6,7.6,12,15]
+    require(len(heights)==4 and heights==sorted(set(heights)), "Unexpected course")
     slots = seconds * hz
     edges = [due + (s - 0.5)/hz for s in range(slots+1)]
     per_slot = bytearray(slots)
@@ -59,13 +62,18 @@ def analyse(folder, output):
         require(math.isfinite(scene[1]) and 0 <= scene[1] <= 1501, "Impossible tick")
         near = row["near_branch"]=="1"
         group = None
-        if near:
+        if row.get("metres"):
+            height = float(row["metres"])
+            require(math.isfinite(height) and 0 <= height <= 18, "Invalid height")
+            delta = [abs(height-b) for b in heights]
+            distance = min(delta)
+            require(abs(distance-0.6)<.00001 or near == (distance<=.6), "A near pass was mislabelled")
+            if near:
+                group = "run_%03d_pass_%02d" % (scene[0],delta.index(distance)+1)
+        elif near:
             if last_near != scene[0]:
                 passes[scene[0]] += 1
             group = "run_%03d_pass_%02d" % (scene[0], passes[scene[0]])
-            if row.get("metres"):
-                height = float(row["metres"])
-                require(min(abs(height-b) for b in (3.6,7.6,12,15)) <= .6001, "A near pass was mislabelled")
         last_near = scene[0] if near else None
         shown = float(row["presented_s"]) if row["presented_s"] else None
         if shown:

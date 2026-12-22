@@ -7,7 +7,7 @@ let winningTrace: [(steps: Int, steer: Float)] = [
     (185, 0),        // hold
     (157, 0.75),     // right to about 0.7 rad, clear of limb 2 at 7.6 m
     (503, 0),        // hold past limb 3 at 12.0 m
-    (157, -0.75),    // left to about -0.8 rad again, clear of limb 4 at 15.0 m
+    (157, -0.75),    // left to about -0.8 rad again, clear of limb 4 at 16.0 m
     (1, 0)           // hold on to 18 m
 ]
 

@@ -212,8 +212,8 @@ struct RunChecks {
             Limb(height: 3.6, angle: 0.22, halfWidth: 0.51, radius: 0.136),
             Limb(height: 7.6, angle: -0.58, halfWidth: 0.62, radius: 0.155),
             Limb(height: 12.0, angle: -0.35, halfWidth: 0.57, radius: 0.15),
-            Limb(height: 15.0, angle: 0.47, halfWidth: 0.65, radius: 0.166)
-        ], "front limbs are unchanged")
+            Limb(height: 16.0, angle: 0.47, halfWidth: 0.65, radius: 0.166)
+        ], "front limb positions match the tested course")
         for limb in Course.sideLimbs {
             expect(Course.limbs.contains { $0.height == limb.height }, "side limbs share the primary heights")
             expect(abs(Climb.wrap(limb.angle)) - limb.halfWidth >= 1.199, "side limbs stay off the front corridor")

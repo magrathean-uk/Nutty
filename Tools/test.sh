@@ -5,6 +5,8 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 xcrun swiftc -swift-version 5 -O Sources/Tilt.swift Tests/TiltChecks.swift -o "$p/tilt"
 "$p/tilt"
+xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/LineChecks.swift -o "$p/lines"
+"$p/lines"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/FrameAudit.swift Tests/FrameAuditChecks.swift -o "$p/scoring"
 "$p/scoring"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
