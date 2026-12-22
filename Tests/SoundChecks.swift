@@ -5,7 +5,7 @@ import Foundation
 /// output device is opened, so nothing can be heard.
 ///   xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library \
 ///       Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
-///       Tests/{SampleRun,Replay,SoundChecks}.swift -o <out> && <out> Assets
+///       Sources/SampleRun.swift Tests/{Replay,SoundChecks}.swift -o <out> && <out> Assets
 /// The folder holds the wav files. Damaged copies go in a temporary folder that is then removed.
 @main
 struct SoundChecks {

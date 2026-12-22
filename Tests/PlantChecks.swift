@@ -3,7 +3,7 @@ import simd
 
 /// Standalone paw contact checks. Nothing is drawn or played:
 ///   swiftc -O -swift-version 5 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
-///       Tests/{SampleRun,PlantChecks}.swift -o <out> && <out> Assets
+///       Sources/SampleRun.swift Tests/PlantChecks.swift -o <out> && <out> Assets
 /// The folder holds Height.bin. Every run is viewed eight times per simulation step.
 @main
 struct PlantChecks {

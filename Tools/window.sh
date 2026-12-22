@@ -15,5 +15,5 @@ xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
 flags=(-D PRESENTATION_TEST)
 if [[ ${KEYBOARD_TEST:-0} == 1 ]]; then flags+=(-D KEYBOARD_TEST); fi
 xcrun swiftc -O -swift-version 5 -j 3 "${flags[@]}" -parse-as-library \
-  Sources/{World,Climb,Paws,Oak,Renderer,Session,Tilt,WoodlandAudio}.swift Tests/{SampleRun,Window}.swift -o "$root/MacOS/Window"
+  Sources/{World,Climb,Paws,Oak,Renderer,Session,Tilt,WoodlandAudio}.swift Sources/SampleRun.swift Tests/Window.swift -o "$root/MacOS/Window"
 "$root/MacOS/Window"

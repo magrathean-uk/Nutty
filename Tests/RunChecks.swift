@@ -1,7 +1,7 @@
 import Foundation
 
 /// Standalone checks, optimised because the bypass sweeps climb the course many times:
-///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/{SampleRun,RunChecks}.swift -o <out> && <out>
+///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Sources/SampleRun.swift Tests/RunChecks.swift -o <out> && <out>
 /// Name groups to run only those, for example `<out> leftturns` beside `<out> rightturns`.
 ///
 struct Log {

@@ -558,6 +558,11 @@ private final class AudioGraph: @unchecked Sendable {
         }
         #if PRESENTATION_TEST
         engine.mainMixerNode.outputVolume = 0
+        #else
+        let env = ProcessInfo.processInfo.environment
+        if env["AUDIT_SECONDS"] != nil && env["NUTTY_AUDIT_MUTE"] == "1" {
+            engine.mainMixerNode.outputVolume = 0
+        }
         #endif
         engine.prepare()
     }

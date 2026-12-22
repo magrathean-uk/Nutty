@@ -19,9 +19,9 @@ fi
 xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
 if [[ ${2:-} == --grips ]]; then
   xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
-    Tests/{SampleRun,TrunkSlice,GripChecks}.swift -o "$root/MacOS/Inspect"
+    Sources/SampleRun.swift Tests/{TrunkSlice,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
   xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
-    Tests/{SampleRun,Replay,Inspect}.swift -o "$root/MacOS/Inspect"
+    Sources/SampleRun.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"
 fi
 "$root/MacOS/Inspect" "$1"

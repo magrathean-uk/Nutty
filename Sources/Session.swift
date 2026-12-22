@@ -41,6 +41,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     var measurePresentation: ((Int, Double) -> Void)?
     var measureGPU: ((Int, Double) -> Void)?
     private(set) var serial = 0
+    #else
+    /// Nil unless the launch environment asks for a frame audit.
+    private let capture = FrameCapture.fromEnvironment()
     #endif
     private var tilt = Tilt()
     private var held: Set<UInt16> = []
@@ -59,6 +62,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
 
     func attach(_ canvas: MTKView) {
         view = canvas
+        #if !PRESENTATION_TEST
+        if let capture {
+            warning = capture.notice
+            capture.onNotice = { [weak self] text in self?.warning = text }
+            capture.onStop = { [weak self] in self?.pause() }
+        }
+        #endif
         guard let gpu = canvas.device else {failure = "Metal is unavailable on this device.";return}
         canvas.colorPixelFormat = Renderer.colourFormat
         canvas.depthStencilPixelFormat = .depth32Float
@@ -100,16 +110,40 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                 case .success(let r):
                     self.render = r
                     self.loaded = true
+                    #if os(macOS) && !PRESENTATION_TEST
+                    if self.capture?.unfocusedTrial == true {
+                        self.isActive = true
+                        canvas?.window?.orderFrontRegardless()
+                    }
+                    #endif
                     canvas?.isPaused = !self.isActive
                 case .failure(let e):
                     self.failure = "Could not prepare the oak. " + String(describing:e)
+                    #if !PRESENTATION_TEST
+                    self.capture?.fail(self.failure ?? "Load failure")
+                    #endif
                 }
             }
         }
     }
 
+    /// An audit also holds its rate through the one summit frame before each retry.
+    private var paced: Bool {
+        #if !PRESENTATION_TEST
+        if let capture, capture.running {return true}
+        #endif
+        return phase == .climbing
+    }
+    private var audited: Bool {
+        #if PRESENTATION_TEST
+        return false
+        #else
+        return capture != nil
+        #endif
+    }
+
     func setCadence() {
-        view?.preferredFramesPerSecond = phase == .climbing ? (highRate && fastDisplay ? 120 : 60) : 30
+        view?.preferredFramesPerSecond = paced ? (highRate && fastDisplay ? 120 : 60) : 30
     }
 
     func action() {
@@ -139,6 +173,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         audio.start()
     }
     func pause() {
+        #if !PRESENTATION_TEST
+        capture?.interrupted()
+        #endif
         held.removeAll()
         drag = nil
         remoteUntil = 0
@@ -151,6 +188,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     }
 
     func setActive(_ active: Bool) {
+        #if os(macOS) && !PRESENTATION_TEST
+        if capture?.unfocusedTrial == true { return }
+        #endif
         isActive = active
         if !active {pause(); tilt = Tilt()}
         view?.isPaused = !active || !loaded
@@ -173,7 +213,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         if let sample = motion.deviceMotion, sample.timestamp != lastSample {
             lastSample = sample.timestamp
             motionSteer = tilt.read(x:sample.gravity.x,y:sample.gravity.y,at:sample.timestamp,idle:phase != .climbing)
-            if tilt.ready && warning != nil { warning = nil }
+            if tilt.ready && warning != nil && !audited { warning = nil }
         }
         if tiltAvailable && !dragOnly && GCController.current?.extendedGamepad == nil {
             if phase == .climbing && (!tilt.isUpright || !tilt.fresh(at:now)) {
@@ -207,9 +247,30 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         return value
     }
 
+    #if !PRESENTATION_TEST
+    /// Starts each audited climb on the first draw after the last one ended, as part of that draw's cost.
+    private func direct(_ capture: FrameCapture, in view: MTKView, at now: Double) {
+        if capture.waiting {
+            guard capture.begin(view,fast:fastDisplay) else {return}
+            #if os(iOS)
+            dragOnly = true     // a phone lying still must not pause the trace
+            #endif
+            highRate = capture.rate == .oneTwenty
+        }
+        capture.beat(at:now)
+        guard capture.running && phase != .climbing else {return}
+        if phase == .impact {capture.fail("The fixed trace hit a branch at \(run.height) m");return}
+        action()
+        if phase == .climbing {capture.run += 1} else {capture.fail("A climb could not start")}
+    }
+    #endif
+
     func draw(in view: MTKView) {
         guard let render = render, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
+        #if !PRESENTATION_TEST
+        if let capture {direct(capture,in:view,at:now)}
+        #endif
         #if !PRESENTATION_TEST || KEYBOARD_TEST
         let input = steer(at:now)
         #endif
@@ -222,8 +283,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                 previous = run
                 #if PRESENTATION_TEST && !KEYBOARD_TEST
                 let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
-                #else
+                #elseif PRESENTATION_TEST
                 let demand = input
+                #else
+                let demand = capture?.running == true
+                    ? traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded())) : input
                 #endif
                 for event in run.step(steer:demand) {
                     audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
@@ -234,7 +298,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             if run.phase != phase {
                 phase = run.phase
                 metres = run.height
-                if metres > best {
+                if metres > best && !audited {
                     best = metres
                     UserDefaults.standard.set(Double(best),forKey:"bestMetres")
                 }
@@ -244,7 +308,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                 }
             }
         }
+        #if !PRESENTATION_TEST
+        let audit = capture?.running == true ? capture : nil
+        let asked = audit == nil ? 0 : CACurrentMediaTime()
+        #endif
         guard let pass=view.currentRenderPassDescriptor,let drawable=view.currentDrawable else {return}
+        #if !PRESENTATION_TEST
+        let waited = audit == nil ? 0 : CACurrentMediaTime()-asked
+        #endif
         let blend = phase == .climbing ? Float(min(debt*120,1)) : 1
         let pose=ViewPose(from:previous,to:run,blend:blend)
         do {
@@ -283,20 +354,32 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                     DispatchQueue.main.async { self?.measureGPU?(number,ms) }
                 }
             }
+            #else
+            let number = audit?.observe(drawable,cmd,at:now)
             #endif
             #if targetEnvironment(simulator)
             cmd.present(drawable)
             #else
             // A fast panel can present a 60 Hz frame a refresh too early,
             // producing alternating short and long gaps. Leave a small clock tolerance.
-            if phase == .climbing && fastDisplay && !highRate {
+            if paced && fastDisplay && !highRate {
                 cmd.present(drawable,afterMinimumDuration:0.016)
             } else {
                 cmd.present(drawable)
             }
             #endif
             cmd.commit()
+            #if !PRESENTATION_TEST
+            if let audit, let number {
+                func ticks(_ climb: Climb) -> Double { Double((climb.elapsed*Climb.Tuning.ticksPerSecond).rounded()) }
+                let start = ticks(previous)
+                audit.record(number,clock:start+(ticks(run)-start)*Double(blend),height:pose.height,submitted:now,waited:waited)
+            }
+            #endif
         } catch {
+            #if !PRESENTATION_TEST
+            capture?.fail("Drawing stopped. " + String(describing:error))
+            #endif
             pause()
             failure = "Drawing stopped. " + String(describing:error)
             view.isPaused = true

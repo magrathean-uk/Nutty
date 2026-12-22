@@ -1,0 +1,477 @@
+import Foundation
+import MetalKit
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// Opt-in frame evidence for one launch, requested with `AUDIT_SECONDS`. It exists only when that
+/// is set. Everything here runs on the main thread, apart from the Metal callbacks, which hop to
+/// it, and the final report, which is written in the background once drawing evidence is complete.
+///
+/// All times are seconds on the mach absolute clock. GPU costs are differences on the GPU clock.
+final class FrameCapture {
+    struct Settings: Equatable {
+        var seconds: Int
+        var rate: FrameAudit.Rate
+        var folder: String?
+
+        /// Nil unless an audit was requested.
+        static func read(_ env: [String: String]) -> Result<Settings, Problem>? {
+            guard let text = env["AUDIT_SECONDS"] else { return nil }
+            guard let seconds = Int(text), 1...1200 ~= seconds else {
+                return .failure(Problem("AUDIT_SECONDS must be a whole number from 1 to 1200"))
+            }
+            guard let rate = Int(env["AUDIT_HZ"] ?? "60").flatMap(FrameAudit.Rate.init(rawValue:)) else {
+                return .failure(Problem("AUDIT_HZ must be 60 or 120"))
+            }
+            let folder = env["AUDIT_DIR"]
+            #if os(macOS)
+            guard folder?.hasPrefix("/") ?? true else {
+                return .failure(Problem("AUDIT_DIR must be an absolute path"))
+            }
+            #else
+            guard folder == nil else { return .failure(Problem("AUDIT_DIR is only supported on Mac")) }
+            #endif
+            return .success(Settings(seconds: seconds, rate: rate, folder: folder))
+        }
+    }
+
+    struct Problem: Error, Equatable {
+        let text: String
+        init(_ text: String) { self.text = text }
+    }
+
+    struct Record {
+        var frame: FrameAudit.Submission
+        /// When the presentation callback ran, as opposed to the time it reported.
+        var callback: Double?
+        var wait: Double
+        var footprint: UInt64
+        var width, height: Int
+    }
+
+    /// Finds a real presentation to anchor the schedule to.
+    struct Warmup {
+        static let seconds = 5.0, limit = 15.0, streak = 30
+        let period: Double
+        private var first = 0.0, last = 0.0, steady = 0
+
+        init(_ rate: FrameAudit.Rate) { period = 1 / Double(rate.rawValue) }
+
+        /// Non-nil once `time` can serve as the anchor; false if the display never settled.
+        mutating func add(_ time: Double) -> Bool? {
+            guard time > last else { return nil }
+            if first == 0 { first = time }
+            steady = abs(time - last - period) < period / 4 ? steady + 1 : 0
+            last = time
+            if time - first < Self.seconds { return nil }
+            if steady >= Self.streak { return true }
+            return time - first >= Self.limit ? false : nil
+        }
+    }
+
+    private enum State { case waiting, warming, measuring, stopped }
+
+    let settings: Settings
+    var rate: FrameAudit.Rate { settings.rate }
+    var waiting: Bool { state == .waiting }
+    var running: Bool { state == .warming || state == .measuring }
+    /// Counts climbs started, so that every retry is a later scene.
+    var run = 0
+    var onStop: (() -> Void)?
+    var onNotice: ((String) -> Void)?
+    private(set) var notice: String? { didSet { if let notice { onNotice?(notice) } } }
+
+    private var state = State.waiting
+    private let born = CACurrentMediaTime()
+    private let folder: URL?
+    private weak var view: MTKView?
+    private var display: Display?
+    private var watchdog: Timer?
+    private var began = 0.0, lastDraw = 0.0
+    private var warmup: Warmup
+    private var steadyAnchor = false, anchor = 0.0
+    private var audit: FrameAudit?
+    private var records: [Record] = []
+    private var count = 0
+    private var size = (width: 0, height: 0)
+    private var thermal = ProcessInfo.processInfo.thermalState
+    private var footprint = FrameCapture.footprint()
+    #if os(macOS)
+    // The local measurement tool starts a new visible process without taking
+    // keyboard focus. A hidden or occluded window still invalidates the run.
+    let unfocusedTrial = ProcessInfo.processInfo.environment["NUTTY_AUDIT_WINDOW"] == "1"
+    private var activity: NSObjectProtocol?
+    #else
+    private var idleTimerWasDisabled = false
+    #endif
+
+    // MARK: - Lifetime
+
+    static func fromEnvironment() -> FrameCapture? {
+        switch Settings.read(ProcessInfo.processInfo.environment) {
+        case nil: return nil
+        case .success(let settings)?: return FrameCapture(settings, problem: nil)
+        case .failure(let problem)?:
+            return FrameCapture(Settings(seconds: 1, rate: .sixty, folder: nil), problem: problem)
+        }
+    }
+
+    private init(_ settings: Settings, problem: Problem?) {
+        self.settings = settings
+        warmup = Warmup(settings.rate)
+        var problem = problem
+        #if targetEnvironment(simulator)
+        problem = Problem("The simulator has no presentation times. Use a real device")
+        #endif
+        var made: URL?
+        if problem == nil {
+            // Before any drawing, so that an unwritable folder or a permission prompt cannot spoil a capture.
+            do { made = try Self.freshFolder(settings) } catch {
+                problem = Problem("Could not create the evidence folder. \(error.localizedDescription)")
+            }
+        }
+        folder = made
+        if let problem {
+            state = .stopped
+            conclude("INVALID " + problem.text)
+            return
+        }
+        // Allocated and touched now, so that recording neither allocates nor looks like a leak.
+        let blank = Record(frame: .init(serial: 0, scene: .init(run: 0, clock: 0), submitted: 0, presented: nil,
+                                        cpu: nil, gpu: nil, nearBranch: false, thermal: .nominal),
+                           callback: nil, wait: 0, footprint: 0, width: 0, height: 0)
+        records = Array(repeating: blank, count: (settings.seconds + 5) * settings.rate.rawValue * 11 / 10)
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.watch() }
+        RunLoop.main.add(timer, forMode: .common)
+        watchdog = timer
+    }
+
+    /// False if the window is not visible yet, or the display or device state rules the audit out.
+    func begin(_ view: MTKView, fast: Bool) -> Bool {
+        guard state == .waiting, let display = Display(view) else { return false }
+        self.view = view
+        self.display = display
+        began = CACurrentMediaTime()
+        lastDraw = began
+        state = .warming
+        thermal = ProcessInfo.processInfo.thermalState
+        guard display.hz >= rate.rawValue, display.hz % rate.rawValue == 0, rate == .sixty || fast else {
+            fail("This \(display.hz) Hz display cannot show an even \(rate.rawValue) Hz")
+            return false
+        }
+        checkConditions()
+        guard running else { return false }
+        #if os(macOS)
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
+                                                         reason: "Frame audit")
+        #else
+        idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        #endif
+        say("START \(settings.seconds) s at \(rate.rawValue) Hz on a \(display.hz) Hz display, \(folder?.path ?? "")")
+        return true
+    }
+
+    /// Ends the audit without scores. The frames so far are still saved.
+    func fail(_ reason: String) {
+        guard state != .stopped else { return }
+        stop(invalid: reason)
+    }
+
+    /// The game was paused, by a person or by leaving the foreground.
+    func interrupted() {
+        if running { fail("The game was paused or left the foreground") }
+    }
+
+    /// Call at the start of each draw.
+    func beat(at now: Double) {
+        lastDraw = now
+        // Late callbacks still have over a second to arrive after the last recorded frame.
+        if state == .measuring, let audit, now >= audit.closes + 1.5 { stop(invalid: nil) }
+    }
+
+    private func watch() {
+        let now = CACurrentMediaTime()
+        guard running else {
+            if state == .waiting && now - born > 60 { fail("The game did not become visible, active and loaded in 60 s") }
+            return
+        }
+        footprint = Self.footprint()
+        checkConditions()
+        if now - lastDraw > 2 { fail("Drawing stopped for over 2 s") }
+        if state == .warming && now - began > 30 { fail("No usable presentation times in 30 s") }
+        if let view, Display(view) != display { fail("The window was hidden or its display changed") }
+    }
+
+    private func checkConditions() {
+        thermal = ProcessInfo.processInfo.thermalState
+        if thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue { fail("Thermal state became \(thermal.name)") }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { fail("Low Power Mode is on") }
+    }
+
+    // MARK: - Frames
+
+    /// Watches one drawable. Returns its serial if it should be recorded once committed.
+    func observe(_ drawable: CAMetalDrawable, _ command: MTLCommandBuffer, at now: Double) -> Int? {
+        let recording = state == .measuring && now < (audit?.closes ?? 0) + 0.25
+        let serial = recording ? count : nil
+        #if !targetEnvironment(simulator)
+        guard state == .warming || serial != nil else { return nil }
+        size = (drawable.texture.width, drawable.texture.height)
+        drawable.addPresentedHandler { [weak self] frame in
+            let time = frame.presentedTime, called = CACurrentMediaTime()
+            DispatchQueue.main.async { self?.presented(serial, at: time, called: called) }
+        }
+        if let serial {
+            command.addCompletedHandler { [weak self] result in
+                let ms = result.status == .completed ? (result.gpuEndTime - result.gpuStartTime) * 1000 : nil
+                DispatchQueue.main.async { self?.completed(serial, ms) }
+            }
+        }
+        #endif
+        return serial
+    }
+
+    /// Call straight after the commit, in the same draw as `observe`.
+    func record(_ serial: Int, clock: Double, height: Float, submitted: Double, waited: Double) {
+        guard state == .measuring else { return }
+        let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
+        let record = Record(
+            frame: .init(serial: serial, scene: .init(run: run, clock: clock), submitted: submitted, presented: nil,
+                         cpu: (CACurrentMediaTime() - submitted - waited) * 1000, gpu: nil,
+                         nearBranch: near, thermal: thermal),
+            callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height)
+        if count < records.count { records[count] = record } else { records.append(record) }
+        count += 1
+        if size.width != records[0].width || size.height != records[0].height {
+            fail("The drawable was resized to \(size.width) x \(size.height)")
+        }
+    }
+
+    private func presented(_ serial: Int?, at time: Double, called: Double) {
+        if let serial {
+            guard state == .measuring, serial < count else { return }
+            records[serial].frame.presented = time
+            records[serial].callback = called
+        } else if state == .warming, let steady = warmup.add(time) {
+            guard let audit = Self.schedule(settings, anchor: time, now: CACurrentMediaTime()) else {
+                fail("Could not fix a schedule")
+                return
+            }
+            self.audit = audit
+            anchor = time
+            steadyAnchor = steady
+            state = .measuring
+        }
+    }
+
+    private func completed(_ serial: Int, _ ms: Double?) {
+        guard state == .measuring, serial < count else { return }
+        records[serial].frame.gpu = ms
+        if ms == nil { fail("A GPU command failed") }
+    }
+
+    /// Whole periods from a real presentation, starting half a second ahead of any measured frame.
+    static func schedule(_ settings: Settings, anchor: Double, now: Double) -> FrameAudit? {
+        let hz = Double(settings.rate.rawValue)
+        return FrameAudit(rate: settings.rate, firstDue: anchor + ((now + 0.5 - anchor) * hz).rounded(.up) / hz,
+                          slots: settings.seconds * settings.rate.rawValue)
+    }
+
+    // MARK: - Evidence
+
+    private func stop(invalid reason: String?) {
+        state = .stopped
+        watchdog?.invalidate()
+        watchdog = nil
+        #if os(macOS)
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+        #else
+        if began > 0 { UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled }
+        #endif
+        onStop?()
+        notice = reason.map { "Audit invalid. " + $0 } ?? "Audit finished. Saving the evidence."
+
+        let frames = Array(records.prefix(count))
+        records = []
+        guard let folder else { return conclude("INVALID " + (reason ?? "No evidence folder")) }
+        let facts = facts(frames), audit = audit, hz = display?.hz ?? 0
+        DispatchQueue.global(qos: .userInitiated).async {
+            var verdict = reason.map { "INVALID " + $0 } ?? "COMPLETE"
+            var text = facts
+            if reason == nil, let audit {
+                let report = audit.report(frames.map(\.frame))
+                if report.malformed + report.conflicting + report.missingSerials > 0 || frames.isEmpty {
+                    verdict = "INVALID The records are damaged or missing"
+                }
+                text += Self.summary(report) + Self.drift(frames, audit, hz)
+            }
+            do {
+                try Self.csv(frames).write(to: folder.appendingPathComponent("frames.csv"), atomically: true, encoding: .utf8)
+                try (verdict + "\n" + text).write(to: folder.appendingPathComponent("summary.txt"),
+                                                  atomically: true, encoding: .utf8)
+            } catch {
+                verdict = "INVALID Could not save the evidence. \(error.localizedDescription)"
+            }
+            let ending = verdict + " " + folder.path, details = text
+            DispatchQueue.main.async {
+                print(details, terminator: "")
+                self.conclude(ending)
+            }
+        }
+    }
+
+    /// The last line of every audit is this marker.
+    private func conclude(_ verdict: String) {
+        say(verdict)
+        notice = "Audit " + verdict
+    }
+
+    private func say(_ line: String) {
+        print("NUTTY_AUDIT", line)
+        fflush(stdout)
+    }
+
+    private func facts(_ frames: [Record]) -> String {
+        var debug = false
+        assert({ debug = true; return true }())
+        let memory = frames.map(\.footprint)
+        let muted = ProcessInfo.processInfo.environment["NUTTY_AUDIT_MUTE"] == "1"
+        let mode = ProcessInfo.processInfo.environment["NUTTY_AUDIT_WINDOW"] == "1" ? "non-activating" : "foreground"
+        return """
+        requested \(settings.seconds) s at \(rate.rawValue) Hz\(settings.seconds < 1200 ? ", smoke only" : "")
+        build \(debug ? "debug, not representative" : "optimised"), mute \(muted ? "requested" : "not requested")
+        system \(ProcessInfo.processInfo.operatingSystemVersionString), GPU \(view?.device?.name ?? "unknown"), display \(display?.hz ?? 0) Hz
+        drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
+        first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
+        submissions \(frames.count), climbs started \(run)
+        footprint_bytes first \(memory.first ?? 0), max \(memory.max() ?? 0), last \(memory.last ?? 0)
+
+        """
+    }
+
+    static func summary(_ report: FrameAudit.Report) -> String {
+        func spread(_ name: String, _ s: FrameAudit.Spread?) -> String {
+            guard let s else { return "  \(name) none\n" }
+            return "  \(name) " + String(format: "n %ld p50 %.3f p95 %.3f p99 %.3f max %.3f\n", s.count, s.p50, s.p95, s.p99, s.max)
+        }
+        func phase(_ name: String, _ p: FrameAudit.Phase?) -> String {
+            guard let p else { return "\(name) none\n" }
+            func n(_ outcome: FrameAudit.Outcome) -> Int { p.outcomes[outcome, default: 0] }
+            var text = "\(name) slots \(p.slots) missed \(p.missed) (" + String(format: "%.4f%%", p.missedPercent)
+                + ") adjacent \(p.adjacentMisses) longest \(p.longestMissedRun)\n"
+            text += "  counted \(n(.counted)) extra \(n(.extra)) repeated pose \(n(.repeatedPose)) repeated time "
+                + "\(n(.repeatedTime)) dropped \(n(.dropped)) no callback \(n(.noCallback))\n"
+            if let w = p.worstMinute { text += "  worst minute from slot \(w.firstSlot) missed \(w.missed)\n" }
+            text += spread("gap_ms", p.intervals) + spread("draw_cpu_ms", p.cpu) + spread("gpu_ms", p.gpu)
+            return text + "  peak thermal \(p.peakThermal?.name ?? "none")\n"
+        }
+        return phase("ALL", report.all) + phase("LAST_5_MIN", report.lastFiveMinutes)
+            + phase("NEAR_BRANCH", report.nearPasses)
+            + "outside \(report.outside) malformed \(report.malformed) conflicting \(report.conflicting)"
+            + " missing serials \(report.missingSerials)\n"
+    }
+
+    /// A panel that is not exactly at its nominal rate slides against the schedule. That is reported, never corrected.
+    private static func drift(_ frames: [Record], _ audit: FrameAudit, _ hz: Int) -> String {
+        guard let actual = refreshRate(frames.compactMap(\.frame.presented).filter { $0 > 0 }, nominal: Double(hz)) else {
+            return "display rate unknown\n"
+        }
+        let slots = (actual / Double(hz) - 1) * Double(audit.slots)
+        return String(format: "display measured %.5f Hz, schedule drift %.2f slots", actual, slots)
+            + (abs(slots) >= 0.25 ? " WARNING misses include clock drift\n" : "\n")
+    }
+
+    /// Counts whole refreshes between presentations, so missed frames do not change the answer.
+    static func refreshRate(_ times: [Double], nominal: Double) -> Double? {
+        let times = times.sorted()
+        guard let first = times.first, let last = times.last, last > first else { return nil }
+        let refreshes = zip(times, times.dropFirst()).reduce(0.0) { $0 + (($1.1 - $1.0) * nominal).rounded() }
+        return refreshes / (last - first)
+    }
+
+    /// An empty presented time means no callback came. Zero means Metal reported a dropped frame.
+    static func csv(_ records: [Record]) -> String {
+        var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
+            + "near_branch,thermal,footprint_bytes,width,height\n"
+        func cell(_ value: Double?) -> String { value.map { "\($0)" } ?? "" }
+        for r in records {
+            let f = r.frame
+            text += "\(f.serial),\(f.submitted),\(cell(f.presented)),\(cell(r.callback)),\(f.scene.run),\(f.scene.clock),"
+            text += "\(cell(f.cpu)),\(r.wait),\(cell(f.gpu)),\(f.nearBranch ? 1 : 0),\(f.thermal.rawValue),"
+            text += "\(r.footprint),\(r.width),\(r.height)\n"
+        }
+        return text
+    }
+
+    private static func freshFolder(_ settings: Settings) throws -> URL {
+        let files = FileManager.default
+        let parent: URL
+        if let path = settings.folder {
+            parent = URL(fileURLWithPath: path, isDirectory: true)
+        } else {
+            #if os(tvOS)
+            let place = FileManager.SearchPathDirectory.cachesDirectory
+            #else
+            let place = FileManager.SearchPathDirectory.documentDirectory
+            #endif
+            parent = try files.url(for: place, in: .userDomainMask, appropriateFor: nil, create: true)
+        }
+        try files.createDirectory(at: parent, withIntermediateDirectories: true)
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        let name = "Nutty-audit-\(stamp.string(from: Date()))-\(settings.rate.rawValue)hz-\(settings.seconds)s"
+        let folder = parent.appendingPathComponent(name, isDirectory: true)
+        // Throws if it exists, so earlier evidence is never overwritten.
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        try "INCOMPLETE The audit did not end\n".write(to: folder.appendingPathComponent("summary.txt"),
+                                                       atomically: true, encoding: .utf8)
+        return folder
+    }
+
+    /// The figure Xcode's memory gauge shows. Zero if unavailable.
+    private static func footprint() -> UInt64 {
+        var info = task_vm_info_data_t()
+        var length = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(length)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &length)
+            }
+        }
+        return status == KERN_SUCCESS ? UInt64(info.phys_footprint) : 0
+    }
+}
+
+/// The display a visible view is on.
+private struct Display: Equatable {
+    let id: UInt32
+    let hz: Int
+
+    init?(_ view: MTKView) {
+        #if os(macOS)
+        guard let window = view.window, window.occlusionState.contains(.visible), let screen = window.screen else { return nil }
+        id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+        #else
+        guard let screen = view.window?.screen else { return nil }
+        id = 0
+        #endif
+        hz = screen.maximumFramesPerSecond
+    }
+}
+
+private extension ProcessInfo.ThermalState {
+    var name: String {
+        switch self {
+        case .nominal: return "nominal"
+        case .fair: return "fair"
+        case .serious: return "serious"
+        case .critical: return "critical"
+        @unknown default: return "unknown"
+        }
+    }
+}
