@@ -1,0 +1,43 @@
+import Foundation
+import simd
+
+/// Right-handed, Y towards the crown. A positive turn moves clockwise on the bark
+/// when facing up from outside the trunk, with the right paw at positive X at zero.
+struct Limb: Equatable, Sendable {
+    let height: Float
+    let angle: Float
+    let halfWidth: Float
+    let radius: Float
+}
+
+enum Course {
+    static let length: Float = 18
+    static let radius: Float = 0.30
+    static let limbs: [Limb] = [
+        .init(height: 3.6, angle: 0.22, halfWidth: 0.51, radius: 0.136),
+        .init(height: 7.6, angle: -0.58, halfWidth: 0.62, radius: 0.155),
+        .init(height: 12.0, angle: -0.35, halfWidth: 0.57, radius: 0.15),
+        .init(height: 15.0, angle: 0.47, halfWidth: 0.65, radius: 0.166)
+    ]
+    static func radial(_ theta: Float) -> SIMD3<Float> { SIMD3(sin(theta), 0, cos(theta)) }
+    static func tangent(_ theta: Float) -> SIMD3<Float> { SIMD3(cos(theta), 0, -sin(theta)) }
+}
+
+/// Shared Swift / Metal vertex, three consecutive float4. The w lanes are surface information.
+struct OakVertex {
+    var position: SIMD4<Float>
+    var normal: SIMD4<Float>
+    var uvAux: SIMD4<Float>
+    init(_ p: SIMD3<Float>, _ n: SIMD3<Float>, _ uv: SIMD2<Float>, material: Float = 0, occlusion: Float = 1, aux: SIMD2<Float> = .zero) {
+        position = SIMD4(p, material)
+        normal = SIMD4(n, occlusion)
+        uvAux = SIMD4(uv.x, uv.y, aux.x, aux.y)
+    }
+}
+struct OakMesh {
+    var vertices: [OakVertex] = []
+    var indices: [UInt32] = []
+}
+
+enum RunPhase: Equatable { case ready, climbing, paused, impact, summit }
+enum Contact: Equatable { case left, right, scrape, collision, clear, finish }
