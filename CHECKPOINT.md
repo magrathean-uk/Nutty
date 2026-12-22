@@ -1,6 +1,6 @@
 # First climb checkpoint
 
-**22 December 2026, 22:24 GMT.** The first oak is playable on Mac. [Controls, build, media and source details](Gameplay.md) · [App](../Builds/Nutty.app) · [First approach at 8K](../Captures/First-branch-8K.png) · [Full climb](../Captures/Full-climb.mp4) · [Hit](../Captures/First-impact.mp4).
+**22 December 2026, 22:48 GMT.** The first oak is playable on Mac. [Controls, build, media and source details](Gameplay.md) · [App](../Builds/Nutty.app) · [First approach at 8K](../Captures/First-branch-8K.png) · [Full climb](../Captures/Full-climb.mp4) · [Hit](../Captures/First-impact.mp4).
 
 ## Current build
 
@@ -37,11 +37,22 @@ Apple M3 Pro, macOS 27.3. Each row is a separate 12.5 s climb in a visible Metal
 
 Long gaps exceed 1.2 times the requested interval. Mean fps uses the elapsed time between first and last valid presentation timestamps. A blank timestamp is unconfirmed. The timestamps are relative to the first valid one. GPU times span command buffer start to end, including any overlap with other work. GPU times alone do not establish display cadence. A separate 720-sample offscreen Mac sweep at 900 × 1,600 had GPU median 0.84 ms, p95 1.90 ms and max 10.67 ms.
 
-The important change at 60 Hz on fast displays was a minimum 16 ms presentation duration. The first test had many alternating 8.33 and 25 ms gaps despite averaging 60.04 fps. The two repeats improved spacing, with occasional misses still present. Leave 60 as the default. The 120 Hz path is unchanged. No 20-minute thermal pass or physical phone performance claim.
+The important change at 60 Hz on fast displays was a minimum 16 ms presentation duration. The first test had many alternating 8.33 and 25 ms gaps despite averaging 60.04 fps. The two repeats improved spacing, with occasional misses still present. Leave 60 as the default. The 120 Hz path is unchanged. The longer Mac result is below. Phone performance remains open.
 
 ## Repeated climbs
 
-A two-climb retry check passed. A separate 96-climb Mac measurement at 1,206 × 2,622 and 60 Hz began at 22:26 GMT. Allow it to finish before running other graphics jobs. Treat it as pending until the log, CSV count and process exit agree.
+**The M3 Pro averaged 59.81 fps over 96 successful climbs. Frame spacing still needs work.** The 60 Hz run at 1,206 × 2,622 completed between 22:26 and 22:47 GMT. Its 96 × 12.5 s of simulated climbing gave 20 minutes of active play. The test waited 0.4 s at each finish. The report excludes intervals between climbs. [Per-climb data](../Captures/Measurements/Endurance-60/climbs.csv) · [Per-frame records](../Captures/Measurements/Endurance-60/frames.csv).
+
+| M3 Pro measure | Whole run | Last five minutes of climbing |
+| --- | ---: | ---: |
+| Mean rate | 59.811 fps | 59.821 fps |
+| Presentation gap p50 / p95 / p99 / max | 16.67 / 16.67 / 25.00 / 33.33 ms | 16.67 / 16.67 / 25.00 / 33.33 ms |
+| Gaps over 20 ms | 1,125 of 71,853 | 288 of 17,967 |
+| GPU p50 / p95 / p99 / max | 6.99 / 13.32 / 15.02 / 38.49 ms | 6.86 / 13.57 / 14.92 / 33.64 ms |
+
+The log contains 71,950 submissions, 71,949 presentation timestamps and 71,950 GPU times. No reversed timestamps. Thermal state stayed nominal in all sampled climbs. End-of-climb resident memory ranged from 239.14 to 273.59 MiB, ending at 239.19 MiB. Metal allocated size stayed at 263.14 MiB. Those counters overlap. Do not add them together.
+
+This is a stability measurement. The observed GPU p95 exceeds the proposed 11 ms budget. The 1.57% long-gap share is a useful warning. It cannot be used as a fixed-slot miss rate. The test does not identify repeated poses or include the retry screen in the intervals. The [phone acceptance test](../12-Development-plan.md) remains outstanding.
 
 ## Next evidence needed
 
