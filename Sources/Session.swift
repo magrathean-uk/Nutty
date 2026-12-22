@@ -225,7 +225,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                 #else
                 let demand = input
                 #endif
-                for event in run.step(steer:demand) {audio.play(event)}
+                for event in run.step(steer:demand) {
+                    audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
+                }
             }
             if abs(run.height-metres) > 0.045 {metres = run.height}
             audio.setSpeed(run.speed)

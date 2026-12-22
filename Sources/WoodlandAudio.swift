@@ -10,6 +10,7 @@ import os
 ///
 /// Optional bundle clips (missing or unreadable ones are synthesised):
 /// `forest.wav` (seamless loop), `crack.wav`, `friction.wav`, `grip1.wav` ... `grip4.wav`.
+/// The grips are raw material: only their first milliseconds are used, one grain per claw.
 final class WoodlandAudio {
     private let conductor = Conductor()
 
@@ -40,9 +41,169 @@ final class WoodlandAudio {
         conductor.queue.async { [conductor] in conductor.stop() }
     }
 
-    func play(_ contact: Contact) {
+    /// `surface` describes what was touched. Without it the bark is bare and a scrape is central.
+    func play(_ contact: Contact, surface: ContactSurface = ContactSurface()) {
         let now = ProcessInfo.processInfo.systemUptime
-        conductor.queue.async { [conductor] in conductor.play(contact, at: now) }
+        conductor.queue.async { [conductor] in conductor.play(contact, surface, at: now) }
+    }
+}
+
+/// What a contact touched. Values out of range are clamped, and ones that are not finite count as 0.
+struct ContactSurface: Equatable, Sendable {
+    /// Growth under a planted paw, from 0 on bare bark to 1 on dense moss. Grips only.
+    let moss: Float
+    /// Where a scraped limb lies, from -1 at the squirrel's left to 1 at its right. Scrapes only,
+    /// since a grip already knows its paw.
+    let side: Float
+
+    init(moss: Float = 0, side: Float = 0) {
+        self.moss = moss.isFinite ? min(max(moss, 0), 1) : 0
+        self.side = side.isFinite ? min(max(side, -1), 1) : 0
+    }
+
+    /// Reads the surface from the run, straight after the `step` that reported `contact`.
+    /// `growth` takes a hold's angle and height. The angle is continuous and may pass ±π.
+    init(_ contact: Contact, in run: Climb, growth: (_ angle: Float, _ height: Float) -> Float) {
+        switch contact {
+        case .left: self.init(moss: growth(run.leftHold.angle, run.leftHold.height))
+        case .right: self.init(moss: growth(run.rightHold.angle, run.rightHold.height))
+        case .scrape:
+            // The contact does not name its limb, so take the one whose edge is nearest.
+            var nearest = Float.infinity, side: Float = 0
+            for limbs in [Course.limbs, Course.sideLimbs] {
+                for limb in limbs where abs(run.height - limb.height) < limb.radius + Climb.Tuning.bodyHalfLength + 0.02 {
+                    let offset = Climb.wrap(limb.angle - run.angle)
+                    guard abs(offset) - limb.halfWidth < nearest else { continue }
+                    nearest = abs(offset) - limb.halfWidth
+                    side = offset / (limb.halfWidth + Climb.Tuning.bodyHalfWidth)
+                }
+            }
+            self.init(side: side)
+        case .collision, .clear, .finish: self.init()
+        }
+    }
+}
+
+// MARK: - Shared decisions
+
+/// Chooses the buffer and level for each contact. The live conductor and the offline replay
+/// both ask this, so they differ only in the seed.
+struct ContactCues {
+    enum Voice {
+        case grips, scrapes, impacts
+        /// Players taken in turn, each cutting off its own previous sound.
+        var players: Int {
+            switch self {
+            case .grips: return 6
+            case .scrapes: return 2
+            case .impacts: return 3
+            }
+        }
+    }
+
+    struct Cue {
+        let buffer: AVAudioPCMBuffer
+        let volume: Float
+        let voice: Voice
+        var seconds: TimeInterval { Double(buffer.frameLength) / SoundBank.sampleRate }
+    }
+
+    /// Takes of one paw that must pass before any of them can be heard again.
+    static let memory = 5
+
+    private var random: Noise
+    private var recent: [[Int]] = [[], []]
+    private var lastGrip: TimeInterval = -1
+    private var lastScrape: TimeInterval = -1
+    private var lastImpact: TimeInterval = -1
+    private var lastClear: TimeInterval = -1
+
+    init(seed: UInt64) { random = Noise(seed: seed) }
+
+    /// `now` only needs to increase. `speed` is the smoothed `MixLevels.speed`.
+    /// Nil when the contact follows its own kind too closely.
+    mutating func cue(_ contact: Contact, _ surface: ContactSurface, at now: TimeInterval,
+                      speed: Float, from bank: SoundBank) -> Cue? {
+        switch contact {
+        case .left, .right:
+            let gap = now - lastGrip
+            guard gap > 0.035 else { return nil }
+            lastGrip = now
+            let right = contact == .right
+            let buffer = bank.grip(right: right, take: take(right ? 1 : 0), growth: growth(surface.moss))
+            let density = gap < 0.12 ? Float(0.6 + 0.4 * gap / 0.12) : 1
+            return Cue(buffer: buffer, volume: (0.20 + 0.08 * speed) * density * jitter(0.18), voice: .grips)
+        case .scrape:
+            guard now - lastScrape > 0.12 else { return nil }
+            lastScrape = now
+            let options = surface.side < -0.33 ? bank.scrapesLeft
+                : surface.side > 0.33 ? bank.scrapesRight : bank.scrapesCentre
+            return Cue(buffer: pick(options), volume: 0.34 * jitter(0.15), voice: .scrapes)
+        case .collision:
+            guard now - lastImpact > 0.3 else { return nil }
+            lastImpact = now
+            return Cue(buffer: pick(bank.collisions), volume: 0.72, voice: .impacts)
+        case .clear:
+            guard now - lastClear > 0.2 else { return nil }
+            lastClear = now
+            return Cue(buffer: pick(bank.clears), volume: 0.24 * jitter(0.15), voice: .impacts)
+        case .finish:
+            return Cue(buffer: bank.finish, volume: 0.42, voice: .impacts)
+        }
+    }
+
+    private mutating func take(_ paw: Int) -> Int {
+        var take = random.index(SoundBank.gripTakes)
+        while recent[paw].contains(take) { take = random.index(SoundBank.gripTakes) }
+        recent[paw].append(take)
+        if recent[paw].count > Self.memory { recent[paw].removeFirst() }
+        return take
+    }
+
+    /// Growth is patchy, so a value between two rendered levels lands on either in proportion.
+    private mutating func growth(_ moss: Float) -> Int {
+        let place = moss * Float(SoundBank.growthLevels.count - 1)
+        let level = Int(place)
+        return random.unit() < place - Float(level) ? level + 1 : level
+    }
+
+    private mutating func pick(_ options: [AVAudioPCMBuffer]) -> AVAudioPCMBuffer {
+        options[random.index(options.count)]
+    }
+
+    private mutating func jitter(_ amount: Float) -> Float { 1 + amount * random.next() }
+}
+
+/// Bus levels, advanced once every `tick` by the live conductor and by the offline replay.
+struct MixLevels {
+    static let tick: TimeInterval = 1.0 / 50.0
+    /// How long a collision holds the ambience down.
+    static let duck: TimeInterval = 0.8
+    /// Automatic climbing speed, in metres per second, at which the air rush is full.
+    private static let fullSpeed: Float = 1.5
+
+    var ambience: Float = 0
+    var contacts: Float = 0
+    /// Climbing speed, from 0 to 1.
+    var speed: Float = 0
+
+    var forest: Float { 0.50 - 0.12 * speed }
+    var lowAir: Float { 0.05 + 0.30 * speed }
+    var highAir: Float { 0.22 * speed * speed }
+
+    static func pace(_ metresPerSecond: Float) -> Float {
+        metresPerSecond.isFinite ? min(max(metresPerSecond / fullSpeed, 0), 1) : 0
+    }
+
+    mutating func advance(_ dt: Float, running: Bool, ducked: Bool, contactsOpen: Bool, pace: Float) {
+        let bed: Float = running ? (ducked ? 0.45 : 1) : 0
+        approach(&ambience, bed, dt, tau: bed > ambience ? 0.4 : 0.05)
+        approach(&contacts, contactsOpen ? 1 : 0, dt, tau: 0.03)
+        approach(&speed, pace, dt, tau: 0.15)
+    }
+
+    private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {
+        value += (target - value) * (1 - exp(-dt / tau))
     }
 }
 
@@ -54,9 +215,6 @@ private final class Conductor: @unchecked Sendable {
     private enum State { case stopped, running, pausing, paused, stopping }
     private typealias Action = @Sendable (Conductor) -> Void
 
-    /// Automatic climbing speed, in metres per second, at which the air rush is full.
-    private static let fullSpeed: Float = 1.5
-    private static let tick: TimeInterval = 1.0 / 50.0
     /// Launches tried before waiting for `start()` or a system event. About half a minute.
     private static let maxAttempts = 8
 
@@ -79,20 +237,11 @@ private final class Conductor: @unchecked Sendable {
 
     /// Set every frame and read once a tick, so frames never pile up work on the queue.
     private let targetSpeed = OSAllocatedUnfairLock(initialState: Float(0))
-    private var speed: Float = 0
-    private var ambience: Float = 0
-    private var contacts: Float = 0
+    private var levels = MixLevels()
     private var duckUntil: TimeInterval = 0
     private var tailUntil: TimeInterval = 0
 
-    private var random = Noise(seed: UInt64.random(in: 1 ... UInt64.max))
-    private var recentGrips: [Int] = []
-    private var lastGripRate = -1
-    private var lastGrip: TimeInterval = -1
-    private var lastScrape: TimeInterval = -1
-    private var lastImpact: TimeInterval = -1
-    private var lastClear: TimeInterval = -1
-    private var scrapeSide = false
+    private var cues = ContactCues(seed: UInt64.random(in: 1 ... UInt64.max))
 
     init() {
         observeSystem()
@@ -119,7 +268,7 @@ private final class Conductor: @unchecked Sendable {
     func start() {
         interrupted = false
         state = .running
-        contacts = 1
+        levels.contacts = 1
         tailUntil = 0
         resetRetries()
         resume()
@@ -127,7 +276,7 @@ private final class Conductor: @unchecked Sendable {
 
     /// Called from the main thread. The lock is only ever held to copy one number.
     func setSpeed(_ speed: Float) {
-        let target = speed.isFinite ? min(max(speed / Self.fullSpeed, 0), 1) : 0
+        let target = MixLevels.pace(speed)
         targetSpeed.withLock { $0 = target }
     }
 
@@ -144,7 +293,7 @@ private final class Conductor: @unchecked Sendable {
     }
 
     /// `now` is when the contact happened, so spacing is right even if the queue was busy.
-    func play(_ contact: Contact, at now: TimeInterval) {
+    func play(_ contact: Contact, _ surface: ContactSurface, at now: TimeInterval) {
         // A contact held up behind an engine launch is dropped, not heard late.
         guard ProcessInfo.processInfo.systemUptime - now < 0.1 else { return }
         // Impact and summit are often reported in the same frame as the pause.
@@ -152,63 +301,10 @@ private final class Conductor: @unchecked Sendable {
         guard state == .running || (state == .pausing && ending),
               let bank, let graph, graph.engine.isRunning else { return }
 
-        switch contact {
-        case .left: playGrip(right: false, now, bank, graph)
-        case .right: playGrip(right: true, now, bank, graph)
-        case .scrape:
-            guard now - lastScrape > 0.12 else { return }
-            lastScrape = now
-            scrapeSide.toggle()
-            let options = scrapeSide ? bank.scrapesRight : bank.scrapesLeft
-            graph.scrapes.play(pick(options), volume: 0.42 * jitter(0.15))
-        case .collision:
-            guard now - lastImpact > 0.3 else { return }
-            lastImpact = now
-            let buffer = pick(bank.collisions)
-            duckUntil = now + 0.8
-            tailUntil = now + seconds(buffer)
-            graph.impacts.play(buffer, volume: 0.85)
-        case .clear:
-            guard now - lastClear > 0.2 else { return }
-            lastClear = now
-            graph.impacts.play(pick(bank.clears), volume: 0.24 * jitter(0.15))
-        case .finish:
-            tailUntil = now + seconds(bank.finish)
-            graph.impacts.play(bank.finish, volume: 0.42)
-        }
-    }
-
-    // MARK: Contact variation
-
-    private func playGrip(right: Bool, _ now: TimeInterval, _ bank: SoundBank, _ graph: AudioGraph) {
-        let gap = now - lastGrip
-        guard gap > 0.035 else { return }
-        lastGrip = now
-
-        // Never repeat either of the last two recordings, nor the last pitch.
-        var source = random.index(bank.gripSources)
-        while recentGrips.contains(source) { source = (source + 1) % bank.gripSources }
-        recentGrips.append(source)
-        if recentGrips.count > 2 { recentGrips.removeFirst() }
-        var rate = random.index(SoundBank.gripRates.count)
-        if rate == lastGripRate { rate = (rate + 1) % SoundBank.gripRates.count }
-        lastGripRate = rate
-
-        let side = right ? bank.gripsRight : bank.gripsLeft
-        let density = gap < 0.12 ? Float(0.6 + 0.4 * gap / 0.12) : 1
-        let effort = 0.30 + 0.12 * speed
-        graph.grips.play(side[source * SoundBank.gripRates.count + rate],
-                         volume: effort * density * jitter(0.22))
-    }
-
-    private func pick(_ options: [AVAudioPCMBuffer]) -> AVAudioPCMBuffer {
-        options[random.index(options.count)]
-    }
-
-    private func jitter(_ amount: Float) -> Float { 1 + amount * random.next() }
-
-    private func seconds(_ buffer: AVAudioPCMBuffer) -> TimeInterval {
-        Double(buffer.frameLength) / SoundBank.sampleRate
+        guard let cue = cues.cue(contact, surface, at: now, speed: levels.speed, from: bank) else { return }
+        if contact == .collision { duckUntil = now + MixLevels.duck }
+        if ending { tailUntil = now + cue.seconds }
+        graph.play(cue)
     }
 
     // MARK: Engine lifetime
@@ -247,8 +343,8 @@ private final class Conductor: @unchecked Sendable {
         activating = false
         guard activated, state == .running, !interrupted,
               let bank, let fresh = AudioGraph(bank: bank) else { return }
-        ambience = 0
-        fresh.setLevels(ambience: 0, contacts: contacts, speed: speed)
+        levels.ambience = 0
+        fresh.setLevels(levels)
         graph = fresh
         guard fresh.run() else {
             retireGraph()
@@ -372,7 +468,7 @@ private final class Conductor: @unchecked Sendable {
         guard timer == nil else { return }
         lastTick = ProcessInfo.processInfo.systemUptime
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + Self.tick, repeating: Self.tick, leeway: .milliseconds(2))
+        timer.schedule(deadline: .now() + MixLevels.tick, repeating: MixLevels.tick, leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in self?.update() }
         timer.activate()
         self.timer = timer
@@ -401,14 +497,12 @@ private final class Conductor: @unchecked Sendable {
 
         let running = state == .running
         let holdingTail = state == .pausing && now < tailUntil
-        let bed: Float = running ? (now < duckUntil ? 0.45 : 1) : 0
-        approach(&ambience, bed, dt, tau: bed > ambience ? 0.4 : 0.05)
-        approach(&contacts, running || holdingTail ? 1 : 0, dt, tau: 0.03)
-        approach(&speed, targetSpeed.withLock { $0 }, dt, tau: 0.15)
-        graph?.setLevels(ambience: ambience, contacts: contacts, speed: speed)
+        levels.advance(dt, running: running, ducked: now < duckUntil,
+                       contactsOpen: running || holdingTail, pace: targetSpeed.withLock { $0 })
+        graph?.setLevels(levels)
 
         guard !running else { return }
-        let audible = graph?.engine.isRunning == true && (ambience > 0.004 || contacts > 0.004)
+        let audible = graph?.engine.isRunning == true && (levels.ambience > 0.004 || levels.contacts > 0.004)
         guard !audible else { return }
         if state == .pausing {
             graph?.engine.pause()
@@ -418,10 +512,6 @@ private final class Conductor: @unchecked Sendable {
             state = .stopped
         }
         stopTimer()
-    }
-
-    private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {
-        value += (target - value) * (1 - exp(-dt / tau))
     }
 }
 
@@ -445,9 +535,9 @@ private final class AudioGraph: @unchecked Sendable {
     }
 
     let engine = AVAudioEngine()
-    let grips = Voices(6)
-    let scrapes = Voices(2)
-    let impacts = Voices(3)
+    private let grips = Voices(ContactCues.Voice.grips.players)
+    private let scrapes = Voices(ContactCues.Voice.scrapes.players)
+    private let impacts = Voices(ContactCues.Voice.impacts.players)
     private let forest = AVAudioPlayerNode()
     private let lowAir = AVAudioPlayerNode()
     private let highAir = AVAudioPlayerNode()
@@ -510,12 +600,20 @@ private final class AudioGraph: @unchecked Sendable {
         return engine.isRunning
     }
 
-    func setLevels(ambience: Float, contacts: Float, speed: Float) {
-        ambienceBus.outputVolume = ambience
-        contactBus.outputVolume = contacts
-        forest.volume = 0.50 - 0.12 * speed
-        lowAir.volume = 0.05 + 0.30 * speed
-        highAir.volume = 0.22 * speed * speed
+    func play(_ cue: ContactCues.Cue) {
+        switch cue.voice {
+        case .grips: grips.play(cue.buffer, volume: cue.volume)
+        case .scrapes: scrapes.play(cue.buffer, volume: cue.volume)
+        case .impacts: impacts.play(cue.buffer, volume: cue.volume)
+        }
+    }
+
+    func setLevels(_ levels: MixLevels) {
+        ambienceBus.outputVolume = levels.ambience
+        contactBus.outputVolume = levels.contacts
+        forest.volume = levels.forest
+        lowAir.volume = levels.lowAir
+        highAir.volume = levels.highAir
     }
 
     func shutDown() { engine.stop() }
@@ -526,52 +624,76 @@ private final class AudioGraph: @unchecked Sendable {
 /// Every buffer the game can play. Never modified after loading.
 final class SoundBank: @unchecked Sendable {
     static let sampleRate: Double = 48_000
-    static let gripRates: [Double] = [0.91, 1.0, 1.1]
+    /// Different gestures for each paw, none of them shared or mirrored.
+    static let gripTakes = 10
+    /// Moss or lichen cover at which every gesture is rendered.
+    static let growthLevels: [Float] = [0, 0.5, 1]
 
     let format: AVAudioFormat
     let forest: AVAudioPCMBuffer
     let lowAir: AVAudioPCMBuffer
     let highAir: AVAudioPCMBuffer
-    /// Ordered by source, then by pitch.
-    let gripsLeft: [AVAudioPCMBuffer]
-    let gripsRight: [AVAudioPCMBuffer]
-    let gripSources: Int
+    /// Ordered by take, then by growth.
+    private let gripsLeft: [AVAudioPCMBuffer]
+    private let gripsRight: [AVAudioPCMBuffer]
     let scrapesLeft: [AVAudioPCMBuffer]
+    let scrapesCentre: [AVAudioPCMBuffer]
     let scrapesRight: [AVAudioPCMBuffer]
     let collisions: [AVAudioPCMBuffer]
     let clears: [AVAudioPCMBuffer]
     let finish: AVAudioPCMBuffer
 
-    static func load() -> SoundBank? {
+    static func load(_ bundle: Bundle = .main) -> SoundBank? {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return nil }
-        return SoundBank(format: format)
+        return SoundBank(format, bundle)
     }
 
-    private init?(format: AVAudioFormat) {
+    func grip(right: Bool, take: Int, growth: Int) -> AVAudioPCMBuffer {
+        (right ? gripsRight : gripsLeft)[take * Self.growthLevels.count + growth]
+    }
+
+    private init?(_ format: AVAudioFormat, _ bundle: Bundle) {
         func buffer(_ clip: Clip) -> AVAudioPCMBuffer? { clip.buffer(format) }
         func buffers(_ clips: [Clip]) -> [AVAudioPCMBuffer]? {
             let made = clips.compactMap(buffer)
             return made.count == clips.count && !made.isEmpty ? made : nil
         }
 
-        let bed = Clip.bundled("forest", limit: 90, loop: true) ?? Synth.forest()
-        let grips = (1 ... 4).map { number in
-            (Clip.bundled("grip\(number)", limit: 0.35) ?? Synth.grip(number)).levelled(peak: 0.9)
+        let bed = Clip.bundled("forest", in: bundle, limit: 90, loop: true) ?? Synth.forest()
+        let wood = (1 ... 4).map { number in
+            (Clip.bundled("grip\(number)", in: bundle, limit: 0.35) ?? Synth.grip(number)).levelled(peak: 0.9).strongest
         }
-        let scrape = (Clip.bundled("friction", limit: 1.2) ?? Synth.scrape()).levelled(peak: 0.9)
-        let crack = (Clip.bundled("crack", limit: 3) ?? Synth.collision()).levelled(peak: 0.9)
-        let rates = Self.gripRates
-        let scrapeRates = [0.9, 1.0, 1.12]
+        let friction = Clip.bundled("friction", in: bundle, limit: 1.2) ?? Synth.scrape()
+        let crack = Clip.bundled("crack", in: bundle, limit: 3) ?? Synth.collision()
+
+        /// One gain for all growth levels of a take, so moss softens it, and one strength for
+        /// each take, so that a light step is also a different sound.
+        func paws(right: Bool) -> [Clip] {
+            (0 ..< Self.gripTakes).flatMap { take -> [Clip] in
+                let seed = UInt64(3_000 + take * 2 + (right ? 1 : 0))
+                let place = Float(take) * 0.618 + (right ? 0.31 : 0)
+                let strength = 0.52 + 0.38 * (place - place.rounded(.down))
+                let clips = Self.growthLevels.map { Synth.paw(seed, moss: $0, wood: wood) }
+                let gain = strength / max(clips[0].peak, 1e-6)
+                return clips.map { $0.scaled(gain).heard(right: right) }
+            }
+        }
+        // The recording is nearly all rumble, which would otherwise set the level.
+        let drags = [0.9, 1.0, 1.12].enumerated().map { number, rate in
+            Synth.drag(number, over: friction.resampled(rate).highPassed(350).levelled(peak: 0.7)).levelled(peak: 0.9)
+        }
 
         guard let forest = buffer(bed.levelled(rms: 0.1)),
               let lowAir = buffer(Synth.air(low: true).levelled(rms: 0.1)),
               let highAir = buffer(Synth.air(low: false).levelled(rms: 0.1)),
-              let gripsLeft = buffers(grips.flatMap { grip in rates.map { grip.resampled($0).placed(right: false) } }),
-              let gripsRight = buffers(grips.flatMap { grip in rates.map { grip.resampled($0).placed(right: true) } }),
-              let scrapesLeft = buffers(scrapeRates.map { scrape.resampled($0).balanced(-0.4) }),
-              let scrapesRight = buffers(scrapeRates.map { scrape.resampled($0).balanced(0.4) }),
+              let gripsLeft = buffers(paws(right: false)),
+              let gripsRight = buffers(paws(right: true)),
+              let scrapesLeft = buffers(drags.map { $0.heard(right: false, far: 0.45) }),
+              let scrapesCentre = buffers(drags),
+              let scrapesRight = buffers(drags.map { $0.heard(right: true, far: 0.45) }),
               let collisions = buffers([(0.94, -0.12), (1.0, 0), (1.05, 0.12)].map {
-                  crack.resampled($0.0).balanced(Float($0.1))
+                  // Cubic interpolation can overshoot the source transient at either pitch.
+                  crack.resampled($0.0).levelled(peak: 0.9).balanced(Float($0.1))
               }),
               let clears = buffers((1 ... 3).map { Synth.leaves($0, seconds: 0.55).levelled(peak: 0.9) }),
               let finish = buffer(Synth.leaves(9, seconds: 2.4).levelled(peak: 0.9))
@@ -583,8 +705,8 @@ final class SoundBank: @unchecked Sendable {
         self.highAir = highAir
         self.gripsLeft = gripsLeft
         self.gripsRight = gripsRight
-        gripSources = grips.count
         self.scrapesLeft = scrapesLeft
+        self.scrapesCentre = scrapesCentre
         self.scrapesRight = scrapesRight
         self.collisions = collisions
         self.clears = clears
@@ -612,8 +734,8 @@ private struct Clip {
     }
 
     /// Nil when the file is absent, unreadable, silent or damaged, so a fallback is used.
-    static func bundled(_ name: String, limit: Double, loop: Bool = false) -> Clip? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "wav"),
+    static func bundled(_ name: String, in bundle: Bundle, limit: Double, loop: Bool = false) -> Clip? {
+        guard let url = bundle.url(forResource: name, withExtension: "wav"),
               let file = try? AVAudioFile(forReading: url) else { return nil }
         let rate = file.processingFormat.sampleRate
         guard rate >= 8_000, file.length > 64 else { return nil }
@@ -711,19 +833,36 @@ private struct Clip {
         return Clip(left: convert(left), right: convert(right))
     }
 
-    /// Places one paw beside the head: the far ear is quieter, duller and 0.27 ms late.
-    func placed(right side: Bool) -> Clip {
-        // Use the stronger channel, since summing a spaced recording can cancel.
+    /// One channel, since summing a spaced recording can cancel.
+    var strongest: [Float] {
         let leftEnergy = left.reduce(0) { $0 + $1 * $1 }
         let rightEnergy = right.reduce(0) { $0 + $1 * $1 }
-        let mono = leftEnergy >= rightEnergy ? left : right
-        let delay = 13
+        return leftEnergy >= rightEnergy ? left : right
+    }
+
+    /// Third order, for lifting contact detail out of a recording's rumble.
+    func highPassed(_ hertz: Float) -> Clip {
+        func filter(_ x: [Float]) -> [Float] {
+            var a = LowPass(hertz), b = LowPass(hertz), c = LowPass(hertz)
+            return x.map { value in
+                let once = value - a.process(value)
+                let twice = once - b.process(once)
+                return twice - c.process(twice)
+            }
+        }
+        return Clip(left: filter(left), right: filter(right))
+    }
+
+    /// Reads the left channel as the near ear and the right, times `far`, as the far one,
+    /// which also hears the sound duller and 0.19 ms late.
+    func heard(right side: Bool, far gain: Float = 1) -> Clip {
+        let delay = 9
         var near = [Float](repeating: 0, count: count + delay)
         var far = near
-        var shade = LowPass(4_200)
+        var shade = LowPass(6_500)
         for i in 0 ..< count {
-            near[i] = mono[i]
-            far[i + delay] = 0.5 * shade.process(mono[i])
+            near[i] = left[i]
+            far[i + delay] = gain * shade.process(right[i])
         }
         return side ? Clip(left: far, right: near) : Clip(left: near, right: far)
     }
@@ -824,6 +963,105 @@ private enum Synth {
         }
     }
 
+    /// The first few milliseconds of a recorded wood contact, played faster for a smaller body.
+    private static func grain(_ clip: inout Clip, _ wood: [Float], at start: Float, pitch: Float, decay: Float,
+                              low: Float, high: Float, level: Float, pan: Float) {
+        let first = Int(start * rate)
+        let length = min(Int(decay * 7 * rate), clip.count - first, Int(Float(wood.count - 2) / pitch))
+        guard first >= 0, length > 0 else { return }
+        var band = Band(low, high)
+        for i in 0 ..< length {
+            let place = Float(i) * pitch
+            let j = Int(place)
+            let sample = wood[j] + (wood[j + 1] - wood[j]) * (place - Float(j))
+            let t = Float(i) / rate
+            let value = band.process(sample) * level * min(t / 0.0002, 1) * exp(-t / decay)
+            clip.left[first + i] += value * (1 - max(pan, 0))
+            clip.right[first + i] += value * (1 + min(pan, 0))
+        }
+    }
+
+    /// Four claws of a light forepaw catching one after another, a trace of the trunk answering,
+    /// then the claws unhooking about 50 ms later, when `Climb.Gait` lifts the paw at full speed.
+    /// Moss takes the edge off the claws and adds soft fibres. Left is the near ear, right the far.
+    static func paw(_ seed: UInt64, moss: Float, wood: [[Float]]) -> Clip {
+        // Drawn apart from the noise, so that every growth level keeps the same gesture.
+        var gesture = Noise(seed: seed), noise = Noise(seed: seed + 9_001)
+        var clip = Clip(seconds: 0.11)
+        let edge = 1 - 0.8 * moss
+        let lead = gesture.index(4)
+        let trunk = gesture.range(230, 430)
+        let answer = gesture.range(0.10, 0.18)
+        ring(&clip, at: 0.0008, hertz: trunk, decay: gesture.range(0.006, 0.011), level: answer * (1 - 0.55 * moss), pan: -0.25)
+        ring(&clip, at: 0.0008, hertz: trunk * gesture.range(1.7, 2.4), decay: 0.005, level: answer * 0.45 * edge, pan: -0.3)
+
+        var at: Float = 0.0006
+        for claw in 0 ..< 4 {
+            let weight = claw == lead ? 1 : gesture.range(0.2, 0.65)
+            let pan = gesture.range(-0.58, -0.34)
+            grain(&clip, wood[gesture.index(wood.count)], at: at, pitch: gesture.range(1.2, 1.9),
+                  decay: gesture.range(0.0022, 0.005), low: gesture.range(500, 1_100), high: 9_000 - 6_800 * moss,
+                  level: weight * edge, pan: pan)
+            burst(&clip, &noise, at: at, decay: gesture.range(0.0006, 0.0016), low: gesture.range(1_600, 3_000),
+                  high: 9_500 - 6_500 * moss, level: weight * 0.55 * edge, pan: pan)
+            ring(&clip, at: at, hertz: gesture.range(1_200, 3_300), decay: gesture.range(0.0012, 0.0035),
+                 level: weight * 0.10 * edge, pan: pan)
+            at += gesture.range(0.0012, 0.0085)
+        }
+
+        var off = gesture.range(0.044, 0.060)
+        burst(&clip, &noise, at: off, decay: 0.005, low: 1_400, high: 5_000, level: 0.05 + 0.04 * moss, pan: -0.4)
+        for _ in 0 ..< 2 + gesture.index(3) {
+            burst(&clip, &noise, at: off, decay: gesture.range(0.0005, 0.0014), low: gesture.range(2_000, 3_600),
+                  high: 9_500 - 6_000 * moss, level: gesture.range(0.12, 0.32) * edge, pan: gesture.range(-0.58, -0.34))
+            off += gesture.range(0.002, 0.0075)
+        }
+
+        if moss > 0 {
+            burst(&clip, &noise, at: 0.001, decay: 0.010, low: 250, high: 1_300, level: 0.36 * moss, pan: -0.35)
+            for _ in 0 ..< 14 {
+                let start = gesture.range(0.001, 0.055)
+                burst(&clip, &noise, at: start, decay: gesture.range(0.002, 0.006),
+                      low: gesture.range(600, 1_300), high: gesture.range(2_200, 4_000),
+                      level: gesture.range(0.06, 0.24) * moss * (1 - 12 * start), pan: gesture.range(-0.6, -0.3))
+            }
+            var softL = LowPass(9_000 - 5_800 * moss), softR = softL
+            for i in 0 ..< clip.count {
+                clip.left[i] = softL.process(clip.left[i])
+                clip.right[i] = softR.process(clip.right[i])
+            }
+        }
+        clip.fadeEdges()
+        return clip
+    }
+
+    /// A shoulder dragging past a limb: friction that sticks and slips, with a few fibres catching.
+    static func drag(_ number: Int, over friction: Clip) -> Clip {
+        var noise = Noise(seed: UInt64(640 + number))
+        let source = friction.strongest
+        var clip = Clip(left: source, right: source)
+        var grip: Float = 0, target: Float = 1, hold = 0
+        for i in 0 ..< clip.count {
+            if hold == 0 {
+                target = noise.range(0.15, 1)
+                hold = Int(noise.range(0.004, 0.022) * rate)
+            }
+            hold -= 1
+            grip += (target - grip) * 0.006
+            clip.left[i] *= grip
+            clip.right[i] *= grip
+        }
+        let length = Float(clip.count) / rate
+        for _ in 0 ..< 8 {
+            let start = noise.range(0.002, 0.7 * length)
+            burst(&clip, &noise, at: start, decay: noise.range(0.0008, 0.003), low: noise.range(900, 2_200),
+                  high: noise.range(4_500, 9_000), level: noise.range(0.12, 0.45) * (1 - start / length))
+        }
+        clip.fadeEdges()
+        return clip
+    }
+
+    /// Stands in for a recorded wood contact.
     /// Several claws catching bark a few milliseconds apart, over a soft pad.
     static func grip(_ number: Int) -> Clip {
         var noise = Noise(seed: UInt64(100 + number * 37))

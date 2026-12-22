@@ -7,26 +7,39 @@ import AVFAudio
 enum Replay {
     enum Failure: Error { case route, soundBank, encoding(Int32) }
 
+    /// A contact `tick` steps into the run, with what it touched.
+    struct Hit {
+        let tick: Int
+        let contact: Contact
+        let surface: ContactSurface
+    }
+
     static func export(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor,
                        _ texture: MTLTexture, _ folder: URL, encoder: String) throws {
         let impact = ProcessInfo.processInfo.environment["REPLAY_IMPACT"] == "1"
         let name = impact ? "First-impact" : "Full-climb"
-        var run = Climb(), events = [(Int,Contact)](), frames = [ViewPose]()
+        var run = Climb(), events = [Hit](), frames = [ViewPose]()
         var speeds = [Float]()
         run.start()
         for tick in 0..<2400 {
             if tick.isMultiple(of: 2) { frames.append(pose(run)) }
             speeds.append(run.speed)
             for event in run.step(steer: impact ? 0 : traceSteer(tick)) {
-                events.append((tick+1,event))
+                events.append(Hit(tick:tick+1,contact:event,surface:ContactSurface(event,in:run,growth:renderer.bark.growth)))
             }
             if run.phase != .climbing { break }
         }
+        speeds.append(run.speed)
         guard impact ? run.phase == .impact : run.phase == .summit && run.passed == 4 else { throw Failure.route }
         print("Replay", name, "m",run.height, "s",run.elapsed, "limbs",run.passed, "events",events.count)
         frames += Array(repeating: pose(run), count: 42)
         let wav = folder.appendingPathComponent(name+".wav")
-        try mix(events, speeds, count:frames.count * 800, to:wav)
+        guard let bank = SoundBank.load() else { throw Failure.soundBank }
+        let sound = try mix(events, speeds, count:frames.count * 800, bank:bank)
+        print("Sound peak",sound.peak,sound.peak > 1 ? "CLIPPED" : "")
+        var settings = bank.format.settings
+        settings[AVLinearPCMIsNonInterleaved] = false
+        try AVAudioFile(forWriting:wav,settings:settings).write(from:sound.track)
         let pipe = Pipe()
         let ff = Process()
         ff.executableURL = URL(fileURLWithPath: encoder)
@@ -68,62 +81,68 @@ enum Replay {
         ViewPose(run:run)
     }
 
-    /// Reconstruct the stereo track from the game's decoded samples and exact
-    /// 120 Hz contact timestamps. Choose reproducible rates instead of live RNG.
-    private static func mix(_ events:[(Int,Contact)], _ speeds:[Float], count:Int, to file:URL) throws {
-        guard let bank = SoundBank.load(),
+    /// The stereo track as the live graph would play it: same bank, cues, bus levels, ducking and
+    /// voice limits, at exact 120 Hz contact times. `speeds[n]` is the speed after n steps.
+    /// Three things differ. The seed is fixed; the device's own delay (one render quantum, and
+    /// contacts of one frame sent together) is left out; and the last 50 ms fade, because the
+    /// video ends just before `Session` stops the sound at 0.72 s.
+    /// `peak` is measured before samples past full scale are clamped, as they would be live.
+    static func mix(_ hits:[Hit], _ speeds:[Float], count:Int, bank:SoundBank, seed:UInt64 = 2026) throws
+        -> (track:AVAudioPCMBuffer, peak:Float, cues:[(start:Int,cue:ContactCues.Cue)]) {
+        guard !speeds.isEmpty, count > 0,
               let track = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:AVAudioFrameCount(count)),
               let data = track.floatChannelData else { throw Failure.soundBank }
         track.frameLength = AVAudioFrameCount(count)
-        for ch in 0..<2 {
-            for i in 0..<count {
-                let speed = min(1,speeds[min(i/400,speeds.count-1)]/1.5)
-                func loop(_ pcm: AVAudioPCMBuffer) -> Float {
-                    pcm.floatChannelData![ch][i % Int(pcm.frameLength)]
+        let perTick = Int(SoundBank.sampleRate) / 120
+        let block = Int((MixLevels.tick * SoundBank.sampleRate).rounded())
+        var chooser = ContactCues(seed:seed), levels = MixLevels(), duckUntil = -1
+        var cues = [(start:Int,cue:ContactCues.Cue)](), next = 0
+        levels.contacts = 1
+
+        for start in stride(from:0,to:count,by:block) {
+            let old = levels, end = min(count,start+block)
+            levels.advance(Float(MixLevels.tick),running:true,ducked:start < duckUntil,contactsOpen:true,
+                           pace:MixLevels.pace(speeds[min(start/perTick,speeds.count-1)]))
+            while next < hits.count, hits[next].tick*perTick < end {
+                let hit = hits[next], at = hit.tick*perTick
+                next += 1
+                guard let cue = chooser.cue(hit.contact,hit.surface,at:Double(at)/SoundBank.sampleRate,
+                                            speed:levels.speed,from:bank) else { continue }
+                cues.append((at,cue))
+                if hit.contact == .collision { duckUntil = at + Int(MixLevels.duck * SoundBank.sampleRate) }
+            }
+            for ch in 0..<2 {
+                for i in start..<end { data[ch][i] = 0 }
+                for (loop,from,to) in [(bank.forest,old.forest*old.ambience,levels.forest*levels.ambience),
+                                       (bank.lowAir,old.lowAir*old.ambience,levels.lowAir*levels.ambience),
+                                       (bank.highAir,old.highAir*old.ambience,levels.highAir*levels.ambience)] {
+                    let pcm = loop.floatChannelData![ch], length = Int(loop.frameLength)
+                    let slope = (to-from)/Float(block)
+                    for i in start..<end { data[ch][i] += pcm[i % length]*(from+slope*Float(i-start)) }
                 }
-                let bed = loop(bank.forest) * (0.50 - 0.12*speed)
-                let air = loop(bank.lowAir) * (0.05 + 0.30*speed) + loop(bank.highAir) * (0.22*speed*speed)
-                data[ch][i] = (bed + air) * min(1,Float(i)/6000)
             }
         }
-        var grip = 0
-        for (tick,event) in events {
-            let start = tick*400
-            func add(_ pcm:AVAudioPCMBuffer,_ gain:Float) {
-                for ch in 0..<2 {
-                    let buffer = pcm.floatChannelData![ch]
-                    for i in 0..<min(count-start,Int(pcm.frameLength)) {
-                        data[ch][start+i] += buffer[i]*gain
-                    }
-                }
-            }
-            switch event {
-            case .left, .right:
-                let clips = event == .right ? bank.gripsRight : bank.gripsLeft
-                let rates = SoundBank.gripRates.count
-                let index = (grip % bank.gripSources)*rates + ((grip*2) % rates)
-                let speed = speeds[min(tick,speeds.count-1)]
-                add(clips[index], (0.30+0.08*speed)*(1+0.14*sin(Float(grip)*1.83)))
-                grip += 1
-            case .collision: add(bank.collisions[1],0.85)
-            case .clear: add(bank.clears[tick % bank.clears.count],0.24)
-            case .finish: add(bank.finish,0.42)
-            case .scrape: add(bank.scrapesLeft[1],0.42)
+        for (n,item) in cues.enumerated() {
+            // A player taken again cuts off what it was playing.
+            let voice = item.cue.voice, start = item.start
+            let taken = cues[(n+1)...].lazy.filter { $0.cue.voice == voice }.dropFirst(voice.players-1).first?.start
+            let end = min(taken ?? count,count,start+Int(item.cue.buffer.frameLength))
+            guard start < end else { continue }
+            for ch in 0..<2 {
+                let pcm = item.cue.buffer.floatChannelData![ch]
+                for i in start..<end { data[ch][i] += pcm[i-start]*item.cue.volume }
             }
         }
         var peak: Float = 0
         for ch in 0..<2 {
             for i in 0..<count {
-                data[ch][i] *= min(1,Float(count-i)/12000)
-                peak = max(peak,abs(data[ch][i]))
+                let value = data[ch][i]
+                guard value.isFinite else { throw Failure.soundBank }
+                peak = max(peak,abs(value))
+                data[ch][i] = min(1,max(-1,value))*min(1,Float(count-i)/2400)
             }
         }
-        guard peak.isFinite, peak > 0.01 else { throw Failure.soundBank }
-        if peak > 0.92 {
-            for ch in 0..<2 { for i in 0..<count { data[ch][i] *= 0.92/peak } }
-        }
-        var settings = bank.format.settings
-        settings[AVLinearPCMIsNonInterleaved] = false
-        try AVAudioFile(forWriting:file,settings:settings).write(from:track)
+        guard peak > 0.01 else { throw Failure.soundBank }
+        return (track,peak,cues)
     }
 }

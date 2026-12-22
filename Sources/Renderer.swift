@@ -114,7 +114,7 @@ final class Renderer {
     static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
     let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let bark: Bark
+    let bark: Bark
     private let sky, main, shade: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
