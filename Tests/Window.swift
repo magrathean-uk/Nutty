@@ -25,7 +25,11 @@ final class Window: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let screen = NSScreen.main else { fail("No display") }
         let visible = screen.visibleFrame
-        let rect = NSRect(x:visible.minX+12, y:visible.minY+12, width:270, height:480)
+        let env = ProcessInfo.processInfo.environment
+        let size = CGSize(width:Int(env["FRAME_WIDTH"] ?? "") ?? 900,
+                          height:Int(env["FRAME_HEIGHT"] ?? "") ?? 1600)
+        guard size.width > 0, size.height > 0 else {fail("Unsupported drawable size")}
+        let rect = NSRect(x:visible.minX+12, y:visible.minY+12, width:480*size.width/size.height, height:480)
         panel = NSPanel(contentRect:rect,styleMask:[.nonactivatingPanel,.borderless],
                         backing:.buffered,defer:false)
         panel.ignoresMouseEvents = true
@@ -35,9 +39,7 @@ final class Window: NSObject, NSApplicationDelegate {
         canvas.autoResizeDrawable = false
         panel.contentView = canvas
         panel.orderFrontRegardless()
-        let env = ProcessInfo.processInfo.environment
-        canvas.drawableSize = CGSize(width:Int(env["FRAME_WIDTH"] ?? "") ?? 900,
-                                     height:Int(env["FRAME_HEIGHT"] ?? "") ?? 1600)
+        canvas.drawableSize = size
         session.attach(canvas)
         session.measurePresentation = { [weak self] id, t in self?.stamps[id] = t }
         session.measureGPU = { [weak self] id, t in self?.gpu[id] = t }
@@ -78,7 +80,7 @@ final class Window: NSObject, NSApplicationDelegate {
         }
         print("Metres",session.metres,"submitted",session.serial,"positive stamps",times.count,
               "distinct timestamps",Set(times).count,"duplicate or reversed",intervals.count-positive.count)
-        print("Presents",stats(positive),"gaps >1.5 beats",positive.filter{$0>target*1.5}.count,
+        print("Presents",stats(positive),"gaps >1.2 intervals",positive.filter{$0>target*1.2}.count,
               String(format:"mean %.2f fps",Double(positive.count)/(end-start)))
         print("GPU",gpu.count,stats(Array(gpu.values)))
         if let file = ProcessInfo.processInfo.environment["FRAME_CSV"] {
