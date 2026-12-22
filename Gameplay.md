@@ -1,0 +1,2 @@
+# Nutty
+Original first-person portrait squirrel sprint. 18 m real oak, 0.30 m radius. Hold upright, tap neutral, tilt right to move right, tap to pause and retry after collision. Higher scores measure supported height. Four substantial limbs require steering. iPhone first, Mac and TV controls too. No scoring service or sign-in. The lead owns Xcode targets and integration. Use Swift language mode 5, Apple SDKs, no external dependencies.
