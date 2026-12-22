@@ -32,7 +32,16 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `SAMPLE_COUNT=726 Tools/inspect.sh /tmp/nutty-poses` | Six poses then 720 offscreen command timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=3 Tools/inspect.sh /tmp/nutty-8k` | Start, first approach, then clear bark. |
 | `Tools/film.sh /tmp/nutty-run` | A successful run with sound, via FFmpeg with libx264. Set `REPLAY_IMPACT=1` for a neutral impact. |
+| `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A via the test process's local key monitor. No events are posted to the rest of macOS. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | One test window, fixed steering, live Metal presentation. Set `REQUEST_HZ=120` on a fast panel and use another CSV path for the faster comparison. |
+
+For a series of repeated Mac runs, set `CLIMBS` and save the log alongside the per-run files. The report requires Python 3. It checks the sequence of submissions, records missing timestamps and separates the wait after each finish from active play. The test aborts on serious or critical thermal state.
+
+```sh
+out=$(mktemp -d)
+FRAME_WIDTH=1206 FRAME_HEIGHT=2622 REQUEST_HZ=60 CLIMBS=96 FRAME_CSV="$out/frame" Tools/window.sh > "$out/run.log"
+python3 -B Tools/timing.py "$out/run.log" "$out/frame" 96 "$out/measurements"
+```
 
 Use the Nutty scheme's UI test on an iPhone simulator for start, pause, resume, neutral collision and retry. Screenshots are attached to the result. Simulator timing is excluded. For a physical test follow the [development plan](../12-Development-plan.md).
 

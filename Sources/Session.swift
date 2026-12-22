@@ -210,7 +210,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard let render = render, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
-        #if !PRESENTATION_TEST
+        #if !PRESENTATION_TEST || KEYBOARD_TEST
         let input = steer(at:now)
         #endif
         let delta = lastTime == 0 ? 0 : min(0.1,max(0,now-lastTime))
@@ -220,7 +220,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             while debt >= 1.0/120 && run.phase == .climbing {
                 debt -= 1.0/120
                 previous = run
-                #if PRESENTATION_TEST
+                #if PRESENTATION_TEST && !KEYBOARD_TEST
                 let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
                 #else
                 let demand = input

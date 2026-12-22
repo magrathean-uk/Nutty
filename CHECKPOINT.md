@@ -18,6 +18,7 @@
 | Branch roots | 72 edge passes. Maximum sampled ellipse deviation bound 0.83 mm at 6,144 intersections of root triangles with the displaced bark function. This does not measure perceived clearance on screen. |
 | Paws | 293/293 checks. Loaded centres were fixed. The sampled central toe point stayed in frame on 100% of loaded samples on the winning path and at least 97% on the tested hard turns, rounded to whole percentages. Individual toes can still crop or clip. |
 | Tilt | Synthetic gravity, calibration, wrap, noise, flat-screen handling and response at 30, 60, 100 and 120 Hz. Physical hand feel is untested. |
+| Mac keys | A separate live window completed the full 18 m through the regular local event monitor. Space started, left and right arrows steered, Escape paused at 2.12 m, Return resumed and A cleared the last turn. The test sent no events to other apps. |
 | Simulator | iPhone 17 Pro, iOS 27.2. Release UI test passed in 15.16 s. It launched, started, paused, resumed, hit a branch and retried. [Start](../Captures/Simulator-Ready.png) · [Climbing](../Captures/Simulator-Climbing.png) · [Impact](../Captures/Simulator-Branch-impact.png). |
 | Exports | Three 4,608 × 8,192 game renders. H.264 videos at 1,080 × 1,920 with 48 kHz stereo AAC. Successful and impact replays decoded through all 792 and 206 frames. Integrated loudness was −20.0 and −20.9 LUFS respectively. [Capture hashes](../Captures/checksums.sha256). |
 
@@ -37,6 +38,10 @@ Apple M3 Pro, macOS 27.3. Each row is a separate 12.5 s climb in a visible Metal
 Long gaps exceed 1.2 times the requested interval. Mean fps uses the elapsed time between first and last valid presentation timestamps. A blank timestamp is unconfirmed. The timestamps are relative to the first valid one. GPU times span command buffer start to end, including any overlap with other work. GPU times alone do not establish display cadence. A separate 720-sample offscreen Mac sweep at 900 × 1,600 had GPU median 0.84 ms, p95 1.90 ms and max 10.67 ms.
 
 The important change at 60 Hz on fast displays was a minimum 16 ms presentation duration. The first test had many alternating 8.33 and 25 ms gaps despite averaging 60.04 fps. The two repeats improved spacing, with occasional misses still present. Leave 60 as the default. The 120 Hz path is unchanged. No 20-minute thermal pass or physical phone performance claim.
+
+## Repeated climbs
+
+A two-climb retry check passed. A separate 96-climb Mac measurement at 1,206 × 2,622 and 60 Hz began at 22:26 GMT. Allow it to finish before running other graphics jobs. Treat it as pending until the log, CSV count and process exit agree.
 
 ## Next evidence needed
 
