@@ -63,6 +63,7 @@ struct ForestView: View {
         }
     }
     private var instruction: String {
+        if session.controllerReady {return "Use the left stick or D-pad to steer"}
         #if os(macOS)
         return "Use ← and → to dodge branches"
         #elseif os(tvOS)
@@ -77,10 +78,12 @@ struct ForestView: View {
             Surface(session:session).ignoresSafeArea()
             if session.phase == .climbing {
                 #if !os(tvOS)
-                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                    .gesture(DragGesture(minimumDistance:4).onChanged { event in
-                        session.dragInput(Float(event.translation.width)/75)
-                    }.onEnded { _ in session.dragInput(nil) })
+                if session.acceptsDrag {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .gesture(DragGesture(minimumDistance:4).onChanged { event in
+                            session.dragInput(Float(event.translation.width)/75)
+                        }.onEnded { _ in session.dragInput(nil) })
+                }
                 #endif
                 VStack {
                     HStack(spacing:14) {
@@ -111,7 +114,7 @@ struct ForestView: View {
                                 .accessibilityLabel("Change requested refresh rate")
                         }
                         #if os(iOS)
-                        if session.tiltAvailable {
+                        if session.tiltAvailable && !session.controllerReady {
                             Button { session.dragOnly.toggle() } label: {
                                 Label(session.dragOnly ? "Drag" : "Tilt", systemImage:session.dragOnly ? "hand.draw" : "gyroscope")
                                     .font(.subheadline.bold()).padding(.horizontal,14).frame(height:44)

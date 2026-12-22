@@ -6,7 +6,84 @@ struct TiltChecks {
         let a = degrees * .pi / 180
         return tilt.read(x:sin(a),y:-cos(a),at:time,idle:idle)
     }
+    static func stream() -> MotionSteering {
+        var input = MotionSteering()
+        for i in 0...50 {
+            let t = Double(i)*0.01
+            input.receive(x:0,y:-1,measured:t,received:t+0.003)
+        }
+        precondition(input.ready && input.begin(at:0.505))
+        return input
+    }
+
+    static func delivery() {
+        var input = stream()
+        // Two callbacks, both delivered before the next draw, must not
+        // retroactively steer the earlier ticks of the same frame.
+        input.receive(x:0.35,y:-0.93,measured:0.51,received:0.526)
+        input.receive(x:-0.35,y:-0.93,measured:0.52,received:0.531)
+        precondition(input.reading(at:0.525)?.demand == 0)
+        precondition(input.reading(at:0.526)!.demand > 0)
+        precondition(input.reading(at:0.535)!.demand < 0)
+        precondition(input.problem(at:0.619) == nil && input.problem(at:0.621) == .interrupted)
+        precondition(input.reading(at:.nan) == nil)
+
+        for (x,y,time,arrival,expected) in [
+            (0.0,-1.0,0.61,0.611,MotionSteering.Fault.interrupted), // fresh after a gap
+            (0,-1,0.51,0.605,.interrupted),                         // delivery stall
+            (0,-1,0.49,0.515,.interrupted),                         // clock went backwards
+            (0,-1,0.54,0.510,.interrupted),                         // clock in the future
+            (0,-1,0.51,0.620,.interrupted),                         // stale at delivery
+            (0,0,0.51,0.513,.flat),
+            (Double.nan,-1,0.51,0.513,.interrupted),
+            (0,-1,0.51,Double.nan,.interrupted)
+        ] {
+            input = stream()
+            input.receive(x:x,y:y,measured:time,received:arrival)
+            input.receive(x:0,y:-1,measured:0.62,received:0.623)
+            precondition(input.problem(at:0.625) == expected)
+            precondition(input.reading(at:0.626) == nil)
+            input.stop()
+            precondition(!input.active && !input.ready && !input.begin(at:0.626))
+        }
+        input = stream()
+        input.receive(x:0.35,y:-0.93,measured:0.5,received:0.509)
+        precondition(input.reading(at:0.512)?.demand == 0)
+        input.interrupt()
+        precondition(input.problem(at:0.512) == .interrupted)
+        var reference: [Float] = []
+        for hz in [30,60,90,100,120] {
+            input = stream()
+            var demands: [Float] = []
+            var sample = 1, tick = 1
+            for frame in 1...hz {
+                let now = 0.505+Double(frame)/Double(hz)
+                while true {
+                    let measured = 0.5+Double(sample)*0.010
+                    let arrival = measured + 0.0013 + 0.001*Double(sample%4)
+                    if arrival > now {break}
+                    let amount = 0.27*sin(12*measured)
+                    input.receive(x:sin(amount),y:-cos(amount),measured:measured,received:arrival)
+                    sample += 1
+                }
+                precondition(input.problem(at:now) == nil)
+                while tick <= 120 && 0.505+Double(tick)/120 <= now {
+                    let due = 0.505+Double(tick)/120
+                    let reading = input.reading(at:due)!
+                    precondition(reading.received <= due && reading.measured <= due)
+                    demands.append(reading.demand)
+                    tick += 1
+                }
+            }
+            precondition(demands.count == 120 && demands.min()! < -0.95 && demands.max()! > 0.95)
+            if reference.isEmpty {reference = demands}
+            precondition(reference == demands)
+        }
+        print("Causal tilt, interrupted streams and identical tick demands at 30 / 60 / 90 / 100 / 120 draws per second")
+    }
+
     static func main() {
+        delivery()
         for hz in [30,60,100,120] {
             var tilt = Tilt()
             let s = Double(hz)

@@ -20,15 +20,18 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     @Published var telemetry = false
     @Published private(set) var fastDisplay = false
     @Published private(set) var tiltAvailable = false
+    @Published private(set) var controllerReady = false
     @Published var dragOnly = false {
         didSet {
-            tilt = Tilt()
             warning = nil
             #if os(iOS)
-            motionSteer = 0
+            updateMotion()
             #endif
         }
     }
+    /// On a tilt run only the calibrated sensor steers. A finger brushing
+    /// the glass must not replace two physics ticks with a full turn.
+    var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly) }
     private var run = Climb()
     private var render: Renderer?
     private let audio = WoodlandAudio()
@@ -106,7 +109,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         autoreleasepool { drawFrame(in:view, offered:update.drawable) }
     }
 
-    private var tilt = Tilt()
+    private var steering = MotionSteering()
+    private var controller: ObjectIdentifier?
     private var held: Set<UInt16> = []
     private var drag: Float?
     private var remoteTurn: Float = 0
@@ -114,8 +118,25 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var oldButton = false
     #if os(iOS)
     private let motion = CMMotionManager()
-    private var lastSample: TimeInterval = -1
-    private var motionSteer: Float = 0
+    private var generation = 0
+    private func updateMotion() {
+        generation += 1
+        let current = generation
+        motion.stopDeviceMotionUpdates()
+        steering.stop()
+        guard isActive, tiltAvailable, !dragOnly, !controllerReady else {return}
+        motion.deviceMotionUpdateInterval = 0.01
+        motion.startDeviceMotionUpdates(to:.main) { [weak self] sample, error in
+            let arrived = CACurrentMediaTime()
+            guard let self, self.generation == current else {return}
+            guard let sample, error == nil else {self.steering.interrupt();return}
+            self.steering.receive(x:sample.gravity.x, y:sample.gravity.y,
+                                  measured:sample.timestamp, received:arrived)
+            if self.warning != nil && self.steering.ready && !self.audited {
+                self.warning = nil
+            }
+        }
+    }
     #endif
     #if os(macOS)
     private var monitor: Any?
@@ -139,16 +160,16 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         canvas.framebufferOnly = true
         #if os(iOS)
         fastDisplay = (canvas.window?.screen ?? UIScreen.main).maximumFramesPerSecond >= 120
-        if motion.isDeviceMotionAvailable {
-            motion.deviceMotionUpdateInterval = 0.01
-            motion.startDeviceMotionUpdates()
-            tiltAvailable = true
-        }
+        tiltAvailable = motion.isDeviceMotionAvailable
+        updateMotion()
         #elseif os(macOS)
         fastDisplay = (NSScreen.main?.maximumFramesPerSecond ?? 60) >= 120
         monitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { [weak self] event in
-            guard let self = self, event.modifierFlags.intersection([.command,.control,.option]).isEmpty else {return event}
+            guard let self else {return event}
             let k = event.keyCode
+            // Release the held key even if a modifier went down in the meantime.
+            if event.type == .keyUp, self.held.remove(k) != nil {return nil}
+            guard event.modifierFlags.intersection([.command,.control,.option]).isEmpty else {return event}
             if [123,124,0,2].contains(k) {
                 if event.type == .keyDown {self.held.insert(k)} else {self.held.remove(k)}
                 return nil
@@ -213,15 +234,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     }
 
     func action() {
-        guard isActive && loaded else { return }
+        guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
         #if os(iOS)
-        if tiltAvailable && !dragOnly && GCController.current?.extendedGamepad == nil
-            && (!tilt.fresh(at:CACurrentMediaTime()) || !tilt.calibrate()) {
+        if tiltAvailable && !dragOnly && !controllerReady && !steering.begin(at:CACurrentMediaTime()) {
             warning = "Hold steady for a moment, then try again."
             return
         }
-        motionSteer = 0
         #endif
         if phase == .paused {run.resume()} else {run.start()}
         previous = run
@@ -246,6 +265,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         drag = nil
         remoteUntil = 0
         guard phase == .climbing else {return}
+        steering.stop()
         run.pause()
         rateEpoch += 1
         phase = run.phase
@@ -258,40 +278,41 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         if capture?.unfocusedTrial == true { return }
         #endif
         isActive = active
-        if !active {pause(); tilt = Tilt()}
+        if !active {pause()}
         drawWhenReady()
         #if os(iOS)
-        if !active {
-            motion.stopDeviceMotionUpdates()
-            lastSample = -1
-            motionSteer = 0
-        }
-        else if tiltAvailable && !motion.isDeviceMotionActive {motion.startDeviceMotionUpdates()}
+        updateMotion()
         #endif
     }
 
-    func dragInput(_ value: Float?) { drag = value.map { max(-1,min(1,$0)) } }
+    func dragInput(_ value: Float?) {
+        guard acceptsDrag && phase == .climbing, let value, value.isFinite else {drag = nil;return}
+        drag = max(-1,min(1,value))
+    }
     func pulse(_ direction: Float) { remoteTurn = direction; remoteUntil = CACurrentMediaTime()+0.26 }
 
-    private func steer(at now: Double) -> Float {
-        var value: Float = 0
-        #if os(iOS)
-        if let sample = motion.deviceMotion, sample.timestamp != lastSample {
-            lastSample = sample.timestamp
-            motionSteer = tilt.read(x:sample.gravity.x,y:sample.gravity.y,at:sample.timestamp,idle:phase != .climbing)
-            if tilt.ready && warning != nil && !audited { warning = nil }
-        }
-        if tiltAvailable && !dragOnly && GCController.current?.extendedGamepad == nil {
-            if phase == .climbing && (!tilt.isUpright || !tilt.fresh(at:now)) {
+    private func steer(at now: Double) -> Float? {
+        let pad = GCController.current?.extendedGamepad
+        let identity = pad.map { ObjectIdentifier($0) }
+        if identity != controller {
+            controller = identity
+            controllerReady = pad != nil
+            oldButton = pad.map { $0.buttonA.isPressed || $0.buttonMenu.isPressed } ?? false
+            #if os(iOS)
+            updateMotion()
+            #endif
+            if phase == .climbing && !audited {
                 pause()
-                warning = tilt.isUpright ? "Motion stopped. Hold still or switch to drag." : "Hold the phone upright to resume."
-                motionSteer = 0
-                tilt = Tilt()
+                warning = pad == nil ? "Controller disconnected. Resume when ready." : "Controller connected. Resume when ready."
+                return 0
             }
-            value = motionSteer
         }
-        #endif
-        if let pad = GCController.current?.extendedGamepad {
+        if let issue = steering.problem(at:now) {
+            pause()
+            warning = issue.message
+            return 0
+        }
+        if let pad {
             // tvOS sends Select and Menu through the focus system. Polling A
             // here as well would start and pause on a single press.
             #if !os(tvOS)
@@ -310,7 +331,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             let right = held.contains(2) || held.contains(124)
             return Float((right ? 1 : 0) - (left ? 1 : 0))
         }
-        return value
+        return nil
     }
 
     #if !PRESENTATION_TEST
@@ -351,13 +372,16 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             while debt >= 1.0/120 && run.phase == .climbing {
                 debt -= 1.0/120
                 previous = run
+                #if !PRESENTATION_TEST || KEYBOARD_TEST
+                let control = input ?? steering.reading(at:now-debt)?.demand ?? 0
+                #endif
                 #if PRESENTATION_TEST && !KEYBOARD_TEST
                 let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
                 #elseif PRESENTATION_TEST
-                let demand = input
+                let demand = control
                 #else
                 let demand = capture?.running == true
-                    ? traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded())) : input
+                    ? traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded())) : control
                 #endif
                 for event in run.step(steer:demand) {
                     audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
@@ -366,6 +390,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             if abs(run.height-metres) > 0.045 {metres = run.height}
             audio.setSpeed(run.speed)
             if run.phase != phase {
+                steering.stop()
                 phase = run.phase
                 metres = run.height
                 if metres > best && !audited {
