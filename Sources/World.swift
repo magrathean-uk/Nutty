@@ -38,7 +38,9 @@ enum Course {
     static func tangent(_ theta: Float) -> SIMD3<Float> { SIMD3(cos(theta), 0, -sin(theta)) }
 }
 
-/// Shared Swift / Metal vertex, three consecutive float4. The w lanes are surface information.
+/// Shared Swift / Metal vertex, three consecutive float4. The integer part of
+/// position.w selects the material. On wood only, its fraction stores one quarter
+/// of the trunk blend weight. uvAux.zw then carries the trunk chart at the joint.
 struct OakVertex {
     var position: SIMD4<Float>
     var normal: SIMD4<Float>

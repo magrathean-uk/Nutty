@@ -5,13 +5,39 @@ import simd
 /// branch is the outline that matters during a grazing pass, even round the back.
 @main
 struct CollarChecks {
+    /// Find the exact height slice of the two displaced triangles under a point.
+    /// Intersect its radial line with the appropriate half of that segment.
+    static func meshRadius(_ p: SIMD3<Float>, _ grove: Grove) -> Float {
+        let cols = Grove.trunkColumns, rows = Grove.trunkRows
+        let theta = atan2(p.x,p.z)
+        let x = (theta/(2*Float.pi)+0.5)*Float(cols)
+        let u = min(cols-1,max(0,Int(floor(x))))
+        let y = (p.y-Grove.trunkBase)/Grove.trunkHeight*Float(rows)
+        let v = Int(floor(y)), beta = y-Float(v)
+        let i = v*(cols+1)+u
+        func point(_ id:Int) -> SIMD2<Float> {
+            let pos = grove.trunk.vertices[id].position
+            return SIMD2(pos.x,pos.z)
+        }
+        let a = point(i), b = point(i+1), c = point(i+cols+1), d = point(i+cols+2)
+        let mid = b+(c-b)*beta
+        let r = simd_normalize(SIMD2<Float>(p.x,p.z))
+        let t = SIMD2<Float>(r.y,-r.x)
+        let h = simd_dot(mid,t)
+        let side = h>0 ? a+(c-a)*beta : b+(d-b)*beta
+        let length = h-simd_dot(side,t)
+        let q = abs(length) < 1e-7 ? mid : mid+(side-mid)*(h/length)
+        return simd_dot(q,r)
+    }
+
     static func main() {
         precondition(Bundle.main.url(forResource:"Height", withExtension:"bin") != nil)
         let bark = Bark()
         let grove = Grove(bark:bark)
         precondition(grove.collars.count == 12)
         var worst: Float = 0
-        var count = 0
+        var count = 0, folded = 0, buried = 0, samples = 0
+        var minGap: Float = 1, surfaceWorst: Float = 0
         for (limb, base) in grove.collars {
             func vertex(_ i: Int) -> SIMD3<Float> {
                 let v = grove.wood.vertices[base+i].position
@@ -40,7 +66,51 @@ struct CollarChecks {
                     let y = (p.y-limb.height)/limb.radius
                     let error = abs(hypot(x,y)-1) * max(limb.halfWidth*Course.radius,limb.radius)
                     worst = max(worst,error)
+                    lo=0; hi=1
+                    for _ in 0..<15 {
+                        let mid = (lo+hi)*0.5, p = sample(mid)
+                        if hypot(p.x,p.z) < meshRadius(p,grove) { lo = mid } else { hi = mid }
+                    }
+                    let w = sample(hi)
+                    let along = Climb.wrap(atan2(w.x,w.z)-limb.angle)/limb.halfWidth
+                    let v = (w.y-limb.height)/limb.radius
+                    let bound = abs(hypot(along,v)-1)*max(limb.halfWidth*Course.radius,limb.radius)
+                    surfaceWorst = max(surfaceWorst,bound)
                     count += 1
+                }
+            }
+            // Include both rows on either side of the texture seam.
+            for j in 0...Grove.shoulderEnd {
+                let v = grove.wood.vertices[base+j*row]
+                let w = grove.wood.vertices[base+j*row+Grove.collarSides]
+                precondition(simd_distance(v.position,w.position)<1e-5)
+                precondition(simd_distance(v.normal,w.normal)<1e-5)
+                precondition(abs(w.uvAux.x-v.uvAux.x-1)<1e-5 && abs(w.uvAux.y-v.uvAux.y)<1e-5)
+            }
+            for j in 1..<Grove.shoulderEnd {
+                for k in 0..<Grove.collarSides {
+                    let a = j*row+k, b = a+1, c = a+row, d = c+1
+                    for (i,m,n) in [(a,b,c),(c,b,d)] {
+                        let p = vertex(i), q = vertex(m), r = vertex(n)
+                        let face = simd_normalize(simd_cross(q-p,r-p))
+                        let normal = grove.wood.vertices[base+i].normal
+                            + grove.wood.vertices[base+m].normal + grove.wood.vertices[base+n].normal
+                        let smooth = simd_normalize(SIMD3(normal.x,normal.y,normal.z))
+                        let agreement = simd_dot(face,smooth)
+                        if !agreement.isFinite || agreement <= 0 {folded += 1}
+                        // Keep the mesh and analytic surfaces under the rounded root.
+                        if j<=Grove.bendEnd {
+                            for a in 0...4 {
+                                for b in 0...(4-a) {
+                                    let x = p+(q-p)*(Float(a)/4)+(r-p)*(Float(b)/4)
+                                    let g = min(gap(x),hypot(x.x,x.z)-meshRadius(x,grove))
+                                    minGap = min(minGap,g)
+                                    samples += 1
+                                    if g <= 0 {buried += 1}
+                                }
+                            }
+                        }
+                    }
                 }
             }
             for side:Float in [-1,1] {
@@ -58,6 +128,9 @@ struct CollarChecks {
                 }
             }
         }
+        print("Fillet mesh worst mm",surfaceWorst*1000,"folds",folded,"buried",buried,"of",samples,"min gap mm",minGap*1000)
+        precondition(surfaceWorst < 0.003 && folded == 0 && buried == 0 && minGap > 0 && samples > 0,
+                     "branch shoulder detached, folded or buried in the rendered trunk")
         print("Wood at bark",count,"samples / 72 passes, maximum ellipse deviation bound",worst*1000,"mm")
         precondition(worst < 0.003, "maximum metres \(worst)")
     }

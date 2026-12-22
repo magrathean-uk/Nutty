@@ -205,9 +205,9 @@ final class Renderer {
         func world(_ encoder: MTLRenderCommandEncoder, near: Bool) {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setDepthStencilState(depthState)
-            let row = 144*6
-            let bottom = max(0,Int((pose.height + 0.5 - (near ? 2 : 0.2))*1152/25))
-            let top = near ? min(1152,bottom+340) : 1152
+            let row = Grove.trunkColumns*6
+            let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
+            let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
             trunk.draw(encoder,span:bottom*row..<top*row)
             wood.draw(encoder)
             left.draw(encoder,part:1)

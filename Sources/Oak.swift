@@ -34,9 +34,25 @@ struct Bark {
             let dy = (height - limb.height) / (limb.radius * 1.46)
             let t = 2 * sin((theta - limb.angle) * 0.5) / limb.halfWidth
             let d = t * t + dy * dy
-            collar += limb.radius * (0.43 * exp(-d * 1.4) + 0.075 * exp(-6 * (d - 1) * (d - 1)))
+            collar += limb.radius * 0.46 * exp(-d * 1.32)
         }
         return Course.radius + detail + rib + collar - max(0, height - 18) * 0.024
+    }
+
+    func normal(_ a: Float, _ y: Float) -> SIMD3<Float> {
+        let t = point(a+0.024,y) - point(a-0.024,y)
+        let v = point(a,y+0.009) - point(a,y-0.009)
+        return simd_normalize(simd_cross(t,v))
+    }
+
+    func shade(_ a: Float, _ y: Float) -> Float {
+        var occlusion: Float = 1
+        for limb in courseBoughs where abs(y - limb.height) < 0.7 {
+            let x = 2 * sin((a-limb.angle)/2)/limb.halfWidth
+            let h = (y - limb.height + 0.055) / limb.radius
+            occlusion *= 1 - 0.56 * exp(-0.65 * (x*x + h*h))
+        }
+        return occlusion
     }
 
     func point(_ theta: Float, _ y: Float) -> SIMD3<Float> {
@@ -53,6 +69,8 @@ private struct CanopySeed {
 }
 
 struct Grove {
+    static let trunkColumns = 144, trunkRows = 1152
+    static let trunkBase: Float = -0.5, trunkHeight: Float = 25
     static let collarSides = 64
     var trunk = OakMesh(), wood = OakMesh(), leaves = OakMesh()
     let bark: Bark
@@ -95,22 +113,15 @@ struct Grove {
     }
 
     private mutating func growTrunk() {
-        let cols = 144, rows = 1152
+        let cols = Self.trunkColumns, rows = Self.trunkRows
         trunk.vertices.reserveCapacity((cols+1)*(rows+1))
         for j in 0...rows {
-            let y = Float(j) * (25 / Float(rows)) - 0.5
+            let y = Float(j) * (Self.trunkHeight / Float(rows)) + Self.trunkBase
             for k in 0...cols {
                 let u = Float(k)/Float(cols), a = (u - 0.5) * turn
                 let p = bark.point(a,y)
-                let t = bark.point(a+0.024,y) - bark.point(a-0.024,y)
-                let v = bark.point(a,y+0.009) - bark.point(a,y-0.009)
-                let n = simd_normalize(simd_cross(t,v))
-                var shade: Float = 1
-                for limb in courseBoughs where abs(y - limb.height) < 0.7 {
-                    let x = 2 * sin((a-limb.angle)/2)/limb.halfWidth
-                    let h = (y - limb.height + 0.055) / limb.radius
-                    shade *= 1 - 0.56 * exp(-0.65 * (x*x + h*h))
-                }
+                let n = bark.normal(a,y)
+                let shade = bark.shade(a,y)
                 trunk.vertices.append(OakVertex(p,n,[u,(18-y)/18],occlusion:shade))
                 if k < cols && j < rows {
                     let m = UInt32(j*(cols+1)+k), b = m + UInt32(cols+1)
@@ -129,46 +140,115 @@ struct Grove {
         let direction = simd_normalize(points[1]-points[0])
         var e = simd_normalize(simd_cross(direction,abs(direction.y) < 0.9 ? up : V(1,0,0)))
         let u0 = random.next()
+        let start = wood.vertices.count
+        let count = collar != nil ? Self.extraRings : 0
+        if count > 0 {
+            let placeholder = OakVertex(.zero,up,.zero)
+            wood.vertices.append(contentsOf: repeatElement(placeholder,count:count*(sides+1)))
+        }
         for j in points.indices {
             let p = points[j]
             let t = simd_normalize(points[min(j+1,points.count-1)] - points[max(0,j-1)])
             let f = simd_normalize(simd_cross(t,e))
             e = simd_normalize(simd_cross(f,t))
             if j>0 {distance += simd_distance(points[j-1],p)}
-            let start = UInt32(wood.vertices.count)
             for k in 0...sides {
                 let u = Float(k)/Float(sides)
-                var n = e*cos(u*turn) + f*sin(u*turn)
-                let variation = 1 + 0.047*sin(u*turn*7+distance*1.5) + 0.018*cos(u*turn*13-distance*1.9)
-                var v = p + n * (variation * widths[j])
-                if let limb = collar, j < 5 {
-                    // Extrude the same ellipse that Climb tests, in unrolled bark
-                    // coordinates. Defer the sideways lean until clear of the player.
-                    let c = cos(u*turn), s = sin(u*turn)
-                    let theta = limb.angle - c*limb.halfWidth
-                    let height = limb.height - s*limb.radius
-                    let lip = Course.radius + 0.058
-                    let r = j == 0 ? Course.radius - 0.065 : lip
-                    let root = Course.radial(theta) * r + up*height
-                    let edge = simd_normalize(-Course.tangent(theta)*(c/(r*limb.halfWidth)) - up*(s/limb.radius))
-                    // Ease the shading across the flared lip rather than lighting a right-angle cut.
-                    let flare: Float = j == 0 ? 1.85 : j == 1 ? 0.82 : j == 2 ? 0.19 : 0
-                    let rootNormal = simd_normalize(edge + Course.radial(theta)*flare)
-                    let blend = max(0, Float(j-1)*0.25)
-                    let t = blend*blend*(3-2*blend)
-                    let away = max(0, distance - 0.153)
-                    let extensionPoint = root + Course.radial(limb.angle) * away
-                    v = extensionPoint + (v - extensionPoint) * t
-                    n = simd_normalize(rootNormal + (n-rootNormal)*t)
-                }
-                let uv = SIMD2<Float>(u0 + u*widths[0]*Float.pi, (18 - elevation - distance)/18)
+                let angle = k == sides ? 0 : u * turn
+                let n = e*cos(angle) + f*sin(angle)
+                let variation = 1 + 0.047*sin(angle*7+distance*1.5) + 0.018*cos(angle*13-distance*1.9)
+                let v = p + n * (variation * widths[j])
+                let uv = SIMD2<Float>(u0 + u*(collar == nil ? widths[0]*Float.pi : 1), (18 - elevation - distance)/18)
                 let edgeAO: Float = j == 0 ? 0.52 : j == 1 ? 0.81 : 1
-                let rim: Float = collar == nil ? 0 : (j <= 1 ? 1 : (j == 2 ? 0.54 : 0))
-                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO,aux:[rim,0]))
-                if j < points.count-1 && k < sides {
-                    let m = start + UInt32(k), b = m + UInt32(sides+1)
-                    wood.indices += [m,m+1,b,b,m+1,b+1]
-                }
+                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO))
+            }
+        }
+        if let collar = collar { join(collar,at:start) }
+        for j in 0..<(points.count+count-1) {
+            for k in 0..<sides {
+                let m = UInt32(start+j*(sides+1)+k), b = m + UInt32(sides+1)
+                wood.indices += [m,m+1,b,b,m+1,b+1]
+            }
+        }
+    }
+
+    /// Each root starts on the collision ellipse. For the first few millimetres
+    /// the material wraps flat against the trunk, then turns into a round bough.
+    /// The extra rings only occur on the 12 solid, climbable-height shoulders.
+    static let bendEnd = 6, shoulderEnd = 11
+    private static let extraRings = shoulderEnd - 4
+
+    private mutating func join(_ limb: Limb, at base: Int) {
+        let sides = Self.collarSides, row = sides + 1
+        let bend = Self.bendEnd, end = Self.shoulderEnd
+        let radial = Course.radial(limb.angle)
+        func index(_ j: Int, _ k: Int) -> Int { base + j * row + k }
+        func point(_ j: Int, _ k: Int) -> V {
+            let vertex = wood.vertices[index(j,k)].position
+            return V(vertex.x,vertex.y,vertex.z)
+        }
+
+        // Start from a radial wall. That keeps the intersection fixed even at
+        // a ridge or a furrow where the scan differs from the average radius.
+        for k in 0...sides {
+            let angle = Float(k % sides) * turn / Float(sides)
+            let c = cos(angle), s = sin(angle)
+            let da = -c * limb.halfWidth, dy = -s * limb.radius
+            let theta = limb.angle + da, y = limb.height + dy
+            let sector = Course.radial(theta)
+            let length = hypot(da*Course.radius,dy)
+            let surface = bark.radius(theta,y)
+            var path = [sector * (surface - 0.026) + up*y]
+            for j in 1...bend {
+                let phi = Float(j - 1) * (Float.pi/2) / Float(bend - 1)
+                let q = 1 - 0.18 * sin(phi)
+                let a = limb.angle + da * q, h = limb.height + dy * q
+                let radius = bark.radius(a,h) + 0.0045 + limb.radius * 0.255 * (1 - cos(phi))
+                path.append(Course.radial(a) * radius + up*h)
+            }
+            // A cubic bridge starts along the root and matches the tangent of
+            // the existing tapered tube. Interpolating the ring centres alone
+            // would leave a crease on the lower, concave side of the branch.
+            let p0 = path[bend], p3 = point(end,k)
+            let arm = simd_distance(p0,p3) / 3
+            let p1 = p0 + simd_normalize(sector+radial)*arm
+            let p2 = p3 - simd_normalize(point(end+1,k)-p3)*arm
+            for j in (bend+1)...end {
+                let t = Float(j-bend)/Float(end-bend), u = 1-t
+                let start = p0*(u*u*u) + p1*(3*t*u*u)
+                path.append(start + p2*(3*t*t*u) + p3*(t*t*t))
+            }
+            var arc = [Float](repeating:0,count:path.count)
+            for j in 2...end {arc[j] = arc[j-1] + simd_distance(path[j-1],path[j])}
+            let last = wood.vertices[index(end,k)].uvAux
+            let n = bark.normal(theta,y)
+            let occlusion = bark.shade(theta,y)
+            for j in 0..<end {
+                // Draw both surfaces in the same trunk UV at the root. Move
+                // along the curved surface in metres, avoiding radial streaks.
+                let fall = min(1,max(0,(arc[j]-0.018)/0.057))
+                let weight = 1 - fall*fall*(3-2*fall)
+                let q = max(0.28, 1-arc[j]/length)
+                let rootUV = SIMD2<Float>(0.5+(limb.angle+da*q)/turn,1-(limb.height+dy*q)/18)
+                let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])/18)
+                let ao = 1-(1-occlusion)*weight
+                wood.vertices[index(j,k)] = OakVertex(path[j],n,tubeUV,material:1+0.25*weight,
+                                                        occlusion:ao,aux:rootUV)
+            }
+        }
+        // The two seam vertices share a normal. Preserve the trunk shading at
+        // the contact then recover the true surface normal around the bend.
+        for j in 2..<end {
+            for k in 0...sides {
+                let du = point(j,(k+1)%sides) - point(j,(k+sides-1)%sides)
+                let dv = point(j+1,k) - point(j-1,k)
+                let surface = simd_normalize(simd_cross(du,dv))
+                let a = wood.vertices[index(1,k)].normal
+                let root = V(a.x,a.y,a.z)
+                let mix = min(1,Float(j-1)*0.42)
+                let normal = simd_normalize(root+(surface-root)*mix)
+                let id = index(j,k)
+                wood.vertices[id].normal = SIMD4(normal,wood.vertices[id].normal.w)
             }
         }
     }

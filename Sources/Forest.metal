@@ -13,6 +13,7 @@ struct Raster {
     float4 normal;
     float4 uv;
     float kind [[flat]];
+    float rim;
 };
 struct Sky { float4 p [[position]]; float2 uv; };
 constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
@@ -70,7 +71,7 @@ inline Raster place(Vertex v,constant Frame& f,uint object) {
         p.xz+=float2(.009f,.004f)*w*v.uv.w;
     }
     Raster o;
-    o.world=p;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=v.p.w;
+    o.world=p;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
     float3 delta=p-f.eyeTime.xyz;
     float z=dot(delta,f.look.xyz);
     o.clip=float4(dot(delta,f.rightX.xyz)/f.rightX.w,dot(delta,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
@@ -94,6 +95,37 @@ inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
     return mix(1.f,.25f*s,1.f-smoothstep(.82f,.98f,max(abs(q.x),abs(q.y))));
 }
 
+// For bark, U grows around the stem and V decreases towards the next fork.
+// A collar is sampled in both charts with their own tangents and derivatives.
+struct Wood {
+    float3 colour, normal;
+    float dark;
+};
+inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<float> detail,
+                       float2 uv,float2 tx,float2 ty,float3 tangent,float3 N) {
+    float3 wmap=grain.sample(tile,uv,gradient2d(tx,ty)).rgb;
+    float3 base=bark.sample(tile,uv,gradient2d(tx,ty)).rgb;
+    tangent-=dot(tangent,N)*N;
+    float3 T=normalize(tangent+float3(.0000001,0,0));
+    float3 B=cross(N,T);
+    float2 uvFine=uv*float2(7.f,32.f);
+    uvFine+=float2(.042f,.018f)*sin(float2(uv.y*26.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*14.f));
+    float3 micro=detail.sample(tile,uvFine,gradient2d(tx*float2(7,32),ty*float2(7,32))).rgb;
+    float2 d=micro.xy*2-1;
+    float contrast=clamp((micro.z-.5f)*2.32f,-.70f,1.03f);
+    base*=(1.f+contrast)*float3(1.14f,1.20f,1.24f);
+    float ao=.94f+min(0.f,contrast)*.32f;
+    float2 slopes=(wmap.xy*2-1)*.92f+d*.85f;
+    float3 n=normalize(N*sqrt(max(.14f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
+    ao*=mix(.66f,1.10f,smoothstep(.21f,.60f,wmap.b));
+    return Wood{base*float3(1.08f,1.01f,.91f),n,ao};
+}
+float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
+    float det=tx.x*ty.y-ty.x*tx.y;
+    float3 direction = (dx*ty.y-dy*tx.y)*(det<0?-1.f:1.f);
+    return dot(direction,direction)>1e-26f ? normalize(direction) : fallback;
+}
+
 fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
     texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
@@ -107,35 +139,22 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float transmission=0;
     float3 dx=dfdx(p),dy=dfdy(p);
     float2 tx=dfdx(uv),ty=dfdy(uv);
+    float2 rx=dfdx(i.uv.zw),ry=dfdy(i.uv.zw);
     if(i.kind<1.5f){
-        float3 wmap=grain.sample(tile,uv).rgb;
-        base=bark.sample(tile,uv).rgb;
-        if(i.kind>.5f && i.uv.z>0.f) {
-            float2 rootUV=float2(.5f+atan2(p.x,p.z)*.15915494f,1.f-p.y/18.f);
-            // Explicit gradients avoid a large mip switch at the back seam.
-            float2 proj=float2(p.z,-p.x)*.15915494f/max(dot(p.xz,p.xz),.01f);
-            float2 gx=float2(dot(proj,dx.xz),-dx.y/18.f);
-            float2 gy=float2(dot(proj,dy.xz),-dy.y/18.f);
-            float3 collar=bark.sample(tile,rootUV,gradient2d(gx,gy)).rgb;
-            base=mix(base,collar,.78f*i.uv.z);
+        float3 around=float3(p.z,0,-p.x);
+        float3 tangent=i.kind<.5f ? around : surfaceU(dx,dy,tx,ty,around);
+        Wood w=sampleWood(bark,grain,detail,uv,tx,ty,tangent,N);
+        if(i.rim>0.f){
+            float3 axis=surfaceU(dx,dy,rx,ry,around);
+            Wood root=sampleWood(bark,grain,detail,i.uv.zw,rx,ry,axis,N);
+            float mixIn=saturate(i.rim);
+            w.colour=mix(w.colour,root.colour,mixIn);
+            w.normal=normalize(mix(w.normal,root.normal,mixIn));
+            w.dark=mix(w.dark,root.dark,mixIn);
         }
-        float3 tangent = i.kind<.5f ? float3(p.z,0,-p.x) : (dx*ty.y-dy*tx.y)*(tx.x*ty.y<ty.x*tx.y?-1.f:1.f);
-        tangent-=dot(tangent,N)*N;
-        float3 T=normalize(tangent+float3(.0000001,0,0));
-        float3 B=cross(N,T);
-        // Preserve the scan's upright grain. Bend it gently with the broad
-        // surface to break the straight repeat between adjacent swatches.
-        float2 uvFine=uv*float2(7.f,32.f);
-        uvFine+=float2(.042f,.018f)*sin(float2(uv.y*26.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*14.f));
-        float3 micro = detail.sample(tile,uvFine).rgb;
-        float2 d=micro.xy*2-1;
-        float contrast = clamp((micro.z - .5f)*2.32f,-.70f,1.03f);
-        base *= (1.f + contrast)*float3(1.14f,1.20f,1.24f);
-        ao *= .94f + min(0.f, contrast)*.32f;
-        float2 slopes=(wmap.xy*2-1)*.92f+d*.85f;
-        N=normalize(N*sqrt(max(.14f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
-        ao*=mix(.66f,1.10f,smoothstep(.21f,.60f,wmap.b));
-        base*=float3(1.08f,1.01f,.91f);
+        base=w.colour;
+        N=w.normal;
+        ao*=w.dark;
         rough=.86f;
         for(uint j=0;j<2;j++){
             float4 a=f.paw[j];
