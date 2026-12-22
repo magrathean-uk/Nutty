@@ -73,13 +73,13 @@ struct CaptureChecks {
         func row(_ presented: Double?, _ gpu: Double?) -> FrameCapture.Record {
             .init(frame: .init(serial: 7, scene: .init(run: 2, clock: 30.25), submitted: 10.5, presented: presented,
                                cpu: 1.5, gpu: gpu, nearBranch: true, thermal: .fair),
-                  callback: presented.map { _ in 10.75 }, wait: 0.5, footprint: 99, width: 1206, height: 2622)
+                  callback: presented.map { _ in 10.75 }, wait: 0.5, footprint: 99, width: 1206, height: 2622, drawStart: 10.25, metres: 3.5)
         }
         let lines = FrameCapture.csv([row(10.625, 3.5), row(0, nil), row(nil, nil)]).split(separator: "\n")
-        check(lines[1] == "7,10.5,10.625,10.75,2,30.25,1.5,0.5,3.5,1,1,99,1206,2622", "presented")
-        check(lines[2] == "7,10.5,0.0,10.75,2,30.25,1.5,0.5,,1,1,99,1206,2622", "dropped")
-        check(lines[3] == "7,10.5,,,2,30.25,1.5,0.5,,1,1,99,1206,2622", "no callback")
+        check(lines[1] == "7,10.5,10.625,10.75,2,30.25,1.5,0.5,3.5,1,1,99,1206,2622,10.25,3.5", "presented")
+        check(lines[2] == "7,10.5,0.0,10.75,2,30.25,1.5,0.5,,1,1,99,1206,2622,10.25,3.5", "dropped")
+        check(lines[3] == "7,10.5,,,2,30.25,1.5,0.5,,1,1,99,1206,2622,10.25,3.5", "no callback")
         let columns = lines.map { $0.split(separator: ",", omittingEmptySubsequences: false).count }
-        check(Set(columns) == [14], "columns")
+        check(Set(columns) == [16], "columns")
     }
 }

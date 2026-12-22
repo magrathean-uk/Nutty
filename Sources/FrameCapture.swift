@@ -50,6 +50,8 @@ final class FrameCapture {
         var wait: Double
         var footprint: UInt64
         var width, height: Int
+        var drawStart: Double = 0
+        var metres: Float = 0
     }
 
     /// Finds a real presentation to anchor the schedule to.
@@ -97,6 +99,7 @@ final class FrameCapture {
     private var records: [Record] = []
     private var count = 0
     private var size = (width: 0, height: 0)
+    var driver = "MTKView"
     private var thermal = ProcessInfo.processInfo.thermalState
     private var footprint = FrameCapture.footprint()
     #if os(macOS)
@@ -236,14 +239,15 @@ final class FrameCapture {
     }
 
     /// Call straight after the commit, in the same draw as `observe`.
-    func record(_ serial: Int, clock: Double, height: Float, submitted: Double, waited: Double) {
+    func record(_ serial: Int, clock: Double, height: Float, start: Double, submitted: Double, waited: Double) {
         guard state == .measuring else { return }
         let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
         let record = Record(
             frame: .init(serial: serial, scene: .init(run: run, clock: clock), submitted: submitted, presented: nil,
-                         cpu: (CACurrentMediaTime() - submitted - waited) * 1000, gpu: nil,
+                         cpu: (CACurrentMediaTime() - start - waited) * 1000, gpu: nil,
                          nearBranch: near, thermal: thermal),
-            callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height)
+            callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height,
+            drawStart:start, metres:height)
         if count < records.count { records[count] = record } else { records.append(record) }
         count += 1
         if size.width != records[0].width || size.height != records[0].height {
@@ -340,6 +344,7 @@ final class FrameCapture {
         var debug = false
         assert({ debug = true; return true }())
         let memory = frames.map(\.footprint)
+        let allocated = view?.device?.currentAllocatedSize ?? 0
         let muted = ProcessInfo.processInfo.environment["NUTTY_AUDIT_MUTE"] == "1"
         let mode = ProcessInfo.processInfo.environment["NUTTY_AUDIT_WINDOW"] == "1" ? "non-activating" : "foreground"
         return """
@@ -347,6 +352,7 @@ final class FrameCapture {
         build \(debug ? "debug, not representative" : "optimised"), mute \(muted ? "requested" : "not requested")
         system \(ProcessInfo.processInfo.operatingSystemVersionString), GPU \(view?.device?.name ?? "unknown"), display \(display?.hz ?? 0) Hz
         drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
+        timing \(driver), Metal allocated bytes at end \(allocated)
         first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
         submissions \(frames.count), climbs started \(run)
         footprint_bytes first \(memory.first ?? 0), max \(memory.max() ?? 0), last \(memory.last ?? 0)
@@ -397,13 +403,13 @@ final class FrameCapture {
     /// An empty presented time means no callback came. Zero means Metal reported a dropped frame.
     static func csv(_ records: [Record]) -> String {
         var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
-            + "near_branch,thermal,footprint_bytes,width,height\n"
+            + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres\n"
         func cell(_ value: Double?) -> String { value.map { "\($0)" } ?? "" }
         for r in records {
             let f = r.frame
             text += "\(f.serial),\(f.submitted),\(cell(f.presented)),\(cell(r.callback)),\(f.scene.run),\(f.scene.clock),"
             text += "\(cell(f.cpu)),\(r.wait),\(cell(f.gpu)),\(f.nearBranch ? 1 : 0),\(f.thermal.rawValue),"
-            text += "\(r.footprint),\(r.width),\(r.height)\n"
+            text += "\(r.footprint),\(r.width),\(r.height),\(r.drawStart),\(r.metres)\n"
         }
         return text
     }

@@ -8,7 +8,7 @@ import CoreMotion
 import AppKit
 #endif
 
-final class Session: NSObject, ObservableObject, MTKViewDelegate {
+final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplayLinkDelegate {
     @Published private(set) var phase = RunPhase.ready
     @Published private(set) var metres: Float = 0
     @Published private(set) var best = Float(UserDefaults.standard.double(forKey: "bestMetres"))
@@ -45,6 +45,67 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     /// Nil unless the launch environment asks for a frame audit.
     private let capture = FrameCapture.fromEnvironment()
     #endif
+    // Let the layer supply one drawable per display-link tick. Don't also ask
+    // MetalKit for a drawable while a link owns this layer.
+    private var displayLink: CAMetalDisplayLink?
+    private var depthTarget: MTLTexture?
+
+    private func installLink(_ canvas: MTKView) {
+        displayLink?.invalidate()
+        displayLink = nil
+        depthTarget = nil
+        #if !targetEnvironment(simulator)
+        let env = ProcessInfo.processInfo.environment
+        guard let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init),
+              latency == 1 || latency == 2,
+              let layer = canvas.layer as? CAMetalLayer else {return}
+        let link = CAMetalDisplayLink(metalLayer:layer)
+        link.isPaused = true
+        link.preferredFrameLatency = latency
+        link.delegate = self
+        link.add(to:.main, forMode:.common)
+        displayLink = link
+        #if !PRESENTATION_TEST
+        capture?.driver = "CAMetalDisplayLink, requested latency \(latency)"
+        #endif
+        #endif
+    }
+
+    private func drawWhenReady() {
+        let stopped = !loaded || !isActive || failure != nil
+        view?.isPaused = displayLink != nil || stopped
+        displayLink?.isPaused = stopped
+    }
+
+    private func targets(_ drawable: CAMetalDrawable, on view: MTKView) -> MTLRenderPassDescriptor? {
+        let colour = drawable.texture
+        if depthTarget?.width != colour.width || depthTarget?.height != colour.height {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:colour.width,
+                                                          height:colour.height,mipmapped:false)
+            d.storageMode = .private
+            d.usage = [.renderTarget]
+            depthTarget = colour.device.makeTexture(descriptor:d)
+            depthTarget?.label = "Climb depth"
+        }
+        guard let depthTarget else {return nil}
+        let pass = MTLRenderPassDescriptor()
+        let attachment = pass.colorAttachments[0]!
+        attachment.texture = colour
+        attachment.loadAction = .clear
+        attachment.clearColor = view.clearColor
+        attachment.storeAction = .store
+        pass.depthAttachment.texture = depthTarget
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 1
+        pass.depthAttachment.storeAction = .dontCare
+        return pass
+    }
+
+    func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
+        guard let view, link === displayLink, !link.isPaused else {return}
+        autoreleasepool { drawFrame(in:view, offered:update.drawable) }
+    }
+
     private var tilt = Tilt()
     private var held: Set<UInt16> = []
     private var drag: Float?
@@ -101,6 +162,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             return event
         }
         #endif
+        installLink(canvas)
         setCadence()
         DispatchQueue.global(qos:.userInitiated).async { [weak self,weak canvas] in
             let result = Result { try Renderer(device:gpu) }
@@ -116,7 +178,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
                         canvas?.window?.orderFrontRegardless()
                     }
                     #endif
-                    canvas?.isPaused = !self.isActive
+                    self.drawWhenReady()
                 case .failure(let e):
                     self.failure = "Could not prepare the oak. " + String(describing:e)
                     #if !PRESENTATION_TEST
@@ -143,7 +205,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     }
 
     func setCadence() {
-        view?.preferredFramesPerSecond = paced ? (highRate && fastDisplay ? 120 : 60) : 30
+        let rate = paced ? (highRate && fastDisplay ? 120 : 60) : 30
+        if let displayLink {
+            let requested = Float(rate)
+            displayLink.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
+        } else { view?.preferredFramesPerSecond = rate }
     }
 
     func action() {
@@ -193,7 +259,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         #endif
         isActive = active
         if !active {pause(); tilt = Tilt()}
-        view?.isPaused = !active || !loaded
+        drawWhenReady()
         #if os(iOS)
         if !active {
             motion.stopDeviceMotionUpdates()
@@ -266,6 +332,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
     #endif
 
     func draw(in view: MTKView) {
+        if displayLink == nil {drawFrame(in:view,offered:nil)}
+    }
+
+    private func drawFrame(in view: MTKView, offered: CAMetalDrawable?) {
         guard let render = render, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
         #if !PRESENTATION_TEST
@@ -312,14 +382,28 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
         let audit = capture?.running == true ? capture : nil
         let asked = audit == nil ? 0 : CACurrentMediaTime()
         #endif
-        guard let pass=view.currentRenderPassDescriptor,let drawable=view.currentDrawable else {return}
+        let pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable
+        if let offered {
+            guard let layerPass = targets(offered,on:view) else {
+                failure = "No depth target"
+                pause()
+                drawWhenReady()
+                return
+            }
+            pass = layerPass
+            drawable = offered
+        } else {
+            guard let screen = view.currentRenderPassDescriptor, let image = view.currentDrawable else {return}
+            pass = screen
+            drawable = image
+        }
         #if !PRESENTATION_TEST
         let waited = audit == nil ? 0 : CACurrentMediaTime()-asked
         #endif
         let blend = phase == .climbing ? Float(min(debt*120,1)) : 1
         let pose=ViewPose(from:previous,to:run,blend:blend)
         do {
-            let cmd = try render.encode(pose,into:pass,aspect:Float(view.drawableSize.width/view.drawableSize.height))
+            let cmd = try render.encode(pose,into:pass,aspect:Float(drawable.texture.width)/Float(drawable.texture.height))
             #if !targetEnvironment(simulator)
             if telemetry && phase == .climbing {
                 let epoch = rateEpoch
@@ -357,23 +441,31 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             #else
             let number = audit?.observe(drawable,cmd,at:now)
             #endif
-            #if targetEnvironment(simulator)
-            cmd.present(drawable)
-            #else
-            // A fast panel can present a 60 Hz frame a refresh too early,
-            // producing alternating short and long gaps. Leave a small clock tolerance.
-            if paced && fastDisplay && !highRate {
-                cmd.present(drawable,afterMinimumDuration:0.016)
-            } else {
-                cmd.present(drawable)
-            }
+            #if !PRESENTATION_TEST
+            let submitted = audit == nil ? 0 : CACurrentMediaTime()
             #endif
-            cmd.commit()
+            if offered != nil {
+                // CAMetalDisplayLink supplies the target. A timed present is invalid here.
+                cmd.commit()
+                drawable.present()
+            } else {
+                #if targetEnvironment(simulator)
+                cmd.present(drawable)
+                #else
+                if paced && fastDisplay && !highRate {
+                    cmd.present(drawable,afterMinimumDuration:0.016)
+                } else {
+                    cmd.present(drawable)
+                }
+                #endif
+                cmd.commit()
+            }
             #if !PRESENTATION_TEST
             if let audit, let number {
                 func ticks(_ climb: Climb) -> Double { Double((climb.elapsed*Climb.Tuning.ticksPerSecond).rounded()) }
                 let start = ticks(previous)
-                audit.record(number,clock:start+(ticks(run)-start)*Double(blend),height:pose.height,submitted:now,waited:waited)
+                audit.record(number,clock:start+(ticks(run)-start)*Double(blend),height:pose.height,
+                             start:now,submitted:submitted,waited:waited)
             }
             #endif
         } catch {
@@ -382,12 +474,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate {
             #endif
             pause()
             failure = "Drawing stopped. " + String(describing:error)
-            view.isPaused = true
+            drawWhenReady()
         }
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     deinit {
+        displayLink?.invalidate()
         #if os(macOS)
         if let monitor {NSEvent.removeMonitor(monitor)}
         #elseif os(iOS)

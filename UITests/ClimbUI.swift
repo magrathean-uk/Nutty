@@ -4,6 +4,7 @@ final class ClimbUI: XCTestCase {
     func testColdStartPauseHitRetry() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
         app.launch()
         let start = app.buttons["Start climb"]
         XCTAssertTrue(start.waitForExistence(timeout: 35))
