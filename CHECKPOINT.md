@@ -1,6 +1,6 @@
 # First climb checkpoint
 
-**22 December 2026, 22:48 GMT.** The first oak is playable on Mac. [Controls, build, media and source details](Gameplay.md) · [App](../Builds/Nutty.app) · [First approach at 8K](../Captures/First-branch-8K.png) · [Full climb](../Captures/Full-climb.mp4) · [Hit](../Captures/First-impact.mp4).
+**22 December 2026, 22:54 GMT.** The first oak is playable on Mac. [Controls, build, media and source details](Gameplay.md) · [App](../Builds/Nutty.app) · [First approach at 8K](../Captures/First-branch-8K.png) · [Full climb](../Captures/Full-climb.mp4) · [Hit](../Captures/First-impact.mp4).
 
 ## Current build
 
@@ -53,6 +53,12 @@ The important change at 60 Hz on fast displays was a minimum 16 ms presentation 
 The log contains 71,950 submissions, 71,949 presentation timestamps and 71,950 GPU times. No reversed timestamps. Thermal state stayed nominal in all sampled climbs. End-of-climb resident memory ranged from 239.14 to 273.59 MiB, ending at 239.19 MiB. Metal allocated size stayed at 263.14 MiB. Those counters overlap. Do not add them together.
 
 This is a stability measurement. The observed GPU p95 exceeds the proposed 11 ms budget. The 1.57% long-gap share is a useful warning. It cannot be used as a fixed-slot miss rate. The test does not identify repeated poses or include the retry screen in the intervals. The [phone acceptance test](../12-Development-plan.md) remains outstanding.
+
+## Leaf shader comparison
+
+**Keep the single colour pipeline.** Test B used a function constant to separate opaque wood and paws from leaves that discard transparent pixels. Six identical camera poses at 1,206 × 2,622 showed small but nonzero changes. Between 4,127 and 8,879 pixels per pose differed by more than 4 of 255 in at least one channel. Much of the change lay in the middle third of the image.
+
+Each timed block covered two climbs. Order was A, B, B, A at 60 Hz and B, A, A, B at 120 Hz. The original A and the experimental B both had 11 long gaps in four climbs at 60 Hz. At 120 Hz A had 30 and B had 54. All runs reported nominal thermal state. No consistent GPU improvement justified the extra pipeline. The experiment is outside the playable build. [Per-block results](../Captures/Measurements/Leaf-comparison) · [Measurement hashes](../Captures/measurement-hashes.sha256).
 
 ## Next evidence needed
 
