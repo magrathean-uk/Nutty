@@ -29,7 +29,6 @@ struct Climb: Equatable, Sendable {
         static let scrapeSpeedKept: Float = 0.45
 
         static let strideLength: Float = 0.42         // m per left/right pair
-        static let sweepSamples = 4
         static let leanResponse: Float = 12           // 1/s, how soon a reaching paw follows the turn
     }
 
@@ -75,6 +74,9 @@ struct Climb: Equatable, Sendable {
     /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.
     /// Side limbs are solid but are not counted.
     private(set) var passed: Int = 0
+    /// Where the limb of the latest `.scrape` or `.collision` stood: -1 at the squirrel's far
+    /// left, 0 dead ahead, 1 at its far right. A scrape is always near one end.
+    private(set) var contactSide: Float = 0
     /// Seconds spent climbing; pauses are excluded.
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
@@ -111,20 +113,9 @@ struct Climb: Equatable, Sendable {
         speed = min(Tuning.climbSpeed, speed + Tuning.climbAcceleration * Tuning.dt)
         lean += (angularVelocity - lean) * Tuning.leanResponse * Tuning.dt
 
-        let from = (height: height, angle: angle)
-        let rise = min(speed * Tuning.dt, Course.length - height)
-        let swing = angularVelocity * Tuning.dt
-        var obstacles: [Contact] = []
-
-        for sample in 1...Tuning.sweepSamples {
-            let t = Float(sample) / Float(Tuning.sweepSamples)
-            height = from.height + rise * t
-            angle = from.angle + swing * t
-            obstacles += touchLimbs()
-            if phase == .impact { break }
-        }
-
-        var contacts = advanceStride(from: Hold(height: from.height, angle: from.angle), lean: leaned)
+        let from = Hold(height: height, angle: angle)
+        let obstacles = move()
+        var contacts = advanceStride(from: from, lean: leaned)
         contacts += obstacles
         if phase == .impact { return contacts }
 
@@ -154,6 +145,34 @@ struct Climb: Equatable, Sendable {
         angularVelocity += copysign(min(abs(change), eased, grip), change)
     }
 
+    /// Moves through one tick, stopping at each touch. After a scrape the rest of the tick runs
+    /// at the new velocity, so a slide that the limb has stopped goes no deeper.
+    private mutating func move() -> [Contact] {
+        var contacts: [Contact] = []
+        var left: Float = 1
+        while true {
+            let rise = min(speed * Tuning.dt * left, Course.length - height)
+            let swing = angularVelocity * Tuning.dt * left
+            let touch = firstTouch(rise: rise, swing: swing)
+            let part = touch.map { Float($0.time) } ?? 1
+            height += rise * part
+            angle += swing * part
+            guard let touch else { return contacts }
+
+            contactSide = touch.side
+            if touch.fatal {
+                halt(.impact)
+                return contacts + [.collision]
+            }
+            contacts.append(.scrape)
+            scraped.insert(touch.index)
+            speed *= Tuning.scrapeSpeedKept
+            // The limb stops any slide into it; movement away from it is kept.
+            if angularVelocity * touch.side > 0 { angularVelocity = 0 }
+            left *= 1 - part
+        }
+    }
+
     private mutating func advanceStride(from body: Hold, lean leaned: Float) -> [Contact] {
         let start = stride
         stride += hypotf(height - body.height, (angle - body.angle) * Course.radius) / Tuning.strideLength
@@ -172,36 +191,87 @@ struct Climb: Equatable, Sendable {
 
     // MARK: - Limbs
 
-    private mutating func touchLimbs() -> [Contact] {
-        var contacts: [Contact] = []
-        for index in 0..<(limbs.count + sideLimbs.count) {
-            let limb = index < limbs.count ? limbs[index] : sideLimbs[index - limbs.count]
-            guard let contact = touch(limb, index: index) else { continue }
-            contacts.append(contact)
-            if contact == .collision { break }
-        }
-        return contacts
+    private struct Touch {
+        var time: Double     // fraction of the move
+        var index: Int
+        var fatal: Bool
+        var side: Float
     }
 
-    private mutating func touch(_ limb: Limb, index: Int) -> Contact? {
-        let gap = max(0, abs(height - limb.height) - Tuning.bodyHalfLength)
-        guard gap < limb.radius else { return nil }
+    /// An open interval of time, as a fraction of a move. Empty unless `start < end`.
+    private struct Span {
+        var start = Double.infinity
+        var end = -Double.infinity
 
-        let across = abs(Self.wrap(angle - limb.angle)) - Tuning.bodyHalfWidth
-        let level = gap / limb.radius
-        guard across < limb.halfWidth * (1 - level * level).squareRoot() else { return nil }
-
-        // Judge by the whole limb, not the part met so far: its rounded underside would
-        // otherwise make every square hit begin as a scrape.
-        if limb.halfWidth - across > Tuning.scrapeDepth {
-            halt(.impact)
-            return .collision
+        /// While `|x + dx·t| < half`.
+        static func slab(_ x: Double, _ dx: Double, _ half: Double) -> Span {
+            guard half > 0 else { return Span() }
+            if dx == 0 { return abs(x) < half ? Span(start: -.infinity, end: .infinity) : Span() }
+            let a = (-half - x) / dx, b = (half - x) / dx
+            return Span(start: min(a, b), end: max(a, b))
         }
-        guard scraped.insert(index).inserted else { return nil }
-        speed *= Tuning.scrapeSpeedKept
-        // The limb stops any slide into it; movement away from it is kept.
-        if angularVelocity * Self.wrap(limb.angle - angle) > 0 { angularVelocity = 0 }
-        return .scrape
+
+        /// While `(x + dx·t, y + dy·t)` is inside the unit circle.
+        static func circle(_ x: Double, _ dx: Double, _ y: Double, _ dy: Double) -> Span {
+            let square = dx * dx + dy * dy, cross = x * dy - y * dx
+            guard cross * cross < square else { return Span() }
+            let middle = -(x * dx + y * dy) / square, half = (square - cross * cross).squareRoot() / square
+            return Span(start: middle - half, end: middle + half)
+        }
+
+        func and(_ other: Span) -> Span { Span(start: max(start, other.start), end: min(end, other.end)) }
+
+        mutating func add(_ other: Span) {
+            guard other.start < other.end else { return }
+            start = min(start, other.start)
+            end = max(end, other.end)
+        }
+
+        /// The first moment inside this move, if there is one.
+        var entry: Double? {
+            let t = max(start, 0)
+            return t < min(end, 1) ? t : nil
+        }
+    }
+
+    /// The earliest new scrape or fatal overlap on a straight move, solved exactly.
+    ///
+    /// Box against ellipse is the body's centre against the ellipse grown by the box. That shape
+    /// is convex, so a move is inside it for one interval at most. It is fatal while the overlap
+    /// across the whole limb also exceeds `scrapeDepth`: across the whole limb, because its
+    /// rounded underside would otherwise make every square hit begin as a scrape. All limits are
+    /// strict, so a tangent is clear. Exact for limbs with a gap round the back wider than the
+    /// body and one step's turn, since only the nearest copy round the trunk is tested.
+    private func firstTouch(rise: Float, swing: Float) -> Touch? {
+        let dx = Double(swing), dy = Double(rise)
+        let wide = Double(Tuning.bodyHalfWidth), long = Double(Tuning.bodyHalfLength)
+        var first: Touch?
+        for index in 0..<(limbs.count + sideLimbs.count) {
+            let limb = index < limbs.count ? limbs[index] : sideLimbs[index - limbs.count]
+            let halfWidth = Double(limb.halfWidth), radius = Double(limb.radius)
+
+            // The body from the limb, skipping limbs whose bounds the move never enters.
+            let y = Double(height) - Double(limb.height)
+            guard abs(y + dy / 2) < long + radius + abs(dy) / 2 else { continue }
+            let middle = remainder(Double(angle) + dx / 2 - Double(limb.angle), 2 * .pi)
+            let reach = wide + halfWidth
+            guard abs(middle) < reach + abs(dx) / 2 else { continue }
+            let x = middle - dx / 2
+
+            // The grown ellipse: a cross of two boxes with an ellipse at each inner corner.
+            var overlap = Span()
+            overlap.add(Span.slab(x, dx, wide).and(.slab(y, dy, long + radius)))
+            overlap.add(Span.slab(x, dx, reach).and(.slab(y, dy, long)))
+            for (cx, cy) in [(-wide, -long), (wide, -long), (-wide, long), (wide, long)] {
+                overlap.add(.circle((x - cx) / halfWidth, dx / halfWidth, (y - cy) / radius, dy / radius))
+            }
+            let deep = overlap.and(.slab(x, dx, reach - Double(Tuning.scrapeDepth))).entry
+            guard let time = scraped.contains(index) ? deep : overlap.entry,
+                  time < first?.time ?? .infinity else { continue }
+            let side = Float(-(x + dx * time) / reach)
+            first = Touch(time: time, index: index, fatal: time == deep, side: min(max(side, -1), 1))
+        }
+        return first
     }
 
     private mutating func halt(_ end: RunPhase) {

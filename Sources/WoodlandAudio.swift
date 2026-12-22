@@ -67,18 +67,7 @@ struct ContactSurface: Equatable, Sendable {
         switch contact {
         case .left: self.init(moss: growth(run.leftHold.angle, run.leftHold.height))
         case .right: self.init(moss: growth(run.rightHold.angle, run.rightHold.height))
-        case .scrape:
-            // The contact does not name its limb, so take the one whose edge is nearest.
-            var nearest = Float.infinity, side: Float = 0
-            for limbs in [Course.limbs, Course.sideLimbs] {
-                for limb in limbs where abs(run.height - limb.height) < limb.radius + Climb.Tuning.bodyHalfLength + 0.02 {
-                    let offset = Climb.wrap(limb.angle - run.angle)
-                    guard abs(offset) - limb.halfWidth < nearest else { continue }
-                    nearest = abs(offset) - limb.halfWidth
-                    side = offset / (limb.halfWidth + Climb.Tuning.bodyHalfWidth)
-                }
-            }
-            self.init(side: side)
+        case .scrape: self.init(side: run.contactSide)
         case .collision, .clear, .finish: self.init()
         }
     }
