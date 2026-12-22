@@ -1,22 +1,9 @@
 import Foundation
 
 /// Standalone checks, optimised because the bypass sweeps climb the course many times:
-///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/RunChecks.swift -o <out> && <out>
+///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/{SampleRun,RunChecks}.swift -o <out> && <out>
 /// Name groups to run only those, for example `<out> leftturns` beside `<out> rightturns`.
 ///
-/// Winning trace. The course is a slalom: left of limb 1, right of 2 and 3, left of 4.
-/// Three tilts of one strength, each let go so that the squirrel brakes and holds its line.
-/// Each entry is (120 Hz steps, steer) and the last one is held until the run ends.
-let winningTrace: [(steps: Int, steer: Float)] = [
-    (120, 0),        // 1.0 s: gather speed straight up the front
-    (85, -0.75),     // left to about -0.8 rad, clear of limb 1 at 3.6 m
-    (185, 0),        // hold
-    (157, 0.75),     // right to about 0.7 rad, clear of limb 2 at 7.6 m
-    (503, 0),        // hold past limb 3 at 12.0 m
-    (157, -0.75),    // left to about -0.8 rad again, clear of limb 4 at 15.0 m
-    (1, 0)           // hold on to 18 m
-]
-
 struct Log {
     var climb: Climb
     var contacts: [Contact] = []
@@ -53,15 +40,6 @@ func finish(_ climb: Climb = Climb(), steer: (Int) -> Float) -> Climb {
 /// Radians of clear bark between the body and the edge of a limb at its own height.
 func clearance(_ angle: Float, _ limb: Limb) -> Float {
     abs(Climb.wrap(angle - limb.angle)) - limb.halfWidth - Climb.Tuning.bodyHalfWidth
-}
-
-func traceSteer(_ tick: Int) -> Float {
-    var end = 0
-    for part in winningTrace {
-        end += part.steps
-        if tick < end { return part.steer }
-    }
-    return winningTrace.last!.steer
 }
 
 /// Closed-loop steering to a continuous angle, for placing the body in contact tests.

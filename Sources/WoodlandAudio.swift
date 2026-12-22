@@ -521,7 +521,7 @@ private final class AudioGraph: @unchecked Sendable {
 // MARK: - Sound bank
 
 /// Every buffer the game can play. Never modified after loading.
-private final class SoundBank: @unchecked Sendable {
+final class SoundBank: @unchecked Sendable {
     static let sampleRate: Double = 48_000
     static let gripRates: [Double] = [0.91, 1.0, 1.1]
 

@@ -53,8 +53,12 @@ private struct CanopySeed {
 }
 
 struct Grove {
+    static let collarSides = 64
     var trunk = OakMesh(), wood = OakMesh(), leaves = OakMesh()
     let bark: Bark
+    #if CHECK_COLLARS
+    private(set) var collars: [(limb: Limb, base: Int)] = []
+    #endif
     private var random = CanopySeed()
 
     init(bark: Bark) {
@@ -64,7 +68,10 @@ struct Grove {
             let r = Course.radial(limb.angle), tangent = Course.tangent(limb.angle)
             let start = up * limb.height + r * (Course.radius - 0.095)
             let reach: Float = limb.angle >= 0 ? 1 : -1
-            bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < Course.limbs.count ? 3 : 2, limb.height, reach)
+            #if CHECK_COLLARS
+            collars.append((limb, wood.vertices.count))
+            #endif
+            bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < Course.limbs.count ? 3 : 2, limb.height, reach, collar: limb)
         }
         // A crowned extension above the measured run keeps the finish inside the canopy.
         for i in 0..<9 {
@@ -117,7 +124,7 @@ struct Grove {
         tube(points:[a,b], widths:[ra,rb], sides:10, elevation:a.y, shade:shade)
     }
 
-    private mutating func tube(points: [V], widths: [Float], sides: Int, elevation: Float, shade: Float) {
+    private mutating func tube(points: [V], widths: [Float], sides: Int, elevation: Float, shade: Float, collar: Limb? = nil) {
         var distance: Float = 0
         let direction = simd_normalize(points[1]-points[0])
         var e = simd_normalize(simd_cross(direction,abs(direction.y) < 0.9 ? up : V(1,0,0)))
@@ -131,9 +138,19 @@ struct Grove {
             let start = UInt32(wood.vertices.count)
             for k in 0...sides {
                 let u = Float(k)/Float(sides)
-                let n = e*cos(u*turn) + f*sin(u*turn)
+                var n = e*cos(u*turn) + f*sin(u*turn)
                 let variation = 1 + 0.047*sin(u*turn*7+distance*1.5) + 0.018*cos(u*turn*13-distance*1.9)
-                let v = p + n * (variation * widths[j])
+                var v = p + n * (variation * widths[j])
+                if let limb = collar, j < 2 {
+                    // Extrude the same ellipse that Climb tests, in unrolled bark
+                    // coordinates. Defer the sideways lean until clear of the player.
+                    let c = cos(u*turn), s = sin(u*turn)
+                    let theta = limb.angle - c*limb.halfWidth
+                    let height = limb.height - s*limb.radius
+                    let r = Course.radius + (j == 0 ? -0.095 : 0.115)
+                    v = Course.radial(theta) * r + up*height
+                    n = simd_normalize(-Course.tangent(theta)*(c/(r*limb.halfWidth)) - up*(s/limb.radius))
+                }
                 let uv = SIMD2<Float>(u0 + u*widths[0]*Float.pi, (18 - elevation - distance)/18)
                 let edgeAO: Float = j == 0 ? 0.47 : j == 1 ? 0.78 : 1
                 wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO))
@@ -145,7 +162,7 @@ struct Grove {
         }
     }
 
-    private mutating func bough(_ base: V, _ dir: V, _ radius: Float, _ length: Float, _ depth: Int, _ y: Float, _ sign: Float) {
+    private mutating func bough(_ base: V, _ dir: V, _ radius: Float, _ length: Float, _ depth: Int, _ y: Float, _ sign: Float, collar: Limb? = nil) {
         var points = [V](), widths = [Float]()
         let axis = simd_normalize(dir)
         let side = simd_normalize(simd_cross(axis,up))
@@ -159,7 +176,7 @@ struct Grove {
             points.append(p)
             widths.append(radius*(1 - 0.82*t + 0.21*exp(-t*17)))
         }
-        tube(points:points,widths:widths,sides:depth == 3 ? 32 : (depth == 2 ? 15 : 7),elevation:y,shade:1)
+        tube(points:points,widths:widths,sides:collar != nil ? Self.collarSides : (depth == 3 ? 32 : depth == 2 ? 15 : 7),elevation:y,shade:1,collar:collar)
         if depth <= 1 {
             for j in 1...samples {
                 cluster(points[j],axis,side,depth == 0 ? 11 : 6)

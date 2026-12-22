@@ -1,0 +1,21 @@
+/// Winning trace. The course is a slalom: left of limb 1, right of 2 and 3, left of 4.
+/// Three tilts of one strength, each let go so that the squirrel brakes and holds its line.
+/// Each entry is (120 Hz steps, steer) and the last one is held until the run ends.
+let winningTrace: [(steps: Int, steer: Float)] = [
+    (120, 0),        // 1.0 s: gather speed straight up the front
+    (85, -0.75),     // left to about -0.8 rad, clear of limb 1 at 3.6 m
+    (185, 0),        // hold
+    (157, 0.75),     // right to about 0.7 rad, clear of limb 2 at 7.6 m
+    (503, 0),        // hold past limb 3 at 12.0 m
+    (157, -0.75),    // left to about -0.8 rad again, clear of limb 4 at 15.0 m
+    (1, 0)           // hold on to 18 m
+]
+
+func traceSteer(_ tick: Int) -> Float {
+    var end = 0
+    for part in winningTrace {
+        end += part.steps
+        if tick < end { return part.steer }
+    }
+    return winningTrace.last!.steer
+}

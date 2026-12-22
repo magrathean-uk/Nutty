@@ -26,6 +26,10 @@ struct Inspect {
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.storeAction = .dontCare
         pass.depthAttachment.clearDepth = 1
+        if let ffmpeg = ProcessInfo.processInfo.environment["NUTTY_FFMPEG"] {
+            try Replay.export(renderer, pass, target, folder, encoder: ffmpeg)
+            return
+        }
         let views:[ViewPose] = [
             ViewPose(height:0,angle:0,stride:0.02,time:0),
             ViewPose(height:3.02,angle:-0.20,stride:7.12,time:2.4),
