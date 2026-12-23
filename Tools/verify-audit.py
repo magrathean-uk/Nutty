@@ -79,7 +79,58 @@ def write_pacing(path, frames, intervals, slots, hz, end_tick):
                              round(max(int(f["footprint_bytes"]) for f in samples)/1048576,4)])
 
 
-def analyse(folder, output, pacing=None):
+def target_report(metrics, nearest, slots, hz, worst, adjacent, mode):
+    """Compare numbers only. Do not infer comfort or device performance."""
+    require(hz in (60,120), "Unsupported cadence")
+    cpu_limit, gpu_limit = (5,11) if hz==60 else (3,6)
+    whole, minute = (72,3) if hz==60 else (144,7)
+    full = len(slots)==1200*hz
+    missing = len(slots)-sum(slots)
+    rows = []
+    def test(label, value, limit):
+        result = "unknown" if value is None else ("within" if value<=limit else "over")
+        rows.append((label,value,limit,result))
+
+    test("slots_missed",missing if full else None,whole)
+    test("worst_rolling_minute",worst,minute)
+    test("adjacent_misses",adjacent,0)
+    sections = ("all","near","last_5_min")
+    for field,limit in (("draw_cpu_ms",cpu_limit),("gpu_ms",gpu_limit)):
+        def p95(key):
+            data = metrics.get(key, {})
+            values = data.get(field,[])
+            # Every submitted frame in the bucket must have the measurement.
+            if not values or len(values)!=len(data.get("footprint_MiB",())):
+                return None
+            return sorted(values)[math.ceil(95*len(values)/100)-1]
+        for section in sections:
+            test(section+"_"+field+"_p95",p95(section),limit)
+        measured = {key:p95(key) for key in nearest}
+        known = {k:v for k,v in measured.items() if v is not None}
+        test("passes_missing_"+field,len(measured)-len(known) if measured else None,0)
+        test("passes_over_"+field+"_p95",sum(v>limit for v in known.values()) if known else None,0)
+        if known:
+            worst_pass = max(known,key=known.get)
+            test(worst_pass+"_"+field+"_p95",known[worst_pass],limit)
+    status = {row[-1] for row in rows}
+    if not full or mode!="mixed":
+        result = "DIAGNOSTIC"
+    elif "over" in status:
+        result = "OUTSIDE"
+    elif "unknown" in status:
+        result = "INCOMPLETE"
+    else:
+        result = "WITHIN NUMERIC LIMITS"
+    lines = [f"{result} at {hz} Hz, {len(slots)//hz} s, {mode}, {len(nearest)} observed passes",
+             "Includes partial passes. Draw CPU excludes work outside the draw function.",
+             "Review retry intervals, heat, repeatability and hand feel separately."]
+    for label,value,limit,band in rows:
+        cell = "-" if value is None else str(round(value,6))
+        lines.append(f"{label} {cell} <= {limit} {band}")
+    return "\n".join(lines)+"\n"
+
+
+def analyse(folder, output, pacing=None, targets=None):
     report = (folder / "summary.txt").read_text()
     require(report.startswith("COMPLETE\n"), "Not a complete capture")
     seconds, hz = map(int, re.search(r"requested (\d+) s at (\d+) Hz", report).groups())
@@ -222,6 +273,11 @@ def analyse(folder, output, pacing=None):
         require(worst==int(re.search(r"worst minute from slot \d+ missed (\d+)",report)[1]),"Worst minute disagrees")
     print(f"Verified {slots} slots, {missed} misses, {adjacent} adjacent, worst minute {worst}, missing GPU {no_evidence}")
     print("Draw to screen ms, n / p50 / p95 / p99 / max",distribution(metrics["all"]["draw_to_screen_ms"]))
+    if targets:
+        summary = target_report(metrics,nearest,per_slot,hz,worst,adjacent,mode)
+        with targets.open("x") as handle:
+            handle.write(summary)
+        print(summary.splitlines()[0])
     if pacing:
         require(len(intervals)==len(gap_groups["all"]) and intervals, "Missing presentation intervals")
         write_pacing(pacing,frames,intervals,per_slot,hz,end_tick)
@@ -243,5 +299,6 @@ if __name__=="__main__":
     parser.add_argument("capture",type=Path)
     parser.add_argument("--csv",type=Path,help="Write per-pass timing distributions to a new file")
     parser.add_argument("--pacing",type=Path,help="Write interval, retry and minute diagnostics separately")
+    parser.add_argument("--targets",type=Path,help="Compare measured results with the proposed numeric limits")
     args = parser.parse_args()
-    analyse(args.capture,args.csv,args.pacing)
+    analyse(args.capture,args.csv,args.pacing,args.targets)
