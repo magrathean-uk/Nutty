@@ -111,7 +111,8 @@ enum Replay {
     /// voice limits, at exact 120 Hz contact times. `motion[n]` describes the air after n steps.
     /// Three things differ. The seed is fixed; the device's own delay (one render quantum, and
     /// contacts of one frame sent together) is left out; and the last 50 ms fade, because the
-    /// video ends just before `Session` stops the sound at 0.72 s.
+    /// video ends just before `Session` fades the woodland at 0.72 s. In the game the longer
+    /// summit sound plays on to its end.
     /// `peak` is measured before samples past full scale are clamped, as they would be live.
     static func mix(_ hits:[Hit], _ motion:[Passage], count:Int, bank:SoundBank, seed:UInt64 = 2026) throws
         -> (track:AVAudioPCMBuffer, peak:Float, cues:[(start:Int,cue:ContactCues.Cue)]) {
