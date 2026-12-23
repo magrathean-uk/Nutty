@@ -6,6 +6,8 @@
 
 [Open the local replay viewer](Review.html) · [Get the 19.1 MB input packet](Oak-Inputs.tar.gz) · [Check its digest](Oak-Inputs.tar.gz.sha256) · [Read the format](Format.md) · [Inspect the optional sources](sources.csv)
 
+**Next steps.** The [readiness record](Readiness.md) covers the independent plan review and the separate Linux and Mac experiments. The [programme](Programme.md) explains what to test after the first day. Use the [master prompt](../../MASTER-PROMPT.md) to continue from a fresh session. No new AIRR job has been submitted.
+
 ## Watch a decision change
 
 Open `Review.html` locally with the adjacent `Clips` folder. Use the event buttons, step through contact or play at quarter speed. The original input is on the left in the two fourth-fork comparisons.

@@ -20,6 +20,8 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **[Compare the woodland studies](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Compare.html).** Open the HTML locally after cloning. The [woodland library](#woodland-04--paws-branches-and-leaves) includes 48 fur sets with five guide poses, 72 closed branch meshes with separate bark and growth maps, and 96 leaf variants in 12 atlases. [See how the Mac and AIRR results compare](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Review/README.md). The playable prototype still uses its original resources.
 
+**Plan the next study.** Use the [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md) to pick up the work. [Readiness and local findings](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md) · [One proposed AIRR day](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) · [Full research programme](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md). The next study is in planning. No new AIRR job has been submitted.
+
 ## What works today
 
 The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md).
@@ -1367,6 +1369,8 @@ The [AIRR asset experiment](#14-research-notes) produced two test layouts from a
 
 **First phone feedback · 23 December 2026.** The installed trial ends after 18 m. Keep it as a fixed test. The planned [main run](#04-game-design) continues through successive crowns until the player runs out of hearts. The next playable milestone is getting past the old finish, choosing an acorn trail, taking a recoverable hit and landing on another tree without a cut. Keep first-person tilt throughout.
 
+**Next research decision.** Keep the 18 m course and the player’s steering unchanged. The [expanded route trial](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md#what-changed-the-plan) lost more runs than it rescued when a policy released early. Test when people first recognise the last opening. In parallel, compare one fitted wrist and fork at the same recorded poses. Use the [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md), [first allocation plan](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) and [follow-on work](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md). The phone tests below decide what ships.
+
 ### Decisions from the phone trial · 23 December 2026
 
 | Priority | Plan | What still needs proving |
@@ -1567,6 +1571,8 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 ## 14 Research notes
 
 **The expensive picture is directly under the nose.** The hardest material is where a paw grabs a ridge while the player reverses direction. Spend detail and review time there before filling the background.
+
+**AIRR 05 remains a proposal.** The [public packet](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/README.md) freezes seven paths. The [private trial summary](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md) records camera alignment, new steering failures, uncertain hair response, shape repetition and coupled weather checks. The [revised plan](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) reserves time for a verified return. Keep the [larger programme](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md) separate from the first allocation.
 
 ### AIRR for generating original assets
 
@@ -1786,6 +1792,8 @@ Follow the [20-minute test](#12-development-plan). Keep 120 Hz simulation. Test 
 ## 16 Fur, wind and woodland variety
 
 **23 December 2026 · Proposed additions.** Spend the first art pass on the backs of the paws and the wood between them. The player sees both on every stride. **No fixed size target.** Keep the fullest source data available. Let the view and the device tests decide what to ship. Keep the [18 m practice oak](#12-development-plan) as the repeatable test.
+
+**Before choosing the hair groups**, repeat the [moving wrist comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md#what-changed-the-plan) with roots fitted to the skin. In the first CPU trials, changing the solver changed the error by more than adding groups saved. Keep both counts as controls. Reject a fix that lifts hairs out of the tree by pushing them through the arm.
 
 ### The first shot to prove
 

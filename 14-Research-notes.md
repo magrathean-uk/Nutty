@@ -2,6 +2,8 @@
 
 **The expensive picture is directly under the nose.** The hardest material is where a paw grabs a ridge while the player reverses direction. Spend detail and review time there before filling the background.
 
+**AIRR 05 remains a proposal.** The [public packet](Materials/AIRR-05/README.md) freezes seven paths. The [private trial summary](Materials/AIRR-05/Readiness.md) records camera alignment, new steering failures, uncertain hair response, shape repetition and coupled weather checks. The [revised plan](Materials/AIRR-05/Day-plan.md) reserves time for a verified return. Keep the [larger programme](Materials/AIRR-05/Programme.md) separate from the first allocation.
+
 ## AIRR for generating original assets
 
 **Light over the first fork.** [AIRR 03](Materials/AIRR-03/Results-9892536/README.md) held the layout fixed and varied the full encoded height span across 27, 36 and 45 mm. With a 16° light from the right, the shaded fractions across the entire 8K band were 37.20%, 47.34% and 54.90%. The [returned viewer](Materials/AIRR-03/Results-9892536/Review.html) shows two local windows. Their values agree with the CPU calculation within one quantisation step. Test the 36 mm version in motion first. Preserve the safe gap and the contact under the paw.

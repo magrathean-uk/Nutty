@@ -2,6 +2,8 @@
 
 **First phone feedback · 23 December 2026.** The installed trial ends after 18 m. Keep it as a fixed test. The planned [main run](04-Nutty.md) continues through successive crowns until the player runs out of hearts. The next playable milestone is getting past the old finish, choosing an acorn trail, taking a recoverable hit and landing on another tree without a cut. Keep first-person tilt throughout.
 
+**Next research decision.** Keep the 18 m course and the player’s steering unchanged. The [expanded route trial](Materials/AIRR-05/Readiness.md#what-changed-the-plan) lost more runs than it rescued when a policy released early. Test when people first recognise the last opening. In parallel, compare one fitted wrist and fork at the same recorded poses. Use the [master prompt](MASTER-PROMPT.md), [first allocation plan](Materials/AIRR-05/Day-plan.md) and [follow-on work](Materials/AIRR-05/Programme.md). The phone tests below decide what ships.
+
 ## Decisions from the phone trial · 23 December 2026
 
 | Priority | Plan | What still needs proving |

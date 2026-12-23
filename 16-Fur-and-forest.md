@@ -2,6 +2,8 @@
 
 **23 December 2026 · Proposed additions.** Spend the first art pass on the backs of the paws and the wood between them. The player sees both on every stride. **No fixed size target.** Keep the fullest source data available. Let the view and the device tests decide what to ship. Keep the [18 m practice oak](12-Development-plan.md) as the repeatable test.
 
+**Before choosing the hair groups**, repeat the [moving wrist comparison](Materials/AIRR-05/Readiness.md#what-changed-the-plan) with roots fitted to the skin. In the first CPU trials, changing the solver changed the error by more than adding groups saved. Keep both counts as controls. Reject a fix that lifts hairs out of the tree by pushing them through the arm.
+
 ## The first shot to prove
 
 At the 3.6 m fork the right paw lands beside a curl of bark. A crosswind parts the longer chestnut hairs and shows darker fur beneath. One tuft catches the sun, lies flat against the wood and springs back when the paw lifts. Tilt left around the trunk. The exposed leaves are still moving, but the wrist in the lee of the trunk settles. The branch passes close enough to brush the outer hairs. The claws stay put.
