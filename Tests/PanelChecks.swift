@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 import MetalKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -21,6 +22,8 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     var neutral = 3.0, turnAngle = 0.0, lastSensor = 0.0
     var sending = false, triedRate = false
     var savedSteady:Double?
+    var sessionChanges = 0, counterChanges = 0, measurements = 0
+    var observers = Set<AnyCancellable>()
     let inputs: [(Float,CGFloat)] = [(0.75,-56),(1.81,0),(4.11,56),(6.09,0),(12.37,-56),(14.34,0)]
 
     static func main() {
@@ -39,6 +42,8 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         panel = NSPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
+        session.objectWillChange.sink { [weak self] in self?.sessionChanges += 1 }.store(in:&observers)
+        session.counter.objectWillChange.sink { [weak self] in self?.counterChanges += 1 }.store(in:&observers)
         panel.contentView = NSHostingView(rootView:ForestView(session:session,capturedSurface:nil))
         panel.orderFrontRegardless()
         check()
@@ -102,6 +107,9 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         session.testGravity((neutral+turnAngle+tremor)*Double.pi/180,at:now-0.004)
     }
     func check() {
+        let error = abs(Float(session.counter.tenths)/10 - session.metres)
+        guard error<=0.05001 else {fail("Height display fell behind the climb")}
+        measurements += 1
         let now = CACurrentMediaTime(), dt = now-changed
         if now-started > 64 {fail("Panel check timed out")}
         if let problem = session.failure {fail(problem)}
@@ -257,6 +265,10 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 print("Verified",outcome,path.count,"steps",f.lastPathComponent)
             }
             guard outcomes.count==3 else {fail("Missing outcome")}
+            print("Counter checks",measurements,"changes",counterChanges,"session publications",sessionChanges)
+            guard (360...405).contains(counterChanges), sessionChanges<100 else {
+                fail("Height changes leaked into the whole scene or skipped the readout")
+            }
             print("Passed SwiftUI buttons, counter, pause, retry, drag, tilt interruption, recalibration and three replays")
             fflush(stdout)
         } catch {fail(String(describing:error))}

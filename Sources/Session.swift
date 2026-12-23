@@ -8,9 +8,20 @@ import CoreMotion
 import AppKit
 #endif
 
+// Publish only a change the decimal readout can show. Its subscriber
+// is the label itself, so moving one tenth never rebuilds the control tree.
+final class HeightCounter: ObservableObject {
+    @Published private(set) var tenths = 0
+    func show(_ metres:Float) {
+        let next = Int((metres*10).rounded())
+        if next != tenths {tenths = next}
+    }
+}
+
 final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplayLinkDelegate {
     @Published private(set) var phase = RunPhase.ready
-    @Published private(set) var metres: Float = 0
+    let counter = HeightCounter()
+    var metres: Float {run.height}
     @Published private(set) var best = Float(UserDefaults.standard.double(forKey: "bestMetres"))
     @Published private(set) var loaded = false
     @Published private(set) var failure: String?
@@ -322,7 +333,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         endingAt = nil
         rateEpoch += 1
         phase = run.phase
-        metres = run.height
+        counter.show(run.height)
         warning = nil
         lastTime = 0
         debt = 0
@@ -504,7 +515,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                     #endif
                 }
             }
-            if abs(run.height-metres) > 0.045 {metres = run.height}
+            counter.show(run.height)
             audio.move(run)
             if run.phase != phase {
                 let completed = recording
@@ -513,7 +524,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 steering.stop()
                 phase = run.phase
                 endingAt = now
-                metres = run.height
                 if metres > best && !audited {
                     best = metres
                     UserDefaults.standard.set(Double(best),forKey:"bestMetres")

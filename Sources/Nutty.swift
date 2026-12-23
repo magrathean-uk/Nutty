@@ -52,6 +52,19 @@ struct Surface: UIViewRepresentable {
 }
 #endif
 
+private struct HeightLabel: View {
+    @ObservedObject var counter: HeightCounter
+
+    var body: some View {
+        let metres = Float(counter.tenths)/10
+        Text("\(metres, specifier:"%.1f") m")
+            .font(.system(size:19,weight:.bold,design:.rounded)).monospacedDigit()
+            .padding(.horizontal,16).frame(height:42)
+            .background(.black.opacity(0.57),in: Capsule())
+            .accessibilityLabel("Height \(metres, specifier:"%.1f") metres")
+    }
+}
+
 struct ForestView: View {
     #if PANEL_CHECK
     @ObservedObject var session: Session
@@ -124,11 +137,7 @@ struct ForestView: View {
                 #endif
                 VStack {
                     HStack(spacing:14) {
-                        Text("\(session.metres, specifier:"%.1f") m")
-                            .font(.system(size:19,weight:.bold,design:.rounded)).monospacedDigit()
-                            .padding(.horizontal,16).frame(height:42)
-                            .background(.black.opacity(0.57),in: Capsule())
-                            .accessibilityLabel("Height \(session.metres, specifier:"%.1f") metres")
+                        HeightLabel(counter:session.counter)
                         if session.telemetry && session.fps > 0 {
                             Text("\(session.fps) fps")
                                 .font(.footnote.bold().monospacedDigit())
