@@ -287,3 +287,81 @@ kernel void inspectGrips(device const Vertex* v [[buffer(0)]],constant Frame* fr
     result[i.y*8+i.x]=float4(p,frames[i.y].paw[part-1].w);
 }
 #endif
+
+// Measured crop origins and stem bases in the 2048-square moss atlas.
+struct Sprig { float4 root, axis, across; };
+constant float4 patches[] = {
+    {98,178,227,354}, {555,125,167,996}, {871,110,178,968},
+    {1292,325,317,623}, {1694,349,227,354}, {112,1316,311,400},
+    {537,1331,341,495}, {995,1275,251,549}, {1440,1318,341,495}
+};
+constant float bases[] = {224,626,1011,1327,1820,278,679,1152,1582};
+struct MossPoint {
+    float4 clip [[position]];
+    float3 p;
+    half3 normal;
+    float2 uv;
+    half3 tone;
+};
+
+inline float loadAt(float3 root,constant Frame& f) {
+    float press=0;
+    for(uint k=0;k<2;k++){
+        float4 a=f.paw[k];
+        float3 delta=(root-float3(sin(a.x)*a.z,a.y+.008f,cos(a.x)*a.z))*float3(51,32,51);
+        float distance=dot(delta,delta);
+        press=max(press,(1-smoothstep(.36f,1.42f,distance))*(1-smoothstep(.0005f,.0065f,a.w)));
+    }
+    return press;
+}
+
+vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                             uint v [[vertex_id]],uint n [[instance_id]]) {
+    Sprig s=data[n];
+    float3 delta=s.root.xyz-f.eyeTime.xyz;
+    float3 R=normalize(float3(s.root.x,0,s.root.z));
+    float distance2=dot(delta,delta);
+    MossPoint out={};
+    if(distance2>.7f || dot(delta,R)>.023f){
+        out.clip=float4(0,0,-1,1);
+        return out;
+    }
+    uint id=uint(s.root.w);
+    float4 chart=patches[id];
+    float2 q=float2(v&1,v>>1);
+    float2 pixel=chart.xy+float2(q.x,1-q.y)*chart.zw;
+    float u=(pixel.x-bases[id])/chart.w;
+    float wind=.025f*sin(3.1f*f.eyeTime.w+s.root.x*8.f+s.root.y*5.f);
+    float3 stem=s.axis.xyz;
+    float pressure=loadAt(s.root.xyz,f);
+    // Leave the stem base pinned and fold the tip against the grain.
+    stem-=R*dot(stem,R)*pressure*.91f;
+    stem.y-=pressure*length(s.axis.xyz)*.58f;
+    float fade=1-smoothstep(.21f,.69f,distance2);
+    float3 p=s.root.xyz+fade*(stem*q.y+s.across.xyz*(u+wind*q.y));
+    float3 d=p-f.eyeTime.xyz;
+    float z=dot(d,f.look.xyz);
+    out.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
+    out.p=p;
+    out.normal=half3(normalize(R+.59f*normalize(cross(s.axis.xyz,s.across.xyz))));
+    out.uv=pixel/2048.f;
+    out.tone=half3(q.y,s.across.w,pressure);
+    return out;
+}
+
+fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)]],
+                          depth2d<float> shadow [[texture(6)]],texture2d<float> atlas [[texture(7)]]) {
+    float4 v=atlas.sample(leafSampler,i.uv);
+    if(v.a<.35f)discard_fragment();
+    #if defined(CHECK_CULLING)
+    if(f.feedback.w>0) return half4(0);
+    #endif
+    float3 N=float3(i.normal),L=f.light.xyz;
+    // Muted roots and translucent, lighter tips.
+    float3 c=v.rgb*float3(.55f,.61f,.53f)+float3(.007f,.010f,.002f);
+    float3 base=c*mix(.34f,1.13f,float(i.tone.y))*(.12f+.88f*float(i.tone.x));
+    float sun=visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
+    float3 lit=base*(float3(.50,.57,.50)+float3(1.38,1.15,.76)*sun);
+    lit*=1.f-.68f*float(i.tone.z);
+    return half4(half3(finishLight(lit)),1);
+}

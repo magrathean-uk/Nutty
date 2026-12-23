@@ -201,7 +201,10 @@ final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     let bark: Bark
-    private let sky, main, shade: MTLRenderPipelineState
+    private let sky, main, shade, plants: MTLRenderPipelineState
+    private let mossBuffer: MTLBuffer
+    private let sprigs: MTLTexture
+    private let bedStarts: [Int]
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
     let radialSamples: MTLBuffer
@@ -229,6 +232,7 @@ final class Renderer {
         sky = try pipeline("skyVertex", "skyPixel")
         main = try pipeline("sceneVertex", "scenePixel")
         shade = try pipeline("depthVertex")
+        plants = try pipeline("sprigVertex","sprigPixel")
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
@@ -260,6 +264,11 @@ final class Renderer {
                 return tex
             }
         }
+        guard let mossURL = bundle.url(forResource:"Sprigs",withExtension:"ktx") else {
+            throw Failure.missingAsset("Sprigs")
+        }
+        sprigs = try loader.newTexture(URL:mossURL,options:[.textureUsage:MTLTextureUsage.shaderRead.rawValue])
+        sprigs.label = "Moss fronds"
         bark = Bark(bundle)
         guard bark.complete else { throw Failure.missingAsset("Height or Growth") }
         let grove = Grove(bark: bark)
@@ -269,6 +278,13 @@ final class Renderer {
         }
         radii.label = "Bark radii for claw placement"
         radialSamples = radii
+        let bed = MossBeds(bark:bark,radii:samples)
+        guard !bed.shoots.isEmpty,
+              let fronds = device.makeBuffer(bytes:bed.shoots,length:bed.shoots.count*MemoryLayout<MossBeds.Shoot>.stride)
+        else {throw Failure.noBuffer}
+        fronds.label = "Moss by height"
+        mossBuffer = fronds
+        bedStarts = bed.starts
         trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384)
         leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192)
@@ -361,6 +377,14 @@ final class Renderer {
         render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         render.setRenderPipelineState(main)
         world(render,near:false)
+        let first = bedStarts[max(0,min(MossBeds.rows,Int((pose.height-0.16)*128)))]
+        let end = bedStarts[max(0,min(MossBeds.rows,Int((pose.height+0.86)*128)))]
+        if end > first {
+            render.setRenderPipelineState(plants)
+            render.setVertexBuffer(mossBuffer,offset:first*MemoryLayout<MossBeds.Shoot>.stride,index:0)
+            render.setFragmentTexture(sprigs,index:7)
+            render.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:end-first)
+        }
         render.endEncoding()
         return command
     }

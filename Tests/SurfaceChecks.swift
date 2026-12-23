@@ -25,7 +25,8 @@ struct SurfaceChecks {
         let fine = try texture("Detail",4096,4096,.astc_4x4_ldr)
         let sky = try texture("Canopy",4096,2048,.astc_5x5_srgb)
         let coat = try texture("Coat",1024,1536,.astc_4x4_ldr)
-        print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat].reduce(0){$0+$1.allocatedSize})
+        let shoots = try texture("Sprigs",2048,2048,.astc_4x4_srgb)
+        print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat,shoots].reduce(0){$0+$1.allocatedSize})
         let code = """
         #include <metal_stdlib>
         using namespace metal;

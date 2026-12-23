@@ -5,11 +5,38 @@ import simd
 /// branch is the outline that matters during a grazing pass, even round the back.
 @main
 struct CollarChecks {
+    static func checkMoss(_ grove: Grove) {
+        let radii = grove.trunk.vertices.map { hypotf($0.position.x,$0.position.z) }
+        let bed = MossBeds(bark:grove.bark,radii:radii)
+        precondition(MemoryLayout<MossBeds.Shoot>.stride == 48)
+        precondition(bed.starts.first == 0 && bed.starts.last == bed.shoots.count)
+        precondition(bed.starts.count == 2305)
+        var error: Float = 0, tallest: Float = 0
+        var counts = [Int](repeating:0,count:9)
+        for row in 0..<MossBeds.rows {
+            for i in bed.starts[row]..<bed.starts[row+1] {
+                let shoot = bed.shoots[i]
+                let p = SIMD3(shoot.root.x,shoot.root.y,shoot.root.z)
+                let axis = SIMD3(shoot.axis.x,shoot.axis.y,shoot.axis.z)
+                let radial = simd_normalize(SIMD3(p.x,0,p.z))
+                precondition(simd_dot(axis,radial)>0)
+                precondition((0...18).contains(p.y) && (0...8).contains(Int(shoot.root.w)))
+                precondition(abs(p.y-(Float(row)+0.5)/128)<0.006)
+                precondition(grove.bark.growth(atan2(p.x,p.z),p.y)>0.139)
+                error = max(error,abs(meshRadius(p,grove)-hypot(p.x,p.z)-0.00038))
+                tallest = max(tallest,simd_length(axis))
+                counts[min(8,Int(p.y/2))] += 1
+            }
+        }
+        precondition(counts.allSatisfy { $0 > 0 } && tallest < 0.012 && error < 0.00001)
+        print("Moss shoots",bed.shoots.count,counts,"longest mm",tallest*1000,"worst root error mm",error*1000)
+    }
     static func main() {
         precondition(Bundle.main.url(forResource:"Height", withExtension:"bin") != nil)
         let bark = Bark()
         let grove = Grove(bark:bark)
         precondition(grove.collars.count == 12)
+        checkMoss(grove)
         var worst: Float = 0
         var count = 0, folded = 0, buried = 0, samples = 0
         var minGap: Float = 1, surfaceWorst: Float = 0

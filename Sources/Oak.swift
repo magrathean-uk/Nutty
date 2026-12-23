@@ -314,3 +314,68 @@ struct Grove {
         }
     }
 }
+
+/// Each frond has a fixed root and growth direction in tree space. The
+/// instance list is ordered by height so only the nearest bark is submitted.
+struct MossBeds {
+    struct Shoot {
+        let root, axis, across: SIMD4<Float>
+    }
+    let shoots: [Shoot]
+    let starts: [Int]
+    static let rows = 2304
+
+    init(bark: Bark, radii: [Float]) {
+        var plants: [Shoot] = []
+        var indices: [Int] = []
+        var rng = CanopySeed(seed:0x672A873F)
+        let cols = Grove.trunkColumns, span = cols + 1
+        let step = turn/Float(cols), sine = sin(step)
+        // A radial ray intersects one of the two actual triangles. A
+        // nearest-height sample would leave some of the stems floating.
+        func radius(_ a: Float, _ h: Float) -> Float {
+            let u = a/turn+0.5
+            let x = (u-floor(u))*Float(cols)
+            let y = (h-Grove.trunkBase)*Float(Grove.trunkRows)/Grove.trunkHeight
+            let k = Int(y)*span+Int(x)
+            let a = radii[k], b = radii[k+1], c = radii[k+span], d = radii[k+span+1]
+            let f = x-floor(x), v = y-floor(y)
+            let left = sin(f*step), right = sin((1-f)*step)
+            if right*b*(1-v) >= left*c*v {
+                return sine*(a+(c-a)*v)*b/(left*a+right*b)
+            }
+            return sine*(b+(d-b)*v)*c/(left*c+right*d)
+        }
+        plants.reserveCapacity(130_000)
+        for row in 0..<Self.rows {
+            indices.append(plants.count)
+            for k in 0..<256 {
+                let y = (Float(row)+rng.next())/128
+                let theta = ((Float(k)+rng.next())/256-0.5)*turn
+                let amount = bark.growth(theta,y)
+                guard amount > 0.20 && rng.next() < 0.19+amount*0.64 else {continue}
+                let spin = turn*rng.next()
+                for j in 0..<(amount>0.68 ? 3 : 2) {
+                    let angle = theta+(rng.next()-0.5)*0.014
+                    let h = min(18,max(0,y+(rng.next()-0.5)*0.004))
+                    guard bark.growth(angle,h) > 0.14 else {continue}
+                    let radial = Course.radial(angle)
+                    let root = radial*(radius(angle,h)-0.00038) + up*h
+                    let yaw = spin+Float(j)*2.37+rng.next()*0.54
+                    let t = Course.tangent(angle)
+                    let lateral = t*cos(yaw)+up*sin(yaw)
+                    let side = t*sin(yaw)-up*cos(yaw)
+                    let blade = simd_normalize(radial*(0.52+0.48*rng.next())+lateral*(0.15+0.85*rng.next()))
+                    let id = Int(rng.next()*9)
+                    let long = id == 1 || id == 2
+                    let length = (0.0023+0.0029*amount)*(0.62+0.64*rng.next())*(long ? 1.5 : 1)
+                    plants.append(Shoot(root:SIMD4(root,Float(id)),axis:SIMD4(blade*length,amount),
+                                        across:SIMD4(side*length,rng.next())))
+                }
+            }
+        }
+        indices.append(plants.count)
+        shoots = plants
+        starts = indices
+    }
+}
