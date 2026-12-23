@@ -32,6 +32,7 @@ struct PlantChecks {
             print("usage: plant <folder with Height.bin>"); exit(2)
         }
         rest()
+        opening()
         reactions()
         for route in routes {
             follow(route.name, route.limbs ? Climb() : Climb(limbs: []), route.steer)
@@ -49,6 +50,31 @@ struct PlantChecks {
         clearances(Bark(bundle))
         print("\(checks - failures)/\(checks) checks passed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// A culling cutoff can introduce a snap even before the root is
+    /// close enough for a paw to touch it. Move a nominal grip in 1 mm
+    /// increments through the full approach to every outer shoulder.
+    static func opening() {
+        var worst:Float = 0
+        var pairs = 0
+        for limb in Course.limbs+Course.sideLimbs {
+            for side:Float in [-1,1] {
+                let angle = limb.angle + side*limb.halfWidth
+                var last = angle
+                for mm in 260...500 {
+                    let grip = Climb.Hold(height:limb.height-Float(mm)*0.001,angle:angle)
+                    let p = grip.braced(side,against:[limb])
+                    if mm>260 {
+                        worst = max(worst,abs(last-p.angle)*Course.radius)
+                        pairs += 1
+                    }
+                    last = p.angle
+                }
+            }
+        }
+        print("Outer approach",pairs,"steps, worst change per vertical mm",worst*1000,"mm")
+        expect(pairs>5000 && worst<0.00025,"smooth approach before contact")
     }
 
     static func reactions() {
@@ -282,10 +308,10 @@ struct PlantChecks {
                     p.z += 0.0038*digit + 0.002*curl*ramp(-p.y,0.002,0.035)
                     p.y -= 0.002*digit
                     let lift = paw.lift * (1 - 0.45 * min(1, max(0, -p.y * 9)))
-                    let shoulder = ramp(-p.y,0.019,0.114)
+                    let shoulder = ramp(-p.y,0.017,0.137)
                     let root = max(Course.radius,bark.radius(pose.angle,pose.height))
                     let radius = r + (root-r)*shoulder
-                    let home = pose.angle+side*0.117
+                    let home = pose.angle+side*0.145
                     let angle = paw.angle + (home-paw.angle)*shoulder + p.x / Course.radius
                     return Course.radial(angle) * (radius + p.z + lift) + up * (p.y + paw.height)
                 }

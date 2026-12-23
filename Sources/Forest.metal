@@ -5,7 +5,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
-    float4 focus, feedback, grid, shoulder, sunX, sunY;
+    float4 focus, feedback, grid, shoulder[2], sunX, sunY;
 };
 struct Raster {
     float4 clip [[position]];
@@ -67,6 +67,26 @@ inline float surfaceRadius(float angle,float height,constant Frame& f,device con
         return sin(step)*mix(a,c,v)*b/(left*a+right*b);
     return sin(step)*mix(b,d,v)*c/(left*c+right*d);
 }
+// Signed displacement across the bark in radians. A rounded boundary
+// keeps the elbow from snapping at a tangent to a branch. Reserve
+// 18.5 mm for the coat and ease the last 13.5 mm of travel.
+inline float archOffset(float angle,float height,float overlap,constant Frame& f) {
+    float total=0.f;
+    for(uint i=0;i<2;i++){
+        float4 b=f.shoulder[i];
+        if(b.z<=0.f)continue;
+        float x=angle-b.x;
+        float y=max(0.f,abs((height-b.y)*b.w)-overlap);
+        float reach=1.f-smoothstep(.38f,1.45f,y);
+        float edge=b.z*max(0.f,1.f-.42f*y*y);
+        float push=edge+.0185f*f.feedback.z-abs(x);
+        constexpr float band=.045f;
+        float u=saturate((push+band)*(.5f/band));
+        total+=reach*(band*u*u+max(0.f,push-band))*clamp(x*5.f,-1.f,1.f);
+    }
+    return total;
+}
+
 inline Raster place(Vertex v,constant Frame& f,uint object,device const float* radii) {
     float3 p=v.p.xyz;
     float3 n=v.n.xyz;
@@ -76,7 +96,7 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         // shadow pass so the claws and their shadows meet on contact.
         // The metacarpals turn slightly inwards as a group. Leave the
         // elbows alone. The bend stays fixed while the palm carries weight.
-        float swivel = smoothstep(-.054f,-.014f,p.y);
+        float swivel = smoothstep(-.036f,.001f,p.y);
         float gain = object==1 ? .139173f : -.139173f;
         p.xy=mix(p.xy,p.xy*.990268f+float2(p.y,-p.x)*gain,swivel);
         n.xy=mix(n.xy,n.xy*.990268f+float2(n.y,-n.x)*gain,swivel);
@@ -87,25 +107,21 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         p.y-=.002f*digit;
         // The loaded paw is anchored to a specific piece of bark. Move the
         // proximal end with the squirrel so it cannot swing through the eye.
-        float shoulder=smoothstep(.019f,.114f,-p.y);
+        float shoulder=smoothstep(.017f,.137f,-p.y);
         float side=object==1 ? -1.f : 1.f;
-        float home=f.feedback.x+side*.117f;
+        float home=f.feedback.x+side*.145f;
+        // The elbow sits 90 mm behind the paw. Shift the upper arm
+        // first so the wrist does not have to clear the root by itself.
+        bool nearBranch=f.shoulder[0].z+f.shoulder[1].z>0.f;
+        if(nearBranch)home+=.52f*archOffset(home+side*.010f*f.feedback.z,a.y-.090f,0.f,f);
         float axis=mix(a.x,home,shoulder);
         float height=p.y+a.y;
-        // Bend the axis at the elbow, never the loaded palm. All
-        // vertices across a slice of the forearm move together.
-        if(f.shoulder.z>0.f && p.y<-.016f){
-            float y=(height-f.shoulder.y)*f.shoulder.w;
-            float reach=smoothstep(.016f,.035f,-p.y)*(1.f-smoothstep(.72f,.97f,abs(y)));
+        if(nearBranch && p.y<.001f){
             float centre=side*.010f*smoothstep(0.f,.09f,-p.y);
-            float x=axis+centre*f.feedback.z-f.shoulder.x;
-            float edge=f.shoulder.z*sqrt(max(.05f,1.f-y*y));
-            float push=edge+.017f*f.feedback.z-abs(x);
-            // Smooth through the last few millimetres of clearance.
-            constexpr float band=.023f;
-            float u=saturate((push+band)*(.5f/band));
-            push=band*u*u+max(0.f,push-band);
-            axis+=reach*push*clamp(x*5.f,-1.f,1.f);
+            // Spread any remaining clearance along the whole forearm.
+            // Keep the loaded palm, digits and tips fixed on the bark.
+            float push=archOffset(axis+centre*f.feedback.z,height,.070f,f);
+            axis+=smoothstep(-.001f,.095f,-p.y)*push;
         }
         float angle=axis+p.x*f.feedback.z;
         float3 r=float3(sin(angle),0,cos(angle));
@@ -364,6 +380,16 @@ kernel void inspectGrips(device const Vertex* v [[buffer(0)]],constant Frame* fr
     result[i.y*8+i.x]=float4(p,frames[i.y].paw[part-1].w);
 }
 
+// Follow the centre of the forearm in eight-millimetre steps.
+// Use the live placement, including the elbow and the surface.
+kernel void inspectForearms(device const Vertex* v [[buffer(0)]],constant Frame* frames [[buffer(1)]],
+                             device float4* result [[buffer(2)]],device const float* radii [[buffer(3)]],
+                             uint2 i [[thread_position_in_grid]]) {
+    uint part=i.x<22?1:2;
+    float3 p=place(v[i.x],frames[i.y],part,radii).world;
+    result[i.y*44+i.x]=float4(p,1);
+}
+
 // Every vertex of both paws, including guard hairs and whiskers. The
 // collision ellipse extruded outwards is a conservative check at the
 // flared root. It is not a triangle test against the whole curving limb.
@@ -386,7 +412,7 @@ kernel void inspectPawVolume(device const Vertex* vertices [[buffer(0)]],
     // the leftmost right-arm point. Ignore neither hair nor claws.
     uint h=uint(clamp(floor((p.y-pose.eyeTime.y)*125.f)+32.f,0.f,63.f));
     float x=dot(p,pose.rightX.xyz)*(part==1?1.f:-1.f);
-    uint row=(index*2+part-1)*65;
+    uint row=(index*2+part-1)*66;
     atomic_fetch_max_explicit(sections+row+h,uint(round((.5f+x)*1e6f)),memory_order_relaxed);
     atomic_fetch_max_explicit(sections+row+64,uint(round((1.f-distance(p,pose.eyeTime.xyz))*1e6f)),memory_order_relaxed);
     float angle=atan2(p.x,p.z);
@@ -403,12 +429,16 @@ kernel void inspectPawVolume(device const Vertex* vertices [[buffer(0)]],
     for(uint k=0;k<batch.z;k++){
         float4 b=limbs[k];
         float y=(p.y-b.y)/b.w;
-        if(abs(y)>=1)continue;
+        if(abs(y)>=1.10f)continue;
         float a=angle-b.x;
         float x=(a-tau*round(a/tau))/b.z;
         float overlap=1.f-length(float2(x,y));
+        float distance=overlap*min(b.w,b.z/pose.feedback.z);
+        // For an ellipse, the radial gap times the smaller axis
+        // bounds the Euclidean clearance on the unrolled trunk below.
+        if(distance>-.005f)
+            atomic_fetch_max_explicit(sections+row+65,uint(round((.005f+distance)*1e6f)),memory_order_relaxed);
         if(overlap>0) {
-            float distance=overlap*min(b.w,b.z/pose.feedback.z);
             atomic_fetch_add_explicit(record+2,1u,memory_order_relaxed);
             atomic_fetch_max_explicit(record+3,uint(round(1e6f*distance)),memory_order_relaxed);
         }

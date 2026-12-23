@@ -146,7 +146,7 @@ struct ForestFrame {
     var focus: F4
     var feedback: F4
     var grid: F4
-    var shoulder: F4
+    var rootLeft, rootRight: F4
     var sunX, sunY: F4
 }
 
@@ -411,14 +411,21 @@ final class Renderer {
             let p = side<0 ? grips.0 : grips.1
             return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)
         }
-        // Choose the nearest branch edge for the forearms. Keep
-        // angles continuous across the seam. A zero width disables bending.
-        var shoulder = F4.zero, nearest: Float = 0.47
-        for limb in pose.boughs where abs(limb.height-h) < limb.radius + 0.23 {
+        // In a narrow gap each arm can face a different root. Keep both
+        // influences across the centre. Zero width disables that side.
+        var left = F4.zero, right = F4.zero
+        var leftGap:Float = 0.56, rightGap:Float = 0.56
+        for limb in pose.boughs where abs(limb.height-h) < limb.radius + 0.28 {
             let offset = Climb.wrap(limb.angle-a)
-            guard abs(offset)-limb.halfWidth<nearest else {continue}
-            nearest = abs(offset)-limb.halfWidth
-            shoulder = F4(a+offset,limb.height,limb.halfWidth,1/limb.radius)
+            let gap = abs(offset)-limb.halfWidth
+            if offset<0 {
+                guard gap<leftGap else {continue}
+                left = F4(a+offset,limb.height,limb.halfWidth,1/limb.radius)
+                leftGap = gap
+            } else if gap<rightGap {
+                right = F4(a+offset,limb.height,limb.halfWidth,1/limb.radius)
+                rightGap = gap
+            }
         }
         let light = OakSun.direction
         // Move the shadow camera in whole light-plane pixels. This keeps
@@ -433,7 +440,7 @@ final class Renderer {
                            left:paw(-1),right:paw(1),focus:F4(focus,0),
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            grid:F4(Float(Grove.trunkColumns),Float(Grove.trunkRows),Grove.trunkBase,
-                                   Float(Grove.trunkRows)/Grove.trunkHeight),shoulder:shoulder,
+                                   Float(Grove.trunkRows)/Grove.trunkHeight),rootLeft:left,rootRight:right,
                            sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)))
     }
 

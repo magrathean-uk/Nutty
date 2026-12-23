@@ -66,16 +66,19 @@ struct Climb: Equatable, Sendable {
             // wrist opens early, while the inner wrist tucks towards
             // the body on contact. Both offsets are fixed on landing.
             var aiming = self
-            for limb in boughs where abs(limb.height-height)<0.40 {
+            // Let the wrist open all the way from zero. Culling inside
+            // this interval would move its aim in one frame at the edge.
+            let lead: Float = 0.118, extent: Float = 0.32
+            for limb in boughs where abs(limb.height-height)<lead+extent {
                 let x = Climb.wrap(angle-limb.angle)*Course.radius*side
                 let dx = (x-limb.halfWidth*Course.radius)/0.15
-                let dy = (height-limb.height+0.075)/0.32
+                let dy = (height-limb.height+lead)/extent
                 let weight = max(0,1-dx*dx-dy*dy)
                 let close = (x+limb.halfWidth*Course.radius-0.025)/min(0.13,limb.halfWidth*Course.radius)
                 let under = (height-limb.height+0.008)/0.202
                 let inside = max(0,1-close*close-under*under)
                 let curl = min(1,lift/0.012)
-                let spread = 0.034*weight*weight - 0.026*inside*inside*(1-curl*curl)
+                let spread = 0.046*weight*weight - 0.026*inside*inside*(1-curl*curl)
                 aiming.angle += side*spread/Course.radius
             }
             return aiming.supported(against:boughs)
@@ -99,7 +102,7 @@ struct Climb: Equatable, Sendable {
                 // contact stays fixed at the bottom of a fast approach
                 // instead of shooting sideways as the palm rises.
                 let h = dx/w, v = dy/limb.radius
-                let arm = (y-0.090)/limb.radius
+                let arm = (y-0.064)/limb.radius
                 let towards = h*h+v*arm
                 let squared = h*h+arm*arm
                 let delta = push*(2*d+push)

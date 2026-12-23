@@ -13,13 +13,13 @@ struct ArmSweep {
         }
     }
 
-    static func sample(varied:Bool, _ inspect:(ViewPose,Int)->Void) {
+    static func sample(varied:Bool, stream:UInt64 = 0, _ inspect:(ViewPose,Int)->Void) {
         let roots = Course.limbs+Course.sideLimbs
         var count = 0, impacts = 0, grazed = 0, looks = 0
         var aperture:Float = 1, clearance:Float = 1, peak:Float = 0
         var minimum:Float = 1, maximum:Float = 0
         var tight = 0, buried = 0, reached = 0, tooFast = 0, tooShort = 0
-        var seed:UInt64=0x789130a21
+        var seed:UInt64 = 0x789130a21 &+ (stream &* 0x9e3779b97f4a7c15)
         func pick(_ limit:Int) -> Int {
             seed=seed &* 6364136223846793005 &+ 1
             return Int((seed>>32)%UInt64(limit))
@@ -82,6 +82,9 @@ struct ArmSweep {
                                 high = max(high,max(a.y,c.y)-p.height)
                                 if let prev = track {
                                     let v = max(simd_distance(a,prev.0),simd_distance(c,prev.1))*Float(steps)/dt
+                                    if v>3.6 {
+                                        print("Burst",stream,count,b.height,b.angle,side,mm,onset,first,second,tick,s,v)
+                                    }
                                     fast = max(fast,v)
                                     quick.keep(p,-v)
                                 }
@@ -126,6 +129,7 @@ struct ArmSweep {
         print("Sweep",count,"isolated approaches",looks,"poses",impacts,"hits",grazed,"grazes")
         print("Sweep speed",peak,"reach",minimum,maximum,"short",tooShort,"long",reached,"fast",tooFast)
         print("Sweep min span",aperture,"tight",tight,"min ellipse",clearance,"buried",buried)
+        fflush(stdout)
         precondition(count == (varied ? 9600:5712) && impacts>1000 && grazed>1000)
         precondition(tooShort==0 && reached==0 && tooFast==0 && buried==0)
     }
