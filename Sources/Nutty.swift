@@ -61,11 +61,19 @@ struct ForestView: View {
     #endif
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // Keep the cover and play controls in place when swapping them.
+    // Only use the last visible cover state while hidden, so the distance
+    // changing at speed cannot relayout the result panel behind the scene.
+    @State private var lastCover = RunPhase.ready
+    @State private var lastHeight: Float = 0
+    private var playing: Bool { session.phase == .climbing }
+    private var cover: RunPhase { playing ? lastCover : session.phase }
+    private var coverHeight: Float { playing ? lastHeight : session.metres }
     private let ivory = Color(red:1,green:0.98,blue:0.89)
     private let accent = Color(red:0.84,green:0.97,blue:0.52)
     private let pine = Color(red:0.055,green:0.12,blue:0.074)
     private var title: String {
-        switch session.phase {
+        switch cover {
         case .ready: return "Nutty"
         case .paused: return "Paused"
         case .impact: return "Lost grip"
@@ -74,7 +82,7 @@ struct ForestView: View {
         }
     }
     private var actionName: String {
-        switch session.phase {
+        switch cover {
         case .paused: return "Resume"
         case .ready: return "Start climb"
         default: return "Climb again"
@@ -102,7 +110,7 @@ struct ForestView: View {
             #else
             Surface(session:session).ignoresSafeArea()
             #endif
-            if session.phase == .climbing {
+            ZStack {
                 #if !os(tvOS)
                 if session.acceptsDrag {
                     Color.clear.contentShape(Rectangle()).ignoresSafeArea()
@@ -134,7 +142,11 @@ struct ForestView: View {
                     }
                     Spacer()
                 }.padding(.horizontal,20).padding(.top,8)
-            } else {
+            }
+            .opacity(playing ? 1 : 0)
+            .allowsHitTesting(playing)
+            .accessibilityHidden(!playing)
+            ZStack {
                 LinearGradient(colors:[.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
                                startPoint:.top,endPoint:.bottom).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing:12) {
@@ -173,12 +185,12 @@ struct ForestView: View {
                     VStack(spacing:10) {
                         HStack(spacing:7) {
                             Image(systemName:"leaf.fill")
-                            Text(session.phase == .ready ? "THE OLD OAK     18 M" : String(format:"%.1f M     BEST %.1f M",session.metres,session.best))
+                            Text(cover == .ready ? "THE OLD OAK     18 M" : String(format:"%.1f M     BEST %.1f M",coverHeight,session.best))
                                 .font(.system(size:13,weight:.bold,design:.rounded)).tracking(1.9)
                         }.foregroundStyle(accent)
-                        Text(title).font(.system(size:session.phase == .ready ? 84 : 52,weight:.black,design:.serif))
+                        Text(title).font(.system(size:cover == .ready ? 84 : 52,weight:.black,design:.serif))
                             .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
-                        if session.phase == .ready && session.best>0 {
+                        if cover == .ready && session.best>0 {
                             Text("Best climb  \(session.best, specifier:"%.1f") m").font(.headline)
                         }
                         if let issue = session.failure {
@@ -190,7 +202,7 @@ struct ForestView: View {
                             Button {session.action()} label:{
                                 HStack(spacing:10) {
                                     Text(actionName)
-                                    Image(systemName:session.phase == .impact ? "arrow.clockwise" : "arrow.up")
+                                    Image(systemName:cover == .impact ? "arrow.clockwise" : "arrow.up")
                                 }.font(.system(size:19,weight:.bold,design:.rounded))
                                     .foregroundStyle(pine).frame(maxWidth:320,minHeight:58)
                                     .background(accent,in:Capsule())
@@ -202,6 +214,14 @@ struct ForestView: View {
                     .frame(maxWidth:470)
                 }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
             }
+            .opacity(playing ? 0 : 1)
+            .allowsHitTesting(!playing)
+            .accessibilityHidden(playing)
+        }
+        .onChange(of: session.phase) { _, value in
+            guard value != .climbing else {return}
+            lastCover = value
+            lastHeight = session.metres
         }
         .foregroundStyle(ivory).preferredColorScheme(.dark)
         .onChange(of: scene) { _, value in session.setActive(value == .active) }
