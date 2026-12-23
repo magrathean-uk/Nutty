@@ -146,10 +146,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
 
     private var steering = MotionSteering()
     private var controller: ObjectIdentifier?
-    private var held: Set<UInt16> = []
-    private var drag: Float?
-    private var remoteTurn: Float = 0
-    private var remoteUntil: TimeInterval = 0
+    private var hand = HandSteering()
     private var oldButton = false
     #if os(iOS) || PANEL_CHECK
     @Published private(set) var tiltGuide = MotionSteering.Preparation.steady
@@ -227,10 +224,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             guard let self else {return event}
             let k = event.keyCode
             // Release the held key even if a modifier went down in the meantime.
-            if event.type == .keyUp, self.held.remove(k) != nil {return nil}
+            if event.type == .keyUp, self.hand.key(k,down:false,at:CACurrentMediaTime()) {return nil}
             guard event.modifierFlags.intersection([.command,.control,.option]).isEmpty else {return event}
             if [123,124,0,2].contains(k) {
-                if event.type == .keyDown {self.held.insert(k)} else {self.held.remove(k)}
+                if event.type == .keyDown {self.hand.key(k,down:true,at:CACurrentMediaTime())}
                 return nil
             }
             if [36,49,53].contains(k) {
@@ -340,7 +337,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         frameCount = 0
         fps = 0
         fpsStart = 0
-        drag = nil
+        hand.begin()
         setCadence()
         audio.start()
     }
@@ -348,9 +345,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #if !PRESENTATION_TEST
         capture?.interrupted()
         #endif
-        held.removeAll()
-        drag = nil
-        remoteUntil = 0
+        hand.stop()
         guard phase == .climbing else {return}
         steering.stop()
         run.pause()
@@ -373,28 +368,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     }
 
     func dragInput(_ value: Float?) {
-        guard acceptsDrag && phase == .climbing, let value, value.isFinite else {drag = nil;return}
-        drag = max(-1,min(1,value))
+        guard acceptsDrag && phase == .climbing else {return}
+        hand.drag(value,at:CACurrentMediaTime())
     }
-    func pulse(_ direction: Float) { remoteTurn = direction; remoteUntil = CACurrentMediaTime()+0.26 }
+    func pulse(_ direction: Float) { hand.pulse(direction,at:CACurrentMediaTime()) }
 
-    private var inputSource: RunRecord.Source {
-        if controllerReady {return .controller}
-        if steering.active {return .tilt}
-        #if os(macOS)
-        return drag == nil ? .keys : .drag
-        #elseif os(tvOS)
-        return .remote
-        #else
-        return .drag
-        #endif
-    }
-
-    private func steer(at now: Double) -> Float? {
+    private func pollControls(at now: Double) {
         let pad = GCController.current?.extendedGamepad
         let identity = pad.map { ObjectIdentifier($0) }
         if identity != controller {
             controller = identity
+            hand.disconnect(at:now)
             controllerReady = pad != nil
             oldButton = pad.map { $0.buttonA.isPressed || $0.buttonMenu.isPressed } ?? false
             #if os(iOS)
@@ -403,7 +387,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             if phase == .climbing && !audited {
                 pause()
                 warning = pad == nil ? "Controller disconnected. Resume when ready." : "Controller connected. Resume when ready."
-                return 0
+                return
             }
         }
         #if os(iOS) || PANEL_CHECK
@@ -415,7 +399,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         if let issue = steering.problem(at:now) {
             pause()
             warning = issue.message
-            return 0
+            return
         }
         if let pad {
             // tvOS sends Select and Menu through the focus system. Polling A
@@ -426,17 +410,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             oldButton = pressed
             #endif
             let x = pad.leftThumbstick.xAxis.value, d = pad.dpad.xAxis.value
-            if abs(d) > 0.1 {return d}
-            if abs(x) > 0.1 {return x}
+            hand.pad(stick:x,dpad:d,at:CACurrentMediaTime())
         }
-        if let x = drag {return x}
-        if now < remoteUntil {return remoteTurn}
-        if !held.isEmpty {
-            let left = held.contains(0) || held.contains(123)
-            let right = held.contains(2) || held.contains(124)
-            return Float((right ? 1 : 0) - (left ? 1 : 0))
-        }
-        return nil
     }
 
     #if !PRESENTATION_TEST
@@ -467,7 +442,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         if let capture {direct(capture,in:view,at:now)}
         #endif
         #if !PRESENTATION_TEST || KEYBOARD_TEST
-        let input = steer(at:now)
+        pollControls(at:now)
         #endif
         let delta = lastTime == 0 ? 0 : min(0.1,max(0,now-lastTime))
         lastTime = now
@@ -483,8 +458,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                     warning = MotionSteering.Fault.interrupted.message
                     break
                 }
+                let delivered = hand.reading(at:deadline)
                 #if !PRESENTATION_TEST || KEYBOARD_TEST
-                let control = input ?? reading?.demand ?? 0
+                let control = reading?.demand ?? delivered.demand
                 #endif
                 #if PRESENTATION_TEST && !KEYBOARD_TEST
                 let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
@@ -502,7 +478,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 #if !PRESENTATION_TEST
                 capture?.check(events,in:run)
                 #endif
-                recording?.append(run,events:events,due:deadline,input:demand,source:inputSource,
+                recording?.append(run,events:events,due:deadline,input:demand,
+                                  source:reading == nil ? delivered.source : .tilt,
                                   sample:reading?.measured,delivered:reading?.received)
                 for event in events {
                     audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
@@ -521,6 +498,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 let completed = recording
                 recording = nil
                 completed?.finish()
+                hand.stop(keepKeys:true)
                 steering.stop()
                 phase = run.phase
                 endingAt = now

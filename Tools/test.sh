@@ -7,6 +7,8 @@ xcrun swiftc -swift-version 5 -O Sources/Tilt.swift Tests/TiltChecks.swift -o "$
 "$p/tilt"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/TiltRouteChecks.swift -o "$p/route"
 "$p/route"
+xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,RunRecord,HandSteering}.swift Tests/HandChecks.swift -o "$p/hand"
+"$p/hand"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/LineChecks.swift -o "$p/lines"
 "$p/lines"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Tilt,RunRecord,SampleRun}.swift Tests/RecordChecks.swift -o "$p/record"

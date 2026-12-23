@@ -10,6 +10,7 @@
 		01DFCD1876729B7272E5A802 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
 		06ADD28072B5173B97B12466 /* Sprigs.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */; };
 		06B008336CBC6B09D8118C68 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
+		0985B0726E0CBE9E0E012B6D /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
 		09CA74D85F3A26325FECD698 /* Growth.bin in Resources */ = {isa = PBXBuildFile; fileRef = 44B5368097FF042719DB332C /* Growth.bin */; };
 		0C4066DE13A4F515B9B2F64B /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
 		0D070AAE1732CAC8F759E77A /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
@@ -46,6 +47,7 @@
 		56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
 		57400012270DA12777BB6EEC /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
 		5E37A09E65959EE9950EDEEF /* Detail.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 44BE2D2183FE797EB81D496C /* Detail.ktx */; };
+		60CC49FF094F8A049C9D262F /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
 		60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
 		622E726BEE2CA5A7B53FA112 /* Dapple.bin in Resources */ = {isa = PBXBuildFile; fileRef = 71EC635B68185117E1CAF54A /* Dapple.bin */; };
 		6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
@@ -62,6 +64,7 @@
 		89E0C188EEC65B67C4813A50 /* Dapple.bin in Resources */ = {isa = PBXBuildFile; fileRef = 71EC635B68185117E1CAF54A /* Dapple.bin */; };
 		8ABE144979D14BC2F51B48AE /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
+		961051DF820F1D6D2CF3A44E /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
 		98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
 		9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
 		9D0E30FC73027B40EB554C1C /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
@@ -121,6 +124,7 @@
 		23A0CA8CD27CA91FB0064998 /* Grain.ktx */ = {isa = PBXFileReference; path = Grain.ktx; sourceTree = "<group>"; };
 		2A397C82E94857ECFFFC5747 /* Leaf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Leaf.png; sourceTree = "<group>"; };
 		36168EA168E470E1DD79834C /* ClimbUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClimbUI.swift; sourceTree = "<group>"; };
+		419B4506A3BF968615CCAA81 /* HandSteering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandSteering.swift; sourceTree = "<group>"; };
 		427AB8C85655B80B4F267E47 /* Climb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Climb.swift; sourceTree = "<group>"; };
 		44B5368097FF042719DB332C /* Growth.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = Growth.bin; sourceTree = "<group>"; };
 		44BE2D2183FE797EB81D496C /* Detail.ktx */ = {isa = PBXFileReference; path = Detail.ktx; sourceTree = "<group>"; };
@@ -198,6 +202,7 @@
 				EDCF4FBD42F608B8CA60B423 /* Forest.metal */,
 				68720A697512849A2B7FFACA /* FrameAudit.swift */,
 				88406EA93E5F2AABC9B95264 /* FrameCapture.swift */,
+				419B4506A3BF968615CCAA81 /* HandSteering.swift */,
 				CBF2760C1469064E64E05031 /* Nutty.swift */,
 				878818DA9C64F76BDDBC1207 /* Oak.swift */,
 				C8F9B8C1487A608AC64BDAD1 /* Paws.swift */,
@@ -428,6 +433,7 @@
 				34435D2992AAD68C8D01FBB3 /* Forest.metal in Sources */,
 				A3161319B2D17F9C49F106C4 /* FrameAudit.swift in Sources */,
 				4ADD8BA427380C0719742B7C /* FrameCapture.swift in Sources */,
+				60CC49FF094F8A049C9D262F /* HandSteering.swift in Sources */,
 				4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */,
 				CC3213457A84D96CE300BF55 /* Oak.swift in Sources */,
 				77D564EC8C5498285FF50348 /* Paws.swift in Sources */,
@@ -449,6 +455,7 @@
 				6CF4F2983859C038021AACCE /* Forest.metal in Sources */,
 				DB0F3ECFA4D9FA9CE357EE42 /* FrameAudit.swift in Sources */,
 				6CE13D6C84F5BC651746C17F /* FrameCapture.swift in Sources */,
+				0985B0726E0CBE9E0E012B6D /* HandSteering.swift in Sources */,
 				9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */,
 				01DFCD1876729B7272E5A802 /* Oak.swift in Sources */,
 				98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */,
@@ -478,6 +485,7 @@
 				B8FD543D4436AD39EC27A0ED /* Forest.metal in Sources */,
 				663AF55465A1D93C82A637B6 /* FrameAudit.swift in Sources */,
 				D23FB1DBCA0E5B532CD35476 /* FrameCapture.swift in Sources */,
+				961051DF820F1D6D2CF3A44E /* HandSteering.swift in Sources */,
 				C11F32E3B403D040EA722E1E /* Nutty.swift in Sources */,
 				2C3D5823F5103366EF7C55D1 /* Oak.swift in Sources */,
 				AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */,
