@@ -28,7 +28,7 @@ The renderer uses a conventional Metal command queue. Mac uses a [Metal display 
 
 ## Reproduce the checks
 
-Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. Use a fresh folder for each comparison.
+Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks also use Python 3. Use a fresh folder for each comparison.
 
 | Command | Result |
 | --- | --- |
@@ -40,6 +40,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `LOOPS=5 STEP=3 Tools/inspect.sh /tmp/nutty-cost --cost` | Offscreen timing for the shadow and colour stages on GPUs with Metal timestamp counters. Stages can overlap. |
 | `Tools/inspect.sh /tmp/nutty-materials --study` | Keep camera and output fixed while comparing 2K and 4K detail, then edge sampling. The reference is rendered at four times each output dimension. Requires Homebrew libpng and about 650 MB of scratch space. |
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact or `REPLAY_GRAZE=1` for a scrape and recovery. |
+| `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](../Captures/Measurements/Controls/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
 
@@ -62,10 +63,11 @@ REPLAY_CSV="$(find "$out/inputs" -type f -name '*.csv' -print -quit)" Tools/film
 ```sh
 out=$(mktemp -d)
 xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
-python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv"
+python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
+  --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
 
-The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. A complete log can still miss the performance targets.
+The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -74,7 +76,8 @@ On Mac only, `AUDIT_PIXELS=1206x2622` fits a phone-shaped view in the window and
 ```sh
 out=$(mktemp -d)
 AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
-python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv"
+python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
+  --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
 
 For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200` and `AUDIT_HZ=60`. Results go into a dated subfolder of Documents, or Caches on tvOS. Keep unmuted physical play and external latency measurements separate from the repeatable scripted workload. A frame audit disables input recording.
