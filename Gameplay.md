@@ -1,6 +1,6 @@
 # Nutty · the old oak
 
-Climb 18 metres. The squirrel runs for you. Aim for the clear side of each branch. Release the turn to stay on that side. A graze slows the climb. A hard hit ends it. The best height stays on the device.
+Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release to stay on that side. A graze slows you down. A square hit ends the attempt. Best height stays on the device.
 
 [Play on an Apple silicon Mac](../Builds/Nutty.app) · [Local ZIP](../Builds/Nutty-Mac.zip) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
@@ -8,47 +8,71 @@ Climb 18 metres. The squirrel runs for you. Aim for the clear side of each branc
 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
-| iPhone | Hold portrait and steady for half a second. Tap Start climb. Pause and resume to reset neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
+| iPhone | Hold portrait and steady for half a second. Tap Start climb. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
 | Mac | Space or Return to start, pause, resume or retry. Escape pauses. | Left and right arrows, A and D, or drag across the bark. |
-| Apple TV | Select the action on screen. Play/Pause toggles the climb. Menu pauses during play. | Short remote moves or a controller's left stick or D-pad. Hardware testing is pending. |
+| Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses during a run. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
-The first opening is on the **left**. Move right before the next branch and keep that line past the third. Swing left for the last one. You can turn all the way round. A clean front route takes 12.5 seconds.
+**First route.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
-The gauge on hardware shows recent presentation rate. The 60 or 120 Hz control appears on supported displays. It requests a cadence. The default is 60. Neither setting promises that rate.
+**Tilt.** Neutral follows the angle held before the start. The dead zone is 2° and full steering is 15°. Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](../Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
-## Build
+**Frame counter.** The gauge reports recent presentation rate on hardware. The rate button appears on supported displays. The default request is 60 Hz. A 120 Hz request needs a fast display and enough rendering time.
 
-The checked-in project includes the resources. There is no asset download, service login or remote rendering during play. Use Xcode with the corresponding platform installed. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation requires an appropriate local development team and provisioning. No key or account is included. The local arm64 Mac build has an ad hoc signature for testing.
+## Build and runtime
 
-This snapshot used Xcode 27.3 (27C47), Swift 6.4.4 in Swift 5 language mode, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. It uses the conventional Metal command queue. The project minimums are iOS 17, macOS 14 and tvOS 17. Those are deployment targets. Device qualification remains separate. XcodeGen 2.49.1 can regenerate the project from `project.yml` if its structure changes.
+The Xcode project includes the resources. There is no asset download, service login or remote rendering during play. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation needs a local development team and provisioning. The arm64 Mac build has an ad hoc signature for local testing.
+
+This checkout has been built with Xcode 27.3 (27C47), Swift 6.4.4 in Swift 5 language mode, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. The minimum targets are iOS 17, macOS 14 and tvOS 17. XcodeGen 2.49.1 regenerates the project from `project.yml` when the file list changes.
+
+The renderer uses a conventional Metal command queue. Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
 
 ## Reproduce the checks
 
-Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output directory. Use a fresh folder for each comparison.
+Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. Use a fresh folder for each comparison.
 
 | Command | Result |
 | --- | --- |
-| `Tools/test.sh` | Synthetic tilt, paw anchors and reach, branch geometry, repeatability, edge and steering checks. |
-| `SAMPLE_COUNT=726 Tools/inspect.sh /tmp/nutty-poses` | Six poses then 720 offscreen command timings. |
-| `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=3 Tools/inspect.sh /tmp/nutty-8k` | Start, first approach, then clear bark. |
-| `Tools/film.sh /tmp/nutty-run` | A successful run with sound, via FFmpeg with libx264. Set `REPLAY_IMPACT=1` for a neutral impact. |
-| `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A via the test process's local key monitor. No events are posted to the rest of macOS. |
-| `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | One test window, fixed steering, live Metal presentation. Set `REQUEST_HZ=120` on a fast panel and use another CSV path for the faster comparison. |
+| `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
+| `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
+| `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=3 Tools/inspect.sh /tmp/nutty-8k` | Start, first approach and clear bark at 8K. |
+| `Tools/inspect.sh /tmp/nutty-coverage --visibility` | Compare culled and complete draws pixel by pixel. Measure how much connected branch geometry survives depth testing and the HUD exclusion. |
+| `Tools/inspect.sh /tmp/nutty-materials --study` | Keep camera and output fixed while comparing 2K and 4K detail, then edge sampling. The reference is rendered at four times each output dimension. Requires Homebrew libpng and about 650 MB of scratch space. |
+| `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact or `REPLAY_GRAZE=1` for a scrape and recovery. |
+| `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
+| `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
 
-For a series of repeated Mac runs, set `CLIMBS` and save the log alongside the per-run files. The report requires Python 3. It checks the sequence of submissions, records missing timestamps and separates the wait after each finish from active play. The test aborts on serious or critical thermal state.
+The Nutty scheme has an iOS simulator test for start, pause, resume, impact and retry. It attaches screenshots to the result. Exclude simulator timings. For a physical test follow the [development plan](../12-Development-plan.md).
+
+## Record a steering attempt
+
+Recording is off by default. To collect one play session locally, set `NUTTY_RECORD=1` in the launch environment. Each finished or failed run writes a separate CSV in `Nutty-Steering` under the app's Documents folder on iOS or its Caches folder on Mac and tvOS. On Mac, `NUTTY_RECORD_DIR` selects a different absolute output folder. Remove the launch setting to end collection.
+
+Rows contain relative times, the selected input, sample and delivery times when using tilt, the demand consumed at each tick, the resulting path and contact events. Pauses separate segments. Raw sensor axes and device identifiers stay out of the file. The exporter validates every tick against the current simulation before making a film. It omits pauses. Recordings from an older layout can fail validation.
 
 ```sh
 out=$(mktemp -d)
-FRAME_WIDTH=1206 FRAME_HEIGHT=2622 REQUEST_HZ=60 CLIMBS=96 FRAME_CSV="$out/frame" Tools/window.sh > "$out/run.log"
-python3 -B Tools/timing.py "$out/run.log" "$out/frame" 96 "$out/measurements"
+NUTTY_RECORD=1 NUTTY_RECORD_DIR="$out/inputs" KEYBOARD_TEST=1 Tools/window.sh
+REPLAY_CSV="$(find "$out/inputs" -type f -name '*.csv' -print -quit)" Tools/film.sh "$out/movie"
 ```
 
-Use the Nutty scheme's UI test on an iPhone simulator for start, pause, resume, neutral collision and retry. Screenshots are attached to the result. Simulator timing is excluded. For a physical test follow the [development plan](../12-Development-plan.md).
+## Measure the whole app
+
+```sh
+out=$(mktemp -d)
+xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv"
+```
+
+The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. A complete log can still miss the performance targets.
+
+For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200` and `AUDIT_HZ=60`. Results go into a dated subfolder of Documents, or Caches on tvOS. Keep unmuted physical play and external latency measurements separate from the repeatable scripted workload. A frame audit disables input recording.
 
 ## Where the picture and sound come from
 
-The [8K masters](../Materials/Climb-8K/README.md) supply the trunk. The game packs colour and occlusion into Bark, tangent normals and height into Grain, and a smaller local scan into Detail. The whole-trunk atlases are 1,024 × 8,192. A low-frequency height field displaces the surface and positions the paws. Green Sanctuary forms the distant canopy. Nearby wood, leaves, paws, claws and fur are separate meshes. The reference image is outside the runtime bundle.
+The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies distant light and canopy. Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
 
-The sound bank combines four wood contacts, a crack, brush-on-wood friction and a stereo forest bed with synthetic air and small transients. The source recordings are proxies for a squirrel's contacts. The [asset register](../13-Asset-register.md) records the original files and credits. To rebake only when the source library is present, use `Tools/prepare-assets.sh` with Homebrew libpng, Clang, ImageMagick and FFmpeg. It replaces the derived resources in Assets.
+The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers the crack. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
 
-[Full climb](../Captures/Full-climb.mp4) and [impact](../Captures/First-impact.mp4) run the actual simulation and 3D renderer with fixed steering. The exporter reconstructs stereo from the decoded game buffers at the simulation's contact times. It uses repeatable sample choices, omits the HUD and holds the last frame for the sound tail. Video cadence is set during export. The [8K shot](../Captures/First-branch-8K.png) samples a smaller first turn at 2.94 m. The [simulator shot](../Captures/Simulator-Climbing.png) includes the live interface. The [concept and icon prompts](../Concepts/README.md) are kept separately.
+The [full run](../Captures/Full-climb.mp4) and [impact](../Captures/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Captures/First-branch-8K.png) uses a smaller first turn to keep the bough above the paws.
+
+To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode's Metal tools, Homebrew libpng, Clang, ImageMagick and FFmpeg. This replaces derived resources. The app opens without the library.

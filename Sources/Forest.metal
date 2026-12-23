@@ -136,12 +136,13 @@ inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
 // A collar is sampled in both charts with their own tangents and derivatives.
 struct Wood {
     float3 colour, normal;
-    float dark;
+    float dark, roughness;
 };
 inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<float> detail,
                        float2 uv,float2 tx,float2 ty,float3 tangent,float3 N,float3 V) {
     float4 g=grain.sample(tile,uv,gradient2d(tx,ty));
-    float3 base=bark.sample(tile,uv,gradient2d(tx,ty)).rgb;
+    float4 pigment=bark.sample(tile,uv,gradient2d(tx,ty));
+    float3 base=pigment.rgb;
     float moss=smoothstep(.51f,.92f,g.a),lichen=1.f-smoothstep(.08f,.49f,g.a);
     tangent-=dot(tangent,N)*N;
     float3 T=normalize(tangent+float3(.0000001,0,0));
@@ -175,7 +176,7 @@ inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<fl
     float ao=mix(.30f,1.08f,ridge+.21f*(1-ridge)*moss)*mix(.77f,1.12f,smoothstep(.30f,.63f,g.z));
     float2 slopes=(g.xy*2-1)*.61f+(cut.xy*2-1)*(.84f-.23f*moss);
     float3 n=normalize(N*sqrt(max(.12f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
-    return Wood{base,n,ao};
+    return Wood{base,n,ao,clamp(pigment.a,.08f,1.f)};
 }
 float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
     float det=tx.x*ty.y-ty.x*tx.y;
@@ -218,11 +219,12 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
             w.colour=mix(w.colour,root.colour,mixIn);
             w.normal=normalize(mix(w.normal,root.normal,mixIn));
             w.dark=mix(w.dark,root.dark,mixIn);
+            w.roughness=mix(w.roughness,root.roughness,mixIn);
         }
         base=w.colour;
         N=w.normal;
         ao*=w.dark;
-        rough=.86f;
+        rough=w.roughness;
         for(uint j=0;j<2;j++){
             float4 a=f.paw[j];
             float3 r=float3(sin(a.x),0,cos(a.x));

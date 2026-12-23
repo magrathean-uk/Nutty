@@ -8,7 +8,7 @@ import MetalKit
 struct SurfaceChecks {
     static func main() throws {
         setbuf(stdout,nil)
-        guard CommandLine.arguments.count == 2, let bundle = Bundle(path:CommandLine.arguments[1]),
+        guard (2...3).contains(CommandLine.arguments.count), let bundle = Bundle(path:CommandLine.arguments[1]),
               let device = MTLCreateSystemDefaultDevice() else { fatalError("Need Metal and a resource folder") }
         let bark = Bark(bundle)
         precondition(bark.complete)
@@ -27,17 +27,27 @@ struct SurfaceChecks {
         let coat = try texture("Coat",1024,1536,.astc_4x4_ldr)
         let shoots = try texture("Sprigs",2048,2048,.astc_4x4_srgb)
         print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat,shoots].reduce(0){$0+$1.allocatedSize})
+        let roughPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : nil
+        let reference = try roughPath.map {try Array(Data(contentsOf:URL(fileURLWithPath:$0)))}
+        if let reference {precondition(reference.count==256*2304)}
         let code = """
         #include <metal_stdlib>
         using namespace metal;
         kernel void sampleFields(texture2d<float> grain, texture2d<float> fine,
-                                 device float4 *out [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {
+                                 texture2d<float> bark [[texture(2)]],
+                                 device float4 *out [[buffer(0)]], device float *rough [[buffer(1)]],
+                                 uint2 p [[thread_position_in_grid]]) {
             constexpr sampler s(coord::normalized, filter::linear, address::repeat);
             float2 uv=(float2(p)+.5f)/float2(256.f,2304.f);
             float2 gh=0;
+            float finish=0;
             // Box-average the actual top mip, including fractional scan rows.
-            for(int y=0;y<4;y++) for(int x=0;x<4;x++)
-                gh+=grain.sample(s,uv+(float2(x,y)-1.5f)/float2(1024.f,9216.f),level(0)).ba;
+            for(int y=0;y<4;y++) for(int x=0;x<4;x++) {
+                float2 pos=uv+(float2(x,y)-1.5f)/float2(1024.f,9216.f);
+                gh+=grain.sample(s,pos,level(0)).ba;
+                finish+=bark.sample(s,pos,level(0)).a;
+            }
+            rough[p.y*256+p.x] = finish*(255.0f/16);
             float4 d=fine.sample(s,uv,level(0));
             out[p.y*256+p.x]=float4(gh*(255.0f/16),d.ba);
         }
@@ -46,12 +56,15 @@ struct SurfaceChecks {
         let state = try device.makeComputePipelineState(function:library.makeFunction(name:"sampleFields")!)
         let count = 256*2304
         let samples = device.makeBuffer(length:count*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)!
+        let rough = device.makeBuffer(length:count*MemoryLayout<Float>.stride,options:.storageModeShared)!
         let queue = device.makeCommandQueue()!
         let command = queue.makeCommandBuffer()!
         let encoder = command.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(state)
         encoder.setTexture(grain,index:0)
         encoder.setTexture(fine,index:1)
+        encoder.setTexture(colour,index:2)
+        encoder.setBuffer(rough,offset:0,index:1)
         encoder.setBuffer(samples,offset:0,index:0)
         encoder.dispatchThreadgroups(MTLSize(width:16,height:144,depth:1),
                                      threadsPerThreadgroup:MTLSize(width:16,height:16,depth:1))
@@ -65,10 +78,14 @@ struct SurfaceChecks {
         }
         let heights = try grid("Height"), growth = try grid("Growth")
         var error = SIMD2<Double>.zero, second = error, fineMean = error, fineSquare = error
+        let finish = rough.contents().bindMemory(to:Float.self,capacity:count)
+        var surface = 0.0, variation = 0.0, delta = 0.0
         var panels = [Int](repeating:0,count:9)
         var misses = 0, known = 0
         for i in 0..<count {
             let scan = field[i]
+            surface += Double(finish[i]);variation += Double(finish[i])*Double(finish[i])
+            if let reference {delta += abs(Double(reference[i])-Double(finish[i]))}
             let d = SIMD2(Double(scan.x)-Double(heights[i]),Double(scan.y)-Double(growth[i]))
             error += SIMD2(abs(d.x),abs(d.y))
             second += d*d
@@ -85,6 +102,15 @@ struct SurfaceChecks {
                 known += 1
                 if (scan.y>191.5) != (cpu>0.5) { misses += 1 }
             }
+        }
+        let mean = surface/Double(count)
+        let spread = sqrt(variation/Double(count)-mean*mean)
+        print("Roughness bytes, mean",mean,"SD",spread)
+        // Detect accidentally opaque alpha or a gamma-converted data plane.
+        precondition((230...247).contains(mean) && (1...5).contains(spread))
+        if reference != nil {
+            print("Roughness reference MAE",delta/Double(count))
+            precondition(delta/Double(count)<6)
         }
         error /= Double(count)
         let rms = (second/Double(count)).squareRoot()
