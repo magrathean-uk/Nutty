@@ -35,6 +35,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var run = Climb()
     private var recording: RunRecord?
     private var render: Renderer?
+    #if PANEL_CHECK
+    var testRenderer: Renderer? {render}
+    private(set) var testPose: ViewPose?
+    #endif
     private let audio = WoodlandAudio()
     private weak var view: MTKView?
     private var lastTime = 0.0, debt = 0.0, frameCount = 0, fpsStart = 0.0
@@ -54,11 +58,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     // Let the layer supply one drawable per display-link tick. Don't also ask
     // MetalKit for a drawable while a link owns this layer.
     private var displayLink: CAMetalDisplayLink?
+    private(set) var requestedRate: Int?
     private var depthTarget: MTLTexture?
 
     private func installLink(_ canvas: MTKView) {
         displayLink?.invalidate()
         displayLink = nil
+        requestedRate = nil
         depthTarget = nil
         #if !targetEnvironment(simulator)
         let env = ProcessInfo.processInfo.environment
@@ -124,6 +130,18 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var remoteTurn: Float = 0
     private var remoteUntil: TimeInterval = 0
     private var oldButton = false
+    #if os(iOS) || PANEL_CHECK
+    private func receiveGravity(x: Double, y: Double, measured: Double, arrived: Double) {
+        steering.receive(x:x,y:y,measured:measured,received:arrived)
+        if warning != nil && steering.ready && !audited {warning = nil}
+    }
+    #endif
+    #if PANEL_CHECK
+    func enableTestGravity() {tiltAvailable = true}
+    func testGravity(_ radians: Double, at stamp: Double) {
+        receiveGravity(x:sin(radians),y:-cos(radians),measured:stamp,arrived:CACurrentMediaTime())
+    }
+    #endif
     #if os(iOS)
     private let motion = CMMotionManager()
     private var impactFeedback: UIImpactFeedbackGenerator?
@@ -139,11 +157,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             let arrived = CACurrentMediaTime()
             guard let self, self.generation == current else {return}
             guard let sample, error == nil else {self.steering.interrupt();return}
-            self.steering.receive(x:sample.gravity.x, y:sample.gravity.y,
-                                  measured:sample.timestamp, received:arrived)
-            if self.warning != nil && self.steering.ready && !self.audited {
-                self.warning = nil
-            }
+            self.receiveGravity(x:sample.gravity.x,y:sample.gravity.y,measured:sample.timestamp,arrived:arrived)
         }
     }
     #endif
@@ -252,17 +266,22 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
 
     func setCadence() {
         let rate = paced ? (highRate && fastDisplay ? 120 : 60) : 30
-        view?.preferredFramesPerSecond = rate
+        // A transition can change the HUD without changing the requested
+        // rate. Do not restart an unchanged display clock on every retry.
+        guard let view, rate != requestedRate else {return}
+        requestedRate = rate
         if let displayLink {
             let requested = Float(rate)
             displayLink.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
+        } else {
+            view.preferredFramesPerSecond = rate
         }
     }
 
     func action() {
         guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
-        #if os(iOS)
+        #if os(iOS) || PANEL_CHECK
         if tiltAvailable && !dragOnly && !controllerReady && !steering.begin(at:CACurrentMediaTime()) {
             warning = "Hold steady for a moment, then try again."
             return
@@ -511,6 +530,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             tail = 0
         }
         let pose = ViewPose(from:previous,to:run,blend:blend,tail:tail,reduced:reduceMotion)
+        #if PANEL_CHECK
+        testPose = pose
+        #endif
         do {
             let cmd = try render.encode(pose,into:pass,aspect:Float(drawable.texture.width)/Float(drawable.texture.height))
             #if !targetEnvironment(simulator)

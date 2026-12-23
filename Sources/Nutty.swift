@@ -1,6 +1,7 @@
 import SwiftUI
 import MetalKit
 
+#if !PANEL_CHECK
 @main
 struct Nutty: App {
     var body: some Scene {
@@ -27,6 +28,8 @@ struct Nutty: App {
     }
 }
 
+#endif
+
 #if os(macOS)
 struct Surface: NSViewRepresentable {
     let session: Session
@@ -50,7 +53,12 @@ struct Surface: UIViewRepresentable {
 #endif
 
 struct ForestView: View {
+    #if PANEL_CHECK
+    @ObservedObject var session: Session
+    var capturedSurface: CGImage?
+    #else
     @StateObject private var session = Session()
+    #endif
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let ivory = Color(red:1,green:0.98,blue:0.89)
@@ -85,7 +93,15 @@ struct ForestView: View {
     var body: some View {
         ZStack {
             pine.ignoresSafeArea()
+            #if PANEL_CHECK
+            if let capturedSurface {
+                Image(decorative:capturedSurface,scale:2).resizable()
+            } else {
+                Surface(session:session).ignoresSafeArea()
+            }
+            #else
             Surface(session:session).ignoresSafeArea()
+            #endif
             if session.phase == .climbing {
                 #if !os(tvOS)
                 if session.acceptsDrag {

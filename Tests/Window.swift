@@ -113,7 +113,7 @@ final class Window: NSObject, NSApplicationDelegate {
             #else
             session.action()
             #endif
-            print("Visible Metal view",canvas.device!.name,canvas.drawableSize,"request",canvas.preferredFramesPerSecond)
+            print("Visible Metal view",canvas.device!.name,canvas.drawableSize,"request",session.requestedRate ?? canvas.preferredFramesPerSecond)
         }
         #if KEYBOARD_TEST
         playKeys()
