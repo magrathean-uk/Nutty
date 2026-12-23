@@ -288,7 +288,7 @@ final class Renderer {
     private let wood, trunk, leaves, left, right: GpuMesh
     private let textures: [MTLTexture]
 
-    init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil) throws {
+    init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil, shaders:MTLLibrary? = nil) throws {
         self.device = device
         guard let queue = device.makeCommandQueue() else { throw Failure.noDevice }
         self.queue = queue
@@ -296,7 +296,7 @@ final class Renderer {
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
         self.samples = sampleCount
-        let library = try device.makeDefaultLibrary(bundle: bundle)
+        let library = try shaders ?? device.makeDefaultLibrary(bundle: bundle)
         func pipeline(_ vertex: String, _ pixel: String? = nil) throws -> MTLRenderPipelineState {
             let desc = MTLRenderPipelineDescriptor()
             desc.label = vertex

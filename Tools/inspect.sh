@@ -31,6 +31,13 @@ if [[ ${2:-} == --visibility ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
     Sources/{World,Climb,Tilt,Paws,Oak,Renderer,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --motion ]]; then
+  if [[ -n ${REFERENCE_FOREST:-} ]]; then
+    # Use an unchanged shader on the fine grid across all candidates.
+    # Both use the same mesh, frame layout, textures and motion.
+    xcrun -sdk macosx metal -c "$REFERENCE_FOREST" -o "$p/gold.air"
+    xcrun -sdk macosx metallib "$p/gold.air" -o "$root/Resources/Gold.metallib"
+    shasum -a 256 "$REFERENCE_FOREST" | cut -d ' ' -f1
+  fi
   xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then

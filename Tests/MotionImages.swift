@@ -42,6 +42,13 @@ struct MotionImages {
         let renderers = try samples.map {try Renderer(device:gpu,colourSamples:$0)}
         precondition(renderers.map(\.samples)==samples)
         let lib = try gpu.makeDefaultLibrary(bundle:.main)
+        let reference: Renderer
+        if let gold = Bundle.main.url(forResource:"Gold",withExtension:"metallib") {
+            reference = try Renderer(device:gpu,colourSamples:1,shaders:gpu.makeLibrary(URL:gold))
+            print("Separate reference shader")
+        } else {
+            reference = renderers[0]
+        }
         func procedure(_ name:String) throws -> MTLComputePipelineState {
             guard let f = lib.makeFunction(name:name) else {throw Renderer.Failure.noShader}
             return try gpu.makeComputePipelineState(function:f)
@@ -125,7 +132,7 @@ struct MotionImages {
                 }
                 let pose = ViewPose(run:run,tail:stopped.map {Float(tick-$0)/120} ?? 0)
                 try autoreleasepool {
-                    try complete(renderers[0].encode(pose,into:big,aspect:aspect))
+                    try complete(reference.encode(pose,into:big,aspect:aspect))
                     try measure(box,big,UInt32(factor))
                     for (i,r) in renderers.enumerated() {
                         let cmd = try r.encode(pose,into:small,aspect:aspect)
