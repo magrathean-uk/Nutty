@@ -75,7 +75,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #else
         let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init) ?? 0
         #endif
-        guard latency == 1 || latency == 2, let layer = canvas.layer as? CAMetalLayer else {return}
+        guard let layer = canvas.layer as? CAMetalLayer else {return}
+        guard latency == 1 || latency == 2 else {
+            // Compare MetalKit's drawable queue without changing a link the
+            // system manages. Only a developer launch can select two here.
+            if let count = Int(env["NUTTY_DRAWABLES"] ?? ""), (2...3).contains(count) {
+                layer.maximumDrawableCount = count
+            }
+            return
+        }
         let link = CAMetalDisplayLink(metalLayer:layer)
         link.isPaused = true
         link.preferredFrameLatency = latency
@@ -99,7 +107,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         if depthTarget?.width != colour.width || depthTarget?.height != colour.height {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:colour.width,
                                                           height:colour.height,mipmapped:false)
-            d.storageMode = .private
+            // Depth is cleared, used within this pass and discarded.
+            // The separate sampled shadow map keeps private storage.
+            d.storageMode = view.depthStencilStorageMode
             d.usage = [.renderTarget]
             depthTarget = colour.device.makeTexture(descriptor:d)
             depthTarget?.label = "Climb depth"
@@ -120,7 +130,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
 
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
         guard let view, link === displayLink, !link.isPaused else {return}
-        autoreleasepool { drawFrame(in:view, offered:update.drawable) }
+        autoreleasepool { drawFrame(in:view, update:update) }
     }
 
     private var steering = MotionSteering()
@@ -176,6 +186,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #endif
         guard let gpu = canvas.device else {failure = "Metal is unavailable on this device.";return}
         canvas.colorPixelFormat = Renderer.colourFormat
+        #if !targetEnvironment(simulator)
+        if gpu.supportsFamily(.apple7) {
+            canvas.depthStencilStorageMode = .memoryless
+        }
+        #endif
         canvas.depthStencilPixelFormat = .depth32Float
         canvas.clearColor = MTLClearColorMake(0.025,0.042,0.029,1)
         canvas.isPaused = true
@@ -230,6 +245,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                     self.render = r
                     #if !PRESENTATION_TEST
                     self.capture?.driver += ", colour samples \(r.samples)"
+                    if let canvas, let layer = canvas.layer as? CAMetalLayer {
+                        self.capture?.driver += ", drawables \(layer.maximumDrawableCount)"
+                        self.capture?.driver += canvas.depthStencilStorageMode == .memoryless
+                            ? ", memoryless depth" : ", backed depth"
+                    }
                     #endif
                     self.loaded = true
                     #if os(macOS) && !PRESENTATION_TEST
@@ -416,10 +436,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     #endif
 
     func draw(in view: MTKView) {
-        if displayLink == nil {drawFrame(in:view,offered:nil)}
+        if displayLink == nil {drawFrame(in:view,update:nil)}
     }
 
-    private func drawFrame(in view: MTKView, offered: CAMetalDrawable?) {
+    private func drawFrame(in view: MTKView, update: CAMetalDisplayLink.Update?) {
         guard let render = render, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
         #if !PRESENTATION_TEST
@@ -501,7 +521,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         let asked = audit == nil ? 0 : CACurrentMediaTime()
         #endif
         let pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable
-        if let offered {
+        if let offered = update?.drawable {
             guard let layerPass = targets(offered,on:view) else {
                 failure = "No depth target"
                 pause()
@@ -575,7 +595,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             #if !PRESENTATION_TEST
             let submitted = audit == nil ? 0 : CACurrentMediaTime()
             #endif
-            if offered != nil {
+            if update != nil {
                 // CAMetalDisplayLink supplies the target. A timed present is invalid here.
                 cmd.commit()
                 drawable.present()
@@ -596,7 +616,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 func ticks(_ climb: Climb) -> Double { Double((climb.elapsed*Climb.Tuning.ticksPerSecond).rounded()) }
                 let start = ticks(previous)
                 audit.record(number,clock:start+(ticks(run)-start)*Double(blend),height:pose.height,
-                             start:now,submitted:submitted,waited:waited)
+                             start:now,submitted:submitted,waited:waited,update:update)
             }
             #endif
         } catch {

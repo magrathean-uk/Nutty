@@ -62,6 +62,9 @@ final class FrameCapture {
         var width, height: Int
         var drawStart: Double = 0
         var metres: Float = 0
+        // The link's targets are estimates. Only presentedTime fills a slot.
+        var target, plannedPresentation: Double?
+        var gpuStart, gpuEnd: Double?
     }
 
     /// Finds a real presentation to anchor the schedule to.
@@ -262,8 +265,9 @@ final class FrameCapture {
         }
         if let serial {
             command.addCompletedHandler { [weak self] result in
-                let ms = result.status == .completed ? (result.gpuEndTime - result.gpuStartTime) * 1000 : nil
-                DispatchQueue.main.async { self?.completed(serial, ms) }
+                let ok = result.status == .completed
+                let start = result.gpuStartTime, end = result.gpuEndTime
+                DispatchQueue.main.async { self?.completed(serial, ok, start:start, end:end) }
             }
         }
         #endif
@@ -271,7 +275,8 @@ final class FrameCapture {
     }
 
     /// Call straight after the commit, in the same draw as `observe`.
-    func record(_ serial: Int, clock: Double, height: Float, start: Double, submitted: Double, waited: Double) {
+    func record(_ serial: Int, clock: Double, height: Float, start: Double, submitted: Double,
+                waited: Double, update: CAMetalDisplayLink.Update?) {
         guard state == .measuring else { return }
         let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
         let record = Record(
@@ -279,7 +284,8 @@ final class FrameCapture {
                          cpu: (CACurrentMediaTime() - start - waited) * 1000, gpu: nil,
                          nearBranch: near, thermal: thermal),
             callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height,
-            drawStart:start, metres:height)
+            drawStart:start, metres:height, target:update?.targetTimestamp,
+            plannedPresentation:update?.targetPresentationTimestamp)
         if count < records.count { records[count] = record } else { records.append(record) }
         count += 1
         if settings.phonePixels && (size.width != 1206 || size.height != 2622) {
@@ -306,10 +312,14 @@ final class FrameCapture {
         }
     }
 
-    private func completed(_ serial: Int, _ ms: Double?) {
+    private func completed(_ serial: Int, _ ok: Bool, start: Double, end: Double) {
         guard state == .measuring, serial < count else { return }
-        records[serial].frame.gpu = ms
-        if ms == nil { fail("A GPU command failed") }
+        guard ok else {fail("A GPU command failed");return}
+        // Unsupported or unavailable timings remain blank, never zero work.
+        guard start.isFinite && end.isFinite && start > 0 && end > start else {return}
+        records[serial].gpuStart = start
+        records[serial].gpuEnd = end
+        records[serial].frame.gpu = (end-start)*1000
     }
 
     /// Whole periods from a real presentation, starting half a second ahead of any measured frame.
@@ -439,13 +449,15 @@ final class FrameCapture {
     /// An empty presented time means no callback came. Zero means Metal reported a dropped frame.
     static func csv(_ records: [Record]) -> String {
         var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
-            + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres\n"
+            + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres,"
+            + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s\n"
         func cell(_ value: Double?) -> String { value.map { "\($0)" } ?? "" }
         for r in records {
             let f = r.frame
             text += "\(f.serial),\(f.submitted),\(cell(f.presented)),\(cell(r.callback)),\(f.scene.run),\(f.scene.clock),"
             text += "\(cell(f.cpu)),\(r.wait),\(cell(f.gpu)),\(f.nearBranch ? 1 : 0),\(f.thermal.rawValue),"
-            text += "\(r.footprint),\(r.width),\(r.height),\(r.drawStart),\(r.metres)\n"
+            text += "\(r.footprint),\(r.width),\(r.height),\(r.drawStart),\(r.metres),"
+            text += "\(cell(r.target)),\(cell(r.plannedPresentation)),\(cell(r.gpuStart)),\(cell(r.gpuEnd))\n"
         }
         return text
     }

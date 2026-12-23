@@ -23,6 +23,59 @@ def distribution(samples):
                   for quantile in (50, 95, 99, 100)]
 
 
+def verify_clocks(row):
+    if "link_target_s" not in row:
+        return
+    for keys in (("link_target_s","link_presentation_s"),("gpu_start_s","gpu_end_s","gpu_ms")):
+        cells = [row.get(k) for k in keys]
+        require(all(x is not None for x in cells), "Truncated timeline")
+        require(all(cells) or not any(cells), "Partial clock pair")
+        if all(cells):
+            require(all(math.isfinite(float(x)) and float(x)>0 for x in cells), "Invalid timeline")
+    if row["gpu_ms"]:
+        span = (float(row["gpu_end_s"])-float(row["gpu_start_s"]))*1000
+        require(abs(span-float(row["gpu_ms"]))<0.0001, "GPU interval changed")
+
+
+# Classify each long interval between *displayed* scenes. Columns overlap.
+# A skipped submission cannot tell us whether the display link ran late.
+clock_labels = ["long_nonconsecutive","long_draw_gap","long_link_gap","long_gpu_after_target",
+                "long_regular_draw_and_target_with_gpu_ready","link_to_display_p50_ms",
+                "link_to_display_p95_ms","gpu_to_display_p50_ms","gpu_to_display_p95_ms"]
+
+
+def clocks(frames, intervals, offsets, hz):
+    skipped = draw = link = after = ready = 0
+    linked = any(frames[intervals[i][1]]["link_presentation_s"] for i in offsets)
+    delivery, margin = [], []
+    for i in offsets:
+        _,index,ms,_,_,old = intervals[i]
+        a, b = frames[old], frames[index]
+        shown = float(b["presented_s"])
+        if b["gpu_end_s"]:
+            margin.append((shown-float(b["gpu_end_s"]))*1000)
+        if b["link_presentation_s"]:
+            delivery.append((shown-float(b["link_presentation_s"]))*1000)
+        if ms<=1200/hz:
+            continue
+        if index!=old+1:
+            skipped += 1
+            continue
+        starts = float(b["draw_start_s"])-float(a["draw_start_s"])
+        draw += starts>1.2/hz
+        if not a["link_presentation_s"] or not b["link_presentation_s"]:
+            continue
+        target = float(b["link_presentation_s"])
+        plans = target-float(a["link_presentation_s"])
+        link += plans>1.2/hz
+        if b["gpu_end_s"]:
+            finished = float(b["gpu_end_s"])
+            after += finished>target
+            ready += (0.8/hz<=starts<=1.2/hz and 0.8/hz<=plans<=1.2/hz and finished<=target)
+    return [skipped,draw,link if linked else "",after if linked else "",ready if linked else "",
+            *distribution(delivery)[1:3],*distribution(margin)[1:3]]
+
+
 def write_pacing(path, frames, intervals, slots, hz, end_tick):
     """Gaps end at the new scene. Summarise by time, bough, retry and run.
 
@@ -32,7 +85,7 @@ def write_pacing(path, frames, intervals, slots, hz, end_tick):
     """
     classes = {328:"impact",1518:"recovery",1500:"clean"}
     groups = defaultdict(list)
-    for offset, (step, index, ms, near, prior_run) in enumerate(intervals):
+    for offset, (step, index, ms, near, prior_run, _) in enumerate(intervals):
         frame = frames[index]
         run, tick = int(frame["run"]), float(frame["tick"])
         finish = end_tick(run)
@@ -58,11 +111,12 @@ def write_pacing(path, frames, intervals, slots, hz, end_tick):
             return slots[end-60*hz:end]
         return []
 
+    timed = "link_target_s" in frames[0]
     with path.open("x",newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["phase","slots","missed","intervals","mean_fps","short","long","long_then_short",
                          "p95_gap_ms","p99_gap_ms","max_gap_ms","gpu_p95_ms","draw_p95_ms",
-                         "peak_thermal","max_footprint_MiB"])
+                         "peak_thermal","max_footprint_MiB"] + (clock_labels if timed else []))
         for key in sorted(groups):
             offsets = groups[key]
             gaps = [intervals[i][2] for i in offsets]
@@ -76,7 +130,8 @@ def write_pacing(path, frames, intervals, slots, hz, end_tick):
                              round(1000*len(gaps)/sum(gaps),5),sum(x<short for x in gaps),
                              sum(x>slow for x in gaps),paired,*distribution(gaps)[2:],
                              p95("gpu_ms"),p95("draw_cpu_ms"),max(int(f["thermal"]) for f in samples),
-                             round(max(int(f["footprint_bytes"]) for f in samples)/1048576,4)])
+                             round(max(int(f["footprint_bytes"]) for f in samples)/1048576,4)]
+                            + (clocks(frames,intervals,offsets,hz) if timed else []))
 
 
 def target_report(metrics, nearest, slots, hz, worst, adjacent, mode):
@@ -172,6 +227,7 @@ def analyse(folder, output, pacing=None, targets=None):
     no_evidence = 0
     for index, row in enumerate(frames):
         require(int(row["serial"])==index, "Missing or reordered submission")
+        verify_clocks(row)
         start = float(row.get("draw_start_s") or row["submitted_s"])
         submitted = float(row["submitted_s"])
         require(submitted >= start > start_time, "Clock reversal in draw")
@@ -229,7 +285,7 @@ def analyse(folder, output, pacing=None, targets=None):
                     dest["commit_to_screen_ms"].append((shown-submitted)*1000)
             dest["footprint_MiB"].append(float(row["footprint_bytes"])/1048576)
     newest, last_time, prev, prev_group = (-1, -1), None, None, None
-    intervals, prior_run = [], None
+    intervals, prior_run, prior_index = [], None, None
     for t, index, scene, group in sorted(stamps):
         n = bisect.bisect_right(edges,t)-1
         valid = 0 <= n < slots
@@ -244,13 +300,13 @@ def analyse(folder, output, pacing=None, targets=None):
                     gap = 1000*(t-prev)
                     gap_groups["all"].append(gap)
                     if pacing:
-                        intervals.append((n,index,gap,bool(group or prev_group),prior_run))
+                        intervals.append((n,index,gap,bool(group or prev_group),prior_run,prior_index))
                     if seconds>=300 and n>=slots-hz*300:
                         gap_groups["last_5_min"].append(gap)
                     if group or prev_group:
                         gap_groups["near"].append(gap)
                         gap_groups[group or prev_group].append(gap)
-            prev, prev_group, prior_run = t, group, scene[0]
+            prev, prev_group, prior_run, prior_index = t, group, scene[0], index
         newest = max(scene,newest)
         last_time = t
 
