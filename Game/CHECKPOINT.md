@@ -35,13 +35,13 @@ Press Space. Go left of the first fork, turn right, hold that line past the thir
 
 ## Evidence to watch
 
-[Wind before the climb](../Captures/Breeze-and-climb.mp4) · [Climb](../Captures/Full-climb.mp4) · [Glancing hit and recovery](../Captures/Close-pass.mp4) · [Straight into the fork](../Captures/First-impact.mp4) · [8K first branch](../Captures/First-branch-8K.png) · [8K crown](../Captures/Crown-8K.png) · [File hashes](../Captures/checksums.sha256)
+[Wind before the climb](../Captures/Previews/Breeze-and-climb.mp4) · [Climb](../Captures/Previews/Full-climb.mp4) · [Glancing hit and recovery](../Captures/Previews/Close-pass.mp4) · [Straight into the fork](../Captures/Previews/First-impact.mp4) · [8K first branch](../Materials/Inventory/README.md) · [8K crown](../Materials/Inventory/README.md) · [File hashes](../Captures/checksums.sha256)
 
-These four 1,080 × 1,920 movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](../Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](../Captures/First-branch-8K.png). Earlier simulator pictures predate these materials and paws.
+These four 1,080 × 1,920 movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](../Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](../Materials/Inventory/README.md). Earlier simulator pictures predate these materials and paws.
 
-Two synthetic tilt routes turn a full circle [left](../Captures/Turn-Left.mp4) or [right](../Captures/Turn-Right.mp4) and pass all four gaps. They use the normal camera and steering. Both films decoded all 792 frames. [Timing and headings](../Captures/Measurements/Wind/Turns/check.txt).
+Two synthetic tilt routes turn a full circle [left](../Captures/Previews/Turn-Left.mp4) or [right](../Captures/Previews/Turn-Right.mp4) and pass all four gaps. They use the normal camera and steering. Both films decoded all 792 frames. [Timing and headings](../Captures/Measurements/Wind/Turns/check.txt).
 
-[Listen to an alternative mix](../Materials/Wind-Foley/Breeze-mix.mp4) against the same climb. The [listening notes](../Materials/Wind-Foley/README.md) identify three generated sound sources. They are separate from the app.
+[Listen to an alternative mix](../Captures/Previews/Breeze-mix.mp4) against the same climb. The [listening notes](../Materials/Wind-Foley/README.md) identify three generated sound sources. They are separate from the app.
 
 ## Timing reference and open work
 
