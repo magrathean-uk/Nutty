@@ -27,6 +27,12 @@ struct TiltChecks {
         precondition(input.reading(at:0.535)!.demand < 0)
         precondition(input.problem(at:0.619) == nil && input.problem(at:0.621) == .interrupted)
         precondition(input.reading(at:.nan) == nil)
+        input = stream()
+        // A fresh latest callback does not rescue an earlier simulation tick
+        // for which the only delivered reading was already over 100 ms old.
+        input.receive(x:0,y:-1,measured:0.595,received:0.602)
+        precondition(input.problem(at:0.606) == nil && input.reading(at:0.601) == nil)
+        precondition(input.reading(at:0.604)?.measured == 0.595)
 
         for (x,y,time,arrival,expected) in [
             (0.0,-1.0,0.61,0.611,MotionSteering.Fault.interrupted), // fresh after a gap

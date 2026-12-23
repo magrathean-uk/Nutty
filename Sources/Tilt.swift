@@ -126,7 +126,7 @@ struct MotionSteering {
         while let first = waiting.first, first.available <= tick {
             current = waiting.removeFirst()
         }
-        guard let current, current.available <= tick else {return nil}
+        guard let current, current.available <= tick, tick-current.measured <= 0.100 else {return nil}
         return current
     }
 }

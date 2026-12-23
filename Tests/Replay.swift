@@ -16,21 +16,36 @@ enum Replay {
 
     static func export(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor,
                        _ texture: MTLTexture, _ folder: URL, encoder: String) throws {
-        let impact = ProcessInfo.processInfo.environment["REPLAY_IMPACT"] == "1"
-        let name = impact ? "First-impact" : "Full-climb"
+        let env = ProcessInfo.processInfo.environment
+        let impact = env["REPLAY_IMPACT"] == "1"
+        let graze = env["REPLAY_GRAZE"] == "1"
+        let recording = try env["REPLAY_CSV"].map { try RunRecord.replay(String(contentsOfFile:$0,encoding:.utf8)) }
+        guard [impact,graze,recording != nil].filter({$0}).count<=1 else {throw Failure.route}
+        let name = recording != nil ? "Recorded-climb" : impact ? "First-impact" : graze ? "Close-pass" : "Full-climb"
         var run = Climb(), events = [Hit](), frames = [ViewPose]()
         var speeds = [Float]()
         run.start()
         for tick in 0..<2400 {
             if tick.isMultiple(of: 2) { frames.append(pose(run)) }
             speeds.append(run.speed)
-            for event in run.step(steer: impact ? 0 : traceSteer(tick)) {
+            let value: Float
+            if let recording {
+                guard tick < recording.count else {throw Failure.route}
+                value = recording[tick]
+            } else {value = impact ? 0 : graze ? grazeSteer(tick) : traceSteer(tick)}
+            for event in run.step(steer:value) {
                 events.append(Hit(tick:tick+1,contact:event,surface:ContactSurface(event,in:run,growth:renderer.bark.growth)))
             }
             if run.phase != .climbing { break }
         }
         speeds.append(run.speed)
-        guard impact ? run.phase == .impact : run.phase == .summit && run.passed == 4 else { throw Failure.route }
+        if let recording {
+            guard recording.count+1 == speeds.count && (run.phase == .impact || run.phase == .summit)
+            else {throw Failure.route}
+        } else {
+            guard impact ? run.phase == .impact : run.phase == .summit && run.passed == 4 else { throw Failure.route }
+            guard events.filter({$0.contact == .scrape}).count == (graze ? 1 : 0) else {throw Failure.route}
+        }
         print("Replay", name, "m",run.height, "s",run.elapsed, "limbs",run.passed, "events",events.count)
         frames += Array(repeating: pose(run), count: 42)
         let wav = folder.appendingPathComponent(name+".wav")

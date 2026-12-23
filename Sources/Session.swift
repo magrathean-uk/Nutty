@@ -33,6 +33,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     /// the glass must not replace two physics ticks with a full turn.
     var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly) }
     private var run = Climb()
+    private var recording: RunRecord?
     private var render: Renderer?
     private let audio = WoodlandAudio()
     private weak var view: MTKView?
@@ -251,7 +252,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             return
         }
         #endif
-        if phase == .paused {run.resume()} else {run.start()}
+        if phase == .paused {
+            run.resume()
+            recording?.resume()
+        } else {
+            run.start()
+            recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime())
+        }
         previous = run
         rateEpoch += 1
         phase = run.phase
@@ -299,6 +306,18 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         drag = max(-1,min(1,value))
     }
     func pulse(_ direction: Float) { remoteTurn = direction; remoteUntil = CACurrentMediaTime()+0.26 }
+
+    private var inputSource: RunRecord.Source {
+        if controllerReady {return .controller}
+        if steering.active {return .tilt}
+        #if os(macOS)
+        return drag == nil ? .keys : .drag
+        #elseif os(tvOS)
+        return .remote
+        #else
+        return .drag
+        #endif
+    }
 
     private func steer(at now: Double) -> Float? {
         let pad = GCController.current?.extendedGamepad
@@ -381,8 +400,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             while debt >= 1.0/120 && run.phase == .climbing {
                 debt -= 1.0/120
                 previous = run
+                let deadline = now-debt
+                let reading = steering.reading(at:deadline)
+                if steering.active && reading == nil {
+                    pause()
+                    warning = MotionSteering.Fault.interrupted.message
+                    break
+                }
                 #if !PRESENTATION_TEST || KEYBOARD_TEST
-                let control = input ?? steering.reading(at:now-debt)?.demand ?? 0
+                let control = input ?? reading?.demand ?? 0
                 #endif
                 #if PRESENTATION_TEST && !KEYBOARD_TEST
                 let demand = traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
@@ -392,13 +418,19 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 let demand = capture?.running == true
                     ? traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded())) : control
                 #endif
-                for event in run.step(steer:demand) {
+                let events = run.step(steer:demand)
+                recording?.append(run,events:events,due:deadline,input:demand,source:inputSource,
+                                  sample:reading?.measured,delivered:reading?.received)
+                for event in events {
                     audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
                 }
             }
             if abs(run.height-metres) > 0.045 {metres = run.height}
             audio.setSpeed(run.speed)
             if run.phase != phase {
+                let completed = recording
+                recording = nil
+                completed?.finish()
                 steering.stop()
                 phase = run.phase
                 metres = run.height

@@ -19,3 +19,10 @@ func traceSteer(_ tick: Int) -> Float {
     }
     return winningTrace.last!.steer
 }
+
+/// Brush the first collar, lose speed and recover for a clean next turn.
+func grazeSteer(_ tick: Int) -> Float {
+    if (120..<205).contains(tick) {return -0.36}
+    if (390..<547).contains(tick) {return 0.545}
+    return traceSteer(tick)
+}
