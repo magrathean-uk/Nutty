@@ -23,6 +23,21 @@ def distribution(samples):
                   for quantile in (50, 95, 99, 100)]
 
 
+def verify_pose(row, finish):
+    if "simulation_step" not in row and "unadjusted_tick" not in row:
+        return
+    require(row.get("simulation_step") and row.get("unadjusted_tick"), "Partial pose clock")
+    step, raw, actual = int(row["simulation_step"]), float(row["unadjusted_tick"]), float(row["tick"])
+    require(0<=step<=finish, "Invalid simulation step")
+    for x in (raw,actual):
+        require(max(0,step-1)<=x<=step, "Pose outside the current step")
+    require(abs(raw-actual)<=0.225001, "Pose correction above 1.875 ms")
+    if step in (0,finish) or not row.get("link_presentation_s"):
+        require(raw==actual, "Unexpected adjustment")
+    if step in (0,finish):
+        require(actual==step, "Endpoint missing")
+
+
 def verify_clocks(row):
     if "link_target_s" not in row:
         return
@@ -234,6 +249,7 @@ def analyse(folder, output, pacing=None, targets=None):
         start_time = start
         scene = int(row["run"]), float(row["tick"])
         require(scene[0] > 0 and math.isfinite(scene[1]) and 0 <= scene[1] <= end_tick(scene[0]), "Impossible tick")
+        verify_pose(row,end_tick(scene[0]))
         if index and scene[0]!=previous_run:
             require(previous_tick == end_tick(previous_run) and scene == (previous_run+1,0), "Wrong retry")
         previous_run, previous_tick = scene

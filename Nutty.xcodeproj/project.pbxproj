@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		014A5887283B669CA6CF6946 /* PoseTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */; };
 		01DFCD1876729B7272E5A802 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
 		06ADD28072B5173B97B12466 /* Sprigs.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */; };
 		06B008336CBC6B09D8118C68 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
@@ -50,6 +51,7 @@
 		60CC49FF094F8A049C9D262F /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
 		60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
 		622E726BEE2CA5A7B53FA112 /* Dapple.bin in Resources */ = {isa = PBXBuildFile; fileRef = 71EC635B68185117E1CAF54A /* Dapple.bin */; };
+		651D0E33D4E91A54F4E1EFC9 /* PoseTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */; };
 		6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
 		663AF55465A1D93C82A637B6 /* FrameAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68720A697512849A2B7FFACA /* FrameAudit.swift */; };
 		6CE13D6C84F5BC651746C17F /* FrameCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88406EA93E5F2AABC9B95264 /* FrameCapture.swift */; };
@@ -90,6 +92,7 @@
 		C583F11FAE90B9C8F1EDF825 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
 		C8A02F26EFF143EDC7EC5B2F /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
 		C8D2B488BC040B89389EE455 /* SampleRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE43D436AED1192F67CCC98 /* SampleRun.swift */; };
+		C9DA7A79DDF3E6FC8C09D434 /* PoseTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */; };
 		CB41B8E3C62DCF9D45822050 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
 		CC3213457A84D96CE300BF55 /* Oak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878818DA9C64F76BDDBC1207 /* Oak.swift */; };
 		D15D96472D36A9C9A56982A2 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
@@ -157,6 +160,7 @@
 		E2F56D5E7FE9FBD6726E8C02 /* friction.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = friction.wav; sourceTree = "<group>"; };
 		E4DD2269FEB64B6DB16DE233 /* Coat.ktx */ = {isa = PBXFileReference; path = Coat.ktx; sourceTree = "<group>"; };
 		EDCF4FBD42F608B8CA60B423 /* Forest.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Forest.metal; sourceTree = "<group>"; };
+		FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoseTiming.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -206,6 +210,7 @@
 				CBF2760C1469064E64E05031 /* Nutty.swift */,
 				878818DA9C64F76BDDBC1207 /* Oak.swift */,
 				C8F9B8C1487A608AC64BDAD1 /* Paws.swift */,
+				FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */,
 				D0930870216A7367B48F55EA /* Renderer.swift */,
 				0D3D87391F46400361BC873B /* RunRecord.swift */,
 				4BE43D436AED1192F67CCC98 /* SampleRun.swift */,
@@ -437,6 +442,7 @@
 				4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */,
 				CC3213457A84D96CE300BF55 /* Oak.swift in Sources */,
 				77D564EC8C5498285FF50348 /* Paws.swift in Sources */,
+				014A5887283B669CA6CF6946 /* PoseTiming.swift in Sources */,
 				56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */,
 				49774BAF9761BC3A830637A4 /* RunRecord.swift in Sources */,
 				A16BB2B7D60FD9715B5DF927 /* SampleRun.swift in Sources */,
@@ -459,6 +465,7 @@
 				9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */,
 				01DFCD1876729B7272E5A802 /* Oak.swift in Sources */,
 				98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */,
+				651D0E33D4E91A54F4E1EFC9 /* PoseTiming.swift in Sources */,
 				3338A452ACFD10164202AE01 /* Renderer.swift in Sources */,
 				3C210A2272D73E2252281F87 /* RunRecord.swift in Sources */,
 				B0B6699BD238FCCF244BE6B1 /* SampleRun.swift in Sources */,
@@ -489,6 +496,7 @@
 				C11F32E3B403D040EA722E1E /* Nutty.swift in Sources */,
 				2C3D5823F5103366EF7C55D1 /* Oak.swift in Sources */,
 				AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */,
+				C9DA7A79DDF3E6FC8C09D434 /* PoseTiming.swift in Sources */,
 				6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */,
 				15B7B6BADEDEEA05FAB975C4 /* RunRecord.swift in Sources */,
 				C8D2B488BC040B89389EE455 /* SampleRun.swift in Sources */,

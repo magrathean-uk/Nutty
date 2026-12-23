@@ -64,3 +64,21 @@ for fault in [dict(link_target_s=""),dict(gpu_ms="2.75"),dict(gpu_start_s="nan")
         continue
     raise AssertionError("Accepted inconsistent clocks")
 print("Late draw, target, GPU, dropped and regular long frames distinguished")
+
+# A link may adjust the displayed pose only between the last two complete
+# steps. Older complete captures have no pose comparison fields.
+pose = audit["verify_pose"]
+row = {"tick":"8.25","simulation_step":"9","unadjusted_tick":"8.125","link_presentation_s":"123.45"}
+pose({},1500)
+pose(row,1500)
+pose(dict(row,tick="1500",simulation_step="1500",unadjusted_tick="1500"),1500)
+for broken in [dict(unadjusted_tick=""),dict(simulation_step=""),dict(simulation_step="10"),
+               dict(tick="7.9999"),dict(tick="8.36"),dict(link_presentation_s=""),
+               dict(tick="nan"),dict(unadjusted_tick="nan"),
+               dict(tick="1499.5",simulation_step="1500",unadjusted_tick="1499.5")]:
+    try:
+        pose({**row,**broken},1500)
+    except ValueError:
+        continue
+    raise AssertionError("Accepted an invalid interpolation")
+print("Pose bounds, unmodified fallback and terminal steps passed")

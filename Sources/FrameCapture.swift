@@ -65,6 +65,8 @@ final class FrameCapture {
         // The link's targets are estimates. Only presentedTime fills a slot.
         var target, plannedPresentation: Double?
         var gpuStart, gpuEnd: Double?
+        var simulationStep = 0
+        var unadjusted = 0.0
     }
 
     /// Finds a real presentation to anchor the schedule to.
@@ -275,7 +277,8 @@ final class FrameCapture {
     }
 
     /// Call straight after the commit, in the same draw as `observe`.
-    func record(_ serial: Int, clock: Double, height: Float, start: Double, submitted: Double,
+    func record(_ serial: Int, clock: Double, step: Int, unadjusted: Double,
+                height: Float, start: Double, submitted: Double,
                 waited: Double, update: CAMetalDisplayLink.Update?) {
         guard state == .measuring else { return }
         let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
@@ -285,7 +288,7 @@ final class FrameCapture {
                          nearBranch: near, thermal: thermal),
             callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height,
             drawStart:start, metres:height, target:update?.targetTimestamp,
-            plannedPresentation:update?.targetPresentationTimestamp)
+            plannedPresentation:update?.targetPresentationTimestamp,simulationStep:step,unadjusted:unadjusted)
         if count < records.count { records[count] = record } else { records.append(record) }
         count += 1
         if settings.phonePixels && (size.width != 1206 || size.height != 2622) {
@@ -450,14 +453,14 @@ final class FrameCapture {
     static func csv(_ records: [Record]) -> String {
         var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
             + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres,"
-            + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s\n"
+            + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s,simulation_step,unadjusted_tick\n"
         func cell(_ value: Double?) -> String { value.map { "\($0)" } ?? "" }
         for r in records {
             let f = r.frame
             text += "\(f.serial),\(f.submitted),\(cell(f.presented)),\(cell(r.callback)),\(f.scene.run),\(f.scene.clock),"
             text += "\(cell(f.cpu)),\(r.wait),\(cell(f.gpu)),\(f.nearBranch ? 1 : 0),\(f.thermal.rawValue),"
             text += "\(r.footprint),\(r.width),\(r.height),\(r.drawStart),\(r.metres),"
-            text += "\(cell(r.target)),\(cell(r.plannedPresentation)),\(cell(r.gpuStart)),\(cell(r.gpuEnd))\n"
+            text += "\(cell(r.target)),\(cell(r.plannedPresentation)),\(cell(r.gpuStart)),\(cell(r.gpuEnd)),\(r.simulationStep),\(r.unadjusted)\n"
         }
         return text
     }

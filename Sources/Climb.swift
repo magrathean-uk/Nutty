@@ -160,7 +160,7 @@ struct Climb: Equatable, Sendable {
     /// Seconds spent climbing; pauses are excluded.
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
-    private var ticks = 0
+    private(set) var ticks = 0
     /// Indices into `limbs + sideLimbs`; each limb scrapes at most once.
     private var scraped: Set<Int> = []
     /// Ordered by height.

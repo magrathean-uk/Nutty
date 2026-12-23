@@ -57,6 +57,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     var reduceMotion = false
     private var endingAt: TimeInterval?
     private var previous = Climb()
+    private var poseTiming = PoseTiming()
     private var rateEpoch = 0
     #if PRESENTATION_TEST
     var measurePresentation: ((Int, Double) -> Void)?
@@ -338,6 +339,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         fps = 0
         fpsStart = 0
         hand.begin()
+        poseTiming = PoseTiming()
         setCadence()
         audio.start()
     }
@@ -536,7 +538,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #if !PRESENTATION_TEST
         let waited = audit == nil ? 0 : CACurrentMediaTime()-asked
         #endif
-        let blend = phase == .climbing ? Float(min(debt*120,1)) : 1
+        let rawBlend = phase == .climbing ? Float(min(debt*120,1)) : 1
+        let blend: Float
+        if let update, phase == .climbing {
+            blend = poseTiming.blend(step:run.ticks,raw:rawBlend,drawn:now,
+                                     target:update.targetPresentationTimestamp)
+        } else {
+            blend = rawBlend
+        }
         let tail: Float
         if phase == .impact || phase == .summit {
             tail = min(0.7,endingAt.map { Float(now-$0) } ?? 0.7)
@@ -611,9 +620,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             }
             #if !PRESENTATION_TEST
             if let audit, let number {
-                func ticks(_ climb: Climb) -> Double { Double((climb.elapsed*Climb.Tuning.ticksPerSecond).rounded()) }
-                let start = ticks(previous)
-                audit.record(number,clock:start+(ticks(run)-start)*Double(blend),height:pose.height,
+                let start = Double(previous.ticks), step = Double(run.ticks-previous.ticks)
+                audit.record(number,clock:start+step*Double(blend),step:run.ticks,
+                             unadjusted:start+step*Double(rawBlend),height:pose.height,
                              start:now,submitted:submitted,waited:waited,update:update)
             }
             #endif
