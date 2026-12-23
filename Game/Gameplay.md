@@ -36,7 +36,7 @@ Metal 4 runs at native resolution on supported single-sample devices from iOS 26
 
 For the [graphics comparison](../Captures/Measurements/Metal4/README.md), set `NUTTY_METAL=legacy` for the original queue and shader library or `NUTTY_METAL=4` to require the new queue. MetalFX Spatial is off by default. Set `NUTTY_METALFX=1` to request it at 85% width and height, or `NUTTY_METALFX=adaptive` to test automatic switching under GPU pressure. Check the recorded scaled frame count. Both options can stay native if the scaler is unavailable.
 
-Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
+Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit with Metal 4. The original queue asks the command buffer to present it once the frame is scheduled. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
 
 ## Reproduce the checks
 
