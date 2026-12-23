@@ -23,10 +23,16 @@ elif [[ ${2:-} == --grips ]]; then
 else
   xcrun -sdk macosx metal -c Sources/Forest.metal -o "$p/forest.air"
 fi
-xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
+if [[ ${2:-} == --motion ]]; then
+  xcrun -sdk macosx metal -c Tests/MotionImages.metal -o "$p/motion.air"
+fi
+xcrun -sdk macosx metallib "$p/"*.air -o "$root/Resources/default.metallib"
 if [[ ${2:-} == --visibility ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
     Sources/{World,Climb,Tilt,Paws,Oak,Renderer,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
+elif [[ ${2:-} == --motion ]]; then
+  xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library \
+    Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D PROFILE_SCENE -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"
@@ -41,4 +47,7 @@ if [[ ${2:-} == --study ]]; then
   Tools/study.sh "$root" "$1"
 else
   "$root/MacOS/Inspect" "$1"
+  if [[ ${2:-} == --motion ]]; then
+    python3 -B Tools/motion-report.py "$1"
+  fi
 fi

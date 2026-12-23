@@ -263,11 +263,11 @@ final class Renderer {
     private let wood, trunk, leaves, left, right: GpuMesh
     private let textures: [MTLTexture]
 
-    init(device: MTLDevice, bundle: Bundle = .main) throws {
+    init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil) throws {
         self.device = device
         guard let queue = device.makeCommandQueue() else { throw Failure.noDevice }
         self.queue = queue
-        let requested = Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "1") ?? 1
+        let requested = colourSamples ?? Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "1") ?? 1
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
         self.samples = sampleCount
