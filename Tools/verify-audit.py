@@ -23,7 +23,63 @@ def distribution(samples):
                   for quantile in (50, 95, 99, 100)]
 
 
-def analyse(folder, output):
+def write_pacing(path, frames, intervals, slots, hz, end_tick):
+    """Gaps end at the new scene. Summarise by time, bough, retry and run.
+
+    Fixed slots and displayed intervals answer different questions. In
+    particular a 25 / 8.33 ms pair may meet both slots at 60 Hz and still
+    feel uneven. Do not estimate one count from the other.
+    """
+    classes = {328:"impact",1518:"recovery",1500:"clean"}
+    groups = defaultdict(list)
+    for offset, (step, index, ms, near, prior_run) in enumerate(intervals):
+        frame = frames[index]
+        run, tick = int(frame["run"]), float(frame["tick"])
+        finish = end_tick(run)
+        labels = ["all", f"minute_{1+step//(60*hz):02}", "near" if near else "away", classes[finish]]
+        if len(slots)>=300*hz and step>=len(slots)-300*hz:
+            labels.append("last_5_min")
+        if run!=prior_run:
+            labels.append("retry_transition")
+        if run>1 and tick < 12:
+            labels.append("after_"+classes[end_tick(run-1)])
+        if tick > finish-12:
+            labels.append("before_"+classes[finish])
+        for label in labels:
+            groups[label].append(offset)
+
+    def count_slots(name):
+        if name=="all":
+            return slots
+        if name=="last_5_min":
+            return slots[-300*hz:]
+        if name.startswith("minute_"):
+            end = int(name[7:])*60*hz
+            return slots[end-60*hz:end]
+        return []
+
+    with path.open("x",newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["phase","slots","missed","intervals","mean_fps","short","long","long_then_short",
+                         "p95_gap_ms","p99_gap_ms","max_gap_ms","gpu_p95_ms","draw_p95_ms",
+                         "peak_thermal","max_footprint_MiB"])
+        for key in sorted(groups):
+            offsets = groups[key]
+            gaps = [intervals[i][2] for i in offsets]
+            short, slow = 800/hz,1200/hz
+            paired = sum(intervals[i][2]>slow and i+1<len(intervals) and intervals[i+1][2]<short for i in offsets)
+            samples = [frames[intervals[i][1]] for i in offsets]
+            def p95(field):
+                return distribution([float(f[field]) for f in samples if f[field]])[2]
+            scope = count_slots(key)
+            writer.writerow([key,len(scope) or "",len(scope)-sum(scope) if scope else "",len(gaps),
+                             round(1000*len(gaps)/sum(gaps),5),sum(x<short for x in gaps),
+                             sum(x>slow for x in gaps),paired,*distribution(gaps)[2:],
+                             p95("gpu_ms"),p95("draw_cpu_ms"),max(int(f["thermal"]) for f in samples),
+                             round(max(int(f["footprint_bytes"]) for f in samples)/1048576,4)])
+
+
+def analyse(folder, output, pacing=None):
     report = (folder / "summary.txt").read_text()
     require(report.startswith("COMPLETE\n"), "Not a complete capture")
     seconds, hz = map(int, re.search(r"requested (\d+) s at (\d+) Hz", report).groups())
@@ -122,7 +178,8 @@ def analyse(folder, output):
                     dest["commit_to_screen_ms"].append((shown-submitted)*1000)
             dest["footprint_MiB"].append(float(row["footprint_bytes"])/1048576)
     newest, last_time, prev, prev_group = (-1, -1), None, None, None
-    for t, _, scene, group in sorted(stamps):
+    intervals, prior_run = [], None
+    for t, index, scene, group in sorted(stamps):
         n = bisect.bisect_right(edges,t)-1
         valid = 0 <= n < slots
         if t==last_time or scene<=newest:
@@ -135,12 +192,14 @@ def analyse(folder, output):
                 if prev is not None and edges[0] <= prev:
                     gap = 1000*(t-prev)
                     gap_groups["all"].append(gap)
+                    if pacing:
+                        intervals.append((n,index,gap,bool(group or prev_group),prior_run))
                     if seconds>=300 and n>=slots-hz*300:
                         gap_groups["last_5_min"].append(gap)
                     if group or prev_group:
                         gap_groups["near"].append(gap)
                         gap_groups[group or prev_group].append(gap)
-            prev, prev_group = t, group
+            prev, prev_group, prior_run = t, group, scene[0]
         newest = max(scene,newest)
         last_time = t
 
@@ -163,6 +222,9 @@ def analyse(folder, output):
         require(worst==int(re.search(r"worst minute from slot \d+ missed (\d+)",report)[1]),"Worst minute disagrees")
     print(f"Verified {slots} slots, {missed} misses, {adjacent} adjacent, worst minute {worst}, missing GPU {no_evidence}")
     print("Draw to screen ms, n / p50 / p95 / p99 / max",distribution(metrics["all"]["draw_to_screen_ms"]))
+    if pacing:
+        require(len(intervals)==len(gap_groups["all"]) and intervals, "Missing presentation intervals")
+        write_pacing(pacing,frames,intervals,per_slot,hz,end_tick)
     if output:
         with output.open("x",newline="") as handle:
             writer = csv.writer(handle)
@@ -180,5 +242,6 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
     parser.add_argument("--csv",type=Path,help="Write per-pass timing distributions to a new file")
+    parser.add_argument("--pacing",type=Path,help="Write interval, retry and minute diagnostics separately")
     args = parser.parse_args()
-    analyse(args.capture,args.csv)
+    analyse(args.capture,args.csv,args.pacing)
