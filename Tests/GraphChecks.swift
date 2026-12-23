@@ -163,7 +163,11 @@ extension SoundChecks {
     static func graph(route:String,bank:SoundBank,motion:[Passage],hits:[Replay.Hit],
                       mix:(track:AVAudioPCMBuffer,peak:Float,cues:[(start:Int,cue:ContactCues.Cue)])) throws {
         let count = Int(mix.track.frameLength)
-        let paced = ProcessInfo.processInfo.environment["AUDIO_PROOF_PACED"] == "1"
+        // AVAudioPlayerNode enqueues asynchronously. In accelerated offline
+        // time a single pre-emption can become a missing attack. Keep that
+        // stress run available explicitly, with the same strict limits.
+        let paced = ProcessInfo.processInfo.environment["AUDIO_PROOF_PACED"] != "0"
+        print("Graph clock",route,paced ? "wall paced" : "accelerated offline")
         let quantum = 240 // five milliseconds of stereo
         let block = Int((MixLevels.tick * SoundBank.sampleRate).rounded())
         typealias Stereo = [[Float]]
