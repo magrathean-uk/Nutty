@@ -36,6 +36,8 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=3 Tools/inspect.sh /tmp/nutty-8k` | Start, first approach and clear bark at 8K. |
 | `Tools/inspect.sh /tmp/nutty-coverage --visibility` | Compare culled and complete draws pixel by pixel. Measure how much connected branch geometry survives depth testing and the HUD exclusion. |
+| `CHECK_ROUTES=1 CHECK_PAIRS=0 Tools/inspect.sh /tmp/nutty-lines --visibility` | Replay 68 reachable entries. Compare real colour and depth-tested shape during the last 1.1 s of each threatening approach. |
+| `LOOPS=5 STEP=3 Tools/inspect.sh /tmp/nutty-cost --cost` | Offscreen timing for the shadow and colour stages on GPUs with Metal timestamp counters. Stages can overlap. |
 | `Tools/inspect.sh /tmp/nutty-materials --study` | Keep camera and output fixed while comparing 2K and 4K detail, then edge sampling. The reference is rendered at four times each output dimension. Requires Homebrew libpng and about 650 MB of scratch space. |
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact or `REPLAY_GRAZE=1` for a scrape and recovery. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
@@ -83,6 +85,6 @@ The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief 
 
 The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers the crack. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
 
-The [full run](../Captures/Full-climb.mp4) and [impact](../Captures/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Captures/First-branch-8K.png) uses a smaller first turn to keep the bough above the paws.
+The [full run](../Captures/Full-climb.mp4), [graze and recovery](../Captures/Close-pass.mp4) and [impact](../Captures/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Captures/First-branch-8K.png) uses a smaller first turn to keep the bough above the paws.
 
 To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode's Metal tools, Homebrew libpng, Clang, ImageMagick and FFmpeg. This replaces derived resources. The app opens without the library.
