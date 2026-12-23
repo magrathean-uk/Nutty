@@ -31,6 +31,17 @@ def analyse(folder, output):
     labels = re.search(r"branch_heights_m ([0-9.,]+)",report)
     heights = [float(x) for x in labels[1].split(",")] if labels else [3.6,7.6,12,15]
     require(len(heights)==4 and heights==sorted(set(heights)), "Unexpected course")
+    scenario = re.search(r"scenario (\w+), completed clean (\d+), recovered (\d+), impacts (\d+)", report)
+    mode = scenario[1] if scenario else "clean"
+    require(mode in {"clean","mixed"}, "Invalid audit scenario")
+    def end_tick(run):
+        return (1500,1518,328,1500)[(run-1)%4] if mode=="mixed" else 1500
+    if scenario:
+        started = int(re.search(r"climbs started (\d+)",report)[1])
+        completed = [int(n) for n in scenario.groups()[1:]]
+        require(0 <= started-sum(completed) <= 1,"Missing climb results")
+        expected = Counter(end_tick(n) for n in range(1, 1+sum(completed)))
+        require(completed == [expected[n] for n in (1500,1518,328)], "Wrong climb sequence")
     slots = seconds * hz
     edges = [due + (s - 0.5)/hz for s in range(slots+1)]
     per_slot = bytearray(slots)
@@ -59,7 +70,10 @@ def analyse(folder, output):
         require(submitted >= start > start_time, "Clock reversal in draw")
         start_time = start
         scene = int(row["run"]), float(row["tick"])
-        require(math.isfinite(scene[1]) and 0 <= scene[1] <= 1501, "Impossible tick")
+        require(scene[0] > 0 and math.isfinite(scene[1]) and 0 <= scene[1] <= end_tick(scene[0]), "Impossible tick")
+        if index and scene[0]!=previous_run:
+            require(previous_tick == end_tick(previous_run) and scene == (previous_run+1,0), "Wrong retry")
+        previous_run, previous_tick = scene
         near = row["near_branch"]=="1"
         group = None
         if row.get("metres"):

@@ -26,3 +26,39 @@ func grazeSteer(_ tick: Int) -> Float {
     if (390..<547).contains(tick) {return 0.545}
     return traceSteer(tick)
 }
+
+/// Only used during opt-in frame trials. Runs are one-based so that a
+/// presentation can be matched to its route without another per-frame field.
+enum AuditScenario: String {
+    case clean, mixed
+
+    enum Path: String {
+        case clean, graze, impact
+        var terminalTick: Int {
+            switch self {
+            case .clean: return 1500
+            case .graze: return 1518
+            case .impact: return 328
+            }
+        }
+        func steer(_ tick: Int) -> Float {
+            switch self {
+            case .clean: return traceSteer(tick)
+            case .graze: return grazeSteer(tick)
+            case .impact: return 0
+            }
+        }
+        func matches(tick: Int, grazes: Int, phase: RunPhase) -> Bool {
+            tick == terminalTick && grazes == (self == .graze ? 1 : 0)
+                && phase == (self == .impact ? .impact : .summit)
+        }
+    }
+    func path(_ run: Int) -> Path {
+        guard self == .mixed, run > 0 else {return .clean}
+        switch run % 4 {
+        case 2: return .graze
+        case 3: return .impact
+        default: return .clean
+        }
+    }
+}

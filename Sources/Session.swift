@@ -189,6 +189,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             return event
         }
         #endif
+        #if os(macOS) && !PRESENTATION_TEST
+        if capture?.settings.phonePixels == true {
+            canvas.autoResizeDrawable = false
+            canvas.drawableSize = CGSize(width:1206,height:2622)
+        }
+        #endif
         installLink(canvas)
         setCadence()
         DispatchQueue.global(qos:.userInitiated).async { [weak self,weak canvas] in
@@ -374,9 +380,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         }
         capture.beat(at:now)
         guard capture.running && phase != .climbing else {return}
-        if phase == .impact {capture.fail("The fixed trace hit a branch at \(run.height) m");return}
         action()
-        if phase == .climbing {capture.run += 1} else {capture.fail("A climb could not start")}
+        if phase == .climbing {capture.started()} else {capture.fail("A climb could not start")}
     }
     #endif
 
@@ -415,10 +420,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 #elseif PRESENTATION_TEST
                 let demand = control
                 #else
-                let demand = capture?.running == true
-                    ? traceSteer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded())) : control
+                let demand: Float
+                if let capture, capture.running {
+                    demand = capture.path.steer(Int((run.elapsed * Climb.Tuning.ticksPerSecond).rounded()))
+                } else {
+                    demand = control
+                }
                 #endif
                 let events = run.step(steer:demand)
+                #if !PRESENTATION_TEST
+                capture?.check(events,in:run)
+                #endif
                 recording?.append(run,events:events,due:deadline,input:demand,source:inputSource,
                                   sample:reading?.measured,delivered:reading?.received)
                 for event in events {

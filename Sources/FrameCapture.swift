@@ -16,6 +16,8 @@ final class FrameCapture {
         var seconds: Int
         var rate: FrameAudit.Rate
         var folder: String?
+        var scenario: AuditScenario = .clean
+        var phonePixels = false
 
         /// Nil unless an audit was requested.
         static func read(_ env: [String: String]) -> Result<Settings, Problem>? {
@@ -26,15 +28,23 @@ final class FrameCapture {
             guard let rate = Int(env["AUDIT_HZ"] ?? "60").flatMap(FrameAudit.Rate.init(rawValue:)) else {
                 return .failure(Problem("AUDIT_HZ must be 60 or 120"))
             }
+            guard let scenario = AuditScenario(rawValue: env["AUDIT_SCENARIO"] ?? "clean") else {
+                return .failure(Problem("AUDIT_SCENARIO must be clean or mixed"))
+            }
+            let pixels = env["AUDIT_PIXELS"]
             let folder = env["AUDIT_DIR"]
             #if os(macOS)
+            guard pixels == nil || pixels == "1206x2622" else {
+                return .failure(Problem("AUDIT_PIXELS must be 1206x2622 or unset"))
+            }
             guard folder?.hasPrefix("/") ?? true else {
                 return .failure(Problem("AUDIT_DIR must be an absolute path"))
             }
             #else
+            guard pixels == nil else { return .failure(Problem("AUDIT_PIXELS is only supported on Mac")) }
             guard folder == nil else { return .failure(Problem("AUDIT_DIR is only supported on Mac")) }
             #endif
-            return .success(Settings(seconds: seconds, rate: rate, folder: folder))
+            return .success(Settings(seconds: seconds, rate: rate, folder: folder, scenario: scenario, phonePixels: pixels != nil))
         }
     }
 
@@ -81,7 +91,29 @@ final class FrameCapture {
     var waiting: Bool { state == .waiting }
     var running: Bool { state == .warming || state == .measuring }
     /// Counts climbs started, so that every retry is a later scene.
-    var run = 0
+    private(set) var run = 0
+    private var grazes = 0, cleanFinishes = 0, recoveries = 0, hits = 0
+    var path: AuditScenario.Path { settings.scenario.path(run) }
+
+    func started() {
+        run += 1
+        grazes = 0
+    }
+    func check(_ events: [Contact], in climb: Climb) {
+        guard running else {return}
+        if events.contains(.scrape) {grazes += 1}
+        let tick = Int((climb.elapsed * Climb.Tuning.ticksPerSecond).rounded())
+        guard climb.phase != .climbing || tick >= path.terminalTick else {return}
+        guard path.matches(tick:tick, grazes:grazes, phase:climb.phase) else {
+            fail("Climb \(run) diverged from the \(path.rawValue) trace at tick \(tick)")
+            return
+        }
+        switch path {
+        case .clean: cleanFinishes += 1
+        case .graze: recoveries += 1
+        case .impact: hits += 1
+        }
+    }
     var onStop: (() -> Void)?
     var onNotice: ((String) -> Void)?
     private(set) var notice: String? { didSet { if let notice { onNotice?(notice) } } }
@@ -250,7 +282,9 @@ final class FrameCapture {
             drawStart:start, metres:height)
         if count < records.count { records[count] = record } else { records.append(record) }
         count += 1
-        if size.width != records[0].width || size.height != records[0].height {
+        if settings.phonePixels && (size.width != 1206 || size.height != 2622) {
+            fail("The requested 1206 x 2622 drawable was not available")
+        } else if size.width != records[0].width || size.height != records[0].height {
             fail("The drawable was resized to \(size.width) x \(size.height)")
         }
     }
@@ -353,6 +387,7 @@ final class FrameCapture {
         system \(ProcessInfo.processInfo.operatingSystemVersionString), GPU \(view?.device?.name ?? "unknown"), display \(display?.hz ?? 0) Hz
         drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
         timing \(driver), Metal allocated bytes at end \(allocated)
+        scenario \(settings.scenario.rawValue), completed clean \(cleanFinishes), recovered \(recoveries), impacts \(hits)
         branch_heights_m \(Course.limbs.map { String($0.height) }.joined(separator:","))
         first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
         submissions \(frames.count), climbs started \(run)

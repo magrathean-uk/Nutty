@@ -65,6 +65,16 @@ python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv
 
 The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. A complete log can still miss the performance targets.
 
+Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
+
+On Mac only, `AUDIT_PIXELS=1206x2622` fits a phone-shaped view in the window and fixes the Metal colour and depth targets at that many pixels. It exercises that rendering workload on the Mac GPU. The window server still scales it. This switch supplies no phone timing, touch or heat data.
+
+```sh
+out=$(mktemp -d)
+AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv"
+```
+
 For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200` and `AUDIT_HZ=60`. Results go into a dated subfolder of Documents, or Caches on tvOS. Keep unmuted physical play and external latency measurements separate from the repeatable scripted workload. A frame audit disables input recording.
 
 ## Where the picture and sound come from

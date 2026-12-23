@@ -24,6 +24,12 @@ if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1
 if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2","4"].contains(samples) {
     config.environment["NUTTY_SAMPLES"] = samples
 }
+for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed"],"AUDIT_PIXELS":["1206x2622"]] {
+    if let value = ProcessInfo.processInfo.environment[key] {
+        guard choices.contains(value) else {print("Invalid",key,"expected one of",choices);exit(2)}
+        config.environment[key] = value
+    }
+}
 let old = Set(NSRunningApplication.runningApplications(withBundleIdentifier:id).map(\.processIdentifier))
 var trial: NSRunningApplication?
 var done = false

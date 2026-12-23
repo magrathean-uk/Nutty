@@ -1,7 +1,7 @@
 import Foundation
 
 /// Checks the parts of `FrameCapture` that need no display. Build with
-/// Sources/{World,FrameAudit,FrameCapture}.swift and -parse-as-library.
+/// Sources/{World,Climb,SampleRun,FrameAudit,FrameCapture}.swift and -parse-as-library.
 @main
 struct CaptureChecks {
     static func check(_ passed: Bool, _ what: String, line: UInt = #line) {
@@ -10,6 +10,7 @@ struct CaptureChecks {
 
     static func main() {
         settings()
+        traceChecks()
         for rate in [FrameAudit.Rate.sixty, .oneTwenty] {
             warmup(rate)
             schedule(rate)
@@ -26,10 +27,33 @@ struct CaptureChecks {
         check(read(["AUDIT_SECONDS": "1200"]) == .init(seconds: 1200, rate: .sixty, folder: nil), "defaults")
         check(read(["AUDIT_SECONDS": "20", "AUDIT_HZ": "120", "AUDIT_DIR": "/tmp/a"])
             == .init(seconds: 20, rate: .oneTwenty, folder: "/tmp/a"), "all")
-        for bad in [["AUDIT_SECONDS": ""], ["AUDIT_SECONDS": "0"], ["AUDIT_SECONDS": "1201"], ["AUDIT_SECONDS": "5.5"],
+        check(read(["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"mixed","AUDIT_PIXELS":"1206x2622"]) ==
+              .init(seconds:60,rate:.sixty,folder:nil,scenario:.mixed,phonePixels:true),"mixed at phone pixels")
+        for bad in [["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"easy"],["AUDIT_SECONDS":"60","AUDIT_PIXELS":"same"],
+                    ["AUDIT_SECONDS": ""], ["AUDIT_SECONDS": "0"], ["AUDIT_SECONDS": "1201"], ["AUDIT_SECONDS": "5.5"],
                     ["AUDIT_SECONDS": "5", "AUDIT_HZ": "90"], ["AUDIT_SECONDS": "5", "AUDIT_DIR": "here"]] {
             guard case .failure? = FrameCapture.Settings.read(bad) else { preconditionFailure("accepted \(bad)") }
         }
+    }
+
+    static func traceChecks() {
+        let expected: [AuditScenario.Path] = [.clean,.graze,.impact,.clean]
+        for run in 1...9 {
+            check(AuditScenario.clean.path(run) == .clean, "default")
+            let path = AuditScenario.mixed.path(run)
+            check(path == expected[(run-1)%4],"mixed order")
+            var climb = Climb(), grazes = 0
+            climb.start()
+            for tick in 0..<path.terminalTick {
+                check(climb.phase == .climbing, "early end")
+                if climb.step(steer:path.steer(tick)).contains(.scrape) {grazes += 1}
+            }
+            check(path.matches(tick:path.terminalTick,grazes:grazes,phase:climb.phase), "terminal state")
+            check(!path.matches(tick:path.terminalTick-1,grazes:grazes,phase:climb.phase), "wrong tick")
+            check(!path.matches(tick:path.terminalTick,grazes:grazes+1,phase:climb.phase), "extra contact")
+            check(!path.matches(tick:path.terminalTick,grazes:grazes,phase:.climbing), "unfinished")
+        }
+        print("Verified clean, graze and recovery, impact, immediate retry and the next cycle")
     }
 
     static func warmup(_ rate: FrameAudit.Rate) {

@@ -5,10 +5,19 @@ import MetalKit
 struct Nutty: App {
     var body: some Scene {
         WindowGroup {
+            #if os(macOS)
+            if ProcessInfo.processInfo.environment["AUDIT_SECONDS"] != nil &&
+                ProcessInfo.processInfo.environment["AUDIT_PIXELS"] == "1206x2622" {
+                ForestView()
+                    .aspectRatio(1206.0 / 2622.0, contentMode:.fit)
+                    .frame(minWidth:400,maxWidth:.infinity,minHeight:600,maxHeight:.infinity)
+                    .background(.black)
+            } else {
+                ForestView().frame(minWidth:400,minHeight:600)
+            }
+            #else
             ForestView()
-                #if os(macOS)
-                .frame(minWidth: 400, minHeight: 600)
-                #endif
+            #endif
         }
         #if os(macOS)
         .defaultSize(width: 480, height: 830)
