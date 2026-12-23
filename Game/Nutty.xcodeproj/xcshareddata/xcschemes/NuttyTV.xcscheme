@@ -40,6 +40,17 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "9BF52E7E7A6DBA3E11D45CDA"
+               BuildableName = "NuttyTVUITests.xctest"
+               BlueprintName = "NuttyTVUITests"
+               ReferencedContainer = "container:Nutty.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

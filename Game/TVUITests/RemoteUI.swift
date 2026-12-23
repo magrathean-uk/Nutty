@@ -1,0 +1,47 @@
+import XCTest
+
+/// The Back button, which XCTest calls Menu, pauses and resumes a run. On the
+/// start and result screens the press belongs to the system and leaves the app.
+final class RemoteUI: XCTestCase {
+    @MainActor
+    private func open() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 60))
+        return app
+    }
+
+    /// The state only changes while the run loop turns, so do not just sleep.
+    @MainActor
+    private func leaves(_ app: XCUIApplication) -> Bool {
+        let end = Date().addingTimeInterval(10)
+        while app.state == .runningForeground && Date() < end {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return app.state != .runningForeground
+    }
+
+    @MainActor
+    func testMenuLeavesFromStart() {
+        let app = open()
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(leaves(app))
+    }
+
+    @MainActor
+    func testMenuPausesResumesAndLeavesFromResult() {
+        let app = open(), remote = XCUIRemote.shared
+        // With nobody steering, the first branch ends the run in under three
+        // seconds. Do not query the screen between these two presses.
+        remote.press(.select)
+        remote.press(.menu)
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        remote.press(.menu)
+        XCTAssertTrue(app.buttons["Climb again"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.state, .runningForeground)
+        remote.press(.menu)
+        XCTAssertTrue(leaves(app))
+    }
+}

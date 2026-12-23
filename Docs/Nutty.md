@@ -2141,7 +2141,7 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 | --- | --- | --- |
 | iPhone | Hold portrait and steady for half a second. Tap Start climb. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
 | Mac | Space or Return to start, pause, resume or retry. Escape pauses. | Left and right arrows, A and D, or drag across the bark. |
-| Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses during a run. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
+| Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
 **First route.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
@@ -2195,7 +2195,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
 
-The Nutty scheme has an iOS simulator test for start, pause, resume, impact and retry. It attaches screenshots to the result. Exclude simulator timings. For a physical test follow the [development plan](#12-development-plan).
+The Nutty scheme has an iOS simulator test for start, pause, resume, impact and retry. It attaches screenshots to the result. The NuttyTV scheme checks that Menu pauses, resumes and leaves the app at the right times. Exclude simulator timings. For a physical test follow the [development plan](#12-development-plan).
 
 The [offscreen timing study](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) includes independent route verification. For per-pass distributions run the following on a validated trace.
 
