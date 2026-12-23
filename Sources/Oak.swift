@@ -6,6 +6,17 @@ private let up = V(0, 1, 0)
 private let turn = Float.pi * 2
 private let courseBoughs = Course.limbs + Course.sideLimbs
 
+/// The same fixed sun and projection drive the live shadow and the
+/// distant foliage study. The light plane is measured in metres.
+enum OakSun {
+    static let direction = simd_normalize(SIMD3<Float>(-0.34,0.932,0.19))
+    static let across = simd_normalize(simd_cross(SIMD3<Float>(0,1,0),direction))
+    static let vertical = simd_cross(direction,across)
+    static let width = 320, height = 2048, slices = 8
+    static let scale: Float = 200   // samples per metre in the light plane
+    static let wind: Float = 1.13
+}
+
 /// Low-frequency shape, sampled once here for the wood, paws and eye clearance.
 struct Bark {
     private let heightField, organisms: [UInt8]

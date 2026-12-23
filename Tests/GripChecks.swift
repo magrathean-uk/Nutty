@@ -191,8 +191,38 @@ struct GripChecks {
         print("Metal claw tips",planted,"planted, worst seating error mm",maxError*1000,
               "slide mm",worstSlide*1000,"in flight",flying,"minimum clearance mm",minClear*1000)
         precondition(planted>7000 && flying>20_000 && maxError<0.00003 && worstSlide<0.00001 && minClear>0.003)
+        sunTrack(frames)
         try volumes(device:device,library:library,queue:queue,render:render,poses:inputs,
                     frames:frames,approach:firstApproach,planted:planted,roots:roots,terminal:terminal)
+    }
+
+    static func sunTrack(_ poses:[ForestFrame]) {
+        var worst:Float = 0, margin:Float = 1, before:Float = 0, base:Float = 0
+        var changes = 0
+        let count = Float(OakSun.slices)
+        let light = OakSun.direction
+        // Sample the whole run, including roots and both sides of the seam.
+        for p in poses {
+            let stamp = p.focus.y*OakSun.vertical.y*1536/4.10
+            worst = max(worst,abs(stamp-stamp.rounded()))
+            if p.focus.y != before { changes += 1 }
+            before = p.focus.y
+            for hand in [p.left,p.right] {
+                let foot = Course.radial(hand.x)*hand.z + SIMD3(0,hand.y,0)
+                func at(_ point:SIMD3<Float>) -> SIMD2<Float> {
+                    let v = SIMD4(point,Float(0))
+                    return SIMD2(simd_dot(p.sunX,v)+0.5,simd_dot(p.sunY,v)+p.sunY.w)
+                }
+                let uv = at(foot)
+                margin = min(margin,uv.x,uv.y,1-uv.x,1-uv.y)
+                base = max(base,simd_distance(uv,at(foot+light*9)))
+            }
+            let z = (p.sunX.w - 0.5/count)*(2 * .pi)
+            precondition(abs(z-p.eyeTime.w*OakSun.wind)<0.00001)
+        }
+        print("Whole shadow pixel steps",changes,"max phase error px",worst,
+              "volume margin",margin,"sun ray drift UV",base)
+        precondition(changes>1000 && worst<0.002 && margin>0.025 && base<0.00001)
     }
 
     static func volumes(device:MTLDevice, library:MTLLibrary, queue:MTLCommandQueue, render:Renderer,

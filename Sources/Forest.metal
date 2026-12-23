@@ -5,7 +5,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
-    float4 focus, feedback, grid, shoulder;
+    float4 focus, feedback, grid, shoulder, sunX, sunY;
 };
 struct Raster {
     float4 clip [[position]];
@@ -165,6 +165,23 @@ inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
     return mix(1.f,.25f*s,1.f-smoothstep(.82f,.98f,max(abs(q.x),abs(q.y))));
 }
 
+// The distant wood sets the broad shade. The actual oak crown has its
+// own transmission at the point where the sun ray crosses the leaves.
+// The volume wraps in time and fades beyond the near-trunk receivers.
+inline float underCrown(float3 p,constant Frame& f,texture2d<float> sky,texture3d<float> field) {
+    float3 L=f.light.xyz;
+    float3 planar=p-L*p.y/max(.1f,L.y);
+    float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
+    float mask=sky.sample(soft,lightUV,level(3.7f)).g;
+    float broad=.18f+.82f*smoothstep(.07f,.64f,mask);
+    float2 uv=float2(dot(p,f.sunX.xyz)+.5f,dot(p,f.sunY.xyz)+f.sunY.w);
+    float coverage=1.f-smoothstep(.1764f,.25f,dot(p.xz,p.xz));
+    constexpr sampler sun(coord::normalized,s_address::clamp_to_edge,t_address::clamp_to_edge,
+                          r_address::repeat,filter::linear);
+    float light=field.sample(sun,float3(uv,f.sunX.w),level(0)).r;
+    return broad*mix(1.f,light,coverage);
+}
+
 // For bark, U grows around the stem and V decreases towards the next fork.
 // A collar is sampled in both charts with their own tangents and derivatives.
 struct Wood {
@@ -221,7 +238,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
     texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
     texture2d<float> leaf [[texture(4)]],texture2d<float> coat [[texture(5)]],
-    depth2d<float> shadows [[texture(6)]]) {
+    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         if(i.kind==6.f && leaf.sample(leafSampler,i.uv.xy).a<.46f)discard_fragment();
@@ -310,11 +327,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         rough=.80f;
         fuzz=.192f;
     }
-    // Static, world-anchored canopy occlusion. Never sticks to the eye on a turn.
-    float3 planar=p-L*p.y/max(.1f,L.y);
-    float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
-    float mask=sky.sample(soft,lightUV,level(3.7f)).g;
-    float direct=(.18f+.82f*smoothstep(.07f,.64f,mask))*visibility(p+N*.0013f,f,shadows);
+    float direct=underCrown(p,f,sky,field)*visibility(p+N*.0013f,f,shadows);
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
     float a=rough*rough,a2=a*a;
@@ -464,7 +477,8 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
 }
 
 fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)]],
-                          depth2d<float> shadow [[texture(6)]],texture2d<float> atlas [[texture(7)]]) {
+                          texture2d<float> sky [[texture(3)]],depth2d<float> shadow [[texture(6)]],
+                          texture2d<float> atlas [[texture(7)]],texture3d<float> field [[texture(8)]]) {
     float4 v=atlas.sample(leafSampler,i.uv);
     float coverage=1.f;
     if(f.feedback.w<0)coverage=smoothstep(.10f,.65f,v.a);
@@ -476,7 +490,7 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     // Muted roots and translucent, lighter tips.
     float3 c=v.rgb*float3(.60f,.68f,.53f)+float3(.014f,.023f,.004f);
     float3 base=c*mix(.47f,1.16f,float(i.tone.y))*(.36f+.64f*float(i.tone.x));
-    float sun=visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
+    float sun=underCrown(i.p,f,sky,field)*visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
     float3 lit=base*(float3(.50,.57,.50)+float3(1.38,1.15,.76)*sun);
     lit*=1.f-.68f*float(i.tone.z);
     return half4(half3(finishLight(lit)),coverage);

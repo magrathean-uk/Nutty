@@ -147,6 +147,7 @@ struct ForestFrame {
     var feedback: F4
     var grid: F4
     var shoulder: F4
+    var sunX, sunY: F4
 }
 
 /// Static bounds around consecutive triangles. The extra two centimetres
@@ -279,7 +280,7 @@ final class Renderer {
     private var aaColour, aaDepth: MTLTexture?
     private let sky, main, shade, plants: MTLRenderPipelineState
     private let mossBuffer: MTLBuffer
-    private let sprigs: MTLTexture
+    private let sprigs, dapple: MTLTexture
     private let bedStarts: [Int]
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
@@ -352,6 +353,25 @@ final class Renderer {
         }
         sprigs = try loader.newTexture(URL:mossURL,options:[.textureUsage:MTLTextureUsage.shaderRead.rawValue])
         sprigs.label = "Moss fronds"
+        let vol = MTLTextureDescriptor()
+        let w = OakSun.width, h = OakSun.height, count = OakSun.slices
+        vol.textureType = .type3D
+        vol.width = w
+        vol.height = h
+        vol.depth = count
+        vol.pixelFormat = .r8Unorm
+        vol.storageMode = .shared
+        vol.usage = .shaderRead
+        guard let stamp = bundle.url(forResource:"Dapple",withExtension:"bin"),
+              let data = try? Data(contentsOf:stamp,options:.mappedIfSafe), data.count==w*h*count
+        else {throw Failure.missingAsset("Dapple")}
+        guard let field = device.makeTexture(descriptor:vol) else {throw Failure.noBuffer}
+        data.withUnsafeBytes { bytes in
+            field.replace(region:MTLRegionMake3D(0,0,0,w,h,count),mipmapLevel:0,slice:0,
+                          withBytes:bytes.baseAddress!,bytesPerRow:w,bytesPerImage:w*h)
+        }
+        dapple = field
+        dapple.label = "Transmitted sunlight through the oak crown"
         bark = Bark(bundle)
         guard bark.complete else { throw Failure.missingAsset("Height or Growth") }
         let grove = Grove(bark: bark)
@@ -400,14 +420,21 @@ final class Renderer {
             nearest = abs(offset)-limb.halfWidth
             shoulder = F4(a+offset,limb.height,limb.halfWidth,1/limb.radius)
         }
-        let light = simd_normalize(SIMD3<Float>(-0.34,0.932,0.19))
-        let focus = axis * (round((h + 1.17) * 256)/256)
+        let light = OakSun.direction
+        // Move the shadow camera in whole light-plane pixels. This keeps
+        // branch shadows on the same piece of bark between steps.
+        let step = 4.10 / (Float(shadow.width)*OakSun.vertical.y)
+        let focus = axis * (round((h + 1.17)/step)*step)
+        let x = OakSun.across * (OakSun.scale/Float(OakSun.width))
+        let y = OakSun.vertical * (OakSun.scale/Float(OakSun.height))
+        let phase = pose.time * (OakSun.wind/(2 * .pi)) + 0.5/Float(OakSun.slices)
         return ForestFrame(eyeTime:F4(eye,pose.time),rightX:F4(Course.tangent(a),aspect*fov),
                            upY:F4(up,fov),look:F4(forward,0),light:F4(light,0),
                            left:paw(-1),right:paw(1),focus:F4(focus,0),
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            grid:F4(Float(Grove.trunkColumns),Float(Grove.trunkRows),Grove.trunkBase,
-                                   Float(Grove.trunkRows)/Grove.trunkHeight),shoulder:shoulder)
+                                   Float(Grove.trunkRows)/Grove.trunkHeight),shoulder:shoulder,
+                           sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)))
     }
 
     #if CHECK_CULLING
@@ -511,6 +538,7 @@ final class Renderer {
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
         for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}
         render.setFragmentTexture(shadow,index:6)
+        render.setFragmentTexture(dapple,index:8)
         render.setRenderPipelineState(sky)
         render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         render.setRenderPipelineState(main)
