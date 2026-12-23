@@ -86,8 +86,10 @@ struct HandSteering {
         record(next,at:time)
     }
 
+    /// If Apple TV reports one push both as a move command and as a stick
+    /// value, the stick wins. It knows how far and for how long.
     mutating func pulse(_ value: Float, at time: Double) {
-        guard active, value.isFinite else {return}
+        guard active, value.isFinite, (latest.pad ?? 0) == 0 else {return}
         var next = latest
         next.remote = min(1,max(-1,value))
         next.remoteUntil = time + 0.26
@@ -95,11 +97,14 @@ struct HandSteering {
     }
 
     /// A polled stick becomes available when read. The controller's D-pad
-    /// takes precedence if both controls are deflected.
+    /// takes precedence if both controls are deflected. Any deflection ends a
+    /// pulse, so letting go cannot hand the turn back to it.
     mutating func pad(stick: Float, dpad: Float, at time: Double) {
         var next = latest
         let v = abs(dpad) > 0.1 ? dpad : stick
-        next.pad = v.isFinite && abs(v) > 0.1 ? min(1,max(-1,v)) : 0
+        let value: Float = v.isFinite && abs(v) > 0.1 ? min(1,max(-1,v)) : 0
+        next.pad = value
+        if value != 0 {next.remoteUntil = 0}
         record(next,at:time)
     }
 

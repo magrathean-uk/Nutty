@@ -62,6 +62,25 @@ struct HandChecks {
         expect(2.02,0.8,.controller)
         expect(2.03,0,.controller)
         expect(2.04,0,.keys)
+        // One push can arrive as a move command and as a stick value. Neither
+        // order may turn a brief light push into a quarter second at full lock.
+        h.pad(stick:0,dpad:0,at:2.10)
+        h.pulse(1,at:2.11)
+        h.pad(stick:0.3,dpad:0,at:2.12)
+        h.pulse(1,at:2.13)
+        h.pad(stick:0,dpad:0,at:2.17)
+        expect(2.10,0,.controller)
+        expect(2.11,1,.remote)
+        expect(2.12,0.3,.controller)
+        expect(2.169,0.3,.controller)
+        expect(2.17,0,.controller)
+        // The remote still steers while a connected controller rests.
+        h.pulse(-1,at:2.2)
+        expect(2.2,-1,.remote)
+        expect(2.459,-1,.remote)
+        expect(2.2+0.26,0,.controller)
+        h.disconnect(at:2.5)
+        expect(2.5,0,.keys)
         h.key(0,down:true,at:3)
         h.drag(1,at:3.01)
         h.stop(keepKeys:true)
@@ -70,7 +89,7 @@ struct HandChecks {
         h.stop()
         h.begin()
         expect(4,0,.keys)
-        print("Press, release, short tap, opposing inputs, stick, pulse expiry, pause and retry passed")
+        print("Press, release, short tap, opposing inputs, stick, pulse expiry, stick over pulse, pause and retry passed")
     }
 
     struct Change {
