@@ -200,6 +200,17 @@ final class Renderer {
     static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
     let device: MTLDevice
     private let queue: MTLCommandQueue
+    #if PROFILE_SCENE
+    var stageCounters: MTLCounterSampleBuffer?
+    private func measure(_ descriptor: MTLRenderPassDescriptor, at base: Int) {
+        guard let counters = stageCounters, let slot = descriptor.sampleBufferAttachments[0] else { return }
+        slot.sampleBuffer = counters
+        slot.startOfVertexSampleIndex = base
+        slot.endOfVertexSampleIndex = base + 1
+        slot.startOfFragmentSampleIndex = base + 2
+        slot.endOfFragmentSampleIndex = base + 3
+    }
+    #endif
     let bark: Bark
     let samples: Int
     private var aaColour, aaDepth: MTLTexture?
@@ -408,13 +419,20 @@ final class Renderer {
         depth.depthAttachment.loadAction = .clear
         depth.depthAttachment.storeAction = .store
         depth.depthAttachment.clearDepth = 1
+        #if PROFILE_SCENE
+        measure(depth,at:0)
+        #endif
         guard let sun = command.makeRenderCommandEncoder(descriptor:depth) else { throw Failure.encoding }
         sun.label = "Contact and limb shadow"
         sun.setRenderPipelineState(shade)
         sun.setDepthBias(0.0001,slopeScale:1.2,clamp:0.002)
         world(sun,near:true)
         sun.endEncoding()
-        guard let render = command.makeRenderCommandEncoder(descriptor:try antialiased(pass)) else { throw Failure.encoding }
+        let colour = try antialiased(pass)
+        #if PROFILE_SCENE
+        measure(colour,at:4)
+        #endif
+        guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
         for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}

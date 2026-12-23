@@ -1,0 +1,117 @@
+import MetalKit
+import Foundation
+
+/// Off-screen timestamps for diagnosis. Both passes use the real geometry,
+/// camera and shader library. Keep these separate from presentation evidence.
+@main
+struct CostChecks {
+    struct Measurement {
+        let pass, tick: Int
+        let height: Float
+        let commandMs: Double
+        let counters: [UInt64]
+    }
+    private enum Failure: Error {case noCounters, invalid, missingImage}
+
+    static func main() throws {
+        let env = ProcessInfo.processInfo.environment
+        let w = Int(env["FRAME_WIDTH"] ?? "") ?? 1206
+        let h = Int(env["FRAME_HEIGHT"] ?? "") ?? 2622
+        let loops = Int(env["LOOPS"] ?? "") ?? 3
+        let step = Int(env["STEP"] ?? "") ?? 4
+        precondition(w > 0 && h > 0 && loops >= 1 && 1...120 ~= step)
+        let output = URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent("stages.csv")
+        guard let device = MTLCreateSystemDefaultDevice(), device.supportsCounterSampling(.atStageBoundary),
+              let clock = device.counterSets?.first(where: {$0.name == MTLCommonCounterSet.timestamp.rawValue})
+        else { throw Failure.noCounters }
+        let renderer = try Renderer(device:device)
+        let descriptor = MTLCounterSampleBufferDescriptor()
+        descriptor.counterSet = clock
+        descriptor.storageMode = .shared
+        descriptor.sampleCount = 8
+        let counters = try device.makeCounterSampleBuffer(descriptor:descriptor)
+        renderer.stageCounters = counters
+        let pass = MTLRenderPassDescriptor()
+        func surface(_ format: MTLPixelFormat) throws -> MTLTexture {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:w,height:h,mipmapped:false)
+            d.usage = .renderTarget
+            d.storageMode = .private
+            guard let texture = device.makeTexture(descriptor:d) else {throw Failure.missingImage}
+            return texture
+        }
+        pass.colorAttachments[0].texture = try surface(Renderer.colourFormat)
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.depthAttachment.texture = try surface(.depth32Float)
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 1
+        pass.depthAttachment.storeAction = .dontCare
+
+        func render(_ state: Climb, _ lap: Int, _ tick: Int) throws -> Measurement {
+            try autoreleasepool {
+                let cmd = try renderer.encode(ViewPose(run:state),into:pass,aspect:Float(w)/Float(h))
+                cmd.commit()
+                cmd.waitUntilCompleted()
+                if let error = cmd.error {throw error}
+                guard let data = try counters.resolveCounterRange(0..<8), data.count == 64 else {throw Failure.invalid}
+                let numbers = data.withUnsafeBytes { p in
+                    (0..<8).map { p.loadUnaligned(fromByteOffset:$0*8,as:UInt64.self) }
+                }
+                guard numbers.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
+                      (0..<4).allSatisfy({ numbers[2*$0+1] >= numbers[2*$0] }),
+                      cmd.gpuEndTime > cmd.gpuStartTime else {throw Failure.invalid}
+                return Measurement(pass:lap,tick:tick,height:state.height,
+                                   commandMs:(cmd.gpuEndTime-cmd.gpuStartTime)*1000,counters:numbers)
+            }
+        }
+        var rows = [Measurement]()
+        print(device.name,w,h,"colour samples",renderer.samples,"rounds",loops,"step",step)
+        for tick in 0..<36 { _ = try render(Climb(),0,tick) }
+        // Metal's CPU timestamp does not necessarily have the same units as
+        // mach_absolute_time. Calibrate to a known clock in seconds.
+        func anchor() -> (time: Double, gpu: UInt64) {
+            var best = Double.infinity, mark = (0.0, UInt64(0))
+            for _ in 0..<9 {
+                let a = CACurrentMediaTime()
+                let stamp = device.sampleTimestamps()
+                let b = CACurrentMediaTime()
+                if b-a < best {best = b-a;mark = ((a+b)*0.5,stamp.gpu)}
+            }
+            return mark
+        }
+        let start = anchor()
+        for i in 1...loops {
+            var state = Climb()
+            state.start()
+            for tick in 0...1500 {
+                if tick.isMultiple(of:step) { rows.append(try render(state,i,tick)) }
+                if tick < 1500 { _ = state.step(steer:traceSteer(tick)) }
+            }
+            precondition(state.phase == .summit)
+        }
+        let end = anchor()
+        let gpuTickMs = (end.time-start.time)*1000/Double(end.gpu-start.gpu)
+        print("GPU timestamp scale in ns",gpuTickMs*1e6)
+        let labels = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment","whole_span"]
+        var columns = Array(repeating:[Double](),count:labels.count)
+        var csv = "round,tick,height_m," + labels.map{$0+"_ms"}.joined(separator:",") + "\n"
+        for row in rows {
+            let times = row.counters
+            func ms(_ a: UInt64,_ b: UInt64) -> Double { Double(b-a)*gpuTickMs }
+            let stages = (0..<4).map { ms(times[$0*2],times[$0*2+1]) }
+            let values = [row.commandMs] + stages + [ms(times.min()!,times.max()!)]
+            for j in labels.indices { columns[j].append(values[j]) }
+            csv += "\(row.pass),\(row.tick),\(row.height)," + values.map { String($0) }.joined(separator:",") + "\n"
+        }
+        let ratios = zip(columns.first!,columns.last!).map { $1/$0 }.sorted()
+        let median = ratios[ratios.count/2]
+        print("Median counter span / Metal command interval",median)
+        guard median > 0.9, median < 1.05 else {throw Failure.invalid}
+        for (label,values) in zip(labels,columns) {
+            let ordered = values.sorted()
+            func p(_ c: Double) -> Double {ordered[Int(ceil(c*Double(ordered.count)))-1]}
+            print(label,"n",ordered.count,String(format:"p50 %.4f p95 %.4f p99 %.4f max %.4f ms",p(0.5),p(0.95),p(0.99),p(1)))
+        }
+        try Data(csv.utf8).write(to:output,options:.withoutOverwriting)
+    }
+}
