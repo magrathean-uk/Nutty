@@ -26,7 +26,7 @@ fi
 xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
 if [[ ${2:-} == --visibility ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
-    Sources/{World,Climb,Tilt,Paws,Oak,Renderer,SampleRun}.swift Tests/{LineChecks,VisibilityChecks}.swift -o "$root/MacOS/Inspect"
+    Sources/{World,Climb,Tilt,Paws,Oak,Renderer,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D PROFILE_SCENE -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"

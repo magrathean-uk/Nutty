@@ -13,6 +13,7 @@ struct VisibilityChecks {
         let aspect = Float(width)/Float(height)
         guard let gpu = MTLCreateSystemDefaultDevice() else {throw Renderer.Failure.noDevice}
         let renderer = try Renderer(device:gpu)
+        let reference = env["CHECK_ROUTES"] == "1" ? try Renderer(device:gpu) : nil
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:Renderer.colourFormat,
                                                          width:width,height:height,mipmapped:false)
         d.usage = [.renderTarget]
@@ -28,10 +29,11 @@ struct VisibilityChecks {
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.storeAction = .dontCare
         let count = width*height
-        func frame(_ pose: ViewPose, all: Bool) throws -> ([UInt8],Double) {
+        func frame(_ pose: ViewPose, all: Bool, colour: Bool = false) throws -> ([UInt8],Double) {
             try autoreleasepool {
-                renderer.checkAll = all
-                let cmd = try renderer.encode(pose,into:pass,aspect:aspect)
+                let selected = colour ? reference! : renderer
+                selected.checkAll = all
+                let cmd = try selected.encode(pose,into:pass,aspect:aspect)
                 cmd.commit()
                 cmd.waitUntilCompleted()
                 if let error = cmd.error {throw error}
@@ -77,6 +79,13 @@ struct VisibilityChecks {
         for j in 0..<LineChecks.capacity {
             pulses.append(.init(0,-1,j))
             pulses.append(.init(0, 1,j))
+        }
+        if reference != nil {
+            try RouteChecks.check(folder,width,height,pulses) { pose,mask in
+                try frame(pose,all:false,colour:!mask).0
+            }
+            precondition(pixels==0)
+            return
         }
         var csv = "gate,branch,release_tick,tick,latest_hand_tick,visible_area_pixels,biggest_component_pixels,span_x,span_y\n"
         let obstacles = Course.limbs + Course.sideLimbs
