@@ -7,6 +7,11 @@ trap 'rm -rf "$p"' EXIT
 root="$p/Inspect.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
 cp Assets/{*.ktx,Leaf.png,*.bin,*.wav} "$root/Resources/"
+if [[ ${DETAIL_2K:-0} == 1 ]]; then
+  clang++ -O2 -std=c++17 Tools/first-mip.cpp -o "$p/strip"
+  "$p/strip" Assets/Detail.ktx "$p/Detail.ktx"
+  mv "$p/Detail.ktx" "$root/Resources/Detail.ktx"
+fi
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
@@ -29,4 +34,8 @@ else
   xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
     Sources/SampleRun.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"
 fi
-"$root/MacOS/Inspect" "$1"
+if [[ ${2:-} == --study ]]; then
+  Tools/study.sh "$root" "$1"
+else
+  "$root/MacOS/Inspect" "$1"
+fi

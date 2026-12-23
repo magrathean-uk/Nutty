@@ -21,6 +21,9 @@ config.environment = ["AUDIT_SECONDS":String(seconds),"AUDIT_HZ":String(hz),
 if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1","2"].contains(choice) {
     config.environment["NUTTY_LINK_TRIAL"] = choice
 }
+if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2","4"].contains(samples) {
+    config.environment["NUTTY_SAMPLES"] = samples
+}
 let old = Set(NSRunningApplication.runningApplications(withBundleIdentifier:id).map(\.processIdentifier))
 var trial: NSRunningApplication?
 var done = false

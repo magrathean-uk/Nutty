@@ -200,7 +200,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float ao=i.normal.w;
     float rough=.84f, fuzz=0;
     float2 uv=i.uv.xy;
-    float transmission=0;
+    float transmission=0,coverage=1;
     float3 dx=dfdx(p),dy=dfdy(p);
     float2 tx=dfdx(uv),ty=dfdy(uv);
     float2 rx=dfdx(i.uv.zw),ry=dfdy(i.uv.zw);
@@ -233,7 +233,8 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         }
     } else if(i.kind>5.5f) {
         float4 albedo=leaf.sample(leafSampler,uv);
-        if(albedo.a<.46f)discard_fragment();
+        if(f.feedback.w<0)coverage=smoothstep(.20f,.74f,albedo.a);
+        else if(albedo.a<.46f)discard_fragment();
         base=albedo.rgb*mix(float3(.24,.30,.14),float3(.55,.66,.31),i.uv.z);
         transmission=.65f;
         if(dot(N,V)<0)N=-N;
@@ -284,7 +285,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float range=length(f.eyeTime.xyz-p);
     c=mix(c,float3(.23,.31,.39),1-exp(-range*.005f));
     c+=float3(.98f,.72f,.35f)*pow(saturate(dot(-V,L)),86.f)*.13f;
-    return half4(half3(finishLight(c)),1);
+    return half4(half3(finishLight(c)),coverage);
 }
 
 #if defined(CHECK_GRIPS)
@@ -362,7 +363,9 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
 fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)]],
                           depth2d<float> shadow [[texture(6)]],texture2d<float> atlas [[texture(7)]]) {
     float4 v=atlas.sample(leafSampler,i.uv);
-    if(v.a<.35f)discard_fragment();
+    float coverage=1.f;
+    if(f.feedback.w<0)coverage=smoothstep(.10f,.65f,v.a);
+    else if(v.a<.35f)discard_fragment();
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0) return half4(0);
     #endif
@@ -373,5 +376,5 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     float sun=visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
     float3 lit=base*(float3(.50,.57,.50)+float3(1.38,1.15,.76)*sun);
     lit*=1.f-.68f*float(i.tone.z);
-    return half4(half3(finishLight(lit)),1);
+    return half4(half3(finishLight(lit)),coverage);
 }

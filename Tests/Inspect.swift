@@ -9,6 +9,7 @@ struct Inspect {
         guard let gpu = MTLCreateSystemDefaultDevice() else { throw Renderer.Failure.noDevice }
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         let renderer = try Renderer(device:gpu)
+        print("Colour samples",renderer.samples)
         let width = Int(ProcessInfo.processInfo.environment["FRAME_WIDTH"] ?? "") ?? 900
         let height = Int(ProcessInfo.processInfo.environment["FRAME_HEIGHT"] ?? "") ?? 1600
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.colourFormat, width:width, height:height, mipmapped:false)

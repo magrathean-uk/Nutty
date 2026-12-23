@@ -197,6 +197,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 switch result {
                 case .success(let r):
                     self.render = r
+                    #if !PRESENTATION_TEST
+                    self.capture?.driver += ", colour samples \(r.samples)"
+                    #endif
                     self.loaded = true
                     #if os(macOS) && !PRESENTATION_TEST
                     if self.capture?.unfocusedTrial == true {

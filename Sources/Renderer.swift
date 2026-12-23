@@ -201,6 +201,8 @@ final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     let bark: Bark
+    let samples: Int
+    private var aaColour, aaDepth: MTLTexture?
     private let sky, main, shade, plants: MTLRenderPipelineState
     private let mossBuffer: MTLBuffer
     private let sprigs: MTLTexture
@@ -215,6 +217,10 @@ final class Renderer {
         self.device = device
         guard let queue = device.makeCommandQueue() else { throw Failure.noDevice }
         self.queue = queue
+        let requested = Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "1") ?? 1
+        let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
+                           && device.supportsFamily(.apple1)) ? requested : 1
+        self.samples = sampleCount
         let library = try device.makeDefaultLibrary(bundle: bundle)
         func pipeline(_ vertex: String, _ pixel: String? = nil) throws -> MTLRenderPipelineState {
             let desc = MTLRenderPipelineDescriptor()
@@ -224,6 +230,9 @@ final class Renderer {
             if let name = pixel {
                 guard let f = library.makeFunction(name: name) else { throw Failure.noShader }
                 desc.fragmentFunction = f
+                desc.rasterSampleCount = sampleCount
+                desc.isAlphaToCoverageEnabled = sampleCount > 1 && name != "skyPixel"
+                desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
                 desc.colorAttachments[0].pixelFormat = Self.colourFormat
             }
             desc.depthAttachmentPixelFormat = .depth32Float
@@ -331,6 +340,41 @@ final class Renderer {
     }
     #endif
 
+    /// Resolve into the original full-resolution colour attachment.
+    /// The per-sample colour and depth live only inside the render pass.
+    private func antialiased(_ pass: MTLRenderPassDescriptor) throws -> MTLRenderPassDescriptor {
+        if samples == 1 {return pass}
+        guard let target = pass.colorAttachments[0].texture else {throw Failure.encoding}
+        if aaColour?.width != target.width || aaColour?.height != target.height {
+            func temporary(_ format: MTLPixelFormat) -> MTLTexture? {
+                let desc = MTLTextureDescriptor()
+                desc.textureType = .type2DMultisample
+                desc.width = target.width
+                desc.height = target.height
+                desc.pixelFormat = format
+                desc.sampleCount = samples
+                desc.usage = .renderTarget
+                desc.storageMode = .memoryless
+                return device.makeTexture(descriptor:desc)
+            }
+            aaColour = temporary(Self.colourFormat)
+            aaDepth = temporary(.depth32Float)
+        }
+        guard let aaColour, let aaDepth else {throw Failure.noBuffer}
+        let ms = MTLRenderPassDescriptor()
+        let attachment = ms.colorAttachments[0]!
+        attachment.texture = aaColour
+        attachment.resolveTexture = target
+        attachment.clearColor = pass.colorAttachments[0].clearColor
+        attachment.loadAction = .clear
+        attachment.storeAction = .multisampleResolve
+        ms.depthAttachment.texture = aaDepth
+        ms.depthAttachment.loadAction = .clear
+        ms.depthAttachment.storeAction = .dontCare
+        ms.depthAttachment.clearDepth = 1
+        return ms
+    }
+
     /// Offscreen captures and the interactive view share the same two passes.
     func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
         guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
@@ -338,6 +382,8 @@ final class Renderer {
         var frame = parameters(pose,aspect:aspect)
         #if CHECK_CULLING
         frame.feedback.w = marking ? 1 : 0
+        #else
+        frame.feedback.w = samples > 1 ? -1 : 0
         #endif
         func world(_ encoder: MTLRenderCommandEncoder, near: Bool) {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
@@ -368,7 +414,7 @@ final class Renderer {
         sun.setDepthBias(0.0001,slopeScale:1.2,clamp:0.002)
         world(sun,near:true)
         sun.endEncoding()
-        guard let render = command.makeRenderCommandEncoder(descriptor:pass) else { throw Failure.encoding }
+        guard let render = command.makeRenderCommandEncoder(descriptor:try antialiased(pass)) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
         for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}
