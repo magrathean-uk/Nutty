@@ -1,12 +1,20 @@
 # First climb checkpoint
 
-**23 December 2026, 06:59 GMT.** [Play on Mac](../Builds/Nutty.app) · [Local ZIP](../Builds/Nutty-Mac.zip) · [Controls and build instructions](Gameplay.md) · [One-oak plan](../12-Development-plan.md)
+**23 December 2026.** The updated project builds in Swift 6 language mode with complete concurrency checks. The [Metal 4 comparison](../Captures/Measurements/Metal4/README.md) covers native rendering and optional spatial upscaling. The minimum operating system versions and the 18 m course stay the same.
+
+The iPhone 17 Pro simulator on iOS 27.2 passed cold start, a tap near the corner of the 44-point Pause control, a held pause, resume, a first-branch impact and retry. The inactive controls leave the iOS view hierarchy. The automated test checks that the hidden buttons disappear. The simulator showed the controller steering prompt.
+
+The project checks passed again, including 1,039 simulation cases, 6,157 contact checks, 26,009 sound checks and 332 paw placement checks. The phone installation and the archived Mac app below still use the earlier build.
+
+## Earlier wind build and phone installation
+
+**23 December 2026, 06:59 GMT.** [Mac build notes](../Builds/README.md) · [Controls and build instructions](Gameplay.md) · [One-oak plan](../12-Development-plan.md)
 
 Press Space. Go left of the first fork, turn right, hold that line past the third and go left again for the fourth. Release the key to brake. Neutral steering ends at 3.36 m. The fixed finish is 18 m.
 
-## What is in the local build
+## What the archived build contains
 
-- The [current app](../Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](../Builds/checksums.sha256) and [hidden launch and exit](../Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Gameplay, tilt and sustained performance on that phone remain untested. Nothing was published.
+- The [archived app](../Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](../Builds/checksums.sha256) and [hidden launch and exit](../Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Gameplay, tilt and sustained performance on that phone remain untested. Nothing was published.
 - All 54 [AIRR maps](../Materials/Climb-8K/README.md) contribute to the nine two-metre sections. A separate 4K scan supplies close fissures. Six compressed textures allocated 64,651,264 bytes on Metal. The surface test sampled 589,824 cells. The sound and shader moss classifications agreed on all 564,354 cells outside the threshold margin. Final commercial clearance for the compute outputs remains open.
 - The [visible oak](../Captures/Measurements/Strips/README.md) uses shared strips of triangles and a closed UV join. Switching from full to reduced geometry retained all 1,113,235,560 pixels in the test sweep. [Fine cracks](../Captures/Measurements/Relief/README.md) use the same level of detail for depth and colour. The [twelve boughs](../Captures/Four-branches.jpg) vary in reach, forks, sag and broken wood. The outer tips bend with 23,907 attached leaves from fourteen scans. Sixteen phases cast moving shade. The collision surfaces stay fixed. The [wind bounds](../Captures/Measurements/Wind/clearance.txt) put the nearest moving leaf at least 31 mm outside the largest camera radius in the [full test](../Captures/Measurements/Wind/full-suite.txt). A [projected crown](../Captures/Measurements/Wind/sky.txt) responds to height and steering, with clouds moving above it. The daylight and dry grip remain fixed. Pause or Reduce Motion holds the wind still.
 - The [sound graph](../Captures/Measurements/Audio/README.md) varies the four claw contacts and the release with each landing. Moss damps the sound. Passing wood shifts the air to that side. The breeze shapes the forest and air levels. A graze scrapes, a collision cracks and thumps. The bed carries on at the elapsed sample after a restart. An [accelerated offline check](../Captures/Measurements/Glide/accelerated.txt) could not match one fallback grip. The [current paced suite](../Captures/Measurements/Wind/test.txt) passed 26,009 checks including all 398 event windows on recorded and fallback banks. The largest matched offset was 5 ms in software. These are wood and brush proxies. Small speakers and realism to a listener remain open.
@@ -45,7 +53,7 @@ The current Mac build smooths only the pose between physics steps. Its maximum c
 
 The [first 20-minute mixed run](../Captures/Measurements/Reference/README.md) at `d71ffbd` averaged 59.96 fps on an M3 Pro at 1,206 × 2,622. Averages hid 172 missed slots, worst minute 21 and 49 long transitions in 119 retries. The target is 72 or fewer missed slots with at most three in any full minute. [Display scheduling](../Captures/Measurements/Display/README.md) · [Sampling](../Captures/Measurements/Sampling/README.md)
 
-Neither 60 nor 120 has been demonstrated on an iPhone. A simulated iPhone passed the initial interface sequence before the latest changes. Later launches stalled before the test app started, including on fresh virtual devices. They are shut down. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep this a single oak until those pass.
+Neither 60 nor 120 has been demonstrated on an iPhone. The Swift 6 simulator test completes the interface sequence. Only a device can provide the required timing evidence. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep this a single oak until those pass.
 
 ## Early measurement history, 22 December
 

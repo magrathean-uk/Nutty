@@ -3,6 +3,7 @@ import MetalKit
 import ImageIO
 import QuartzCore
 import UniformTypeIdentifiers
+import os
 
 /// Offscreen checks. No display link or presentation timestamps are involved.
 @main
@@ -158,7 +159,7 @@ struct ForestChecks {
     /// Drive a single command buffer at a time on an absolute schedule.
     /// Expired slots remain missing. They still advance simulation and wind.
     /// Save raw host and GPU times for independent verification.
-    func pace(seconds: Int, rate: Int) throws {
+    @MainActor func pace(seconds: Int, rate: Int) throws {
         struct Draw {
             let slot, run, tick: Int
             let phase: String
@@ -168,6 +169,28 @@ struct ForestChecks {
         let url = folder.appendingPathComponent("pace.csv")
         precondition(!FileManager.default.fileExists(atPath:url.path))
         let info = ProcessInfo.processInfo
+        let env = info.environment
+        guard ["0", nil].contains(env["NUTTY_METALFX"]) else {
+            print("The paced native check requires MetalFX to be off.")
+            throw Renderer.Failure.encoding
+        }
+        let presenter = try Presentation(renderer)
+        print("Paced graphics", presenter.driver)
+        // Use the same queues and submission timestamps as the game. One
+        // command at a time keeps the completion paired with its own pose.
+        let ready = DispatchSemaphore(value: 0)
+        let feedback = OSAllocatedUnfairLock<GPUResult?>(initialState: nil)
+        func render(_ pose: ViewPose) throws -> (Double, GPUResult) {
+            let stamp = try presenter.submit(pose, into: pass, drawable: nil, displayLink: false,
+                                             rate: rate, limitDuration: false) { result in
+                feedback.withLock { $0 = result }
+                ready.signal()
+            }
+            guard ready.wait(timeout: .now() + .seconds(10)) == .success,
+                  let result = feedback.withLock({ $0 }), result.error == nil, !result.scaled,
+                  result.start > 0, result.end > result.start else { throw Renderer.Failure.encoding }
+            return (stamp, result)
+        }
         // Foreground timing for this thread only. Keep the default power policy.
         Thread.current.qualityOfService = .userInteractive
         var rows = [Draw]()
@@ -196,10 +219,7 @@ struct ForestChecks {
             try autoreleasepool {
                 var pose = ViewPose(run:climb)
                 pose.time = Float(i)/Float(rate)
-                let cmd = try renderer.encode(pose,into:pass,aspect:aspect)
-                cmd.commit()
-                cmd.waitUntilCompleted()
-                if let error = cmd.error {throw error}
+                _ = try render(pose)
             }
         }
         run = 0
@@ -233,15 +253,10 @@ struct ForestChecks {
             let row = try autoreleasepool { () throws -> Draw in
                 var pose = ViewPose(run:climb)
                 pose.time = Float(wake)
-                let cmd = try renderer.encode(pose,into:pass,aspect:aspect)
-                let encoded = CACurrentMediaTime()-t0
-                cmd.commit()
-                cmd.waitUntilCompleted()
+                let (stamp, result) = try render(pose)
                 let complete = CACurrentMediaTime()-t0
-                if let error = cmd.error {throw error}
-                precondition(cmd.gpuStartTime > 0 && cmd.gpuEndTime > cmd.gpuStartTime)
                 return Draw(slot:slot,run:run,tick:climb.ticks,phase:AuditScenario.mixed.path(run).rawValue,
-                            wake:wake,encoded:encoded,start:cmd.gpuStartTime-t0,end:cmd.gpuEndTime-t0,
+                            wake:wake,encoded:stamp-t0,start:result.start-t0,end:result.end-t0,
                             complete:complete,thermal:thermal)
             }
             rows.append(row)

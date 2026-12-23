@@ -1,7 +1,7 @@
 import Foundation
 
 /// Standalone checks, optimised because the bypass sweeps climb the course many times:
-///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Sources/SampleRun.swift Tests/RunChecks.swift -o <out> && <out>
+///   swiftc -O -swift-version 6 Sources/World.swift Sources/Climb.swift Sources/SampleRun.swift Tests/RunChecks.swift -o <out> && <out>
 /// Name groups to run only those, for example `<out> leftturns` beside `<out> rightturns`.
 ///
 struct Log {
@@ -47,7 +47,7 @@ func toward(_ target: Float) -> (Int, Climb) -> Float {
     { _, climb in min(max((target - climb.angle) * 6, -1), 1) }
 }
 
-@main
+@main @MainActor
 struct RunChecks {
     static var checks = 0
     static var failures = 0

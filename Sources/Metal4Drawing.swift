@@ -1,0 +1,336 @@
+#if !targetEnvironment(simulator)
+import MetalKit
+import MetalFX
+
+/// The command encoder snapshots the table at each draw. Mesh indices use
+/// byte offsets, while the base vertex remains an index in the full grid.
+@available(iOS 26, macOS 26, tvOS 27.2, *)
+private struct BoundDrawing: ForestDrawing {
+    let encoder: MTL4RenderCommandEncoder
+    let table: MTL4ArgumentTable
+    let constants: MTLGPUAddress
+
+    func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state) }
+    func depth(_ state: MTLDepthStencilState) { encoder.setDepthStencilState(state) }
+    func mesh(_ vertices: MTLBuffer, offset: Int, part: UInt32, wind: MTLBuffer?) {
+        table.setAddress(vertices.gpuAddress + UInt64(offset), index: 0)
+        table.setAddress(constants + UInt64(part) * 16, index: 2)
+        table.setAddress(wind?.gpuAddress ?? constants, index: 4)
+    }
+    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int) {
+        encoder.drawIndexedPrimitives(primitiveType: .triangle, indexCount: count, indexType: type,
+                                      indexBuffer: buffer.gpuAddress + UInt64(offset),
+                                      indexBufferLength: buffer.length - offset, instanceCount: 1,
+                                      baseVertex: base, baseInstance: 0)
+    }
+    func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        encoder.drawPrimitives(primitiveType: type, vertexStart: 0, vertexCount: count, instanceCount: instances)
+    }
+}
+
+@available(iOS 26, macOS 26, tvOS 27.2, *)
+@MainActor
+final class Metal4Drawing: ModernDrawing {
+    /// Metal 4 does not retain the resources it references. A slot stays
+    /// alive through commit feedback and is never rewritten while in flight.
+    private final class Slot {
+        let available = DispatchSemaphore(value: 1)
+        let allocator: MTL4CommandAllocator
+        let command: MTL4CommandBuffer
+        let table: MTL4ArgumentTable
+        let frame: MTLBuffer
+        let attachments: MTLResidencySet
+        var scaling: ScaledImage?
+        var destination: MTLTexture?
+        var depth: MTLTexture?
+
+        init(_ device: MTLDevice) throws {
+            let bindings = MTL4ArgumentTableDescriptor()
+            bindings.maxBufferBindCount = 5
+            bindings.maxTextureBindCount = 10
+            bindings.initializeBindings = true
+            table = try device.makeArgumentTable(descriptor: bindings)
+            attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+            guard let allocator = device.makeCommandAllocator(),
+                  let command = device.makeCommandBuffer(),
+                  let frame = device.makeBuffer(length: MemoryLayout<ForestFrame>.stride, options: .storageModeShared)
+            else { throw Renderer.Failure.noBuffer }
+            self.allocator = allocator
+            self.command = command
+            self.frame = frame
+        }
+    }
+
+    private let scene: Renderer
+    private let queue: MTL4CommandQueue
+    private let slots: [Slot]
+    private var next = 0
+    private let constants: MTLBuffer
+    private let resident: MTLResidencySet
+    private let shadowMap: MTLTexture
+    private var backedDepth: MTLTexture?
+    private var effects: Effects?
+    private var currentScale: ScaledImage?
+
+    init(_ scene: Renderer, allowScaling: Bool) throws {
+        self.scene = scene
+        let device = scene.device
+        guard let queue = device.makeMTL4CommandQueue(),
+              let constants = device.makeBuffer(length: 3 * 16, options: .storageModeShared)
+        else { throw Renderer.Failure.noDevice }
+        self.queue = queue
+        self.constants = constants
+        // Element zero doubles as the all-zero wind weight on rigid meshes.
+        constants.contents().initializeMemory(as: UInt8.self, repeating: 0, count: constants.length)
+        for i in 1...2 { constants.contents().storeBytes(of: UInt32(i), toByteOffset: i * 16, as: UInt32.self) }
+        slots = try (0..<3).map { _ in try Slot(device) }
+        shadowMap = try scene.makeShadow()
+        resident = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+        for allocation in scene.sceneBuffers { resident.addAllocation(allocation) }
+        for state in scene.scenePipelines { resident.addAllocation(state) }
+        resident.addAllocation(constants)
+        let textures = scene.fragmentTextures(shadowMap: shadowMap)
+        for texture in textures { resident.addAllocation(texture) }
+        for slot in slots {
+            resident.addAllocation(slot.frame)
+            for (index, texture) in textures.enumerated() {
+                slot.table.setTexture(texture.gpuResourceID, index: index)
+            }
+            slot.table.setAddress(slot.frame.gpuAddress, index: 1)
+            slot.table.setAddress(scene.radialSamples.gpuAddress, index: 3)
+        }
+        if allowScaling, MTLFXSpatialScalerDescriptor.supportsMetal4FX(device) {
+            effects = try? Effects(scene)
+            if let effects { resident.addAllocation(effects.copy) }
+        }
+        resident.commit()
+        queue.addResidencySet(resident)
+    }
+
+    func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable?,
+                scaled: Bool, minimumDuration: Double?, completion: @escaping GPUCompletion) throws -> Double {
+        guard let target = pass.colorAttachments[0].texture,
+              let depth = pass.depthAttachment.texture else { throw Renderer.Failure.encoding }
+        let slot = slots[next]
+        let gate = slot.available
+        guard gate.wait(timeout: .now() + .seconds(1)) == .success else { throw Renderer.Failure.encoding }
+        var submitted = false
+        defer { if !submitted { gate.signal() } }
+        let image = selectImage(target: target, enabled: scaled)
+        // Resizing can replace currentScale while older work is still queued.
+        slot.scaling = image
+        let colourTarget = image?.colour ?? target
+        let depthTarget = try image?.depth ?? sceneDepth(depth)
+        let command = slot.command
+        slot.allocator.reset()
+        command.beginCommandBuffer(allocator: slot.allocator)
+        command.label = "Climb"
+        // Only resources that can change on resize or between draws belong here.
+        slot.destination = drawable == nil ? target : nil
+        slot.depth = depthTarget
+        slot.attachments.removeAllAllocations()
+        if let drawable {
+            command.useResidencySet(drawable.layer.residencySet)
+        } else {
+            slot.attachments.addAllocation(target)
+        }
+        if depthTarget.storageMode != .memoryless { slot.attachments.addAllocation(depthTarget) }
+        if let image {
+            slot.attachments.addAllocation(image.input)
+            slot.attachments.addAllocation(image.output)
+        }
+        slot.attachments.commit()
+        command.useResidencySet(slot.attachments)
+
+        let frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
+        slot.frame.contents().storeBytes(of: frame, as: ForestFrame.self)
+        do {
+            let shadow = MTL4RenderPassDescriptor()
+            shadow.depthAttachment.texture = shadowMap
+            shadow.depthAttachment.loadAction = .clear
+            shadow.depthAttachment.storeAction = .store
+            shadow.depthAttachment.clearDepth = 1
+            let sun = try drawing(slot, shadow, "Contact and limb shadow")
+            // Finish sampling last frame's shadow before overwriting it.
+            // Vertex work can overlap. The three CPU-written frames stay separate.
+            sun.encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment,
+                                visibilityOptions: .device)
+            sun.pipeline(scene.shade)
+            sun.encoder.setDepthBias(0.0001, slopeScale: 1.2, clamp: 0.002)
+            scene.drawWorld(sun, pose: pose, frame: frame, near: true)
+            sun.encoder.endEncoding()
+
+            let view = MTL4RenderPassDescriptor()
+            view.colorAttachments[0].texture = colourTarget
+            view.colorAttachments[0].loadAction = .clear
+            view.colorAttachments[0].clearColor = pass.colorAttachments[0].clearColor
+            view.colorAttachments[0].storeAction = .store
+            view.depthAttachment.texture = depthTarget
+            view.depthAttachment.clearDepth = 1
+            view.depthAttachment.loadAction = .clear
+            view.depthAttachment.storeAction = .dontCare
+            let oak = try drawing(slot, view, "Up the oak")
+            // Fragment shading samples the depth written by the sun pass.
+            // With MetalFX, also wait for the previous scaler to finish
+            // reading the shared colour input before it is rendered again.
+            oak.encoder.barrier(afterQueueStages: image == nil ? .fragment : .all,
+                                beforeStages: .fragment, visibilityOptions: .device)
+            scene.drawColour(oak, pose: pose, frame: frame)
+            if let image { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
+            oak.encoder.endEncoding()
+            if let image { try image.present(on: command, target: target) }
+        } catch {
+            command.endCommandBuffer()
+            throw error
+        }
+        command.endCommandBuffer()
+        let didScale = image != nil
+        let options = MTL4CommitOptions()
+        options.addFeedbackHandler { [self] data in
+            let result = GPUResult(start: data.gpuStartTime, end: data.gpuEndTime,
+                                   error: data.error?.localizedDescription, scaled: didScale)
+            gate.signal()
+            completion(result)
+            withExtendedLifetime(self) {}
+        }
+        if let drawable { queue.waitForDrawable(drawable) }
+        let stamp = CACurrentMediaTime()
+        queue.commit([command], options: options)
+        submitted = true
+        next = (next + 1) % slots.count
+        if let drawable {
+            queue.signalDrawable(drawable)
+            if let minimumDuration { drawable.present(afterMinimumDuration: minimumDuration) }
+            else { drawable.present() }
+        }
+        return stamp
+    }
+
+    // A failed submission may switch to the original queue while earlier
+    // Metal 4 frames finish. Only pass-local, memoryless depth can be shared.
+    private func sceneDepth(_ supplied: MTLTexture) throws -> MTLTexture {
+        if supplied.storageMode == .memoryless { return supplied }
+        if let backedDepth, backedDepth.width == supplied.width, backedDepth.height == supplied.height,
+           backedDepth.pixelFormat == supplied.pixelFormat { return backedDepth }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: supplied.pixelFormat,
+            width: supplied.width, height: supplied.height, mipmapped: false)
+        d.storageMode = .private
+        d.usage = .renderTarget
+        guard let depth = supplied.device.makeTexture(descriptor: d) else { throw Renderer.Failure.noBuffer }
+        backedDepth = depth
+        return depth
+    }
+
+    private func drawing(_ slot: Slot, _ pass: MTL4RenderPassDescriptor, _ title: String) throws -> BoundDrawing {
+        guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
+        encoder.label = title
+        encoder.setArgumentTable(slot.table, stages: [.vertex, .fragment])
+        return BoundDrawing(encoder: encoder, table: slot.table, constants: constants.gpuAddress)
+    }
+
+    private func selectImage(target: MTLTexture, enabled: Bool) -> ScaledImage? {
+        if let previous = currentScale, previous.output.width != target.width || previous.output.height != target.height {
+            currentScale = nil
+        }
+        guard enabled, let effects, min(target.width, target.height) >= 64 else { return nil }
+        if let currentScale { return currentScale }
+        do {
+            let image = try ScaledImage(target, effects: effects)
+            currentScale = image
+            return image
+        } catch {
+            // Preserve the native path if the optional scaler rejects the format or allocation.
+            self.effects = nil
+            print("MetalFX unavailable, retaining native resolution", error)
+            return nil
+        }
+    }
+}
+
+@available(iOS 26, macOS 26, tvOS 27.2, *)
+private struct Effects {
+    let compiler: MTL4Compiler
+    let copy: MTLRenderPipelineState
+
+    init(_ scene: Renderer) throws {
+        compiler = try scene.device.makeCompiler(descriptor: MTL4CompilerDescriptor())
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.label = "Display scaled image"
+        descriptor.vertexFunction = scene.library.makeFunction(name: "skyVertex")
+        descriptor.fragmentFunction = scene.library.makeFunction(name: "presentScaled")
+        descriptor.colorAttachments[0].pixelFormat = Renderer.colourFormat
+        copy = try scene.device.makeRenderPipelineState(descriptor: descriptor)
+    }
+}
+
+@available(iOS 26, macOS 26, tvOS 27.2, *)
+private final class ScaledImage {
+    let input, output, colour, depth: MTLTexture
+    let fence: MTLFence
+    private let scaler: MTL4FXSpatialScaler
+    private let copy: MTLRenderPipelineState
+    private let table: MTL4ArgumentTable
+    private let display: MTLTexture
+
+    init(_ target: MTLTexture, effects: Effects) throws {
+        let device = target.device
+        let descriptor = MTLFXSpatialScalerDescriptor()
+        // Use the same camera projection and a fixed 85% linear scale.
+        descriptor.inputWidth = (target.width * 85 + 50) / 100
+        descriptor.inputHeight = (target.height * 85 + 50) / 100
+        descriptor.outputWidth = target.width
+        descriptor.outputHeight = target.height
+        // MetalFX expects gamma-encoded bytes in unorm views. The render
+        // passes use sRGB views of the same storage for linear lighting.
+        descriptor.colorProcessingMode = .perceptual
+        descriptor.colorTextureFormat = .bgra8Unorm
+        descriptor.outputTextureFormat = .bgra8Unorm
+        guard let scaler = descriptor.makeSpatialScaler(device: device, compiler: effects.compiler),
+              let fence = device.makeFence() else { throw Renderer.Failure.noDevice }
+        self.scaler = scaler
+        self.fence = fence
+        copy = effects.copy
+
+        func texture(_ format: MTLPixelFormat, _ usage: MTLTextureUsage, full: Bool = false) throws -> MTLTexture {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format,
+                width: full ? target.width : descriptor.inputWidth,
+                height: full ? target.height : descriptor.inputHeight, mipmapped: false)
+            d.storageMode = format == .depth32Float ? .memoryless : .private
+            d.usage = usage
+            guard let texture = device.makeTexture(descriptor: d) else { throw Renderer.Failure.noBuffer }
+            return texture
+        }
+        input = try texture(.bgra8Unorm, [scaler.colorTextureUsage, .renderTarget, .pixelFormatView])
+        output = try texture(.bgra8Unorm, [scaler.outputTextureUsage, .shaderRead, .pixelFormatView], full: true)
+        depth = try texture(.depth32Float, .renderTarget)
+        guard let colour = input.makeTextureView(pixelFormat: Renderer.colourFormat),
+              let display = output.makeTextureView(pixelFormat: Renderer.colourFormat) else { throw Renderer.Failure.noBuffer }
+        self.colour = colour
+        self.display = display
+        scaler.colorTexture = input
+        scaler.outputTexture = output
+        scaler.inputContentWidth = descriptor.inputWidth
+        scaler.inputContentHeight = descriptor.inputHeight
+        scaler.fence = fence
+        let bindings = MTL4ArgumentTableDescriptor()
+        bindings.maxTextureBindCount = 1
+        table = try device.makeArgumentTable(descriptor: bindings)
+        table.setTexture(display.gpuResourceID, index: 0)
+    }
+
+    func present(on command: MTL4CommandBuffer, target: MTLTexture) throws {
+        scaler.encode(commandBuffer: command)
+        let pass = MTL4RenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
+        encoder.label = "Display MetalFX output"
+        encoder.waitForFence(fence, beforeEncoderStages: .fragment)
+        encoder.setArgumentTable(table, stages: .fragment)
+        encoder.setRenderPipelineState(copy)
+        encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+    }
+}
+#endif

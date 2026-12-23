@@ -1,0 +1,238 @@
+import Foundation
+import ImageIO
+import MetalKit
+import MetalFX
+import os
+import UniformTypeIdentifiers
+
+/// Timed draws wait for each command to isolate GPU work. A separate untimed
+/// burst checks resource reuse. Neither measures cadence or input latency.
+@main @MainActor
+struct GraphicsChecks {
+    static func testPolicy() {
+        var policy = ResolutionPolicy()
+        func load(_ fraction: Double, scaled: Bool, rate: Int = 60) {
+            policy.record(GPUResult(start: 1, end: 1 + fraction / Double(rate), error: nil, scaled: scaled), at: rate)
+        }
+        policy.setRate(60)
+        for _ in 0..<11 { load(1, scaled: false) }
+        precondition(!policy.scaled)
+        load(0.4, scaled: false)
+        for _ in 0..<12 { load(1, scaled: false) }
+        precondition(policy.scaled)
+        for _ in 0..<180 { load(0.4, scaled: false) }
+        precondition(policy.scaled, "Late feedback from the old quality setting changed the policy")
+        for _ in 0..<179 { load(0.4, scaled: true) }
+        precondition(policy.scaled)
+        load(0.4, scaled: true)
+        precondition(!policy.scaled)
+        policy.setRate(120)
+        for _ in 0..<12 { load(1, scaled: false, rate: 120) }
+        precondition(policy.scaled)
+        policy.setRate(30)
+        for _ in 0..<12 { load(1, scaled: false) }
+        precondition(!policy.scaled)
+        policy.setRate(60)
+        for _ in 0..<12 {
+            load(1, scaled: false, rate: 120)
+            policy.record(GPUResult(start: 1, end: 2, error: "failed", scaled: false), at: 60)
+            policy.record(GPUResult(start: 0, end: 2, error: nil, scaled: false), at: 60)
+        }
+        precondition(!policy.scaled, "Invalid timings must not trigger a resolution change")
+    }
+
+    struct Target {
+        let pass = MTLRenderPassDescriptor()
+        let texture: MTLTexture
+        init(_ gpu: MTLDevice, _ w: Int, _ h: Int, backedDepth: Bool = false) throws {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.colourFormat,
+                                                             width: w, height: h, mipmapped: false)
+            d.usage = .renderTarget
+            d.storageMode = .shared
+            guard let colour = gpu.makeTexture(descriptor: d) else { throw Renderer.Failure.noBuffer }
+            texture = colour
+            d.pixelFormat = .depth32Float
+            d.storageMode = backedDepth ? .private : .memoryless
+            guard let depth = gpu.makeTexture(descriptor: d) else { throw Renderer.Failure.noBuffer }
+            pass.colorAttachments[0].texture = colour
+            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].storeAction = .store
+            pass.depthAttachment.texture = depth
+            pass.depthAttachment.loadAction = .clear
+            pass.depthAttachment.storeAction = .dontCare
+        }
+        func read() -> [UInt8] {
+            let w = texture.width, h = texture.height
+            var bytes = [UInt8](repeating: 0, count: w*h*4)
+            bytes.withUnsafeMutableBytes {
+                texture.getBytes($0.baseAddress!, bytesPerRow: w*4, from: MTLRegionMake2D(0,0,w,h), mipmapLevel: 0)
+            }
+            return bytes
+        }
+        func save(_ bytes: [UInt8], to url: URL) {
+            let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue).union(.byteOrder32Little)
+            let bitmap = CGImage(width: texture.width, height: texture.height, bitsPerComponent: 8,
+                bitsPerPixel: 32, bytesPerRow: texture.width*4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: info, provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
+                shouldInterpolate: false, intent: .defaultIntent)!
+            let dst = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(dst, bitmap, nil)
+            precondition(CGImageDestinationFinalize(dst))
+        }
+    }
+
+    static func measure(_ presenter: Presentation, _ pose: ViewPose, _ target: Target) throws -> (GPUResult, Double) {
+        let signal = DispatchSemaphore(value: 0)
+        let box = OSAllocatedUnfairLock<GPUResult?>(initialState: nil)
+        let start = CACurrentMediaTime()
+        _ = try presenter.submit(pose, into: target.pass, drawable: nil, displayLink: false,
+                                 rate: 60, limitDuration: false) { result in
+            box.withLock { $0 = result }
+            signal.signal()
+        }
+        let cpu = (CACurrentMediaTime() - start) * 1000
+        guard signal.wait(timeout: .now() + .seconds(10)) == .success,
+              let result = box.withLock({ $0 }) else { throw Renderer.Failure.encoding }
+        precondition(result.error == nil, result.error ?? "")
+        precondition(result.milliseconds > 0)
+        return (result, cpu)
+    }
+
+    static func compare(_ reference: [UInt8], _ test: [UInt8]) -> (changed: Int, mae: Double, bias: Double) {
+        precondition(reference.count == test.count && !reference.isEmpty)
+        var changed = 0, absolute = 0, shift = 0
+        for i in stride(from: 0, to: reference.count, by: 4) {
+            let before = absolute
+            for c in 0..<3 {
+                let difference = Int(test[i+c]) - Int(reference[i+c])
+                absolute += abs(difference)
+                shift += difference
+            }
+            if absolute > before { changed += 1 }
+        }
+        let channels = Double(reference.count / 4 * 3)
+        return (changed, Double(absolute) / channels, Double(shift) / channels)
+    }
+
+    // Submit more frames than allocator slots without waiting between draws.
+    // Distinct destinations let us inspect every result after a mid-burst resize.
+    static func testOverlap(_ gpu: MTLDevice, _ presenter: Presentation, _ poses: [ViewPose],
+                            scaled: Bool) throws {
+        let ticks = [0, 268, 510, 880, 1160, 1420, 380, 990]
+        let targets = try ticks.indices.map { i in
+            try (3...5).contains(i) ? Target(gpu, 401, 733, backedDepth: true) : Target(gpu, 317, 643)
+        }
+        var serial = [[UInt8]]()
+        for (i, tick) in ticks.enumerated() {
+            let (result, _) = try measure(presenter, poses[tick], targets[i])
+            precondition(result.scaled == scaled)
+            serial.append(targets[i].read())
+        }
+        let done = DispatchGroup()
+        let passed = OSAllocatedUnfairLock(initialState: true)
+        // Rotate poses within each size group so stale output fails.
+        let order = [1, 2, 0, 4, 5, 3, 7, 6]
+        for (i, source) in order.enumerated() {
+            done.enter()
+            _ = try presenter.submit(poses[ticks[source]], into: targets[i].pass, drawable: nil,
+                                     displayLink: false, rate: 60, limitDuration: false) { result in
+                if result.error != nil || result.scaled != scaled { passed.withLock { $0 = false } }
+                done.leave()
+            }
+        }
+        precondition(done.wait(timeout: .now() + .seconds(10)) == .success && passed.withLock { $0 })
+        for (i, source) in order.enumerated() {
+            precondition(serial[i] != serial[source] && targets[i].read() == serial[source],
+                         "Resized or overlapping frames differed from the serial reference")
+        }
+    }
+
+    static func main() throws {
+        testPolicy()
+        let env = ProcessInfo.processInfo.environment
+        let width = Int(env["FRAME_WIDTH"] ?? "") ?? 1206
+        let height = Int(env["FRAME_HEIGHT"] ?? "") ?? 2622
+        let count = Int(env["GRAPHICS_FRAMES"] ?? "") ?? 120
+        precondition((64...8192).contains(width) && (64...8192).contains(height) && (6...1500).contains(count))
+        let folder = URL(fileURLWithPath: CommandLine.arguments[1])
+        guard #available(macOS 27, *), let gpu = MTLCreateSystemDefaultDevice(), gpu.supportsFamily(.metal4),
+              MTLFXSpatialScalerDescriptor.supportsMetal4FX(gpu) else { throw Renderer.Failure.noDevice }
+        let legacy = try Renderer(device: gpu, preferModernShaders: false)
+        let current = try Renderer(device: gpu)
+        precondition(current.libraryName == "Forest41" && legacy.libraryName == "default")
+        let names = ["classic", "metal4", "metalfx"]
+        let presenters = try [
+            Presentation(legacy, environment: ["NUTTY_METAL":"legacy"]),
+            Presentation(current, environment: ["NUTTY_METAL":"4"]),
+            Presentation(current, environment: ["NUTTY_METAL":"4", "NUTTY_METALFX":"1"])
+        ]
+        let screen = try Target(gpu, width, height)
+        let resized = try Target(gpu, 317, 643)
+        var run = Climb()
+        run.start()
+        var poses: [ViewPose] = []
+        for tick in 0..<1500 {
+            poses.append(ViewPose(run: run))
+            _ = run.step(steer: traceSteer(tick))
+        }
+        precondition(run.phase == .summit)
+        // A tiny surface skips scaling. The same presenter must resume
+        // scaling on the first suitable target in the overlap test.
+        let small = try Target(gpu, 55, 97)
+        let (smallResult, _) = try measure(presenters[2], poses[0], small)
+        precondition(!smallResult.scaled)
+        print(gpu.name, width, height, count, "matched frames, one command in flight")
+        for (i, p) in presenters.enumerated() {
+            print(names[i], p.driver)
+            try testOverlap(gpu, p, poses, scaled: i == 2)
+            for n in 0..<12 {
+                let target = n < 3 ? resized : screen
+                let (result, _) = try measure(p, poses[250+n], target)
+                precondition(result.scaled == (i == 2), "Required graphics path was unavailable")
+            }
+        }
+        var timings = "index,tick,order,path,cpu_submit_ms,gpu_ms\n"
+        var stats = "tick,path,changed_pixels,rgb_mae,signed_rgb_bias\n"
+        let orders = [[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]
+        for j in 0..<count {
+            let tick = j * poses.count / count
+            try autoreleasepool {
+                for (order, index) in orders[j % orders.count].enumerated() {
+                    let (result, cpu) = try measure(presenters[index], poses[tick], screen)
+                    precondition(result.scaled == (index == 2))
+                    timings += "\(j),\(tick),\(order),\(names[index]),\(cpu),\(result.milliseconds)\n"
+                }
+            }
+        }
+        for tick in [0, 268, 510, 880, 1160, 1420] {
+            try autoreleasepool {
+                var reference: [UInt8] = []
+                for (index, presenter) in presenters.enumerated() {
+                    _ = try measure(presenter, poses[tick], screen)
+                    let image = screen.read()
+                    if tick == 268 {
+                        screen.save(image, to: folder.appendingPathComponent(names[index] + ".png"))
+                    }
+                    if index == 0 {
+                        reference = image
+                        // Ignore alpha. An opaque black frame must fail.
+                        var low = 255, high = 0
+                        for i in stride(from: 1, to: image.count, by: 4) {
+                            low = min(low, Int(image[i]))
+                            high = max(high, Int(image[i]))
+                        }
+                        precondition(high - low > 32)
+                    } else {
+                        let delta = compare(reference, image)
+                        stats += "\(tick),\(names[index]),\(delta.changed),\(delta.mae),\(delta.bias)\n"
+                        print("tick", tick, names[index], delta)
+                        precondition(abs(delta.bias) < 4 && delta.mae < (index == 1 ? 0.5 : 20))
+                    }
+                }
+            }
+        }
+        try timings.write(to: folder.appendingPathComponent("timings.csv"), atomically: true, encoding: .utf8)
+        try stats.write(to: folder.appendingPathComponent("differences.csv"), atomically: true, encoding: .utf8)
+        print("Validated native rendering, scale decisions, overlapping frames, resize and MetalFX output")
+    }
+}

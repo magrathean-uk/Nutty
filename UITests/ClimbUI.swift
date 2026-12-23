@@ -1,6 +1,7 @@
 import XCTest
 
 final class ClimbUI: XCTestCase {
+    @MainActor
     func testColdStartPauseHitRetry() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -12,30 +13,38 @@ final class ClimbUI: XCTestCase {
         ready.name = "Ready"
         ready.lifetime = .keepAlways
         add(ready)
-        start.tap()
         let pause = app.buttons["Pause"]
-        XCTAssertTrue(pause.waitForExistence(timeout:3))
-        pause.tap()
+        start.tap()
+        // XCUI resolves the button during tap. Waiting for its next one-second
+        // poll wastes much of the approach to the first branch.
+        // The 44 pt button must also respond just outside the painted circle.
+        pause.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
         let resume = app.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout:3))
+        XCTAssertFalse(pause.exists)
         sleep(1)
         XCTAssertTrue(resume.exists)
         resume.tap()
-        XCTAssertTrue(pause.waitForExistence(timeout:3))
-        let climb = XCTAttachment(screenshot:app.screenshot())
-        climb.name = "Climbing"
-        climb.lifetime = .keepAlways
-        add(climb)
+        // On a slow simulator there can be less than one polling interval
+        // between resuming and hitting the branch. Verify that play advances
+        // from the held state to impact, then capture a fresh climb on retry.
+        XCTAssertFalse(resume.exists)
         let retry = app.buttons["Climb again"]
         XCTAssertTrue(retry.waitForExistence(timeout:9))
         XCTAssertTrue(app.staticTexts["Lost grip"].exists)
+        XCTAssertFalse(pause.exists)
         let result = XCTAttachment(screenshot:app.screenshot())
         result.name = "Branch impact"
         result.lifetime = .keepAlways
         add(result)
         retry.tap()
-        XCTAssertTrue(pause.waitForExistence(timeout:3))
+        XCTAssertTrue(pause.exists || pause.waitForExistence(timeout: 2))
         XCTAssertFalse(retry.exists)
+        XCTAssertFalse(app.staticTexts["Lost grip"].exists)
+        let climb = XCTAttachment(screenshot:app.screenshot())
+        climb.name = "Climbing"
+        climb.lifetime = .keepAlways
+        add(climb)
         app.terminate()
     }
 }

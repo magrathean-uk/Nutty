@@ -10,10 +10,9 @@ cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Window</string><key>CFBundleIdentifier</key><string>dev.nutty.presentation-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
 PLIST
-xcrun -sdk macosx metal -c Sources/Forest.metal -o "$p/forest.air"
-xcrun -sdk macosx metallib "$p/forest.air" -o "$root/Resources/default.metallib"
+Tools/mac-shaders.sh "$p" "$root/Resources"
 flags=(-D PRESENTATION_TEST)
 if [[ ${KEYBOARD_TEST:-0} == 1 ]]; then flags+=(-D KEYBOARD_TEST); fi
-xcrun swiftc -O -swift-version 5 -j 3 "${flags[@]}" -parse-as-library \
-  Sources/{World,Climb,Paws,Oak,Renderer,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio}.swift Sources/{SampleRun,RunRecord}.swift Tests/Window.swift -o "$root/MacOS/Window"
+xcrun swiftc -O -swift-version 6 -j 3 "${flags[@]}" -parse-as-library \
+  Sources/{World,Climb,Paws,Oak,Renderer,Presentation,Metal4Drawing,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio}.swift Sources/{SampleRun,RunRecord}.swift Tests/Window.swift -o "$root/MacOS/Window"
 "$root/MacOS/Window"

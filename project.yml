@@ -6,7 +6,9 @@ options:
     tvOS: "17.0"
 settings:
   base:
-    SWIFT_VERSION: "5.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CLANG_CXX_LANGUAGE_STANDARD: "c++23"
     GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: 1
@@ -22,6 +24,15 @@ targetTemplates:
       - path: Sources
       - path: Assets
         buildPhase: resources
+    postBuildScripts:
+      - name: Compile Metal 4.1 shaders
+        script: /bin/bash "$SCRIPT_INPUT_FILE_0"
+        inputFiles:
+          - "$(SRCROOT)/Tools/modern-shaders.sh"
+          - "$(SRCROOT)/Sources/Forest.metal"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/Forest41.air"
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib"
     scheme:
       gatherCoverageData: false
 targets:

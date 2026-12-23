@@ -8,7 +8,7 @@ root="$p/Inspect.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
 cp Assets/{*.ktx,Leaf.png,*.bin,*.wav} "$root/Resources/"
 if [[ ${DETAIL_2K:-0} == 1 ]]; then
-  clang++ -O2 -std=c++17 Tools/first-mip.cpp -o "$p/strip"
+  clang++ -O2 -std=c++23 Tools/first-mip.cpp -o "$p/strip"
   "$p/strip" Assets/Detail.ktx "$p/Detail.ktx"
   mv "$p/Detail.ktx" "$root/Resources/Detail.ktx"
 fi
@@ -16,7 +16,9 @@ cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
-if [[ ${2:-} == --visibility ]]; then
+if [[ ${2:-} == --forest ]]; then
+  Tools/mac-shaders.sh "$p" "$root/Resources"
+elif [[ ${2:-} == --visibility ]]; then
   xcrun -sdk macosx metal -c -DCHECK_CULLING Sources/Forest.metal -o "$p/forest.air"
 elif [[ ${2:-} == --grips ]]; then
   xcrun -sdk macosx metal -c -DCHECK_GRIPS Sources/Forest.metal -o "$p/forest.air"
@@ -26,9 +28,11 @@ fi
 if [[ ${2:-} == --motion ]]; then
   xcrun -sdk macosx metal -c Tests/MotionImages.metal -o "$p/motion.air"
 fi
-xcrun -sdk macosx metallib "$p/"*.air -o "$root/Resources/default.metallib"
+if [[ ${2:-} != --forest ]]; then
+  xcrun -sdk macosx metallib "$p/"*.air -o "$root/Resources/default.metallib"
+fi
 if [[ ${2:-} == --visibility ]]; then
-  xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
+  xcrun swiftc -O -swift-version 6 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
     Sources/{World,Climb,Tilt,Paws,Oak,Renderer,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --motion ]]; then
   if [[ -n ${REFERENCE_FOREST:-} ]]; then
@@ -38,19 +42,19 @@ elif [[ ${2:-} == --motion ]]; then
     xcrun -sdk macosx metallib "$p/gold.air" -o "$root/Resources/Gold.metallib"
     shasum -a 256 "$REFERENCE_FOREST" | cut -d ' ' -f1
   fi
-  xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library \
+  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --forest ]]; then
-  xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_FOREST -parse-as-library \
-    Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
+  xcrun swiftc -O -swift-version 6 -j 3 -D CHECK_FOREST -parse-as-library \
+    Sources/{World,Climb,Paws,Oak,Renderer,Presentation,Metal4Drawing,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
-  xcrun swiftc -O -swift-version 5 -j 3 -D PROFILE_SCENE -parse-as-library \
+  xcrun swiftc -O -swift-version 6 -j 3 -D PROFILE_SCENE -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --grips ]]; then
-  xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
+  xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
     Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
-  xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
+  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
     Sources/{SampleRun,RunRecord}.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"
 fi
 if [[ ${2:-} == --study ]]; then
