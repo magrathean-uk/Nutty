@@ -42,10 +42,23 @@ struct Inspect {
             precondition(run.phase != .impact)
             return ViewPose(run:run)
         }
-        let views:[ViewPose] = [
+        var views:[ViewPose] = [
             ViewPose(run:Climb()),
             climb(295, late:true), climb(371), climb(620), climb(1210), climb(1500)
         ]
+        if ProcessInfo.processInfo.environment["CONTACT_VIEWS"] == "1" {
+            var hit = Climb(), graze = Climb()
+            hit.start()
+            graze.start()
+            views = []
+            for i in 0..<370 {
+                _ = hit.step(steer:0)
+                _ = graze.step(steer:grazeSteer(i))
+                if [301,319,324,328].contains(i+1) {views.append(ViewPose(run:hit))}
+                if i+1 == 328 {views.append(ViewPose(run:hit,tail:0.04))}
+                if [330,336,344,352,360,370].contains(i+1) {views.append(ViewPose(run:graze))}
+            }
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
         for i in 0..<n {

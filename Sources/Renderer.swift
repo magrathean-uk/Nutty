@@ -13,6 +13,8 @@ struct ViewPose {
     /// Without holds, the paws are placed as if this height, angle and turn had been steady.
     var leftHold: Climb.Hold? = nil
     var rightHold: Climb.Hold? = nil
+    var boughs: [Limb] = []
+    var liftFactor: Float = 1
 }
 
 extension ViewPose {
@@ -52,8 +54,15 @@ extension ViewPose {
             let landed = Self.landings(side, stride) == Self.landings(side, run.stride)
             return (landed ? run : previous)[keyPath: path]
         }
-        leftHold = hold(-1, \.leftHold)
-        rightHold = hold(1, \.rightHold)
+        leftHold = hold(-1, \.leftTarget)
+        rightHold = hold(1, \.rightTarget)
+        boughs = run.boughs
+        if run.phase == .impact || run.phase == .summit {
+            // The returning paw catches up and closes on the bark. A
+            // loaded claw stays on its original point through the stop.
+            let gather = min(1,max(0,tail / 0.093))
+            liftFactor = 1-gather*gather*(3-2*gather)
+        }
         if !reduced {
             if run.phase == .impact || run.phase == .summit {time += max(0,tail)}
             // If a second contact replaces a scrape partway through the tick,
@@ -71,6 +80,12 @@ extension ViewPose {
     /// The paw's place on the bark and its lift in metres; `side` is -1 or 1.
     /// It stays on its hold while loaded, then swings to where the body will be at its next contact.
     func paw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
+        let free = unrestrictedPaw(side)
+        let p = Climb.Hold(height:free.height,angle:free.angle).braced(against:boughs)
+        return (p.angle,p.height,free.lift*liftFactor)
+    }
+
+    private func unrestrictedPaw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
         let landings = Self.landings(side, stride), cycle = Climb.Tuning.strideLength
         let phase = stride + (side < 0 ? 0.5 : 0) - Float(landings)
         func landing(after distance: Float) -> Climb.Hold {

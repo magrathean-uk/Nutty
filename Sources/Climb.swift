@@ -56,6 +56,30 @@ struct Climb: Equatable, Sendable {
     struct Hold: Equatable, Sendable {
         var height: Float
         var angle: Float
+
+        /// Fit the palm and forward claws against the same oval as the
+        /// shoulder sweep. Work in unrolled metres. The nearest corner of
+        /// a 40 x 64 mm envelope must stay outside the wood. A smooth band
+        /// gently shortens the reach before contact. Never move the body.
+        func braced(against boughs: [Limb]) -> Hold {
+            for limb in boughs where abs(limb.height-height) < limb.radius + 0.065 {
+                let x = Climb.wrap(angle-limb.angle)*Course.radius
+                let w = limb.halfWidth*Course.radius
+                if abs(x)>w+0.044 {continue}
+                let y = height + 0.010 - limb.height
+                let dx = copysign(max(0,abs(x)-0.020),x)
+                let dy = copysign(max(0,abs(y)-0.032),y)
+                let d = hypotf(dx/w,dy/limb.radius)
+                let band: Float = 0.08
+                if d >= 1+band {continue}
+                let fade = 1+band-d
+                let push = d <= 1-band ? 1-d : fade*fade/(4*band)
+                // The body stops well before the central, degenerate case.
+                let gain = push/max(0.15,d)
+                return Hold(height:height+dy*gain,angle:angle+dx*gain/Course.radius)
+            }
+            return self
+        }
     }
 
     private(set) var phase: RunPhase = .ready
@@ -66,9 +90,13 @@ struct Climb: Equatable, Sendable {
     private(set) var angularVelocity: Float = 0
     /// Gait cycles. The left paw lands at each half cycle and the right at each whole one.
     private(set) var stride: Float = 0
-    /// Each paw's latest contact.
-    private(set) var leftHold = Gait.leftStart
-    private(set) var rightHold = Gait.rightStart
+    // Keep the unrestricted targets to reconstruct the swing. Audio and
+    // the loaded pose both meet the same constrained patch of bark.
+    let boughs: [Limb]
+    private(set) var leftTarget = Gait.leftStart
+    private(set) var rightTarget = Gait.rightStart
+    var leftHold: Hold { leftTarget.braced(against:boughs) }
+    var rightHold: Hold { rightTarget.braced(against:boughs) }
     /// The turn rate, eased so that a scrape cannot jerk a paw in the air. For drawing only.
     private(set) var lean: Float = 0
     /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.
@@ -102,6 +130,7 @@ struct Climb: Equatable, Sendable {
     init(limbs: [Limb], sideLimbs: [Limb] = []) {
         self.limbs = limbs
         self.sideLimbs = sideLimbs
+        boughs = limbs+sideLimbs
     }
 
     mutating func start() {
@@ -198,7 +227,7 @@ struct Climb: Equatable, Sendable {
         let place = Hold(height: body.height + (height - body.height) * part,
                          angle: body.angle + (angle - body.angle) * part)
         let hold = Gait.landing(right ? 1 : -1, body: place, lean: leaned + (lean - leaned) * part, after: 0)
-        if right { rightHold = hold } else { leftHold = hold }
+        if right { rightTarget = hold } else { leftTarget = hold }
         return [right ? .right : .left]
     }
 
