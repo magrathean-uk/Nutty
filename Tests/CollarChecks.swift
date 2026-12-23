@@ -65,6 +65,13 @@ struct CollarChecks {
         let bark = Bark()
         let grove = Grove(bark:bark)
         precondition(grove.collars.count == 12)
+        for j in 0...Grove.trunkRows {
+            let start = j*(Grove.trunkColumns+1)
+            let a = grove.trunk.vertices[start], b = grove.trunk.vertices[start+Grove.trunkColumns]
+            precondition(a.position == b.position && a.normal == b.normal)
+            precondition(a.uvAux.x == 0 && b.uvAux.x == 1 && a.uvAux.y == b.uvAux.y)
+        }
+        print("Closed trunk joins",Grove.trunkRows+1)
         checkMoss(grove)
         checkLeaves(grove)
         var worst: Float = 0

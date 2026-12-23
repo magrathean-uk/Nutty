@@ -210,6 +210,78 @@ private struct ClipVolume {
     }
 }
 
+/// Draw the regular trunk in narrow strips. Every strip has the same
+/// index pattern and starts at its own vertex in the full grid.
+private struct TrunkStrips {
+    static let width = 16, rows = 432
+    static let upperEye = Course.length + 0.1
+    private let vertices, indices: MTLBuffer
+    struct Band {
+        let low, high:Int
+        let core, edge:Float
+    }
+    private let bands:[Band]
+    private let centres:[Float]
+
+    init(_ device: MTLDevice, _ radii: [Float], grid: [OakVertex]) throws {
+        let cols = Grove.trunkColumns, strideCount = cols+1
+        precondition(cols.isMultiple(of:Self.width) && Self.rows*strideCount+Self.width<=Int(UInt16.max))
+        var order = [UInt16]()
+        order.reserveCapacity(Self.rows*Self.width*6)
+        for j in 0..<Self.rows {
+            for k in 0..<Self.width {
+                let a = UInt16(j*strideCount+k), b = a+UInt16(strideCount)
+                order.append(contentsOf:[a,a+1,b,b,a+1,b+1])
+            }
+        }
+        guard let v = device.makeBuffer(bytes:grid,length:grid.count*MemoryLayout<OakVertex>.stride),
+              let buf = device.makeBuffer(bytes:order,length:order.count*MemoryLayout<UInt16>.stride) else {
+            throw Renderer.Failure.noBuffer
+        }
+        v.label = "Climbing oak"
+        vertices = v
+        buf.label = "Reusable oak strip"
+        indices = buf
+        let n = cols/Self.width
+        centres = (0..<n).map {((Float($0)+0.5)/Float(n)-0.5)*2*Float.pi}
+        bands = stride(from:0,to:Grove.trunkRows,by:Self.rows).map { base in
+            let end = min(Grove.trunkRows,base+Self.rows)
+            // An entire triangle lies outside the inscribed cylinder
+            // through the two angular endpoints. Include all heights
+            // between it and any position of the eye during the climb.
+            let limit = Int(ceil((Self.upperEye-Grove.trunkBase)*Float(Grove.trunkRows)/Grove.trunkHeight))
+            let stop = min(Grove.trunkRows,max(limit,end))
+            let inner = radii.prefix((stop+1)*strideCount).min()!
+            let core = inner*cos(.pi/Float(cols))-0.001
+            let outer = radii[base*strideCount..<(end+1)*strideCount].max()!
+            return Band(low:base,high:end,core:core,edge:acos(core/outer))
+        }
+    }
+
+    func draw(_ e:MTLRenderCommandEncoder,from bottom:Int,to top:Int,eye:F4,shadow:Bool) {
+        var part:UInt32 = 0
+        e.setVertexBuffer(vertices,offset:0,index:0)
+        e.setVertexBytes(&part,length:4,index:2)
+        let lowerEye = Grove.trunkBase + Float(bottom)*Grove.trunkHeight/Float(Grove.trunkRows)
+        let theta = atan2(eye.x,eye.z)
+        let radius = hypotf(eye.x,eye.z)
+        for band in bands {
+            let first = max(band.low,bottom), end = min(top,band.high)
+            if end<=first {continue}
+            // Two tangents to the inner cylinder bound all visible
+            // points. Beyond that angle the sightline crosses solid
+            // trunk first. Keep one extra half-strip for the corners.
+            let hide = !shadow && radius>band.core && eye.y<=Self.upperEye && eye.y>=lowerEye
+            let limit = hide ? acos(band.core/radius)+band.edge+Float.pi/Float(centres.count) : Float.pi
+            for k in centres.indices where !hide || abs(Climb.wrap(centres[k]-theta))<=limit {
+                let base = first*(Grove.trunkColumns+1)+k*Self.width
+                e.drawIndexedPrimitives(type:.triangle,indexCount:(end-first)*Self.width*6,indexType:.uint16,
+                                        indexBuffer:indices,indexBufferOffset:0,instanceCount:1,baseVertex:base,baseInstance:0)
+            }
+        }
+    }
+}
+
 private struct GpuMesh {
     private let sections: [SectionBounds]
     let vertices: MTLBuffer
@@ -285,7 +357,11 @@ final class Renderer {
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
     let radialSamples: MTLBuffer
-    private let wood, trunk, leaves, left, right: GpuMesh
+    private let wood, leaves, left, right: GpuMesh
+    private let strips: TrunkStrips
+    #if CHECK_CULLING
+    private let trunk: GpuMesh
+    #endif
     private let textures: [MTLTexture]
 
     init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil, shaders:MTLLibrary? = nil) throws {
@@ -388,7 +464,10 @@ final class Renderer {
         fronds.label = "Moss by height"
         mossBuffer = fronds
         bedStarts = bed.starts
-        trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
+        strips = try TrunkStrips(device,samples,grid:grove.trunk.vertices)
+        #if CHECK_CULLING
+        trunk = try GpuMesh(device, grove.trunk, label: "Reference oak")
+        #endif
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384)
         leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192)
         left = try GpuMesh(device,Paws.make(side: -1), label: "Left paw")
@@ -500,7 +579,7 @@ final class Renderer {
         command.label = "Climb"
         var frame = parameters(pose,aspect:aspect)
         #if CHECK_CULLING
-        frame.feedback.w = marking ? 1 : 0
+        frame.feedback.w = marking ? 1 : (samples > 1 ? -1 : 0)
         #else
         frame.feedback.w = samples > 1 ? -1 : 0
         #endif
@@ -508,15 +587,22 @@ final class Renderer {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setDepthStencilState(depthState)
             encoder.setVertexBuffer(radialSamples,offset:0,index:3)
-            let row = Grove.trunkColumns*6
             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
-            trunk.draw(encoder,span:bottom*row..<top*row)
             #if CHECK_CULLING
+            if checkAll {
+                let row = Grove.trunkColumns*6
+                trunk.draw(encoder,span:bottom*row..<top*row)
+            }
+            let drawStrips = !checkAll
             let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
             #else
+            let drawStrips = true
             let clip = ClipVolume(frame,shadow:near)
             #endif
+            if drawStrips {
+                strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near)
+            }
             wood.draw(encoder,volume:clip)
             left.draw(encoder,part:1)
             right.draw(encoder,part:2)

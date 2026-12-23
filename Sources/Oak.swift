@@ -142,15 +142,20 @@ struct Grove {
         for j in 0...rows {
             let y = Float(j) * (Self.trunkHeight / Float(rows)) + Self.trunkBase
             for k in 0...cols {
-                let u = Float(k)/Float(cols), a = (u - 0.5) * turn
+                // Keep two UV values at the join but give them identical
+                // geometry. Evaluating sin at opposite ends of Float.pi
+                // can separate the projected edges by a fraction of a pixel.
+                let u = Float(k)/Float(cols), a = k==cols ? -Float.pi : (u-0.5)*turn
                 let p = bark.point(a,y)
                 let n = bark.normal(a,y)
                 let shade = bark.shade(a,y)
                 trunk.vertices.append(OakVertex(p,n,[u,(18-y)/18],occlusion:shade))
+                #if CHECK_CULLING
                 if k < cols && j < rows {
                     let m = UInt32(j*(cols+1)+k), b = m + UInt32(cols+1)
                     trunk.indices += [m,m+1,b,b,m+1,b+1]
                 }
+                #endif
             }
         }
     }
