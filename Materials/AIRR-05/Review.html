@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:">
+<title>Nutty · A closer look at the forks</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f1e3;--edge:#38433f;--accent:#def39b;--sub:#bccac0;--page:#121a17}
+*{box-sizing:border-box}body{background:var(--page);color:var(--ink);font:16px/1.45 system-ui,sans-serif;margin:0}
+main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(312px,1fr);gap:clamp(20px,4vw,58px);margin:auto;padding:26px 4vw}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding-bottom:16px}
+header strong{font-size:22px;letter-spacing:-.8px}header span,.muted{color:var(--sub)}header span{margin-left:8px;font-size:15px}
+nav,.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,select,a{font:inherit}button,select{border:1px solid var(--edge);background:#202c26;color:var(--ink);border-radius:8px;min-height:44px;padding:7px 13px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true],#play{background:var(--accent);color:var(--page);font-weight:650}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffca88;outline-offset:3px}
+button:disabled{opacity:.65;cursor:default}h1{font:500 clamp(30px,3vw,47px)/1.08 Georgia,serif;letter-spacing:-.9px;margin:12px 0}
+p{max-width:49ch;margin:15px 0}a{color:var(--accent)}
+#scene{width:min(100%,64vh);margin:0 auto;align-self:start}
+.labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;line-height:1.3;font-size:14px;gap:10px;margin-bottom:12px}
+.labels b{font-weight:650;color:var(--ink)}.labels small{display:block;color:var(--sub);margin-top:3px;font-size:13px}
+video{width:100%;aspect-ratio:804/874;display:block;background:#0c100d}
+.split{position:relative;overflow:hidden;border-radius:10px}.split:after{content:"";position:absolute;pointer-events:none;height:100%;width:2px;background:var(--page);top:0;left:calc(50% - 1px)}
+#pos{width:100%;height:28px;margin:8px 0 0;accent-color:var(--accent);cursor:pointer}
+.controls{justify-content:space-between;font-size:15px}.controls output{font-variant-numeric:tabular-nums;color:var(--sub)}
+#play{min-width:80px}button.arrow{font-size:20px;width:44px;padding:0}#status{font-size:14px;color:#ffca88}
+.eyebrow{color:var(--accent);font-weight:650;letter-spacing:.07em;text-transform:uppercase;font-size:13px}
+#events{border-block:1px solid var(--edge);padding:10px 0;margin:26px 0}
+#events button{border:0;display:flex;gap:14px;align-items:center;width:100%;border-radius:6px;background:transparent;text-align:left;padding:12px 8px}
+#events button:hover{background:#293831}
+#events span{color:var(--accent);font:15px ui-monospace,monospace;min-width:46px}
+.foot{font-size:14px;color:var(--sub)}footer{border-top:1px solid var(--edge);grid-column:1/-1;padding:14px 0;color:var(--sub);font-size:14px}
+@media(max-width:790px){main{display:block;padding:18px 4vw}header{margin-bottom:16px}#scene{width:min(100%,63vh)}article{margin:24px auto;max-width:550px}button,select{font-size:14px;padding:6px 9px}.controls{justify-content:center}.controls output{flex-basis:100%;text-align:center}.labels b{font-size:14px}}
+</style>
+<main>
+<header><div><strong>Nutty</strong><span>Replay study</span></div><nav aria-label="Comparison"><button aria-pressed="true">50 ms earlier</button><button aria-pressed="false">100 ms earlier</button><button aria-pressed="false">First fork</button></nav></header>
+<section id="scene" aria-label="Paired camera replays">
+<div class="labels"><div><b id="left"></b><small id="lresult"></small></div><div><b id="right"></b><small id="rresult"></small></div></div>
+<div class="split"><video aria-label="Two first-person climbs at matching times" playsinline muted preload="auto"></video></div>
+<input id="pos" type="range" aria-label="Video frame" min="0" step="1" value="0" max="235">
+<div class="controls">
+<button id="play">Play</button>
+<button id="prev" class="arrow" aria-label="Previous frame">‹</button>
+<button id="next" class="arrow" aria-label="Next frame">›</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">1× speed</option></select>
+<output id="time" for="pos"></output></div>
+<div role="alert" id="status"></div>
+</section>
+<article>
+<div class="eyebrow" id="case"></div>
+<h1 id="title"></h1>
+<p id="focus"></p>
+<div id="events" aria-label="Jump to a simulation event"></div>
+<p id="note" class="muted"></p>
+<p class="foot">The simulation runs at 120 ticks per second. Each video frame covers two ticks. Selecting an event shows the first frame at or after it. The clock keeps running during the short recoil.</p>
+<a id="movie" href="Clips/215-base.mp4">Open this silent film</a>
+</article>
+<footer>Both sides use the same lighting and camera settings. These are offline captures of the dry oak on a Mac. They do not measure phone performance. The arrow keys step one frame when the player has focus.</footer>
+</main>
+<script>
+const cases = [
+  {file:"215-base", id:"Fork four · Case 215", title:"An earlier release saves the run.",
+   left:["Original input","Impact"],right:["50 ms earlier","Scrape and recovery"],
+   focus:"Watch the left edge of the trunk as the last turn ends. The earlier release changes where the paw lands. The right side brushes the collar and eventually reaches 18 m.",
+   note:"In 16,384 stress cases, this timing change saved 155 climbs and cost none. That result applies to one scripted route. Real players can change their minds mid-turn.",
+   events:[[1218,"The steering inputs first differ."],[1323,"The left run stops."],[1326,"The run on the right scrapes the branch."]],
+   start:900, frames:236},
+  {file:"4383-base", id:"Fork four · Case 4383", title:"Too early costs a good run.",
+   left:["Original input","Scrape and recovery"],right:["100 ms earlier","Impact"],
+   focus:"This time the player needs more of the turn. On the right, easing off early leaves the shoulder in the way of the branch. On the left, the player can keep climbing.",
+   note:"This larger change rescued 202 previously failed climbs and created three new failures. Use both cases when checking the view and the feel of the turn.",
+   events:[[1183,"The steering inputs first differ."],[1324,"The right run stops."],[1329,"The run on the left scrapes the branch."]],
+   start:900, frames:236},
+  {file:"graze", id:"Fork one · Control pair", title:"A brush or a full stop.",
+   left:["Shallow turn","Scrape and recovery"],right:["No turn","Impact"],
+   focus:"Look at the opening beside the first collar, then the moving paw. These are two different steering traces. The right run stops, while the left one loses speed and recovers.",
+   note:"Keep this pair for the fur, sound and shadow comparisons. Surface detail must preserve the visible gap. A brush and an impact need distinct sounds.",
+   events:[[120,"The shallow turn starts on the next step."],[328,"The right run stops."],[335,"The run on the left scrapes the branch."]],
+   start:96, frames:141}
+];
+const byId = id => document.getElementById(id);
+const v = document.querySelector("video"), tabs = [...document.querySelectorAll("nav button")];
+const range = byId("pos"), toggle = byId("play");
+let current, generation = 0;
+function ready(ok) {
+  for (const e of document.querySelectorAll("#scene button,#events button,#pos")) e.disabled = !ok;
+}
+function update(frame) {
+  const n = Math.max(0, Math.min(current.frames - 1, frame));
+  const tick = current.start + n * 2;
+  range.value = n;
+  byId("time").textContent = "Tick " + tick + " · " + (tick / 120).toFixed(3) + " s";
+}
+function seek(n) {
+  v.pause();
+  const f = Math.max(0, Math.min(current.frames - 1, n));
+  v.currentTime = (f + 0.1) / 60;
+  update(f);
+}
+function choose(i) {
+  v.pause();
+  generation++;
+  current = cases[i];
+  tabs.forEach((tab,k)=>tab.setAttribute("aria-pressed",k === i));
+  for (const key of ["title","focus","note"]) byId(key).textContent = current[key];
+  byId("case").textContent = current.id;
+  for (const key of ["left","right"]) {
+    byId(key).textContent = current[key][0];
+    byId(key[0]+"result").textContent = current[key][1];
+  }
+  byId("status").textContent = "";
+  byId("events").replaceChildren();
+  for (const [tick,label] of current.events) {
+    const button = document.createElement("button"), time = document.createElement("span");
+    time.textContent = tick;
+    button.append(time, document.createTextNode(label));
+    button.onclick = () => seek(Math.ceil((tick - current.start) / 2));
+    byId("events").append(button);
+  }
+  ready(false);
+  range.max = current.frames - 1;
+  update(0);
+  v.src = byId("movie").href = "Clips/" + current.file + ".mp4";
+  v.load();
+}
+v.onloadedmetadata = () => {
+  if (Math.abs(v.duration * 60 - current.frames) > .1) {
+    byId("status").textContent = "The clip length does not match this comparison.";
+    return;
+  }
+  v.playbackRate = Number(byId("speed").value);
+  ready(true);
+};
+v.onerror = () => byId("status").textContent = "Keep the Clips folder beside this file. Open the MP4 directly if the browser cannot play H.264.";
+v.onplay = () => {
+  toggle.textContent = "Pause";
+  const id = generation;
+  const loop = () => {
+    if (!v.paused && generation === id) {
+      update(Math.floor(v.currentTime*60));
+      requestAnimationFrame(loop);
+    }
+  };
+  loop();
+};
+v.onpause = () => { toggle.textContent = "Play"; };
+v.onended = () => update(current.frames-1);
+v.onseeked = () => update(Math.floor(v.currentTime*60));
+toggle.onclick = async () => {
+  if (!v.paused) { v.pause(); return; }
+  if (v.ended || Number(range.value) === current.frames-1) v.currentTime = 0;
+  try { await v.play(); } catch (err) {
+    if (err.name !== "AbortError") byId("status").textContent = "Playback failed. Open the silent film directly.";
+  }
+};
+byId("speed").onchange = e => { v.playbackRate = Number(e.target.value); };
+byId("prev").onclick = () => seek(Number(range.value)-1);
+byId("next").onclick = () => seek(Number(range.value)+1);
+range.oninput = () => seek(Number(range.value));
+byId("scene").onkeydown = e => {
+  if (e.target === range || e.target.tagName === "SELECT" || range.disabled) return;
+  if (["ArrowLeft","ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    seek(Number(range.value)+(e.key === "ArrowLeft" ? -1 : 1));
+  }
+};
+tabs.forEach((tab,i)=>tab.onclick = () => choose(i));
+choose(0);
+</script>
+</html>
