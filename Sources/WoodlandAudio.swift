@@ -52,13 +52,15 @@ final class WoodlandAudio {
 struct ContactSurface: Equatable, Sendable {
     /// Growth under a planted paw, from 0 on bare bark to 1 on dense moss. Grips only.
     let moss: Float
-    /// Where a scraped limb lies, from -1 at the squirrel's left to 1 at its right. Scrapes only,
-    /// since a grip already knows its paw.
+    /// From -1 at the squirrel's left to 1 at its right.
     let side: Float
+    /// Fraction of a full blow, or the strength of the passing air.
+    let strength: Float
 
-    init(moss: Float = 0, side: Float = 0) {
+    init(moss: Float = 0, side: Float = 0, strength: Float = 1) {
         self.moss = moss.isFinite ? min(max(moss, 0), 1) : 0
         self.side = side.isFinite ? min(max(side, -1), 1) : 0
+        self.strength = strength.isFinite ? min(max(strength,0),1) : 0
     }
 
     /// Reads the surface from the run, straight after the `step` that reported `contact`.
@@ -67,8 +69,24 @@ struct ContactSurface: Equatable, Sendable {
         switch contact {
         case .left: self.init(moss: growth(run.leftHold.angle, run.leftHold.height))
         case .right: self.init(moss: growth(run.rightHold.angle, run.rightHold.height))
-        case .scrape: self.init(side: run.contactSide)
-        case .collision, .clear, .finish: self.init()
+        case .scrape, .collision:
+            let speed = run.blow?.lostSpeed ?? 0
+            self.init(side:run.contactSide,strength:speed/Climb.Tuning.climbSpeed)
+        case .clear:
+            guard let height = run.lastPassedHeight else {self.init(strength:0);return}
+            // The nearer edge makes the louder swish. The two flanking
+            // boughs can balance each other, even across the angular seam.
+            var total:Float = 0, direction:Float = 0, nearest:Float = 0
+            for b in run.boughs where b.height==height {
+                let delta = Climb.wrap(b.angle-run.angle)
+                let gap = max(0,abs(delta)-b.halfWidth-Climb.Tuning.bodyHalfWidth)*Course.radius
+                let weight = 1/(1+powf(gap/0.115,2))
+                total += weight
+                direction += weight*copysign(1,delta)
+                nearest = max(nearest,weight)
+            }
+            self.init(side:direction/max(total,0.001),strength:sqrt(nearest)*MixLevels.pace(run.speed))
+        case .finish: self.init()
         }
     }
 }
@@ -127,15 +145,17 @@ struct ContactCues {
             lastScrape = now
             let options = surface.side < -0.33 ? bank.scrapesLeft
                 : surface.side > 0.33 ? bank.scrapesRight : bank.scrapesCentre
-            return Cue(buffer: pick(options), volume: 0.34 * jitter(0.15), voice: .scrapes)
+            return Cue(buffer:pick(options),volume:(0.17 + 0.29*surface.strength)*jitter(0.15),voice:.scrapes)
         case .collision:
             guard now - lastImpact > 0.3 else { return nil }
             lastImpact = now
-            return Cue(buffer: pick(bank.collisions), volume: 0.72, voice: .impacts)
+            return Cue(buffer:directional(bank.collisions,side:surface.side),
+                       volume:0.72*(0.25+0.75*surface.strength),voice:.impacts)
         case .clear:
             guard now - lastClear > 0.2 else { return nil }
             lastClear = now
-            return Cue(buffer: pick(bank.clears), volume: 0.24 * jitter(0.15), voice: .impacts)
+            return Cue(buffer:directional(bank.clears,side:surface.side),
+                       volume:0.24*surface.strength*jitter(0.15),voice:.impacts)
         case .finish:
             return Cue(buffer: bank.finish, volume: 0.42, voice: .impacts)
         }
@@ -154,6 +174,12 @@ struct ContactCues {
         let place = moss * Float(SoundBank.growthLevels.count - 1)
         let level = Int(place)
         return random.unit() < place - Float(level) ? level + 1 : level
+    }
+
+    private mutating func directional(_ options:[AVAudioPCMBuffer],side:Float) -> AVAudioPCMBuffer {
+        let count = options.count/3
+        let band = side < -0.22 ? 0 : side > 0.22 ? 2 : 1
+        return options[band*count+random.index(count)]
     }
 
     private mutating func pick(_ options: [AVAudioPCMBuffer]) -> AVAudioPCMBuffer {
@@ -658,7 +684,19 @@ final class SoundBank: @unchecked Sendable {
             (Clip.bundled("grip\(number)", in: bundle, limit: 0.35) ?? Synth.grip(number)).levelled(peak: 0.9).strongest
         }
         let friction = Clip.bundled("friction", in: bundle, limit: 1.2) ?? Synth.scrape()
-        let crack = Clip.bundled("crack", in: bundle, limit: 3) ?? Synth.collision()
+        let crack = Synth.collision(Clip.bundled("crack",in:bundle,limit:3))
+        // Choose pitch independently of direction. Bake the far ear once,
+        // so the real-time graph and offline film play identical samples.
+        func spatial(_ sounds:[Clip],far:Float) -> [Clip] {
+            let centre = sounds.map { value -> Clip in
+                let mono = zip(value.left,value.right).map {($0+$1)*0.5}
+                return Clip(left:mono,right:mono).levelled(peak:0.90)
+            }
+            return centre.map {$0.heard(right:false,far:far)} + centre
+                 + centre.map {$0.heard(right:true,far:far)}
+        }
+        let blows = spatial([0.973,1.039].map {crack.resampled($0)},far:0.68)
+        let swishes = spatial((1...2).map {Synth.leaves($0,seconds:0.55)},far:0.59)
 
         /// One gain for all growth levels of a take, so moss softens it, and one strength for
         /// each take, so that a light step is also a different sound.
@@ -685,11 +723,8 @@ final class SoundBank: @unchecked Sendable {
               let scrapesLeft = buffers(drags.map { $0.heard(right: false, far: 0.45) }),
               let scrapesCentre = buffers(drags),
               let scrapesRight = buffers(drags.map { $0.heard(right: true, far: 0.45) }),
-              let collisions = buffers([(0.94, -0.12), (1.0, 0), (1.05, 0.12)].map {
-                  // Cubic interpolation can overshoot the source transient at either pitch.
-                  crack.resampled($0.0).levelled(peak: 0.9).balanced(Float($0.1))
-              }),
-              let clears = buffers((1 ... 3).map { Synth.leaves($0, seconds: 0.55).levelled(peak: 0.9) }),
+              let collisions = buffers(blows),
+              let clears = buffers(swishes),
               let finish = buffer(Synth.leaves(9, seconds: 2.4).levelled(peak: 0.9))
         else { return nil }
 
@@ -859,11 +894,6 @@ private struct Clip {
             far[i + delay] = gain * shade.process(right[i])
         }
         return side ? Clip(left: far, right: near) : Clip(left: near, right: far)
-    }
-
-    /// Negative leans left. Only ever attenuates, so the peak level holds.
-    func balanced(_ amount: Float) -> Clip {
-        Clip(left: left.map { $0 * min(1, 1 - amount) }, right: right.map { $0 * min(1, 1 + amount) })
     }
 
     func buffer(_ format: AVAudioFormat) -> AVAudioPCMBuffer? {
@@ -1096,9 +1126,9 @@ private enum Synth {
     }
 
     /// Body blow, limb resonance, splitting fibres, then crumbs of bark.
-    static func collision() -> Clip {
+    static func collision(_ recording:Clip?) -> Clip {
         var noise = Noise(seed: 4_057)
-        var clip = Clip(seconds: 1.3)
+        var clip = Clip(seconds: 0.68)
         ring(&clip, at: 0.001, hertz: 74, decay: 0.09, level: 0.8, drop: 0.9)
         burst(&clip, &noise, at: 0.0005, decay: 0.006, low: 300, high: 9_000, level: 1.6)
         for (hertz, decay, level) in [(176, 0.075, 0.42), (311, 0.052, 0.34), (523, 0.036, 0.27),
@@ -1115,9 +1145,20 @@ private enum Synth {
             at += noise.range(0.007, 0.034)
         }
         for _ in 0 ..< 16 {
-            let start = noise.range(0.25, 1.1)
+            let start = noise.range(0.18, 0.65)
             burst(&clip, &noise, at: start, decay: 0.002, low: 1_800, high: 7_000,
-                  level: 0.22 * exp(-(start - 0.25) / 0.4), pan: noise.range(-0.9, 0.9))
+                  level: 0.14 * exp(-(start - 0.18) / 0.18), pan: noise.range(-0.9, 0.9))
+        }
+        if let recording {
+            // The recorded split dominates. A small padded body hit starts
+            // just before it and the short wood resonance outlives it.
+            clip = clip.levelled(peak:0.19)
+            let wood = recording.levelled(peak:0.86)
+            let delay = Int(0.003*rate)
+            for i in 0..<min(wood.count,clip.count-delay) {
+                clip.left[delay+i] += wood.left[i]
+                clip.right[delay+i] += wood.right[i]
+            }
         }
         clip.fadeEdges()
         return clip

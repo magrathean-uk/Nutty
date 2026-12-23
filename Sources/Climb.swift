@@ -102,6 +102,9 @@ struct Climb: Equatable, Sendable {
     /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.
     /// Side limbs are solid but are not counted.
     private(set) var passed: Int = 0
+    /// Height of the most recently cleared row, including custom courses.
+    var lastPassedHeight: Float? {passed > 0 ? limbs[passed-1].height : nil}
+
     /// Where the limb of the latest `.scrape` or `.collision` stood: -1 at the squirrel's far
     /// left, 0 dead ahead, 1 at its far right. A scrape is always near one end.
     private(set) var contactSide: Float = 0

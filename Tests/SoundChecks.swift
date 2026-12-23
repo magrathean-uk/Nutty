@@ -37,6 +37,7 @@ struct SoundChecks {
 
         try assets(real)
         surfaces()
+        branchDistances()
         guard let recorded = SoundBank.load(real), let made = Bundle(path: empty.path).flatMap({ SoundBank.load($0) }),
               let rescued = Bundle(path: damaged.path).flatMap({ SoundBank.load($0) }),
               let again = SoundBank.load(real) else {
@@ -201,6 +202,7 @@ struct SoundChecks {
     // MARK: - Choices
 
     static func cues(_ name: String, _ bank: SoundBank) {
+        directions(name,bank)
         var first = ContactCues(seed: 5), second = ContactCues(seed: 5)
         var recent: [[AVAudioPCMBuffer]] = [[], []], volumes = [Float](), heard = Set<ObjectIdentifier>()
         for n in 0 ..< 4_000 {
@@ -243,7 +245,66 @@ struct SoundChecks {
         expect(chooser.cue(.collision, ContactSurface(), at: 15.1, speed: 1, from: bank) == nil, "\(name): a collision doubles")
     }
 
+    static func directions(_ name:String,_ bank:SoundBank) {
+        func choose(_ kind:Contact, side:Float, strength:Float=1, seed:UInt64=45) -> ContactCues.Cue {
+            var picker = ContactCues(seed:seed)
+            return picker.cue(kind,.init(side:side,strength:strength),at:0,speed:1,from:bank)!
+        }
+        for contact in [Contact.collision,.clear] {
+            var tones = Set<ObjectIdentifier>()
+            var leanRange = [Float]()
+            for seed:UInt64 in 1...12 {
+                let left = choose(contact,side:-0.8,seed:seed), right = choose(contact,side:0.8,seed:seed)
+                let mid = choose(contact,side:0,seed:seed)
+                let l = samples(left.buffer), r = samples(right.buffer)
+                let db = lean(right.buffer)
+                tones.insert(ObjectIdentifier(right.buffer))
+                leanRange.append(db)
+                expect(db>2.9 && db<11,"\(name) \(contact) off-axis level \(db) dB")
+                expect(l[0]==r[1] && l[1]==r[0],"\(name) \(contact) does not mirror")
+                expect(abs(lean(mid.buffer))<0.01,"\(name) \(contact) off centre")
+                expect(left.volume==right.volume,"\(name) \(contact) changes loudness between sides")
+            }
+            expect(tones.count==2,"\(name) \(contact) should have two variations on each side")
+            let loud = choose(contact,side:0.7), soft = choose(contact,side:0.7,strength:0.4)
+            expect(loud.buffer===soft.buffer && soft.volume<0.6*loud.volume,"\(name) \(contact) ignored intensity")
+            print(name,contact,"directional difference dB",leanRange.min()!,leanRange.max()!)
+        }
+    }
+
+    /// Direct left, centre and right contacts plus an opening with wood on
+    /// both sides. Let the solver decide which event actually occurred.
+    static func branchDistances() {
+        func probe(_ angle:Float,_ extra:[Float]=[]) -> (Contact,ContactSurface) {
+            func bough(_ a:Float)->Limb {Limb(height:3.6,angle:a,halfWidth:0.15,radius:0.14)}
+            var run = Climb(limbs:[bough(angle)],sideLimbs:extra.map(bough))
+            run.start()
+            for _ in 0..<480 {
+                for c in run.step(steer:0) where c == .collision || c == .clear {
+                    return (c,ContactSurface(c,in:run) {_,_ in fatalError("Branch read a paw surface")})
+                }
+            }
+            fatalError("No branch result")
+        }
+        let centre = probe(0)
+        expect(centre.0 == .collision && centre.1.side==0 && centre.1.strength>0.99,"Full centred contact")
+        for sign:Float in [-1,1] {
+            let hit = probe(sign*0.13)
+            expect(hit.0 == .collision && sign*hit.1.side>0.4 && hit.1.strength>0.99,"Body contact direction")
+            let near = probe(sign*0.35), far = probe(sign*1.4)
+            let wrap = probe(sign*(0.35-2*Float.pi))
+            let both = probe(sign*0.35,[-sign*0.35])
+            let other = probe(sign*1.4,[-sign*0.35])
+            expect(near.0 == .clear && sign*near.1.side>0.99,"Closest edge")
+            expect(far.0 == .clear && far.1.strength<0.5*near.1.strength,"Distant edge")
+            expect(abs(near.1.strength-wrap.1.strength)<0.0001 && sign*wrap.1.side>0.99,"Pass across angular seam")
+            expect(abs(both.1.side)<0.001,"Matched edges should balance")
+            expect(sign*other.1.side < -0.6,"Closer side branch should dominate")
+        }
+    }
+
     static func surfaces() {
+        expect(ContactSurface(strength:.nan).strength==0 && ContactSurface(strength:3).strength==1,"Intensity range")
         expect(ContactSurface() == ContactSurface(moss: 0, side: 0), "the default surface is not bare and central")
         expect(ContactSurface(moss: 4, side: -3) == ContactSurface(moss: 1, side: -1), "a surface is not clamped")
         expect(ContactSurface(moss: .nan, side: .infinity) == ContactSurface(), "a surface is not finite")
