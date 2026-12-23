@@ -23,11 +23,11 @@ enum Replay {
         guard [impact,graze,recording != nil].filter({$0}).count<=1 else {throw Failure.route}
         let name = recording != nil ? "Recorded-climb" : impact ? "First-impact" : graze ? "Close-pass" : "Full-climb"
         var run = Climb(), events = [Hit](), frames = [ViewPose]()
-        var speeds = [Float]()
+        var motion = [Passage]()
         run.start()
         for tick in 0..<2400 {
             if tick.isMultiple(of: 2) { frames.append(ViewPose(run:run)) }
-            speeds.append(run.speed)
+            motion.append(Passage(run))
             let value: Float
             if let recording {
                 guard tick < recording.count else {throw Failure.route}
@@ -38,9 +38,9 @@ enum Replay {
             }
             if run.phase != .climbing { break }
         }
-        speeds.append(run.speed)
+        motion.append(Passage(run))
         if let recording {
-            guard recording.count+1 == speeds.count && (run.phase == .impact || run.phase == .summit)
+            guard recording.count+1 == motion.count && (run.phase == .impact || run.phase == .summit)
             else {throw Failure.route}
         } else {
             guard impact ? run.phase == .impact : run.phase == .summit && run.passed == 4 else { throw Failure.route }
@@ -49,11 +49,11 @@ enum Replay {
         print("Replay", name, "m",run.height, "s",run.elapsed, "limbs",run.passed, "events",events.count)
         // Match the live camera and foliage while the last sound dies away.
         // An odd number of ticks puts the next video frame half a frame later.
-        let extra = (speeds.count-1)%2
+        let extra = (motion.count-1)%2
         for i in 0..<42 {frames.append(ViewPose(run:run,tail:Float(2*i+extra)/120))}
         let wav = folder.appendingPathComponent(name+".wav")
         guard let bank = SoundBank.load() else { throw Failure.soundBank }
-        let sound = try mix(events, speeds, count:frames.count * 800, bank:bank)
+        let sound = try mix(events, motion, count:frames.count * 800, bank:bank)
         print("Sound peak",sound.peak,sound.peak > 1 ? "CLIPPED" : "")
         var settings = bank.format.settings
         settings[AVLinearPCMIsNonInterleaved] = false
@@ -96,14 +96,14 @@ enum Replay {
     }
 
     /// The stereo track as the live graph would play it: same bank, cues, bus levels, ducking and
-    /// voice limits, at exact 120 Hz contact times. `speeds[n]` is the speed after n steps.
+    /// voice limits, at exact 120 Hz contact times. `motion[n]` describes the air after n steps.
     /// Three things differ. The seed is fixed; the device's own delay (one render quantum, and
     /// contacts of one frame sent together) is left out; and the last 50 ms fade, because the
     /// video ends just before `Session` stops the sound at 0.72 s.
     /// `peak` is measured before samples past full scale are clamped, as they would be live.
-    static func mix(_ hits:[Hit], _ speeds:[Float], count:Int, bank:SoundBank, seed:UInt64 = 2026) throws
+    static func mix(_ hits:[Hit], _ motion:[Passage], count:Int, bank:SoundBank, seed:UInt64 = 2026) throws
         -> (track:AVAudioPCMBuffer, peak:Float, cues:[(start:Int,cue:ContactCues.Cue)]) {
-        guard !speeds.isEmpty, count > 0,
+        guard !motion.isEmpty, count > 0,
               let track = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:AVAudioFrameCount(count)),
               let data = track.floatChannelData else { throw Failure.soundBank }
         track.frameLength = AVAudioFrameCount(count)
@@ -116,7 +116,7 @@ enum Replay {
         for start in stride(from:0,to:count,by:block) {
             let old = levels, end = min(count,start+block)
             levels.advance(Float(MixLevels.tick),running:true,ducked:start < duckUntil,contactsOpen:true,
-                           pace:MixLevels.pace(speeds[min(start/perTick,speeds.count-1)]))
+                           air:motion[min(start/perTick,motion.count-1)])
             while next < hits.count, hits[next].tick*perTick < end {
                 let hit = hits[next], at = hit.tick*perTick
                 next += 1
@@ -129,7 +129,7 @@ enum Replay {
                 for i in start..<end { data[ch][i] = 0 }
                 for (loop,from,to) in [(bank.forest,old.forest*old.ambience,levels.forest*levels.ambience),
                                        (bank.lowAir,old.lowAir*old.ambience,levels.lowAir*levels.ambience),
-                                       (bank.highAir,old.highAir*old.ambience,levels.highAir*levels.ambience)] {
+                                       (bank.highAir,old.airLevel(ch)*old.ambience,levels.airLevel(ch)*levels.ambience)] {
                     let pcm = loop.floatChannelData![ch], length = Int(loop.frameLength)
                     let slope = (to-from)/Float(block)
                     for i in start..<end { data[ch][i] += pcm[i % length]*(from+slope*Float(i-start)) }

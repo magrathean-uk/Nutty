@@ -505,7 +505,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 }
             }
             if abs(run.height-metres) > 0.045 {metres = run.height}
-            audio.setSpeed(run.speed)
+            audio.move(run)
             if run.phase != phase {
                 let completed = recording
                 recording = nil

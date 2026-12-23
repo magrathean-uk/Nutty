@@ -4,7 +4,7 @@ import os
 
 /// Close bark contacts over a quiet woodland bed. Call every method on the main thread.
 ///
-/// All sound is rendered or loaded once, in the background, into immutable PCM buffers.
+/// Each source is rendered or loaded once into an immutable PCM buffer.
 /// Playback uses only AVAudioPlayerNode, so no code of ours runs on the render thread.
 /// Calls return at once: the session, engine and graph live on one private serial queue.
 ///
@@ -27,8 +27,8 @@ final class WoodlandAudio {
         conductor.queue.async { [conductor] in conductor.start() }
     }
 
-    /// Climbing speed in metres per second. Cheap enough to call every frame.
-    func setSpeed(_ speed: Float) { conductor.setSpeed(speed) }
+    /// Send one small snapshot each draw. The mixing queue samples it at 50 Hz.
+    func move(_ run:Climb) { conductor.move(Passage(run)) }
 
     /// Fades out. A collision or summit sound that is already playing finishes first.
     func pause() {
@@ -37,7 +37,7 @@ final class WoodlandAudio {
 
     /// Fades out quickly and releases the audio engine. `start()` works again afterwards.
     func stop() {
-        conductor.setSpeed(0)
+        conductor.move(.still)
         conductor.queue.async { [conductor] in conductor.stop() }
     }
 
@@ -189,6 +189,43 @@ struct ContactCues {
     private mutating func jitter(_ amount: Float) -> Float { 1 + amount * random.next() }
 }
 
+/// A soft wash at the ears as we pass the side of a bough. Distances
+/// are on the unrolled trunk. The centre of a straight-on hit sounds
+/// in front. Neighbouring limbs contribute continuously across the seam.
+struct Passage: Sendable, Equatable {
+    let pace, proximity, side: Float
+    static let still = Passage(pace:0, proximity:0, side:0)
+
+    private init(pace:Float, proximity:Float, side:Float) {
+        self.pace = pace
+        self.proximity = proximity
+        self.side = side
+    }
+
+    init(_ run:Climb) {
+        self.init(speed:run.speed, height:run.height, angle:run.angle, limbs:run.boughs)
+    }
+
+    init(speed:Float, height:Float, angle:Float, limbs:[Limb]) {
+        let pace = MixLevels.pace(speed)
+        guard pace>0, angle.isFinite, height.isFinite else {self = .still;return}
+        var total:Float = 0, direction:Float = 0, open:Float = 1
+        for limb in limbs where abs(limb.height-height)<0.58 {
+            let y = limb.height-height
+            let x = Climb.wrap(limb.angle-angle)*Course.radius
+            let clearance = max(0,abs(x)-limb.halfWidth*Course.radius)
+            let u = clearance/0.29, v = y/0.58
+            let reach = max(0,1-u*u-v*v)
+            let weight = reach*reach
+            open *= 1-weight
+            total += weight
+            direction += weight*x/sqrt(x*x+y*y+0.0016)
+        }
+        let near = 1-open
+        self.init(pace:pace,proximity:near,side:near*direction/max(0.0001,total))
+    }
+}
+
 /// Bus levels, advanced once every `tick` by the live conductor and by the offline replay.
 struct MixLevels {
     static let tick: TimeInterval = 1.0 / 50.0
@@ -201,20 +238,31 @@ struct MixLevels {
     var contacts: Float = 0
     /// Climbing speed, from 0 to 1.
     var speed: Float = 0
+    private(set) var proximity: Float = 0
+    private var direction: Float = 0
 
     var forest: Float { 0.50 - 0.12 * speed }
     var lowAir: Float { 0.05 + 0.30 * speed }
-    var highAir: Float { 0.22 * speed * speed }
+    // Move only the high part of the air. Leave the broad canopy bed
+    // and the lower wind in place so the whole wood never swings about.
+    var highAir: Float { 0.22 * speed * speed * (1+0.55*proximity) }
+    var balance: Float { 0.38 * direction }
+    func airLevel(_ channel:Int) -> Float {
+        // Stereo AVAudioPlayerNode.pan attenuates the far ear linearly.
+        highAir * (1-max(0,channel==0 ? balance : -balance))
+    }
 
     static func pace(_ metresPerSecond: Float) -> Float {
         metresPerSecond.isFinite ? min(max(metresPerSecond / fullSpeed, 0), 1) : 0
     }
 
-    mutating func advance(_ dt: Float, running: Bool, ducked: Bool, contactsOpen: Bool, pace: Float) {
+    mutating func advance(_ dt: Float, running: Bool, ducked: Bool, contactsOpen: Bool, air: Passage) {
         let bed: Float = running ? (ducked ? 0.45 : 1) : 0
         approach(&ambience, bed, dt, tau: bed > ambience ? 0.4 : 0.05)
         approach(&contacts, contactsOpen ? 1 : 0, dt, tau: 0.03)
-        approach(&speed, pace, dt, tau: 0.15)
+        approach(&speed, air.pace, dt, tau: 0.15)
+        approach(&proximity,air.proximity,dt,tau:0.045)
+        approach(&direction,air.side,dt,tau:0.045)
     }
 
     private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {
@@ -224,7 +272,7 @@ struct MixLevels {
 
 // MARK: - Playback control
 
-/// Sole owner of the audio session, engine and mix. Apart from `init` and `setSpeed`,
+/// Sole owner of the audio session, engine and mix. Apart from `init` and `move`,
 /// everything here runs on `queue`, which is what makes the unchecked conformance sound.
 private final class Conductor: @unchecked Sendable {
     private enum State { case stopped, running, pausing, paused, stopping }
@@ -251,7 +299,7 @@ private final class Conductor: @unchecked Sendable {
     private var observers: [NSObjectProtocol] = []
 
     /// Set every frame and read once a tick, so frames never pile up work on the queue.
-    private let targetSpeed = OSAllocatedUnfairLock(initialState: Float(0))
+    private let passage = OSAllocatedUnfairLock(initialState: Passage.still)
     private var levels = MixLevels()
     private var duckUntil: TimeInterval = 0
     private var tailUntil: TimeInterval = 0
@@ -289,11 +337,8 @@ private final class Conductor: @unchecked Sendable {
         resume()
     }
 
-    /// Called from the main thread. The lock is only ever held to copy one number.
-    func setSpeed(_ speed: Float) {
-        let target = MixLevels.pace(speed)
-        targetSpeed.withLock { $0 = target }
-    }
+    /// Called from the main thread. Only the three floats are copied under the lock.
+    func move(_ air:Passage) { passage.withLock { $0 = air } }
 
     func pause() {
         guard state == .running else { return }
@@ -513,7 +558,7 @@ private final class Conductor: @unchecked Sendable {
         let running = state == .running
         let holdingTail = state == .pausing && now < tailUntil
         levels.advance(dt, running: running, ducked: now < duckUntil,
-                       contactsOpen: running || holdingTail, pace: targetSpeed.withLock { $0 })
+                       contactsOpen: running || holdingTail, air: passage.withLock { $0 })
         graph?.setLevels(levels)
 
         guard !running else { return }
@@ -534,7 +579,7 @@ private final class Conductor: @unchecked Sendable {
 
 /// Fixed set of players feeding two buses. Rebuilt whole when the output route changes.
 /// Built, used and released only on the conductor's queue.
-private final class AudioGraph: @unchecked Sendable {
+final class AudioGraph: @unchecked Sendable {
     /// Round-robin players that stay started, so a contact only has to schedule a buffer.
     final class Voices {
         let players: [AVAudioPlayerNode]
@@ -544,8 +589,18 @@ private final class AudioGraph: @unchecked Sendable {
         func play(_ buffer: AVAudioPCMBuffer, volume: Float) {
             let player = players[next]
             next = (next + 1) % players.count
-            player.volume = volume
-            player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+            // A gain change on a reused player may ramp in after the
+            // claws strike. Apply it to this sound on the mixing queue,
+            // before scheduling. Never write into a buffer still playing.
+            let n = buffer.frameLength
+            guard let copy = AVAudioPCMBuffer(pcmFormat:buffer.format,frameCapacity:n),
+                  let source = buffer.floatChannelData, let dest = copy.floatChannelData else {return}
+            copy.frameLength = n
+            for ch in 0..<Int(buffer.format.channelCount) {
+                let x = source[ch], y = dest[ch]
+                for i in 0..<Int(n) {y[i] = x[i]*volume}
+            }
+            player.scheduleBuffer(copy,at:nil,options:.interrupts,completionHandler:nil)
         }
     }
 
@@ -563,9 +618,11 @@ private final class AudioGraph: @unchecked Sendable {
     init?(bank: SoundBank) {
         players = [forest, lowAir, highAir] + grips.players + scrapes.players + impacts.players
 
+        #if !AUDIO_PROOF
         // With no output device this format is empty, and connecting would raise an exception.
         let output = engine.outputNode.outputFormat(forBus: 0)
         guard output.sampleRate > 0, output.channelCount > 0 else { return nil }
+        #endif
 
         do {
             for bus in [ambienceBus, contactBus] {
@@ -582,7 +639,11 @@ private final class AudioGraph: @unchecked Sendable {
         for (player, loop) in [(forest, bank.forest), (lowAir, bank.lowAir), (highAir, bank.highAir)] {
             player.scheduleBuffer(loop, at: nil, options: .loops, completionHandler: nil)
         }
-        #if PRESENTATION_TEST
+        #if AUDIO_PROOF
+        do {
+            try engine.enableManualRenderingMode(.offline,format:bank.format,maximumFrameCount:1024)
+        } catch {return nil}
+        #elseif PRESENTATION_TEST
         engine.mainMixerNode.outputVolume = 0
         #else
         let env = ProcessInfo.processInfo.environment
@@ -604,6 +665,9 @@ private final class AudioGraph: @unchecked Sendable {
 
     /// Starts or resumes the engine. The older play() raises if the engine is not running.
     func run() -> Bool {
+        #if AUDIO_PROOF
+        guard engine.isInManualRenderingMode else {return false}
+        #endif
         do {
             try engine.start()
             for player in players where !player.isPlaying {
@@ -634,6 +698,7 @@ private final class AudioGraph: @unchecked Sendable {
         forest.volume = levels.forest
         lowAir.volume = levels.lowAir
         highAir.volume = levels.highAir
+        highAir.pan = levels.balance
     }
 
     func shutDown() { engine.stop() }

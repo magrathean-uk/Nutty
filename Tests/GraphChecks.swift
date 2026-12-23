@@ -1,0 +1,234 @@
+#if AUDIO_PROOF
+import AVFAudio
+import Accelerate
+import Foundation
+
+extension SoundChecks {
+    static func passages() {
+        let root = Limb(height:6,angle:0,halfWidth:0.51,radius:0.136)
+        let spacing = root.halfWidth+Climb.Tuning.bodyHalfWidth
+        func near(_ a:Float,_ h:Float,_ speed:Float = 1.5) -> Passage {
+            Passage(speed:speed,height:h,angle:a,limbs:[root])
+        }
+        let centre = near(0,6)
+        expect(centre.proximity==1 && centre.side==0,"Straight contact")
+        expect(near(0,6,0) == .still && near(0,6,.nan) == .still,"No air at rest")
+        expect(near(0,.nan) == .still && near(.infinity,6) == .still,"Invalid pose")
+        expect(near(0,5).proximity==0 && near(.pi,6).proximity==0,"Outside the branch")
+        let against = Limb(height:6,angle:2*spacing,halfWidth:root.halfWidth,radius:root.radius)
+        let pair = Passage(speed:1.5,height:6,angle:spacing,limbs:[root,against])
+        expect(abs(pair.side)<0.00001 && pair.proximity>0.99,"Opposing sides did not balance")
+        var peak:Float = 0, when:Float = 0, last:Float = 0
+        var levels = MixLevels(), sideDB:Float = 0
+        for i in -80...80 {
+            let height = 6+Float(i)*0.03
+            let right = near(-spacing,height), left = near(spacing,height)
+            expect(abs(left.side+right.side)<0.00001 && left.proximity==right.proximity,"Unbalanced edges")
+            expect(abs(near(-spacing+2*Float.pi,height).side-right.side)<0.00001,"Turn seam")
+            levels.advance(0.02,running:true,ducked:false,contactsOpen:true,air:right)
+            expect(levels.balance>=0 && levels.balance<=0.38,"Invalid air balance")
+            expect(abs(levels.balance-last)<0.05,"Abrupt stereo movement")
+            last = levels.balance
+            if last>peak {
+                peak = last
+                when = height
+                sideDB = decibels(levels.airLevel(1),over:levels.airLevel(0))
+            }
+        }
+        expect(peak>0.26 && (6...6.12).contains(when) && last<0.001,"Wash did not follow the bough")
+        print("Passing air peak",sideDB,"dB at",when,"m, root 6 m. Final balance",last)
+    }
+
+    static func airBalance(_ bank:SoundBank) throws {
+        let root = Limb(height:6,angle:0,halfWidth:0.51,radius:0.136)
+        for side:Float in [-1,0,1] {
+            var levels = MixLevels()
+            let route = Passage(speed:1.5,height:6,angle:-side*0.66,limbs:[root])
+            for _ in 0..<320 {
+                levels.advance(0.02,running:true,ducked:false,contactsOpen:true,air:route)
+            }
+            guard let graph = AudioGraph(bank:bank), graph.engine.isInManualRenderingMode,
+                  let target = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:512)
+            else {throw Replay.Failure.soundBank}
+            defer {graph.shutDown()}
+            graph.setLevels(levels)
+            guard graph.run() else {throw Replay.Failure.soundBank}
+            var energy = 0.0, residual = 0.0
+            for part in 0..<50 {
+                let status = try graph.engine.renderOffline(512,to:target)
+                guard status == .success && target.frameLength==512 else {throw Replay.Failure.soundBank}
+                if part<10 {continue}
+                for ch in 0...1 {
+                    let samples = target.floatChannelData![ch]
+                    let woods = bank.forest.floatChannelData![ch]
+                    let wind = bank.lowAir.floatChannelData![ch]
+                    let hiss = bank.highAir.floatChannelData![ch]
+                    for i in 0..<512 {
+                        let j = part*512+i
+                        let projected = woods[j]*levels.forest + wind[j]*levels.lowAir + hiss[j]*levels.airLevel(ch)
+                        let reference = Double(projected*levels.ambience)
+                        let delta = Double(samples[i])-reference
+                        energy += reference*reference
+                        residual += delta*delta
+                    }
+                }
+            }
+            let error = 10*log10(max(1e-20,residual)/max(1e-20,energy))
+            print("Engine air side",side,"balance",levels.balance,"relative error dB",error)
+            expect(energy>0 && error < -60,"The rendered stereo wind differs from the replay")
+        }
+    }
+
+    /// Keep the actual node layout, volumes, queues of reusable players and
+    /// loops. Only the last output is replaced by AVAudioEngine's software
+    /// renderer. Advance the game mix at 50 Hz and schedule at 120 Hz.
+    static func graph(route:String,bank:SoundBank,motion:[Passage],hits:[Replay.Hit],
+                      mix:(track:AVAudioPCMBuffer,peak:Float,cues:[(start:Int,cue:ContactCues.Cue)])) throws {
+        let count = Int(mix.track.frameLength)
+        let paced = ProcessInfo.processInfo.environment["AUDIO_PROOF_PACED"] == "1"
+        let quantum = 240 // five milliseconds of stereo
+        let block = Int((MixLevels.tick * SoundBank.sampleRate).rounded())
+        typealias Stereo = [[Float]]
+        func render(contacts:Bool) throws -> Stereo {
+            guard let graph = AudioGraph(bank:bank), graph.engine.isInManualRenderingMode,
+                  let target = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:1024)
+            else {throw Replay.Failure.soundBank}
+            defer {graph.shutDown()}
+            var levels = MixLevels()
+            levels.contacts = 1
+            graph.setLevels(levels)
+            guard graph.run() else {throw Replay.Failure.soundBank}
+            var result = Stereo(repeating:[Float](repeating:0,count:count),count:2)
+            let step = Int(SoundBank.sampleRate/120)
+            let clock = ProcessInfo.processInfo.systemUptime
+            var worstLag = 0.0
+            var start = 0, next = 0, duckUntil = -1
+            while start<count {
+                if paced && contacts {
+                    let due = clock+Double(start)/SoundBank.sampleRate
+                    let remaining = due-ProcessInfo.processInfo.systemUptime
+                    if remaining>0 {Thread.sleep(forTimeInterval:remaining)}
+                    worstLag = max(worstLag,ProcessInfo.processInfo.systemUptime-due)
+                }
+                if start.isMultiple(of:block) {
+                    levels.advance(Float(MixLevels.tick),running:true,ducked:start<duckUntil,
+                                   contactsOpen:true,air:motion[min(motion.count-1,start/step)])
+                    graph.setLevels(levels)
+                }
+                while next<mix.cues.count && mix.cues[next].start==start {
+                    let cue = mix.cues[next].cue
+                    if contacts {graph.play(cue)}
+                    if hits.contains(where:{$0.contact == .collision && $0.tick*step == start}) {
+                        duckUntil = start+Int(MixLevels.duck*SoundBank.sampleRate)
+                    }
+                    next += 1
+                }
+                let event = next<mix.cues.count ? mix.cues[next].start : count
+                let stop = min(event,(start/block+1)*block,count,start+quantum)
+                let frames = AVAudioFrameCount(stop-start)
+                let status = try graph.engine.renderOffline(frames,to:target)
+                guard status == .success && target.frameLength == frames,
+                      let pcm = target.floatChannelData else {throw Replay.Failure.soundBank}
+                for ch in 0...1 {
+                    for i in start..<stop {result[ch][i] = pcm[ch][i-start]}
+                }
+                start = stop
+            }
+            if contacts && paced {print("Paced",route,"lateness ms",worstLag*1000)}
+            expect(next==mix.cues.count,"\(route) did not schedule every sound")
+            return result
+        }
+        let live = try render(contacts:true), bed = try render(contacts:false)
+        let ref = samples(mix.track)
+        var residual = 0.0, energy = 0.0, scale:Float = 0, detected = 0, worst = Float.infinity
+        for ch in 0...1 {
+            scale = max(scale,peak(live[ch]))
+            for i in 0..<(count-2400) {
+                let diff = Double(live[ch][i])-Double(ref[ch][i])
+                residual += diff*diff
+                energy += Double(ref[ch][i])*Double(ref[ch][i])
+            }
+        }
+        var predicted = bed
+        var delays = [Int](), amplitudes = [Float]()
+        var missed = 0
+        for entry in mix.cues {
+            // Compare with the attack of the known original, allowing
+            // for a short delay between scheduling and first output.
+            let length = min(8192,count-entry.start-1024,Int(entry.cue.buffer.frameLength))
+            var energy:Float = 0, mark = 0, channel = 0
+            let source = entry.cue.buffer.floatChannelData!
+            let width = 384
+            for ch in 0...1 {
+                for base in stride(from:0,through:length-width,by:width) {
+                    let a = source[ch]+base
+                    var norm:Float = 0
+                    vDSP_dotpr(a,1,a,1,&norm,vDSP_Length(width))
+                    if norm>energy { energy=norm;mark=base;channel=ch }
+                }
+            }
+            let observed = (0..<(width+1024)).map { k -> Float in
+                let j = entry.start+mark+k
+                return live[channel][j]-bed[channel][j]
+            }
+            var gain:Float = 0, lag = 0
+            observed.withUnsafeBufferPointer { ptr in
+                for delay in 0...1024 {
+                    var dot:Float=0
+                    vDSP_dotpr(ptr.baseAddress!+delay,1,source[channel]+mark,1,&dot,vDSP_Length(width))
+                    let scale = dot/max(1e-12,energy*entry.cue.volume)
+                    if scale>gain { gain=scale;lag=delay }
+                    if abs(scale-1)<0.0001 {break}
+                }
+            }
+            if gain<0.66 || gain>1.34 {
+                if missed<5 {print("Miss",entry.start,entry.cue.voice,gain,lag)}
+                missed+=1
+            }
+            let onset = entry.start+lag
+            let duration = min(count-onset,Int(entry.cue.buffer.frameLength))
+            for ch in 0...1 {
+                for k in 0..<duration {predicted[ch][onset+k] += source[ch][k]*entry.cue.volume}
+            }
+            amplitudes.append(gain)
+            delays.append(lag)
+            let n = min(Int(entry.cue.buffer.frameLength),count-entry.start,2048)
+            var power:Float = 0
+            for ch in 0...1 {
+                for i in entry.start..<(entry.start+n) {
+                    let diff = live[ch][i]-bed[ch][i]
+                    power += diff*diff
+                }
+            }
+            let signal = (power/Float(2*n)).squareRoot()
+            if signal>0.00001 {detected+=1}
+            worst = min(worst,signal)
+        }
+        delays.sort()
+        amplitudes.sort()
+        print("Measured",route,"delay samples",delays.first!,delays[delays.count/2],delays.last!,
+              "gain",amplitudes.first!,amplitudes[amplitudes.count/2],amplitudes.last!,"outliers",missed)
+        var aligned = 0.0, signal = 0.0
+        for ch in 0...1 {
+            for i in 0..<count {
+                let diff = Double(live[ch][i]-predicted[ch][i])
+                let attack = Double(predicted[ch][i]-bed[ch][i])
+                aligned += diff*diff
+                signal += attack*attack
+            }
+        }
+        let compare = 10*log10(max(1e-18,aligned)/max(signal,1e-12))
+        print("Aligned",route,"error dB",compare)
+        let error = 10*log10(residual/max(energy,1e-12))
+        print("Engine",route,"samples",count,"peak",scale,"relative error dB",error,
+              "active contact windows",detected,"of",mix.cues.count,"quietest RMS",worst)
+        expect(scale<1 && scale>0.1,"\(route) real engine level")
+        expect(compare.isFinite && compare < -24,"\(route) engine contact mismatch after aligning attacks")
+        // In a free-running offline render, simulated audio time can
+        // run ahead of asynchronous node scheduling. Report that delay
+        // separately. Check two quanta when advancing the wall clock.
+        expect(missed==0 && delays.last! <= (paced ? 2*quantum : block),"\(route) delay or level mismatch")
+        expect(detected==mix.cues.count,"\(route) missing attacks in the engine")
+    }
+}
+#endif

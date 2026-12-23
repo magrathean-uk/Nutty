@@ -1,8 +1,8 @@
 import AVFAudio
 import Foundation
 
-/// Standalone sound checks. Everything is computed from PCM buffers: no audio engine, session or
-/// output device is opened, so nothing can be heard.
+/// Standalone PCM checks. The AUDIO_PROOF build also exercises the
+/// player graph in offline mode without sending audio to the speakers.
 ///   xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library \
 ///       Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
 ///       Sources/SampleRun.swift Tests/{Replay,SoundChecks}.swift -o <out> && <out> Assets
@@ -38,6 +38,9 @@ struct SoundChecks {
         try assets(real)
         surfaces()
         branchDistances()
+        #if AUDIO_PROOF
+        passages()
+        #endif
         guard let recorded = SoundBank.load(real), let made = Bundle(path: empty.path).flatMap({ SoundBank.load($0) }),
               let rescued = Bundle(path: damaged.path).flatMap({ SoundBank.load($0) }),
               let again = SoundBank.load(real) else {
@@ -339,20 +342,20 @@ struct SoundChecks {
 
     static func runs(_ name: String, _ bank: SoundBank, _ bark: Bark) throws {
         expect(bark.complete, "missing growth map")
-        for (route, steer) in [("winning", traceSteer), ("impact", { _ in 0 })] as [(String, (Int) -> Float)] {
-            var run = Climb(), hits = [Replay.Hit](), speeds = [Float]()
+        for (route, steer) in [("winning", traceSteer), ("graze",grazeSteer), ("impact", { _ in 0 })] as [(String, (Int) -> Float)] {
+            var run = Climb(), hits = [Replay.Hit](), motion = [Passage]()
             run.start()
             var tick = 0
             while run.phase == .climbing && tick < 2_400 {
-                speeds.append(run.speed)
+                motion.append(Passage(run))
                 for contact in run.step(steer: steer(tick)) {
                     let surface = ContactSurface(contact, in:run, growth:bark.growth)
                     hits.append(.init(tick: tick + 1, contact: contact, surface: surface))
                 }
                 tick += 1
             }
-            speeds.append(run.speed)
-            expect(run.phase == (route == "winning" ? .summit : .impact), "\(route) ended as \(run.phase)")
+            motion.append(Passage(run))
+            expect(run.phase == (route == "impact" ? .impact : .summit), "\(route) ended as \(run.phase)")
 
             if route == "winning" {
                 let plants = hits.filter { $0.contact == .left || $0.contact == .right }
@@ -361,8 +364,12 @@ struct SoundChecks {
                 expect(moss > 0 && moss < plants.count, "both hard and cushioned grips must be exercised")
             }
             let count = tick * 400 + 33_600
-            let sound = try Replay.mix(hits, speeds, count: count, bank: bank)
-            let again = try Replay.mix(hits, speeds, count: count, bank: bank)
+            let sound = try Replay.mix(hits, motion, count: count, bank: bank)
+            let again = try Replay.mix(hits, motion, count: count, bank: bank)
+            #if AUDIO_PROOF
+            if name=="assets" && route=="winning" {try airBalance(bank)}
+            try graph(route:name+" "+route,bank:bank,motion:motion,hits:hits,mix:sound)
+            #endif
             let x = samples(sound.track)
             expect(x == samples(again.track), "\(name) \(route): the replay is not repeatable")
             expect(sound.cues.count == hits.count, "\(name) \(route): \(hits.count - sound.cues.count) contacts are silent")

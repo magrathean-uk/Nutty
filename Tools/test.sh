@@ -18,7 +18,7 @@ xcrun swiftc -swift-version 5 -O -j 3 -parse-as-library Sources/{World,Climb,Paw
 "$p/plant" "$PWD/Assets"
 xcrun swiftc -swift-version 5 -O -j 2 -parse-as-library Sources/{World,Oak}.swift Tests/SurfaceChecks.swift -o "$p/surface"
 "$p/surface" "$PWD/Assets"
-xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift Sources/{SampleRun,RunRecord}.swift Tests/{Replay,SoundChecks}.swift -o "$p/sound"
+xcrun swiftc -O -swift-version 5 -j 2 -D AUDIO_PROOF -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift Sources/{SampleRun,RunRecord}.swift Tests/{Replay,SoundChecks,GraphChecks}.swift -o "$p/sound"
 "$p/sound" "$PWD/Assets"
 cp Assets/{Height,Growth}.bin "$p/"
 xcrun swiftc -swift-version 5 -O -D CHECK_COLLARS Sources/{World,Climb,Oak}.swift Tests/{TrunkSlice,CollarChecks}.swift -o "$p/collars"
