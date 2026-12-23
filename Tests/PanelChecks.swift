@@ -19,7 +19,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     var stoppedHeight: Float = 0
     var sensor: Timer?
     var neutral = 3.0, turnAngle = 0.0, lastSensor = 0.0
-    var sending = false
+    var sending = false, triedRate = false
     let inputs: [(Float,CGFloat)] = [(0.75,-56),(1.81,0),(4.11,56),(6.09,0),(12.37,-56),(14.34,0)]
 
     static func main() {
@@ -113,14 +113,24 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 1:
-            if session.telemetry {press();advance()}
+            if session.telemetry {
+                if session.fastDisplay && !triedRate {
+                    press(58,798)
+                    triedRate = true
+                } else if !session.fastDisplay || session.highRate {
+                    press()
+                    advance()
+                }
+            }
         case 2:
             if session.phase == .climbing && session.metres>0.15 {
+                if session.requestedRate != (session.fastDisplay ? 120 : 60) {fail("Wrong rate")}
                 press(438,799)
                 advance()
             }
         case 3:
             if session.phase == .paused {
+                if session.requestedRate != 30 {fail("Menu speed")}
                 stoppedHeight=session.metres
                 snapshot("Paused")
                 advance()

@@ -116,15 +116,19 @@ struct ForestView: View {
                         Text("\(session.metres, specifier:"%.1f") m")
                             .font(.system(size:19,weight:.bold,design:.rounded)).monospacedDigit()
                             .padding(.horizontal,16).frame(height:42)
-                            .background(.black.opacity(0.49),in: Capsule())
+                            .background(.black.opacity(0.57),in: Capsule())
                             .accessibilityLabel("Height \(session.metres, specifier:"%.1f") metres")
                         if session.telemetry && session.fps > 0 {
-                            Text("\(session.fps) fps").font(.footnote.monospacedDigit()).shadow(radius:3)
+                            Text("\(session.fps) fps")
+                                .font(.footnote.bold().monospacedDigit())
+                                .padding(.horizontal,12).frame(height:34)
+                                .background(.black.opacity(0.61),in:Capsule())
+                                .accessibilityLabel("\(session.fps) frames per second")
                         }
                         Spacer()
                         Button { session.pause() } label: {
                             Image(systemName:"pause.fill").frame(width:44,height:44)
-                                .background(.black.opacity(0.49),in:Circle())
+                                .background(.black.opacity(0.57),in:Circle())
                         }.accessibilityLabel("Pause")
                         .buttonStyle(.plain)
                     }
@@ -136,15 +140,21 @@ struct ForestView: View {
                 VStack(spacing:12) {
                     HStack(spacing:12) {
                         if session.fastDisplay {
-                            Button(session.highRate ? "120 Hz" : "60 Hz") {session.highRate.toggle()}
-                                .accessibilityLabel("Change requested refresh rate")
+                            Button {session.highRate.toggle()} label: {
+                                Text(session.highRate ? "120 Hz" : "60 Hz")
+                                    .font(.subheadline.bold().monospacedDigit())
+                                    .padding(.horizontal,14).frame(minWidth:76,minHeight:44)
+                                    .background(.black.opacity(0.61),in:Capsule())
+                            }
+                            .accessibilityLabel("Change requested refresh rate")
+                            .accessibilityValue(session.highRate ? "120 hertz" : "60 hertz")
                         }
                         #if os(iOS)
                         if session.tiltAvailable && !session.controllerReady {
                             Button { session.dragOnly.toggle() } label: {
                                 Label(session.dragOnly ? "Drag" : "Tilt", systemImage:session.dragOnly ? "hand.draw" : "gyroscope")
                                     .font(.subheadline.bold()).padding(.horizontal,14).frame(height:44)
-                                    .background(.black.opacity(0.45),in:Capsule())
+                                    .background(.black.opacity(0.58),in:Capsule())
                             }
                             .accessibilityHint(session.dragOnly ? "Switch to tilt steering" : "Switch to drag steering")
                         }
@@ -154,8 +164,9 @@ struct ForestView: View {
                         Button {session.telemetry.toggle()} label: {
                             Image(systemName:"gauge.with.needle").symbolVariant(session.telemetry ? .fill : .none)
                                 .foregroundStyle(session.telemetry ? accent : ivory).frame(width:44,height:44)
-                                .background(.black.opacity(0.35),in:Circle())
+                                .background(.black.opacity(0.58),in:Circle())
                         }.accessibilityLabel("Toggle frame counter")
+                        .accessibilityValue(session.telemetry ? "On" : "Off")
                         #endif
                     }.buttonStyle(.plain).font(.headline).shadow(color:.black,radius:5)
                     Spacer()
