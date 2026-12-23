@@ -65,14 +65,24 @@ private extension View {
     }
 }
 
+/// Apple TV lays out in 1,920 x 1,080 points and is read from across the room.
+/// Apple's smallest size there is 23 points, which is where this puts 13.
+private func readable(_ points: CGFloat) -> CGFloat {
+    #if os(tvOS)
+    return points*1.8
+    #else
+    return points
+    #endif
+}
+
 private struct HeightLabel: View {
     @ObservedObject var counter: HeightCounter
 
     var body: some View {
         let metres = Float(counter.tenths)/10
         Text("\(metres, specifier:"%.1f") m")
-            .font(.system(size:19,weight:.bold,design:.rounded)).monospacedDigit()
-            .padding(.horizontal,16).frame(height:42)
+            .font(.system(size:readable(19),weight:.bold,design:.rounded)).monospacedDigit()
+            .padding(.horizontal,readable(16)).frame(height:readable(42))
             .background(.black.opacity(0.57),in: Capsule())
             .accessibilityLabel("Height \(metres, specifier:"%.1f") metres")
     }
@@ -209,13 +219,13 @@ struct ForestView: View {
                         #endif
                     }.buttonStyle(.plain).font(.headline).shadow(color:.black,radius:5)
                     Spacer()
-                    VStack(spacing:10) {
-                        HStack(spacing:7) {
+                    VStack(spacing:readable(10)) {
+                        HStack(spacing:readable(7)) {
                             Image(systemName:"leaf.fill")
                             Text(cover == .ready ? "THE OLD OAK     18 M" : String(format:"%.1f M     BEST %.1f M",coverHeight,session.best))
-                                .font(.system(size:13,weight:.bold,design:.rounded)).tracking(1.9)
+                                .font(.system(size:readable(13),weight:.bold,design:.rounded)).tracking(readable(1.9))
                         }.foregroundStyle(accent)
-                        Text(title).font(.system(size:cover == .ready ? 84 : 52,weight:.black,design:.serif))
+                        Text(title).font(.system(size:readable(cover == .ready ? 84 : 52),weight:.black,design:.serif))
                             .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
                         if cover == .ready && session.best>0 {
                             Text("Best climb  \(session.best, specifier:"%.1f") m").font(.headline)
@@ -224,21 +234,21 @@ struct ForestView: View {
                             Text(issue).font(.body).multilineTextAlignment(.center)
                         } else if session.loaded {
                             Text(session.warning ?? instruction)
-                                .font(.system(size:16,weight:.medium,design:.rounded))
+                                .font(.system(size:readable(16),weight:.medium,design:.rounded))
                                 .multilineTextAlignment(.center)
                             Button {session.action()} label:{
                                 HStack(spacing:10) {
                                     Text(actionName)
                                     Image(systemName:cover == .impact ? "arrow.clockwise" : "arrow.up")
-                                }.font(.system(size:19,weight:.bold,design:.rounded))
-                                    .foregroundStyle(pine).frame(maxWidth:320,minHeight:58)
+                                }.font(.system(size:readable(19),weight:.bold,design:.rounded))
+                                    .foregroundStyle(pine).frame(maxWidth:readable(320),minHeight:readable(58))
                                     .background(accent,in:Capsule())
-                            }.buttonStyle(.plain).padding(.top,13)
+                            }.buttonStyle(.plain).padding(.top,readable(13))
                         } else {
                             ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
                         }
                     }
-                    .frame(maxWidth:470)
+                    .frame(maxWidth:readable(470))
                 }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
             }
             .climbOverlay(visible: !playing)
