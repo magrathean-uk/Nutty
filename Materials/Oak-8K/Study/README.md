@@ -1,6 +1,6 @@
 # First oak study files
 
-[Download the original trial](../../../Distribution/README.md) using group `research`. Select `oak` for the corrected surfaces and `originals` for the source scans. Keep these apart during comparison.
+Use the [working inventory](../../Inventory/README.md) for the original trial under `research`, corrected surfaces under `oak` and source scans under `originals`. Keep the two generations apart during comparison.
 
 The first GPU computation selected cut paths and placements. Its direct composites in `incoming/out` retain conspicuous horizontal joins. For a new project, start with the [corrected masters](../README.md). The uncorrected trial is published to make the repair inspectable. Its separate SHA-256 file sits alongside those ten direct composites.
 

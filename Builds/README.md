@@ -1,9 +1,11 @@
-# Mac development build
+# Build the prototype locally
 
-[Download Nutty for Apple silicon](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Nutty-Mac.zip) · [SHA-256](checksums.sha256) · [Controls](../Game/Gameplay.md)
+Open [Nutty.xcodeproj](../Game/Nutty.xcodeproj) in Xcode. Choose `NuttyMac` on an Apple silicon Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. Select a signing team for a physical iPhone or Apple TV. The [17 current resources](../Captures/Measurements/Wind/resources.sha256) are included. No external scan archives or texture packs are required.
 
-Check `shasum -a 256 -c checksums.sha256` with the ZIP alongside this file, then extract the archive. The bundle has an ad hoc signature. It has no Developer ID notarisation. If macOS prevents launch, open [the Xcode project](../Game/Nutty.xcodeproj), choose the `NuttyMac` scheme and build locally.
+[How to play](../Game/Gameplay.md) · [Watch the current climb](../Captures/Previews/README.md) · [Recorded checks](../Game/CHECKPOINT.md)
 
-The published ZIP omits local debug paths and Finder metadata. Its freshly extracted bundle passed the strict code signature check. All 33 non-debug Mach-O sections and every resource compared byte for byte with the local prototype. The existing app, its game logic and the installed phone build are unchanged.
+## Local build evidence
 
-For a physical iPhone or Apple TV, select your own signing team in Xcode. The repository contains the 17 current resources. No external scan archive or texture download is required for ordinary play.
+The [ZIP checksum](checksums.sha256) identifies a local Apple silicon development build in the [working archive](../Materials/Inventory/README.md). No app binary is distributed here. For that local copy, run `shasum -a 256 -c checksums.sha256` in this folder with the ZIP alongside the checksum.
+
+The local ZIP omits debug paths and Finder metadata. Its freshly extracted bundle passed the strict code signature check. All 33 non-debug Mach-O sections and every resource matched the original prototype byte for byte. This test build has an ad hoc signature and no Developer ID notarisation.

@@ -2,11 +2,11 @@
 
 **Completed on 23 December 2026.** Job 9892536 ran to completion on one NVIDIA GH200 in 27 seconds. All three 8192 × 8192 masters returned and passed verification. [Read the results](Results-9892536/README.md) or download the [returned viewer](Results-9892536/Review.html) and open it locally. The app and the installed phone build are unchanged.
 
-[Try the local shadow viewer](Relief-preview.html) · [Transfer archive](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/nutty-relief-03.tar.gz) · [Archive checksum](nutty-relief-03.tar.gz.sha256) · [Runbook](Runbook.md) · [Data specification](JOB.json)
+[Try the local shadow viewer](Relief-preview.html) · [Local working files](../Inventory/README.md) · [Archive checksum](nutty-relief-03.tar.gz.sha256) · [Runbook](Runbook.md) · [Data specification](JOB.json)
 
 ## Reproduce the study
 
-For a repeat run, send the archive and the adjacent checksum. The 122.58 MiB archive contains a single lossless height field, the GPU study, a verifier, a viewer template, the job description, instructions and an internal manifest. No game source, app bundle, photos, account details or signing files travel with it. The viewer here uses two local CPU crops. The GPU job returns its own viewer alongside the numerical results.
+To repeat the run, use `nutty-relief-03.tar.gz` from the local working archive and the adjacent checksum. The 122.58 MiB archive contains a single lossless height field, the GPU study, a verifier, a viewer template, the job description, instructions and an internal manifest. No game source, app bundle, photos, account details or signing files travel with it. The viewer here uses two local CPU crops. The GPU job returns its own viewer alongside the numerical results.
 
 | Check | Value |
 | --- | --- |

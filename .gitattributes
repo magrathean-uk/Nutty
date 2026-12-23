@@ -11,3 +11,4 @@
 *.sh text eol=lf
 *.sbatch text eol=lf
 *.py text eol=lf
+Materials/Woodland-04/Compare.html binary

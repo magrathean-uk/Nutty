@@ -49,4 +49,4 @@ The initial A row ratio was 5.30×. These differences use absolute adjacent code
 
 All 30 PNGs were decoded at their expected dimensions and bit depth. Reduced pixels matched the filter outputs on readback. All normal lengths were checked. The next test is the same 3 m turn in both directions, with the original and the variants viewed under identical sun and sky. Mark recurring moss, light patches, any changes in apparent ridge height and any highlight shimmer. Keep one distinct measured fork for the close pass. Review the full 18 m route before expanding the library.
 
-[Inspect the offline tools and original GPU inputs](Study/README.md) · [Restore the large files](../../Distribution/README.md)
+[Inspect the offline tools and original GPU inputs](Study/README.md) · [Check the local file inventory](../Inventory/README.md)

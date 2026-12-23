@@ -1,6 +1,6 @@
 # Nine-section study files
 
-[Download the material packs](../../../Distribution/README.md). The group `climb` supplies the finished nine sections. The separate file `climb-fields.zip` in `research` supplies the selection data and GPU reference hashes. The `originals` group provides the source scans.
+The [working archive](../../Inventory/README.md) contains the nine finished sections in `climb`, the placement data in `Study/incoming/fields` and the source scans in `originals`. Use the recorded hashes to check a local copy.
 
 The GPU chooses donors, computes continuous control fields with an extra row at each end and hashes the uncompressed target channels. The local baker reconstructs the material using these controls and checks its output before saving. The fields are production inputs for an offline experiment. The [playable oak](../../../Game/Gameplay.md) uses smaller packed textures.
 

@@ -1,8 +1,8 @@
 # Woodland 04 · paws, branches and leaves
 
-[Compare the 216 variations offline](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Compare.html) · [Download the 8K packs](../../Distribution/README.md) · [Run the study](Kit/README.md) · [Inspect the measurements](Review/README.md)
+[Compare the 216 variations offline](Compare.html) · [Inspect the 8K inventory](../Inventory/README.md) · [Run the study](Kit/README.md) · [Inspect the measurements](Review/README.md)
 
-Start with **branch 005**. Compare it with **014** in plain grey before switching the bark back on. Look at where the limb joins the trunk and how much room would remain for the paws. In the viewer, choose **Growth** to see where the added moss and lichen sit. For the wrist, compare fur 005 and 029 in the same flow slot. The HTML file contains all its previews. Download it and open it locally.
+Start with **branch 005**. Compare it with **014** in plain grey before switching the bark back on. Look at where the limb joins the trunk and how much room would remain for the paws. In the viewer, choose **Growth** to see where the added moss and lichen sit. For the wrist, compare fur 005 and 029 in the same flow slot. The HTML file contains all its previews. Open it locally from the checkout. The 8K labels identify folders in the working archive.
 
 These are offline material and shape studies. The playable oak, game code, installed phone build and runtime assets have not changed.
 
@@ -22,7 +22,7 @@ The GPU kernels created the surface fields. CPU work on the same nodes decoded t
 
 ## Fur
 
-[Compare all 48 colours](Previews/fur-colour.jpg) · [Review every guide set](Previews/poses.csv) · [First six sets](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/fur-000-005.zip)
+[Compare all 48 colours](Previews/fur-colour.jpg) · [Review every guide set](Previews/poses.csv) · [Guide measurements](Verification/fur/tests.txt)
 
 ![The same guides at rest, in two gusts, pressed and released](Previews/poses.jpg)
 
@@ -40,7 +40,7 @@ The pale points mark fixed roots. Read left to right for rest, left gust, right 
 | Leaning | [View](Previews/shape-2.jpg) | [View](Previews/wood-2.jpg) | 024–047 |
 | Older | [View](Previews/shape-3.jpg) | [View](Previews/wood-3.jpg) | 048–071 |
 
-[All bark maps](Previews/branch-colour.jpg) · [Growth masks](Previews/growth.jpg) · [Suggested comparison order](Previews/branch-order.csv) · [Torn stubs](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/branch-020-023.zip)
+[All bark maps](Previews/branch-colour.jpg) · [Growth masks](Previews/growth.jpg) · [Suggested comparison order](Previews/branch-order.csv) · [Geometry tests](Verification/branch/tests.txt)
 
 Each sheet has six columns. They show a tight fork, open fork, sweeping limb, drooping limb, healed stub and torn stub. The rows change how each limb grows. All 72 pieces passed as one connected surface with no boundary edges. The 18 mm sampling grid gave 98,840–126,756 triangles per piece. These are high-detail reference meshes for judging shape. They need simpler runtime meshes and separate collision tests.
 

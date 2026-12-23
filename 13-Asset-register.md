@@ -2,7 +2,7 @@
 
 **The first oak uses Green Sanctuary and two oak leaf scans.** The branch bases meet the collision surfaces. Older brown leaves appear among the green ones. A full autumn canopy and animal ambience are later work.
 
-Collected on 22 December 2026. The project’s `Assets/` directory contains 33 original files totalling **2,940.6 MiB**. This is source storage. The game’s eventual memory and installation budgets must be measured separately. The [game](Game/Gameplay.md) contains the derived textures, geometry code and cut audio separately.
+Collected on 22 December 2026. The working archive’s `Assets/` directory contains 33 original files totalling **2,940.6 MiB**. This is source storage. The game’s eventual memory and installation budgets must be measured separately. The [game](Game/Gameplay.md) contains the derived textures, geometry code and cut audio separately.
 
 **Storage decision · 23 December 2026.** [No fixed installed size target](16-Fur-and-forest.md). Keep the best available master, then compare lighter runtime formats at climbing speed. The current 17 game resources total 78.35 MB. Track download size, installed size, resident memory and frame time independently.
 
@@ -12,7 +12,7 @@ The [asset preparation steps](Game/Tools/prepare-assets.sh) take four wood hits 
 
 The [nine AIRR sections](Materials/Climb-8K/README.md) supply the trunk. The [renderer](Game/Sources/Renderer.swift) uses compressed atlases, local relief, a moving panoramic canopy on a 36 m sphere and 16 phases of shade [baked from this oak](Game/Tools/Dapple.swift). The [moving bark comparison](Captures/Measurements/Relief/README.md) includes the 13 tested shader changes. The Metal test [measures every modelled forearm vertex](Captures/Measurements/Grips/README.md). The arm geometry is original. There is no animated full-body rig yet.
 
-The [third AIRR study](Materials/AIRR-03/Results-9892536/README.md) returned three 8K directional fields. Its [transfer archive](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/nutty-relief-03.tar.gz) contains a height band across Oak-03 and Oak-02. [Compare the returned samples](Materials/AIRR-03/Results-9892536/Review.html) against the [CPU witness](Materials/AIRR-03/Relief-preview.html).
+The [third AIRR study](Materials/AIRR-03/Results-9892536/README.md) returned three 8K directional fields. Its [transfer archive](Materials/Inventory/README.md) contains a height band across Oak-03 and Oak-02. [Compare the returned samples](Materials/AIRR-03/Results-9892536/Review.html) against the [CPU witness](Materials/AIRR-03/Relief-preview.html).
 
 [Woodland 04](Materials/Woodland-04/README.md) adds 48 procedural fur studies, 72 branch junctions and 96 leaf variants. It reuses the 8K Jolcham colour, displacement and roughness maps. The new 8K editions of [LeafSet012](https://ambientcg.com/view?id=LeafSet012) and [LeafSet016](https://ambientcg.com/view?id=LeafSet016) are additional CC0 sources, separate from the 2K archives in the original collection. See their [archive digests](Materials/Woodland-04/Verification/leaf-sources.sha256) and [exact input map digests](Materials/Woodland-04/Verification/inputs.sha256). Keep the new studies offline pending an art review and a timed test.
 

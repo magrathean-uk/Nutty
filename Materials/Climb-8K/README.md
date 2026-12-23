@@ -48,4 +48,4 @@ The table counts pixels with more than half coverage. These values describe the 
 - Compared nominal 25 × 25 cm windows on a 6.25 cm grid at 32 coverage levels. Skipped windows with fewer than 13 or more than 243 of the 256 cells over half covered. No exact duplicate emerged in 3,096 moss and 1,154 lichen windows. This does not exclude similar motifs, repeats at other scales or recognisable fragments of the original photo.
 - Mean adjacent colour differences at vertical joins were 0.90–1.04 times the sampled interior difference. Horizontal wraps were 0.88–0.99 times the interior difference. The more sparse growth control varied more, at 0.14–1.84 times the interior difference at vertical joins. Recheck the final packaged textures in motion and under different lighting.
 
-[Inspect the offline tools and original GPU inputs](Study/README.md) · [Restore the large files](../../Distribution/README.md)
+[Inspect the offline tools and original GPU inputs](Study/README.md) · [Check the local file inventory](../Inventory/README.md)

@@ -1,16 +1,16 @@
 # Read and reproduce the comparisons
 
-[Open the viewer](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Compare.html) by saving the HTML and opening it in a browser. The page is self-contained. Pack downloads are optional. The diagrams use the returned data. The shaded branches are offline projections with one camera and light, separate from the Metal renderer.
+[Open the viewer](../Compare.html) by saving the HTML and opening it in a browser. The page is self-contained. All previews are embedded. The diagrams use the returned data. The shaded branches are offline projections with one camera and light, separate from the Metal renderer.
 
 ## Run evidence
 
-The [submission manifest](../Kit/SHA256SUMS) ties all three runs to the same eleven maps and seven tools. Every GPU job tested two small cases, sampled its strips against host code, decoded its PNGs against the original buffers and checked the saved files. The three review archives passed 716 internal file checks in total. Each review tar in the public release retains the original member content, with account and group information removed from the archive headers.
+The [submission manifest](../Kit/SHA256SUMS) ties all three runs to the same eleven maps and seven tools. Every GPU job tested two small cases, sampled its strips against host code, decoded its PNGs against the original buffers and checked the saved files. The three review archives passed 716 internal file checks in total. Each review tar in the local working archive retains the original member content, with account and group information removed from the archive headers.
 
-| Family | Compiler record | Small return | Public tar SHA-256 | Internal member checks |
+| Family | Compiler record | Small return | Local tar SHA-256 | Internal member checks |
 | --- | --- | --- | --- | --- |
-| Fur | [Provenance](../Verification/fur/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-fur-review.tar.gz) | [SHA-256](../Verification/fur/woodland-fur-review.tar.gz.sha256) | [262 files](../Verification/fur/review.sha256) |
-| Leaf | [Provenance](../Verification/leaf/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-leaf-review.tar.gz) | [SHA-256](../Verification/leaf/woodland-leaf-review.tar.gz.sha256) | [70 files](../Verification/leaf/review.sha256) |
-| Branch | [Provenance](../Verification/branch/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-branch-review.tar.gz) | [SHA-256](../Verification/branch/woodland-branch-review.tar.gz.sha256) | [384 files](../Verification/branch/review.sha256) |
+| Fur | [Provenance](../Verification/fur/provenance.txt) | `woodland-fur-review.tar.gz` | [SHA-256](../Verification/fur/woodland-fur-review.tar.gz.sha256) | [262 files](../Verification/fur/review.sha256) |
+| Leaf | [Provenance](../Verification/leaf/provenance.txt) | `woodland-leaf-review.tar.gz` | [SHA-256](../Verification/leaf/woodland-leaf-review.tar.gz.sha256) | [70 files](../Verification/leaf/review.sha256) |
+| Branch | [Provenance](../Verification/branch/provenance.txt) | `woodland-branch-review.tar.gz` | [SHA-256](../Verification/branch/woodland-branch-review.tar.gz.sha256) | [384 files](../Verification/branch/review.sha256) |
 
 The [CPU and GPU comparison](../Verification/preview-comparison.csv) covers all 132 independently encoded 1024² RGBA previews. Of 138,412,032 pixels, 3,151 changed in just one channel by one integer step. This check uses colour and opacity previews. Full-resolution integrity uses a separate SHA-256 list for every file, including geometry and metadata.
 
@@ -52,18 +52,18 @@ mkdir host
 ./bake branch 0 72 8192 inputs host
 ```
 
-From this review directory, with the returned [masters restored](../../../Distribution/README.md), substitute your own host path below. The comparison reads matching files in pairs. Allow roughly 512 MiB for the two largest decoded plates per worker. The default build reads one pair at a time. OpenMP support is optional.
+From this review directory, with the returned [masters available locally](../../Inventory/README.md), substitute your own host path below. The comparison reads matching files in pairs. Allow roughly 512 MiB for the two largest decoded plates per worker. The default build reads one pair at a time. OpenMP support is optional.
 
 ```sh
 c++ -O3 -std=c++17 -I../Kit/jobs compare-masters.cc -lpng -lz -o compare-masters
 ./compare-masters /path/to/host ../Masters > check.csv
 ```
 
-Check the command finished successfully before reading the CSV. Compiler settings can affect the last digits. The SHA-256 lists identify the published copies independently of the CPU comparison.
+Check the command finished successfully before reading the CSV. Compiler settings can affect the last digits. The SHA-256 lists identify the returned masters independently of the CPU comparison.
 
 ## Rebuild the sheets
 
-Use [the restore tool](../../../Distribution/README.md) for `fur`, `branch` and `leaf`. Start in this directory with libpng, libjpeg and zlib on the C++17 compiler paths. Choose an empty output directory.
+Use the [local master sets](../../Inventory/README.md) for `fur`, `branch` and `leaf`. Start in this directory with libpng, libjpeg and zlib on the C++17 compiler paths. Choose an empty output directory.
 
 ```sh
 mkdir review-output

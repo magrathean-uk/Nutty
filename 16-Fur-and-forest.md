@@ -6,7 +6,7 @@
 
 At the 3.6 m fork the right paw lands beside a curl of bark. A crosswind parts the longer chestnut hairs and shows darker fur beneath. One tuft catches the sun, lies flat against the wood and springs back when the paw lifts. Tilt left around the trunk. The exposed leaves are still moving, but the wrist in the lee of the trunk settles. The branch passes close enough to brush the outer hairs. The claws stay put.
 
-[Inspect the existing wrist](Captures/Measurements/Grips/wrist-after.png) · [Compare the four approaches](Captures/Four-branches.jpg) · [Watch the current breeze](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Breeze-and-climb.mp4)
+[Inspect the existing wrist](Captures/Measurements/Grips/wrist-after.png) · [Compare the four approaches](Captures/Four-branches.jpg) · [Watch the current breeze](Captures/Previews/Breeze-and-climb.mp4)
 
 ## Make fur move independently of the arm
 

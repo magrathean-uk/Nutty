@@ -1,4 +1,4 @@
-# Release downloads. See Distribution/README.md.
+# Working materials kept separately. See Materials/Inventory/README.md.
 /Assets/
 /Builds/Nutty.app/
 /Builds/Nutty-Mac.zip
@@ -38,4 +38,3 @@ __pycache__/
 /Materials/Woodland-04/Verification/*/woodland-*-review.tar.gz
 /Materials/Oak-8K/Study/incoming/
 /Materials/Climb-8K/Study/incoming/
-/Materials/Woodland-04/Compare.html

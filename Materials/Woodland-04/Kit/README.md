@@ -1,6 +1,6 @@
 # Run the woodland material study
 
-Start with the [standalone packet](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/nutty-woodland-04.tar). Compare its [SHA-256](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/nutty-woodland-04.tar.sha256), extract it into an empty research scratch directory, then enter `nutty-woodland-04`. The tar includes all eleven source maps. The version in Git holds the same seven tools and checksum file. Neither version depends on Xcode.
+For the original run, use `nutty-woodland-04.tar` from the [working archive](../../Inventory/README.md). Check its [SHA-256](../nutty-woodland-04.tar.sha256), extract it into an empty scratch directory, then enter `nutty-woodland-04`. The tar includes all eleven source maps. The public checkout includes the seven tools, checksums and source references below. Neither version depends on Xcode.
 
 ## On Isambard-AI
 

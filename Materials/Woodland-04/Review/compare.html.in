@@ -39,14 +39,13 @@ h2{font:normal clamp(20px,2.15vw,31px)/1.1 Georgia,serif;letter-spacing:-.026em;
 .stepper button{font-weight:bold;padding:.27em .74em}
 select{appearance:auto;min-width:78px;font-variant-numeric:tabular-nums;background:white}
 .desc{font-size:.92rem;color:var(--muted);min-height:2.7em;margin-top:10px}
-a{color:var(--pine);text-decoration-thickness:1px;text-underline-offset:4px}
-a:hover{color:var(--rust)}
+.source{display:inline-block;background:#eeeee5;padding:5px 8px;border-radius:4px;font:12px ui-monospace,monospace;color:var(--pine)}
 aside,footer{border-top:1px solid var(--line);margin-top:23px;padding-top:15px}
 aside img{width:100%;display:block;border-radius:6px;margin-top:14px}
 #note,footer{color:var(--muted);font-size:.9rem}
 [hidden]{display:none!important}
 @media(max-width:800px){.cardfoot{align-items:flex-start;flex-direction:column-reverse}.bar{gap:12px}canvas{height:32vw}.desc{min-height:4em}}
-@media(max-width:580px){main{width:95vw}header{padding:15px 0}.word{font-size:22px}.overline{font-size:10px}nav{display:grid;grid-template-columns:1fr 1fr}h1{font-size:clamp(28px,8.5vw,36px)}#cards{gap:9px}.cardfoot{margin-top:9px}canvas{height:49vw;margin-top:23px}.stepper{width:100%;gap:3px}.stepper button{padding:0;width:30px;min-width:24px}.stepper select{padding:0 .1rem;min-width:48px;flex:1;font-size:16px}figcaption{top:5px;left:5px;font-size:.68rem!important}article .desc{font-size:13px;min-height:5.7em}.download{font-size:13px}#linkage,#view{display:grid;grid-template-columns:auto auto;flex:1 0 auto;width:100%}#view{grid-template-columns:repeat(4,1fr)}.bar button{padding:5px 2px}#view button{font-size:.79rem}h2{font-size:21px}.intro{font-size:15px}.code{letter-spacing:.01em}nav button{padding:.5rem .25rem}.word{font-size:22px}.desc{overflow-wrap:anywhere}}
+@media(max-width:580px){main{width:95vw}header{padding:15px 0}.word{font-size:22px}.overline{font-size:10px}nav{display:grid;grid-template-columns:1fr 1fr}h1{font-size:clamp(28px,8.5vw,36px)}#cards{gap:9px}.cardfoot{margin-top:9px}canvas{height:49vw;margin-top:23px}.stepper{width:100%;gap:3px}.stepper button{padding:0;width:30px;min-width:24px}.stepper select{padding:0 .1rem;min-width:48px;flex:1;font-size:16px}figcaption{top:5px;left:5px;font-size:.68rem!important}article .desc{font-size:13px;min-height:5.7em}.source{font-size:11px;max-width:100%;overflow-wrap:anywhere}#linkage,#view{display:grid;grid-template-columns:auto auto;flex:1 0 auto;width:100%}#view{grid-template-columns:repeat(4,1fr)}.bar button{padding:5px 2px}#view button{font-size:.79rem}h2{font-size:21px}.intro{font-size:15px}.code{letter-spacing:.01em}nav button{padding:.5rem .25rem}.word{font-size:22px}.desc{overflow-wrap:anywhere}}
 </style>
 </head>
 <body><main>
@@ -68,7 +67,7 @@ aside img{width:100%;display:block;border-radius:6px;margin-top:14px}
 <article><figure><canvas width="470" height="470"></canvas><figcaption class="code"></figcaption></figure>
 <div class="cardfoot"><h2></h2><div class="stepper"><button class="minus">←</button><select></select><button class="plus">→</button></div></div>
 <p class="desc" aria-live="polite"></p>
-<a class="download" rel="noreferrer" href="#">Get 8K pack</a></article>
+<code class="source"></code></article>
 </template>
 <aside id="bend" hidden>
 <h2>Fur 005 · fixed guide roots</h2>
@@ -76,7 +75,7 @@ aside img{width:100%;display:block;border-radius:6px;margin-top:14px}
 <img id="poses" alt="Five guide poses. The fourth shows the flattened contact patch.">
 </aside>
 <aside id="note"></aside>
-<footer>Offline study · NVIDIA GH200 · JPEG previews of source data and geometry. These are separate from the phone build. Only the pack links use the network.</footer>
+<footer>Offline study · NVIDIA GH200 · JPEG previews of source data and geometry. These are separate from the phone build. The folder names identify the original 8K sets in the working archive.</footer>
 <noscript>Open the JPEG contact sheets in the Previews folder to compare without JavaScript.</noscript>
 <script id="library" type="application/json">@@DATA@@</script>
 <script>
@@ -88,10 +87,6 @@ const names={branch:"Branch",fur:"Fur",green:"Leaf",dry:"Leaf"};
 const forms=["Tight fork","Open fork","Sweep","Droop","Healed stub","Torn stub"];
 const files={}; let group="branch",mode="wood";
 function num(i){return String(i).padStart(3,"0")}
-function pack(family,variant){
- const n={leaf:6,fur:6,branch:4}[family],lo=Math.floor(variant/n)*n;
- return family+"-"+num(lo)+"-"+num(lo+n-1)+".zip";
-}
 function sheet(key){
  if(!files[key]){const img=new Image();img.src=data.images[key];files[key]=img}
  return files[key];
@@ -109,7 +104,7 @@ function display(j){
  const id=groups[group][j],card=$$("article")[j],row=data.sets[group][id];
  const choose=s=>card.querySelector(s);
  const canvas=choose("canvas");
- let title,detail,key,box,zip;
+ let title,detail,key,box,source;
  if(group==="branch"){
   const slot=id%24;
   if(mode==="growth"){
@@ -122,14 +117,14 @@ function display(j){
   }
   title=forms[row[0]];detail=["Upright","Leaning","Older"][row[2]]+" · habit "+(row[1]+1)+" · "+row[3].toLocaleString("en-GB")+" triangles. One closed surface.";
   if(mode==="growth")detail="Mean coverage on the unwrapped map. Moss "+row[4].toFixed(2)+"% · lichen "+row[5].toFixed(2)+"%.";
-  zip=pack("branch",id);
+  source="branch-"+num(id);
  }else if(group==="fur"){
   title="Palette "+(Math.floor(id/8)+1)+" · "+(id%8+1);
   detail="Opposing gusts move tips "+row[0].toFixed(2)+" mm apart. Pressed guides flatten by "+row[1].toFixed(2)+" mm on average.";
-  key="fur-colour";box=[7+(id%8)*350,6+Math.floor(id/8)*374,336,336];zip=pack("fur",id);
+  key="fur-colour";box=[7+(id%8)*350,6+Math.floor(id/8)*374,336,336];source="fur-"+num(id);
  }else{
   title="Specimen "+(row[1]+1);detail="Atlas "+num(row[0])+" · slot "+(id%8+1)+" · flex "+row[2].toFixed(2)+". "+(group==="green"?"LeafSet016":"LeafSet012")+".";
-  key=group;box=[10+(id%8)*276,10+(row[0]%6)*548,256,505];zip=pack("leaf",row[0]);
+  key=group;box=[10+(id%8)*276,10+(row[0]%6)*548,256,505];source="leaf-"+num(row[0]);
  }
  paint(canvas,key,box);
  const label=names[group]+" "+num(id);
@@ -139,8 +134,7 @@ function display(j){
  canvas.setAttribute("aria-label",label+" · "+title);
  canvas.setAttribute("role","img");
  choose(".desc").textContent=detail;
- choose(".download").href="https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/"+zip;
- choose(".download").textContent="8K pack "+zip.split("-").slice(1).join("–").replace(".zip","")+" ↗";
+ choose(".source").textContent="8K · "+source;
 }
 function refresh(){
  document.querySelectorAll("[data-set]").forEach(b=>b.setAttribute("aria-pressed",String(group===b.dataset.set)));

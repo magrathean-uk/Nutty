@@ -10,7 +10,7 @@ Three things have to agree for that to work. The light must touch the same wood 
 
 ## Where the present picture loses depth
 
-[Look at the four approaches](Captures/Four-branches.jpg) and [watch a full turn](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Turn-Right.mp4). The branches have distinct outlines. The long section of bark under the paws needs stronger depth cues. Start with [the shaped fork and independent leaves](06-Photorealism.md).
+[Look at the four approaches](Captures/Four-branches.jpg) and [watch a full turn](Captures/Previews/Turn-Right.mp4). The branches have distinct outlines. The long section of bark under the paws needs stronger depth cues. Start with [the shaped fork and independent leaves](06-Photorealism.md).
 
 - **The gap under a claw.** The [camera](Game/Sources/Renderer.swift) sits a nominal 11.6 cm out from the trunk. At a 1,320 × 2,868 full-screen aspect its projection gives about 84.8° vertically. At 20 cm camera depth a 1 mm face-on detail spans roughly 7.9 output pixels. The [sun shadow](Game/Sources/Forest.metal) covers 4.10 m in 1,536 samples, about 2.67 mm per texel in the light plane. The two projections differ, but the scale warrants a close-up test.
 - **First experiment.** Keep the large moving shadow and compare a small, tightly framed shadow over the grips against cheap local darkening where each pad almost touches the bark. Let the gap open as the toe lifts. Keep contact shadow separate from the darker crevices baked into the oak. Reject a black halo, a shadow that sticks to a raised paw or doubled darkness.

@@ -1,4 +1,4 @@
-# Nutty
+# Nutty · work in progress
 
 **Run straight up a tree. Dodge the branches. See how high you get.**
 
@@ -6,19 +6,19 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 ![Four forks on the practice oak](Captures/Four-branches.jpg)
 
-**Playable first oak.** [Download the Apple silicon Mac build](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Nutty-Mac.zip) or [open the Xcode project](Game/Nutty.xcodeproj). The Mac ZIP is a local development build with an ad hoc signature. [Check the ZIP](Builds/checksums.sha256) before opening. Building from source is the simplest route if macOS blocks the download.
+**Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 17 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
 
 **To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](Game/Gameplay.md) · [Development status](Game/CHECKPOINT.md) · [Full plan](12-Development-plan.md).
 
-**Get the offline assets.** [Download by family](Distribution/README.md) · [Public release](https://github.com/magrathean-uk/Nutty/releases/tag/woodland-04) · [Rights and credits](CREDITS.md). Only download the source scans, large recordings or 8K masters you want. The [restore tool](Distribution/assets.py) checks hashes and puts each file back under its original path. Relative links to large files in the older test notes work after a restore.
+**Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](Materials/Inventory/README.md). See [rights and credits](CREDITS.md).
 
-**See the climb.** [Watch the breeze, then turn](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Breeze-and-climb.mp4) · [Circle left](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Turn-Right.mp4) · [Four different branches](Captures/Four-branches.jpg) · [Full run with sound](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Full-climb.mp4) · [Brush and recovery](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Close-pass.mp4) · [First collision](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/First-impact.mp4) · [8K first-person still](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/First-branch-8K.png) · [Early simulator view](Captures/Simulator-Climbing.png). The videos use the actual game simulation, shaders and sound bank with fixed inputs and offline encoding. The still uses a fixed camera pose in the same 3D renderer. [Compare the wrist before and after the change](Captures/Measurements/Grips/README.md) · [See the first approach](Captures/Measurements/Approaches/README.md). [The concept art](Concepts/README.md) is a separate visual target.
+**See the climb.** [Watch the breeze and the first run](Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](Captures/Previews/README.md) · [First fork](Captures/First-branch.jpg) · [Compare the wrist](Captures/Measurements/Grips/README.md) · [Inspect the approach](Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](Concepts/README.md) shows a separate visual target.
 
 **8K source library.** The [second AIRR study](Materials/Climb-8K/README.md) supplies nine different 2 m sections with varying patches of moss and lichen. The app bundles smaller maps for the 18 m trunk. Keep the [first A/B test](Materials/Oak-8K/README.md) and the [publisher originals](13-Asset-register.md) as references.
 
 **Look at the first fork under a moving sun.** The [third AIRR study](Materials/AIRR-03/Results-9892536/README.md) returned three full 8K fields. Download the [interactive comparison](Materials/AIRR-03/Results-9892536/Review.html) and open it locally to change the light on the same ridges.
 
-**[Compare the new material studies](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Compare.html).** Save the HTML and open it locally. The [woodland library](Materials/Woodland-04/README.md) includes 48 fur sets with five guide poses, 72 closed branch meshes with separate bark and growth maps, and 96 leaf variants in 12 atlases. These are offline assets. The playable build below still uses its original resources.
+**[Compare the woodland studies](Materials/Woodland-04/Compare.html).** Open the HTML locally after cloning. The [woodland library](Materials/Woodland-04/README.md) includes 48 fur sets with five guide poses, 72 closed branch meshes with separate bark and growth maps, and 96 leaf variants in 12 atlases. [See how the Mac and AIRR results compare](Materials/Woodland-04/Review/README.md). The playable prototype still uses its original resources.
 
 ## What works today
 
