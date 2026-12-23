@@ -40,6 +40,9 @@ elif [[ ${2:-} == --motion ]]; then
   fi
   xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
+elif [[ ${2:-} == --forest ]]; then
+  xcrun swiftc -O -swift-version 5 -j 3 -D CHECK_FOREST -parse-as-library \
+    Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
   xcrun swiftc -O -swift-version 5 -j 3 -D PROFILE_SCENE -parse-as-library \
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"

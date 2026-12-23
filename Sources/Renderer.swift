@@ -361,6 +361,9 @@ final class Renderer {
     #endif
     let bark: Bark
     let samples: Int
+    #if CHECK_FOREST
+    var skyOnly = false
+    #endif
     private var aaColour, aaDepth: MTLTexture?
     private let sky, main, shade, plants: MTLRenderPipelineState
     private let mossBuffer: MTLBuffer
@@ -664,6 +667,9 @@ final class Renderer {
         render.setFragmentTexture(cloudNoise,index:9)
         render.setRenderPipelineState(sky)
         render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        #if CHECK_FOREST
+        if skyOnly { render.endEncoding(); return command }
+        #endif
         render.setRenderPipelineState(main)
         world(render,near:false)
         let first = bedStarts[max(0,min(MossBeds.rows,Int((pose.height-0.16)*128)))]
