@@ -367,7 +367,10 @@ struct SoundChecks {
             let sound = try Replay.mix(hits, motion, count: count, bank: bank)
             let again = try Replay.mix(hits, motion, count: count, bank: bank)
             #if AUDIO_PROOF
-            if name=="assets" && route=="winning" {try airBalance(bank)}
+            if route=="winning" && name=="assets" {
+                try airBalance(bank)
+                try ambientContinuity(bank)
+            }
             try graph(route:name+" "+route,bank:bank,motion:motion,hits:hits,mix:sound)
             #endif
             let x = samples(sound.track)

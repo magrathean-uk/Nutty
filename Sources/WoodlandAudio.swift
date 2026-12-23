@@ -5,7 +5,7 @@ import os
 /// Close bark contacts over a quiet woodland bed. Call every method on the main thread.
 ///
 /// Each source is rendered or loaded once into an immutable PCM buffer.
-/// Playback uses only AVAudioPlayerNode, so no code of ours runs on the render thread.
+/// Playback uses AVAudioPlayerNode. Contact mixing happens before scheduling.
 /// Calls return at once: the session, engine and graph live on one private serial queue.
 ///
 /// Optional bundle clips (missing or unreadable ones are synthesised):
@@ -401,8 +401,12 @@ private final class Conductor: @unchecked Sendable {
     /// The game may have paused, stopped or been interrupted while the session activated.
     private func finishLaunch(activated: Bool) {
         activating = false
+        // A fresh engine may follow a retry or an audio-route change.
+        // Let the wood carry on through the silence. Restarting every bed
+        // at zero would repeat the same birdsong on each attempt.
+        let clock = UInt64(ProcessInfo.processInfo.systemUptime * SoundBank.sampleRate)
         guard activated, state == .running, !interrupted,
-              let bank, let fresh = AudioGraph(bank: bank) else { return }
+              let bank, let fresh = AudioGraph(bank:bank,ambientFrame:clock) else { return }
         levels.ambience = 0
         fresh.setLevels(levels)
         graph = fresh
@@ -615,7 +619,41 @@ final class AudioGraph: @unchecked Sendable {
     private let contactBus = AVAudioMixerNode()
     private let players: [AVAudioPlayerNode]
 
-    init?(bank: SoundBank) {
+    /// Point into the read-only PCM sample planes. The descriptor and
+    /// its source outlive the view, even after the engine retires.
+    private final class SliceStorage: @unchecked Sendable {
+        let source:AVAudioPCMBuffer
+        let list:UnsafeMutableAudioBufferListPointer
+
+        init(_ source:AVAudioPCMBuffer, at first:Int) {
+            self.source = source
+            let count = Int(source.format.channelCount)
+            list = AudioBufferList.allocate(maximumBuffers:count)
+            let bytes = (Int(source.frameLength)-first)*MemoryLayout<Float>.stride
+            let data = source.floatChannelData!
+            for channel in 0..<count {
+                list[channel] = AudioBuffer(mNumberChannels:1,mDataByteSize:UInt32(bytes),
+                                             mData:UnsafeMutableRawPointer(data[channel]+first))
+            }
+        }
+
+        deinit {list.unsafeMutablePointer.deallocate()}
+    }
+
+    static func remainder(of loop:AVAudioPCMBuffer, at frame:UInt64) -> AVAudioPCMBuffer? {
+        guard loop.frameLength>0, !loop.format.isInterleaved, loop.stride==1,
+              loop.floatChannelData != nil else {return nil}
+        let first = Int(frame % UInt64(loop.frameLength))
+        guard first>0 else {return nil}
+        let storage = SliceStorage(loop,at:first)
+        let tail = AVAudioPCMBuffer(pcmFormat:loop.format,bufferListNoCopy:storage.list.unsafePointer) {
+            [storage] _ in withExtendedLifetime(storage) {}
+        }
+        tail?.frameLength = loop.frameLength-AVAudioFrameCount(first)
+        return tail
+    }
+
+    init?(bank: SoundBank, ambientFrame:UInt64 = 0) {
         players = [forest, lowAir, highAir] + grips.players + scrapes.players + impacts.players
 
         #if !AUDIO_PROOF
@@ -637,6 +675,11 @@ final class AudioGraph: @unchecked Sendable {
             return nil
         }
         for (player, loop) in [(forest, bank.forest), (lowAir, bank.lowAir), (highAir, bank.highAir)] {
+            // Queue the remainder once, then the full loop on the next
+            // sample. Each layer has its own period. Both channels agree.
+            if let tail = Self.remainder(of:loop,at:ambientFrame) {
+                player.scheduleBuffer(tail,at:nil,options:[],completionHandler:nil)
+            }
             player.scheduleBuffer(loop, at: nil, options: .loops, completionHandler: nil)
         }
         #if AUDIO_PROOF

@@ -39,6 +39,84 @@ extension SoundChecks {
         print("Passing air peak",sideDB,"dB at",when,"m, root 6 m. Final balance",last)
     }
 
+    /// Compare both sides of each loop seam against direct sample
+    /// indexing. The first tail, a full cycle and the following wrap
+    /// must all line up, regardless of the clock at graph creation.
+    static func ambientContinuity(_ bank:SoundBank) throws {
+        let loops = [bank.forest,bank.lowAir,bank.highAir]
+        for loop in loops {
+            let frames = UInt64(loop.frameLength)
+            expect(AudioGraph.remainder(of:loop,at:0)==nil,"At the exact start queue the full loop")
+            expect(AudioGraph.remainder(of:loop,at:frames)==nil,"A whole turn returns to zero")
+            for first in [1,frames/2,frames-1] {
+                guard let part = AudioGraph.remainder(of:loop,at:first+frames*5) else {
+                    throw Replay.Failure.soundBank
+                }
+                expect(UInt64(part.frameLength)==frames-first,"Length of the remaining loop")
+                expect(part.frameLength==part.frameCapacity,"Tail beyond the allocated range")
+                for channel in 0...1 {
+                    let base = loop.floatChannelData![channel]+Int(first)
+                    expect(part.floatChannelData![channel]==base,"Unexpected copy of the bed")
+                }
+            }
+        }
+        // Keep the source until its last subrange is no longer in use.
+        weak var original:AVAudioPCMBuffer?
+        var last:AVAudioPCMBuffer?
+        autoreleasepool {
+            let buffer = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:98)!
+            buffer.frameLength = 98
+            buffer.floatChannelData![1][97] = 0.131
+            original = buffer
+            last = AudioGraph.remainder(of:buffer,at:97)
+        }
+        expect(original != nil && last?.floatChannelData?[1][0]==0.131,"Owned loop data released early")
+        last = nil
+        expect(original==nil,"Loop slice retained its source after release")
+
+        var levels = MixLevels()
+        for _ in 0..<320 {
+            levels.advance(0.02,running:true,ducked:false,contactsOpen:true,
+                           air:Passage(speed:1.5,height:0,angle:0,limbs:[]))
+        }
+        let span = loops.map{Int($0.frameLength)}.max()!
+        for offset in [span/3+131,span-1,span*11+38_445] {
+            guard let graph = AudioGraph(bank:bank,ambientFrame:UInt64(offset)),
+                  graph.engine.isInManualRenderingMode,
+                  let target = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:512)
+            else {throw Replay.Failure.soundBank}
+            defer {graph.shutDown()}
+            graph.setLevels(levels)
+            guard graph.run() else {throw Replay.Failure.soundBank}
+            var worst:Float = 0, readings = 0, maximum:Float = 0
+            let gains = [levels.forest,levels.lowAir,levels.highAir]
+            let data = loops.map { $0.floatChannelData! }
+            let periods = loops.map { Int($0.frameLength) }
+            let count = 2*span+6144
+            for j in stride(from:0,to:count,by:512) {
+                let n = AVAudioFrameCount(min(count-j,512))
+                let state = try graph.engine.renderOffline(n,to:target)
+                guard state == .success && target.frameLength==n else {throw Replay.Failure.soundBank}
+                if j<5120 {continue} // allow the bus volume ramp to finish
+                for ch in 0...1 {
+                    let samples = target.floatChannelData![ch]
+                    for i in 0..<Int(n) {
+                        var want:Float = 0
+                        for layer in 0..<3 {
+                            let index = (offset+j+i) % periods[layer]
+                            want += data[layer][ch][index]*gains[layer]
+                        }
+                        worst = max(worst,abs(samples[i]-want*levels.ambience))
+                        maximum = max(maximum,abs(samples[i]))
+                        readings += 1
+                    }
+                }
+            }
+            print("Ambient clock",offset,"samples checked",readings,"max difference",worst,"peak",maximum)
+            expect(maximum>0.01 && maximum<1 && worst<0.00001,"Jump or lost sample at offset \(offset)")
+        }
+    }
+
     static func airBalance(_ bank:SoundBank) throws {
         let root = Limb(height:6,angle:0,halfWidth:0.51,radius:0.136)
         for side:Float in [-1,0,1] {
