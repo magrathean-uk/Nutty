@@ -306,7 +306,7 @@ final class Renderer {
             let p = pose.paw(side)
             return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)
         }
-        let light = simd_normalize(SIMD3<Float>(-0.59,0.66,0.61))
+        let light = simd_normalize(SIMD3<Float>(-0.34,0.932,0.19))
         let focus = axis * (round((h + 1.17) * 256)/256)
         return ForestFrame(eyeTime:F4(eye,pose.time),rightX:F4(Course.tangent(a),aspect*fov),
                            upY:F4(up,fov),look:F4(forward,0),light:F4(light,0),

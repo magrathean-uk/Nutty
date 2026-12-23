@@ -38,9 +38,9 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],textu
     float2 uv=float2(atan2(d.z,d.x)*0.15915494f+0.5f,acos(clamp(d.y,-1.f,1.f))*0.31830989f);
     float3 env=sky.sample(soft,uv,level(0.05f)).rgb;
     float sun=saturate(dot(d,f.light.xyz));
-    float3 skyc=mix(float3(0.24f,0.54f,1.28f),float3(1.8f,1.66f,1.20f),pow(sun,17.f));
+    float3 skyc=mix(float3(0.13f,0.39f,.96f),float3(.76f,.99f,1.28f),pow(sun,22.f));
     float3 c=mix(env*float3(.65f,.82f,.52f),skyc,smoothstep(.53f,.98f,min(env.r,env.b)));
-    c+=float3(1,.82f,.49f)*(pow(sun,30.f)*.18f+pow(sun,1100.f)*4);
+    c+=float3(1,.82f,.49f)*(pow(sun,58.f)*.40f+pow(sun,1200.f)*4.5f);
     return half4(half3(finishLight(c)),1);
 }
 
@@ -148,7 +148,7 @@ inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<fl
     float3 B=cross(N,T);
 
     // Aperiodic bends slide along the grain. At the back u+1 remains the same bark.
-    float2 scale=float2(10.f,56.f);
+    float2 scale=float2(8.f,62.f);
     float2 fine=uv*scale;
     fine+=float2(.062f,.108f)*sin(float2(uv.y*93.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*55.f));
     fine+=float2(.15f,.063f)*sin(float2(uv.y*19.1f+sin(uv.x*6.28319f),uv.x*6.28319f-uv.y*31.f));
@@ -166,14 +166,14 @@ inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<fl
     float ridge=smoothstep(.23f,.56f,cut.w);
     float plate=(1-moss);
     float lum=dot(base,float3(.24f,.65f,.11f));
-    float3 pale=float3(.164f,.125f,.094f)*clamp(.69f+lum*2.5f,.7f,1.46f);
+    float3 pale=float3(.148f,.115f,.089f)*clamp(.64f+lum*2.8f,.68f,1.46f);
     base=mix(base,pale,.48f*plate*(1-.68f*lichen));
     float white=smoothstep(.58f,.91f,cut.z)*(1-.85f*moss);
-    float reflectance=clamp((cut.z-.5f)*2.65f+1.f,.28f,2.12f);
+    float reflectance=clamp((cut.z-.5f)*2.15f+1.f,.34f,1.94f);
     base=mix(base,float3(.22f,.216f,.185f),.5f*white);
     base*=reflectance*float3(1.08f,1.13f,1.19f);
     float ao=mix(.30f,1.08f,ridge+.21f*(1-ridge)*moss)*mix(.77f,1.12f,smoothstep(.30f,.63f,g.z));
-    float2 slopes=(g.xy*2-1)*.51f+(cut.xy*2-1)*(1.10f-.20f*moss);
+    float2 slopes=(g.xy*2-1)*.61f+(cut.xy*2-1)*(.84f-.23f*moss);
     float3 n=normalize(N*sqrt(max(.12f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
     return Wood{base,n,ao};
 }
@@ -207,7 +207,10 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     if(i.kind<1.5f){
         float3 around=float3(p.z,0,-p.x);
         float3 tangent=i.kind<.5f ? around : surfaceU(dx,dy,tx,ty,around);
-        Wood w=sampleWood(bark,grain,detail,uv,tx,ty,tangent,N,V);
+        // A bough uses a smaller circumference. Shorten its plates along
+        // the branch as well, fading into the full trunk chart at the lip.
+        float2 chart=i.kind>.5f ? float2(1,1.82f) : float2(1);
+        Wood w=sampleWood(bark,grain,detail,uv*chart,tx*chart,ty*chart,tangent,N,V);
         if(i.rim>0.f){
             float3 axis=surfaceU(dx,dy,rx,ry,around);
             Wood root=sampleWood(bark,grain,detail,i.uv.zw,rx,ry,axis,N,V);
@@ -231,7 +234,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     } else if(i.kind>5.5f) {
         float4 albedo=leaf.sample(leafSampler,uv);
         if(albedo.a<.46f)discard_fragment();
-        base=albedo.rgb*mix(float3(.28,.38,.15),float3(.71,.79,.30),i.uv.z);
+        base=albedo.rgb*mix(float3(.24,.30,.14),float3(.55,.66,.31),i.uv.z);
         transmission=.65f;
         if(dot(N,V)<0)N=-N;
     } else if(i.kind==3) {
@@ -243,22 +246,22 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     } else {
         float3 hairs=coat.sample(tile,uv).rgb;
         float guardHair=i.kind==5 ? 1.f : 0.f;
-        float pale=guardHair*smoothstep(.25f,.93f,i.uv.w);
+        float pale=guardHair*smoothstep(.32f,.98f,i.uv.w);
         float variation=saturate((hairs.r-.46f)*1.4f+.62f*i.uv.z+.18f*hairs.b+.04f+pale*.09f);
-        base=mix(float3(.056,.019,.009),float3(.286,.106,.040),variation);
+        base=mix(float3(.032,.014,.009),float3(.235,.098,.047),variation);
         base*=1.f+clamp((hairs.r-.48f)*2.5f,-.6f,.8f);
-        base=mix(base,float3(.375,.225,.128),.26f*pale+.18f*smoothstep(.75f,.96f,hairs.b));
+        base=mix(base,float3(.314,.194,.105),.225f*pale+.22f*smoothstep(.71f,.96f,hairs.b));
         ao=mix(ao,sqrt(ao),.4f);
         float3 axis=normalize(float3(p.z,0,-p.x));
         N=normalize(N+axis*(hairs.y-.5f)*.66f);
-        rough=.77f;
-        fuzz=.17f;
+        rough=.80f;
+        fuzz=.155f;
     }
     // Static, world-anchored canopy occlusion. Never sticks to the eye on a turn.
     float3 planar=p-L*p.y/max(.1f,L.y);
     float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
     float mask=sky.sample(soft,lightUV,level(3.7f)).g;
-    float direct=(.27f+.73f*smoothstep(.12f,.75f,mask))*visibility(p+N*.0013f,f,shadows);
+    float direct=(.18f+.82f*smoothstep(.07f,.64f,mask))*visibility(p+N*.0013f,f,shadows);
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
     float a=rough*rough,a2=a*a;
@@ -266,14 +269,21 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float k=(rough+1)*(rough+1)*.125f;
     float F=.032f+.968f*pow(1-saturate(dot(H,V)),5.f);
     spec*=F/(4*mix(NoV,1.f,k)*mix(NoL,1.f,k));
-    float3 ambient=mix(float3(.30f,.33f,.19f),float3(.67f,.77f,.93f),saturate(.55f+N.y*.5f));
-    float3 sunlight=float3(3.1f,2.48f,1.64f)*direct;
+    float3 ambient=mix(float3(.24f,.26f,.17f),float3(.75f,.86f,1.04f),saturate(.55f+N.y*.5f));
+    float3 sunlight=float3(3.75f,3.13f,2.30f)*direct;
+    if(fuzz>0.f) {
+        // The long hairs scatter light along the forearm. Spread the wrist
+        // highlight so a shallow bend does not read as a narrow stripe.
+        float3 radial=normalize(float3(p.x,0,p.z));
+        NoL=mix(NoL,saturate(dot(radial,L)),.38f);
+        spec*=.38f;
+    }
     float3 c=base*ambient*ao + (base+spec)*sunlight*NoL*ao;
     c+=base*(transmission*abs(dot(N,L))+.05f*transmission)*sunlight;
     c+=base*fuzz*pow(1-NoV,2.f)*(1+sunlight);
     float range=length(f.eyeTime.xyz-p);
-    c=mix(c,float3(.30,.43,.46),1-exp(-range*.006f));
-    c+=float3(.98f,.72f,.35f)*pow(saturate(dot(-V,L)),38.f)*.065f;
+    c=mix(c,float3(.23,.31,.39),1-exp(-range*.005f));
+    c+=float3(.98f,.72f,.35f)*pow(saturate(dot(-V,L)),86.f)*.13f;
     return half4(half3(finishLight(c)),1);
 }
 
@@ -358,8 +368,8 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     #endif
     float3 N=float3(i.normal),L=f.light.xyz;
     // Muted roots and translucent, lighter tips.
-    float3 c=v.rgb*float3(.55f,.61f,.53f)+float3(.007f,.010f,.002f);
-    float3 base=c*mix(.34f,1.13f,float(i.tone.y))*(.12f+.88f*float(i.tone.x));
+    float3 c=v.rgb*float3(.60f,.68f,.53f)+float3(.014f,.023f,.004f);
+    float3 base=c*mix(.47f,1.16f,float(i.tone.y))*(.36f+.64f*float(i.tone.x));
     float sun=visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
     float3 lit=base*(float3(.50,.57,.50)+float3(1.38,1.15,.76)*sun);
     lit*=1.f-.68f*float(i.tone.z);

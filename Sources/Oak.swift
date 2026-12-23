@@ -168,7 +168,14 @@ struct Grove {
                 let u = Float(k)/Float(sides)
                 let angle = k == sides ? 0 : u * turn
                 let n = e*cos(angle) + f*sin(angle)
-                let variation = 1 + 0.047*sin(angle*7+distance*1.5) + 0.018*cos(angle*13-distance*1.9)
+                var variation = 1 + 0.047*sin(angle*7+distance*1.5) + 0.018*cos(angle*13-distance*1.9)
+                if collar != nil && j>5 {
+                    // Keep the contact outline and its tangent untouched.
+                    let weight = min(1,Float(j-5)*0.33)
+                    let growth = sin(angle*4+u0*turn+distance*5.7)
+                    let furrow = sin(angle*19+distance*3.3)+0.73*sin(angle*27-distance*2)
+                    variation += weight*(0.047*growth+0.019*furrow)
+                }
                 let v = p + n * (variation * widths[j])
                 let uv = SIMD2<Float>(u0 + u*(collar == nil ? widths[0]*Float.pi : 1), (18 - elevation - distance)/18)
                 let edgeAO: Float = j == 0 ? 0.52 : j == 1 ? 0.81 : 1

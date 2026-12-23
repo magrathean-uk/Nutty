@@ -249,7 +249,7 @@ enum Paws {
         static func along(_ y: Float) -> Float { Paws.clamp01((y + 88) / 124) }
 
         func warmth(_ p: V3, _ n: V3) -> Float {
-            let coat = Paws.mix(0.46, 0.68, Paws.ramp(-45, 8, p.y))
+            let coat = Paws.mix(0.65, 0.43, Paws.ramp(-45, 8, p.y))
             let mottling = Paws.noise(p / 7, 3) * 0.13 + Paws.noise(p / 2.3, 4) * 0.07
             return Paws.clamp01(coat + mottling + min(0, n.z) * 0.14)
         }
