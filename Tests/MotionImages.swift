@@ -33,6 +33,8 @@ struct MotionImages {
         let factor = Int(env["REFERENCE_FACTOR"] ?? "") ?? 4
         let n = Int(env["MOTION_FRAMES"] ?? "") ?? 48
         let still = env["CHECK_STILL"] == "1"
+        let hz = Int(env["MOTION_HZ"] ?? "60") ?? 60
+        precondition(hz==60 || hz==120)
         let out = URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent("motion.csv")
         precondition(1...4 ~= factor && 2...64 ~= n && w>=100 && h>=100 && w<=3000 && h<=3000 && w*h<=4_000_000)
         guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue() else {
@@ -112,7 +114,7 @@ struct MotionImages {
         var csv = "sequence,tick,height_m,colour_samples,region,channels,absolute_error,squared_error,delta_squared_error,render_gpu_ms\n"
         let sequences = [Series("first",268),Series("crossing",510),Series("last",1160),
                          Series("graze",298,grazeSteer),Series("impact",280,{_ in 0})]
-        print(gpu.name,w,h,"reference",w*factor,h*factor,"frames per sequence",n,"still",still)
+        print(gpu.name,w,h,"reference",w*factor,h*factor,"frames per sequence",n,"still",still,"rate",hz)
         // Use full tile rows to avoid rounding the same pixel into two regions.
         let top = max(1,Int((Double(h)*0.28/8).rounded())), base = Int((Double(h)*0.64/8).rounded())
         print("Rows",top*8,base*8,h)
@@ -122,7 +124,7 @@ struct MotionImages {
             run.start()
             var tick = 0, stopped: Int?
             for frame in 0..<n {
-                let due = scene.first+(still ? 0 : frame*2)
+                let due = scene.first+(still ? 0 : frame*(120/hz))
                 while tick<due {
                     if run.phase == .climbing {
                         _ = run.step(steer:scene.steer(tick))
