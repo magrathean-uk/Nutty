@@ -48,6 +48,21 @@ All 9,002 submissions had GPU timings. Each rate divides the total number of con
 
 The renderer shares one shadow map per queue. It keeps three independently reusable sets of CPU-written data until the GPU acknowledges each submission. Metal 4 uses explicit [device memory visibility](https://developer.apple.com/documentation/metal/mtl4visibilityoptions/device) between shadow writes and samples. The scaled path keeps old surfaces alive during a resize. Memory figures above are snapshots from the Metal device. They exclude some process memory and cannot establish a peak.
 
+## Sustained offscreen rendering
+
+The [pacing test](../../../Game/Tests/ForestChecks.swift) loaded the Mac Release assets and shaders from [this build](https://github.com/magrathean-uk/Nutty/commit/fffb6ddd724cc13a6347f52ae2d5d053a411d3e7). It ran Metal 4 first and original Metal second. Each process warmed up for 300 draws. It then scheduled one native draw every 16.67 ms for 20 minutes. Each draw waited for GPU feedback before the next could start. The simulation advanced at 120 Hz through clean climbs, scrapes, impacts and retries. The [independent verifier](../../../Game/Tools/verify-forest.py) recomputes the route, physics tick, clock order and deadlines from the saved timestamps.
+
+An expired slot was skipped. A submitted frame counted as late if the GPU finished after the next deadline. These counts measure the rendering workload. A display link, the compositor, SwiftUI, input and audio are absent. The live renderer can also have multiple submissions in flight. This test cannot establish sustained on-screen fps.
+
+| Path and raw trace | GPU median / p95 in ms | Scheduled start to GPU end p95 in ms | Skipped | Finished late | Late or skipped out of 72,000 | Worst rolling minute |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Metal 4](offscreen/metal4.txt) · [CSV](offscreen/metal4.csv.gz) | 2.3983 / 5.1524 | 9.8032 | 66 | 24 | 90 | 74 |
+| [Original Metal](offscreen/classic.txt) · [CSV](offscreen/classic.csv.gz) | 2.6704 / 5.6335 | 9.8408 | 0 | 2 | 2 | 1 |
+
+Original Metal delivered more consistently in this pair of runs. Metal 4 met 99.875% of deadlines and original Metal met 99.997%. Both recorded nominal thermal state throughout. GPU p95 in the first and last five minutes was 5.24 and 5.07 ms for Metal 4, then 4.92 and 6.47 ms for original Metal.
+
+Metal 4 lost 74 slots in minute 12, including ten consecutive slots. Only two GPU durations in the entire run exceeded 16.67 ms. At slot 40,023 the GPU ran for 2.08 ms, then another 117.54 ms elapsed before the CPU recorded completion. Six slots expired in that gap. This trace includes scheduling and the wait for feedback. One run per path in a fixed order cannot identify the cause of the interruption or establish which queue performs better on a phone.
+
 ## Full app
 
 The Release app ran in a non-activating Mac window on a 120 Hz display. The full scene, SwiftUI overlay, physics, contacts, retries and sound engine ran together with the output mixer muted. Each sequence alternates a clean climb, a scrape and recovery, a direct impact and another clean climb. Each audit requests 60 Hz with a 1,206 × 2,622 drawable.
@@ -83,6 +98,20 @@ do
     esac
     FRAME_CSV="$out/$run" Tools/window.sh >"$out/$run.log" 2>&1 || exit 1
     python3 -B Tools/timing.py "$out/$run.log" "$out/$run" 2 "$out/$run-report" || exit 1
+done
+```
+
+For the offscreen comparison, supply a freshly built Mac app. Use separate folders for the two paths. The verifier accepts the original CSV or a gzip copy.
+
+```sh
+out=$(mktemp -d)
+export FOREST_PACKAGE=/path/to/current/Nutty.app
+export FOREST_SECONDS=1200 FOREST_RATE=60 FRAME_WIDTH=1206 FRAME_HEIGHT=2622
+export NUTTY_METALFX=0
+for renderer in 4 legacy
+do
+    NUTTY_METAL="$renderer" Tools/inspect.sh "$out/$renderer" --forest || exit 1
+    python3 -B Tools/verify-forest.py "$out/$renderer/pace.csv" --hz 60 --seconds 1200 || exit 1
 done
 ```
 
