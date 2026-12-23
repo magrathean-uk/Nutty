@@ -21,7 +21,16 @@ final class HeightCounter: ObservableObject {
 
 @MainActor
 final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAMetalDisplayLinkDelegate {
-    @Published private(set) var phase = RunPhase.ready
+    @Published private(set) var phase = RunPhase.ready {
+        didSet {
+            #if !os(macOS)
+            // Tilt and a game controller never touch the screen, so the system
+            // counts a climb as idle time. Menus may still dim and lock. An
+            // audit holds the display itself for its whole length.
+            if !audited {UIApplication.shared.isIdleTimerDisabled = phase == .climbing}
+            #endif
+        }
+    }
     let counter = HeightCounter()
     var metres: Float {run.height}
     @Published private(set) var best = Float(UserDefaults.standard.double(forKey: "bestMetres"))
