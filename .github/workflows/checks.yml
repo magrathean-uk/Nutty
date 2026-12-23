@@ -1,0 +1,59 @@
+name: Checks
+
+on:
+  pull_request:
+    paths: ['Game/**', '.github/workflows/checks.yml']
+  push:
+    branches: [main]
+    paths: ['Game/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The runner's default is an older Xcode 27. Match Game/Gameplay.md.
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
+jobs:
+  build:
+    name: Build and inspect the apps
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Game
+      - name: Install the Metal compiler
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Build
+        run: |
+          for spec in 'Nutty|iOS' 'NuttyTV|tvOS' 'NuttyMac|macOS'; do
+            xcodebuild -project Game/Nutty.xcodeproj -scheme "${spec%|*}" -configuration Release \
+              -destination "generic/platform=${spec#*|}" -derivedDataPath "$RUNNER_TEMP/${spec%|*}" \
+              CODE_SIGNING_ALLOWED=NO -quiet build
+          done
+      - name: Compare the bundles with the source assets
+        run: Game/Tools/check-bundle.sh "$RUNNER_TEMP"/Nutty*/Build/Products/Release*/Nutty.app
+
+  suite:
+    name: Run the check suite
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Game
+      - name: Install the Metal compiler
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Run the suite
+        run: Game/Tools/test.sh
+        env:
+          # The engine check follows the wall clock and a hosted Mac cannot keep up.
+          AUDIO_PROOF_PACED: skip
