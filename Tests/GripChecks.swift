@@ -66,6 +66,70 @@ struct GripChecks {
                 } else {gap = true}
             }
         }
+        let throughOak = route.count
+        print("From the ground",throughOak,"approach poses",impactRoutes,"impacts")
+        // Isolate each of the 24 edges. Rotate the start onto the
+        // desired line and rotate the rendered arms back to the real
+        // bark. These boundary cases need not be reachable from below.
+        let tests:[(overlap:Float,steer:Float,at:Float)] = [
+            (-0.015,0,0), (0.001,0,0), (0.05,0,0), (0.099,0,0), (0.101,0,0),
+            (-0.020,-1,-0.34), (0.079,1,-0.20), (0.080,-1,-0.055), (0.08,-1,0.085)
+        ]
+        var cases = 0, grazed = 0
+        for b in roots {
+            for side:Float in [-1,1] {
+                for item in tests {
+                    let offset = b.angle + side*(b.halfWidth + Climb.Tuning.bodyHalfWidth - item.overlap)
+                    let shifted = Limb(height:b.height,angle:b.angle-offset,halfWidth:b.halfWidth,radius:b.radius)
+                    var run = Climb(limbs:[shifted])
+                    run.start()
+                    starts.insert(frames.count)
+                    cases += 1
+                    while run.phase == .climbing && run.height < b.height+0.37 {
+                        let c = run.step(steer:run.height-b.height<item.at ? 0 : side*item.steer)
+                        if c.contains(.scrape) {grazed += 1}
+                        if run.height<b.height-0.40 {continue}
+                        var pose = ViewPose(run:run)
+                        pose.angle += offset
+                        pose.leftHold!.angle += offset
+                        pose.rightHold!.angle += offset
+                        pose.boughs = roots
+                        if run.phase == .impact {terminal.insert(frames.count)}
+                        frames.append(render.parameters(pose,aspect:9/19.5))
+                        route.append(134+cases)
+                    }
+                }
+            }
+        }
+        print("Isolated sides",cases,"approaches",route.count-throughOak,"poses",grazed,"grazes")
+        precondition(cases==216 && grazed>60)
+        var largest: Float = 0, highest: Float = 0
+        var minimum: Float = 1
+        for i in firstApproach..<frames.count where !starts.contains(i) {
+            let f = frames[i], last = frames[i-1]
+            for (k,p) in [f.left,f.right].enumerated() {
+                let before = k == 0 ? last.left : last.right
+                let delta = SIMD3((p.x-before.x)*Course.radius,p.y-before.y,p.w-before.w)
+                let velocity = simd_length(delta)*120
+                let reach = p.y-f.eyeTime.y
+                minimum = min(reach,minimum)
+                highest = max(reach,highest)
+                largest = max(largest,velocity)
+            }
+        }
+        print("Primary routes peak m/s",largest,"reach",minimum,highest)
+        precondition(largest<3.6 && minimum>0.030 && highest<0.18)
+        // Check the narrowest span, lowest, nearest to wood and
+        // fastest points in each sweep, plus the settled impact.
+        let extended = ProcessInfo.processInfo.environment["CHECK_ARMS"]=="1"
+        for varied in (extended ? [false,true] : [false]) {
+            ArmSweep.sample(varied:varied) { pose,id in
+                starts.insert(frames.count)
+                if pose.liftFactor == 0 {terminal.insert(frames.count)}
+                route.append(135+cases+(varied ? 5712:0)+id)
+                frames.append(render.parameters(pose,aspect:9/19.5))
+            }
+        }
         let inputs = device.makeBuffer(bytes:frames,length:frames.count*MemoryLayout<ForestFrame>.stride)!
         let size = frames.count*8*MemoryLayout<SIMD4<Float>>.stride
         let results = device.makeBuffer(length:size,options:.storageModeShared)!
@@ -120,12 +184,104 @@ struct GripChecks {
                 minClear = min(minClear,gap)
             }
         }
-        print("Bough approaches",route.count,"poses",impactRoutes,"impacts, inside root:",
+        print("Bough approaches",route.count,"poses",terminal.count,"terminal, inside root:",
               covered,"tips at",blocked.count,"poses across",badRoutes.count,"routes, terminal tips",
               blockedTips,"deepest mm",deep*1000)
         precondition(impactRoutes>80 && covered==0,"One or more claws entered a bough")
         print("Metal claw tips",planted,"planted, worst seating error mm",maxError*1000,
               "slide mm",worstSlide*1000,"in flight",flying,"minimum clearance mm",minClear*1000)
         precondition(planted>7000 && flying>20_000 && maxError<0.00003 && worstSlide<0.00001 && minClear>0.003)
+        try volumes(device:device,library:library,queue:queue,render:render,poses:inputs,
+                    frames:frames,approach:firstApproach,planted:planted,roots:roots,terminal:terminal)
+    }
+
+    static func volumes(device:MTLDevice, library:MTLLibrary, queue:MTLCommandQueue, render:Renderer,
+                        poses:MTLBuffer, frames:[ForestFrame], approach:Int, planted:Int,
+                        roots:[Limb], terminal:Set<Int>) throws {
+        let pipeline = try device.makeComputePipelineState(function:library.makeFunction(name:"inspectPawVolume")!)
+        let bounds = roots.map {SIMD4<Float>($0.angle,$0.height,$0.halfWidth,$0.radius)}
+        let limbs = device.makeBuffer(bytes:bounds,length:bounds.count*MemoryLayout<SIMD4<Float>>.stride)!
+        let count = frames.count*2*4*6
+        guard let results = device.makeBuffer(length:count*MemoryLayout<UInt32>.stride,options:.storageModeShared)
+        else {throw Renderer.Failure.noBuffer}
+        let slices = frames.count*2*65
+        let sections = device.makeBuffer(length:slices*MemoryLayout<UInt32>.stride,options:.storageModeShared)!
+        memset(sections.contents(),0,sections.length)
+        memset(results.contents(),0,results.length)
+        var total = 0
+        for part in 1...2 {
+            let paw = Paws.make(side:part==1 ? -1:1)
+            let points = device.makeBuffer(bytes:paw.vertices,length:paw.vertices.count*MemoryLayout<OakVertex>.stride)!
+            precondition(paw.vertices.allSatisfy {(2..<6).contains(Int($0.position.w))})
+            total += paw.vertices.count
+            for base in stride(from:0,to:frames.count,by:512) {
+                guard let cmd = queue.makeCommandBuffer(),let e = cmd.makeComputeCommandEncoder()
+                else {throw Renderer.Failure.encoding}
+                e.setComputePipelineState(pipeline)
+                e.setBuffer(points,offset:0,index:0)
+                e.setBuffer(results,offset:0,index:2)
+                e.setBuffer(render.radialSamples,offset:0,index:3)
+                e.setBuffer(limbs,offset:0,index:4)
+                e.setBuffer(sections,offset:0,index:6)
+                for first in stride(from:base,to:min(base+512,frames.count),by:128) {
+                    var params = SIMD4<UInt32>(UInt32(part),UInt32(first),UInt32(bounds.count),UInt32(approach))
+                    e.setBytes(&params,length:16,index:5)
+                    e.setBuffer(poses,offset:first*MemoryLayout<ForestFrame>.stride,index:1)
+                    e.dispatchThreads(.init(width:paw.vertices.count,height:min(frames.count-first,128),depth:1),
+                                      threadsPerThreadgroup:.init(width:64,height:1,depth:1))
+                }
+                e.endEncoding()
+                cmd.commit()
+                cmd.waitUntilCompleted()
+                if let error = cmd.error {throw error}
+            }
+        }
+        print("Both paws",total,"vertices per pose",frames.count,"poses",total*frames.count,"vertex samples")
+        let bins = sections.contents().bindMemory(to:UInt32.self,capacity:slices)
+        var eye = 1_000_000, gap = 1_000_000, n = 0, whereClosest = 0, crosses = 0
+        for i in frames.indices {
+            let start = i*130
+            for j in 0..<64 {
+                let left = Int(bins[start+j]), right = Int(bins[start+65+j])
+                guard left>0 && right>0 else {continue}
+                n += 1
+                let g = 1_000_000-left-right
+                if g<gap {whereClosest=i;gap=g}
+                if g<=0 {crosses += 1}
+            }
+            eye = min(eye,1_000_000-Int(max(bins[start+64],bins[start+129])))
+        }
+        print("Nearest eye um",eye,"pairs",n,"minimum lateral gap um",gap,"at",whereClosest,"crosses",crosses)
+        precondition(n>500_000 && crosses==0 && gap>0 && eye>20_000)
+        let raw = results.contents().bindMemory(to:UInt32.self,capacity:count)
+        var seen = 0, inside = 0, deep = 0
+        for (k,label) in ["coat","claw","skin","hair"].enumerated() {
+            var bark = 0, bough = 0, barkMax = 0, rootMax = 0, terminalCount = 0, over = 0
+            var barkPoses = Set<Int>(), rootPoses = Set<Int>()
+            var worst = 0
+            for i in 0..<frames.count {
+                for hand in 0...1 {
+                    let p = ((i*2+hand)*4+k)*6
+                    let soil = Int(raw[p]), branch = Int(raw[p+2])
+                    if soil>0 {barkPoses.insert(i)}
+                    if branch>0 {rootPoses.insert(i)}
+                    if terminal.contains(i) {terminalCount += branch}
+                    bark += soil
+                    bough += branch
+                    if Int(raw[p+1])>barkMax {barkMax=Int(raw[p+1]);worst=i}
+                    rootMax = max(rootMax,Int(raw[p+3]))
+                    over += Int(raw[p+4])
+                    seen += Int(raw[p+5])
+                }
+            }
+            inside += bough
+            deep += over
+            precondition(k==1 ? (bark>0 && barkMax<=255) : bark==0)
+            print(label,"bark beyond 10 um",bark,"in",barkPoses.count,"poses over 0.5 mm",over,
+                  "max um",barkMax,"at",frames[worst].eyeTime.y,"m")
+            print(label,"root envelope",bough,"in",rootPoses.count,"poses, terminal",terminalCount,"max um",rootMax)
+        }
+        print("All vertex checks, seated tips",seen,"bark beyond 0.5 mm",deep,"inside root envelope",inside)
+        precondition(seen==planted && seen>0 && deep==0 && inside==0)
     }
 }

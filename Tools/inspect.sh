@@ -38,7 +38,7 @@ elif [[ ${2:-} == --cost ]]; then
     Sources/{World,Climb,Paws,Oak,Renderer,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --grips ]]; then
   xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
-    Sources/SampleRun.swift Tests/{TrunkSlice,GripChecks}.swift -o "$root/MacOS/Inspect"
+    Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
   xcrun swiftc -O -swift-version 5 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
     Sources/{SampleRun,RunRecord}.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"

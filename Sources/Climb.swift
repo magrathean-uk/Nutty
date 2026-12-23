@@ -61,7 +61,27 @@ struct Climb: Equatable, Sendable {
         /// shoulder sweep. Work in unrolled metres. The nearest corner of
         /// a 40 x 64 mm envelope must stay outside the wood. A smooth band
         /// gently shortens the reach before contact. Never move the body.
-        func braced(against boughs: [Limb]) -> Hold {
+        func braced(_ side:Float, against boughs: [Limb], lift:Float = 0) -> Hold {
+            // Two soft zones sit either side of each root. The outer
+            // wrist opens early, while the inner wrist tucks towards
+            // the body on contact. Both offsets are fixed on landing.
+            var aiming = self
+            for limb in boughs where abs(limb.height-height)<0.40 {
+                let x = Climb.wrap(angle-limb.angle)*Course.radius*side
+                let dx = (x-limb.halfWidth*Course.radius)/0.15
+                let dy = (height-limb.height+0.075)/0.32
+                let weight = max(0,1-dx*dx-dy*dy)
+                let close = (x+limb.halfWidth*Course.radius-0.025)/min(0.13,limb.halfWidth*Course.radius)
+                let under = (height-limb.height+0.008)/0.202
+                let inside = max(0,1-close*close-under*under)
+                let curl = min(1,lift/0.012)
+                let spread = 0.034*weight*weight - 0.026*inside*inside*(1-curl*curl)
+                aiming.angle += side*spread/Course.radius
+            }
+            return aiming.supported(against:boughs)
+        }
+
+        private func supported(against boughs:[Limb]) -> Hold {
             for limb in boughs where abs(limb.height-height) < limb.radius + 0.065 {
                 let x = Climb.wrap(angle-limb.angle)*Course.radius
                 let w = limb.halfWidth*Course.radius
@@ -75,8 +95,26 @@ struct Climb: Equatable, Sendable {
                 let fade = 1+band-d
                 let push = d <= 1-band ? 1-d : fade*fade/(4*band)
                 // The body stops well before the central, degenerate case.
-                let gain = push/max(0.15,d)
-                return Hold(height:height+dy*gain,angle:angle+dx*gain/Course.radius)
+                // Aim out along the line back towards the wrist. The
+                // contact stays fixed at the bottom of a fast approach
+                // instead of shooting sideways as the palm rises.
+                let h = dx/w, v = dy/limb.radius
+                let arm = (y-0.090)/limb.radius
+                let towards = h*h+v*arm
+                let squared = h*h+arm*arm
+                let delta = push*(2*d+push)
+                let gain = delta/max(0.12,towards+sqrt(towards*towards+squared*delta))
+                let lift = limb.radius*arm*gain
+                // When the wrist spans the equator, the nearest point
+                // can change from a corner to a side. Recheck the width
+                // after lowering the palm, including the flat of the pad.
+                let vertical = max(0,abs(y+lift)-0.032)/limb.radius
+                var across = abs(dx)*gain
+                if abs(x)>0.020 && vertical<1 {
+                    let width = w*sqrt(max(0,1-vertical*vertical))
+                    across = max(across,width-abs(dx))
+                }
+                return Hold(height:height+lift,angle:angle+copysign(across,x)/Course.radius)
             }
             return self
         }
@@ -95,8 +133,8 @@ struct Climb: Equatable, Sendable {
     let boughs: [Limb]
     private(set) var leftTarget = Gait.leftStart
     private(set) var rightTarget = Gait.rightStart
-    var leftHold: Hold { leftTarget.braced(against:boughs) }
-    var rightHold: Hold { rightTarget.braced(against:boughs) }
+    var leftHold: Hold { leftTarget.braced(-1,against:boughs) }
+    var rightHold: Hold { rightTarget.braced(1,against:boughs) }
     /// The turn rate, eased so that a scrape cannot jerk a paw in the air. For drawing only.
     private(set) var lean: Float = 0
     /// Primary limbs left behind, scraped or not. Each one also reports a single `.clear`.

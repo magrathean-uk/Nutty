@@ -5,7 +5,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
-    float4 focus, feedback, grid;
+    float4 focus, feedback, grid, shoulder;
 };
 struct Raster {
     float4 clip [[position]];
@@ -88,21 +88,45 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         // The loaded paw is anchored to a specific piece of bark. Move the
         // proximal end with the squirrel so it cannot swing through the eye.
         float shoulder=smoothstep(.019f,.114f,-p.y);
-        float home=f.feedback.x+(object==1 ? -1.f : 1.f)*.117f;
-        float angle=mix(a.x,home,shoulder)+p.x*f.feedback.z;
+        float side=object==1 ? -1.f : 1.f;
+        float home=f.feedback.x+side*.117f;
+        float axis=mix(a.x,home,shoulder);
+        float height=p.y+a.y;
+        // Bend the axis at the elbow, never the loaded palm. All
+        // vertices across a slice of the forearm move together.
+        if(f.shoulder.z>0.f && p.y<-.016f){
+            float y=(height-f.shoulder.y)*f.shoulder.w;
+            float reach=smoothstep(.016f,.035f,-p.y)*(1.f-smoothstep(.72f,.97f,abs(y)));
+            float centre=side*.010f*smoothstep(0.f,.09f,-p.y);
+            float x=axis+centre*f.feedback.z-f.shoulder.x;
+            float edge=f.shoulder.z*sqrt(max(.05f,1.f-y*y));
+            float push=edge+.017f*f.feedback.z-abs(x);
+            // Smooth through the last few millimetres of clearance.
+            constexpr float band=.023f;
+            float u=saturate((push+band)*(.5f/band));
+            push=band*u*u+max(0.f,push-band);
+            axis+=reach*push*clamp(x*5.f,-1.f,1.f);
+        }
+        float angle=axis+p.x*f.feedback.z;
         float3 r=float3(sin(angle),0,cos(angle));
         float3 t=float3(r.z,0,-r.x);
-        float height=p.y+a.y;
         float radius=mix(a.z,f.feedback.y,shoulder);
+        float surface=surfaceRadius(angle,height,f,radii);
         if(p.y>-.037f){
-            float surface=surfaceRadius(angle,height,f,radii);
             float follow=smoothstep(-.037f,-.009f,p.y)*(1-.78f*smoothstep(.0025f,.016f,p.z));
             radius=mix(radius,surface,follow);
             // A claw enters the surface by a quarter of a millimetre at full load.
             if(v.p.w==3.f) p.z-=.00025f*(1.f-curl);
         }
         float lift=a.w*(1.f-.45f*saturate(-p.y*9.f));
-        p=r*(radius+p.z+lift) + float3(0,height,0);
+        float outer=radius+p.z+lift;
+        if(p.y<-.010f) {
+            // Fur compresses against a high ridge under the wrist.
+            float rest=outer-surface-.00009f;
+            float u=saturate((.00075f-rest)/.0015f);
+            outer+=.00075f*u*u+max(0.f,-rest-.00075f);
+        }
+        p=r*outer + float3(0,height,0);
         n=t*n.x+float3(0,n.y,0)+r*n.z;
     } else if(v.p.w>=6.f){
         // All four corners share a phase. Displacement is zero exactly at
@@ -324,6 +348,57 @@ kernel void inspectGrips(device const Vertex* v [[buffer(0)]],constant Frame* fr
     uint part=i.x/4+1;
     float3 p=place(v[i.x],frames[i.y],part,radii).world;
     result[i.y*8+i.x]=float4(p,frames[i.y].paw[part-1].w);
+}
+
+// Every vertex of both paws, including guard hairs and whiskers. The
+// collision ellipse extruded outwards is a conservative check at the
+// flared root. It is not a triangle test against the whole curving limb.
+kernel void inspectPawVolume(device const Vertex* vertices [[buffer(0)]],
+                             constant Frame* poses [[buffer(1)]],
+                             device atomic_uint* counts [[buffer(2)]],
+                             device const float* radii [[buffer(3)]],
+                             constant float4* limbs [[buffer(4)]],
+                             constant uint4& batch [[buffer(5)]],
+                             device atomic_uint* sections [[buffer(6)]],
+                             uint2 i [[thread_position_in_grid]]) {
+    constant Frame &pose=poses[i.y];
+    Vertex v=vertices[i.x];
+    uint part=batch.x, index=batch.y+i.y;
+    uint material=uint(v.p.w)-2;
+    if(material>3)return;
+    device atomic_uint* record=counts+((index*2+part-1)*4+material)*6;
+    float3 p=place(v,pose,part,radii).world;
+    // Per 8 mm slice, compare the rightmost left-arm point with
+    // the leftmost right-arm point. Ignore neither hair nor claws.
+    uint h=uint(clamp(floor((p.y-pose.eyeTime.y)*125.f)+32.f,0.f,63.f));
+    float x=dot(p,pose.rightX.xyz)*(part==1?1.f:-1.f);
+    uint row=(index*2+part-1)*65;
+    atomic_fetch_max_explicit(sections+row+h,uint(round((.5f+x)*1e6f)),memory_order_relaxed);
+    atomic_fetch_max_explicit(sections+row+64,uint(round((1.f-distance(p,pose.eyeTime.xyz))*1e6f)),memory_order_relaxed);
+    float angle=atan2(p.x,p.z);
+    float bark=surfaceRadius(angle,p.y,pose,radii)-length(p.xz);
+    if(bark>.00001f){
+        atomic_fetch_add_explicit(record,1u,memory_order_relaxed);
+        atomic_fetch_max_explicit(record+1,uint(round(bark*1e6f)),memory_order_relaxed);
+        if(bark>.0005f)atomic_fetch_add_explicit(record+4,1u,memory_order_relaxed);
+    }
+    if(v.p.w==3 && v.uv.y==1 && pose.paw[part-1].w==0 && bark>.00024f)
+        atomic_fetch_add_explicit(record+5,1u,memory_order_relaxed);
+    if(index<batch.w)return; // free rotations deliberately ignore branches
+    constexpr float tau=6.28318530718f;
+    for(uint k=0;k<batch.z;k++){
+        float4 b=limbs[k];
+        float y=(p.y-b.y)/b.w;
+        if(abs(y)>=1)continue;
+        float a=angle-b.x;
+        float x=(a-tau*round(a/tau))/b.z;
+        float overlap=1.f-length(float2(x,y));
+        if(overlap>0) {
+            float distance=overlap*min(b.w,b.z/pose.feedback.z);
+            atomic_fetch_add_explicit(record+2,1u,memory_order_relaxed);
+            atomic_fetch_max_explicit(record+3,uint(round(1e6f*distance)),memory_order_relaxed);
+        }
+    }
 }
 #endif
 

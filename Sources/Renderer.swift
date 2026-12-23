@@ -77,12 +77,33 @@ extension ViewPose {
         (Int(stride * 2) + (side < 0 ? 1 : 0)) / 2
     }
 
-    /// The paw's place on the bark and its lift in metres; `side` is -1 or 1.
+    /// A grip on the bark. Heights and lift use metres. Angles use radians.
     /// It stays on its hold while loaded, then swings to where the body will be at its next contact.
-    func paw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
-        let free = unrestrictedPaw(side)
-        let p = Climb.Hold(height:free.height,angle:free.angle).braced(against:boughs)
-        return (p.angle,p.height,free.lift*liftFactor)
+    typealias Grip = (angle: Float, height: Float, lift: Float)
+    func paw(_ side: Float) -> Grip {
+        let pair = grips()
+        return side<0 ? pair.0 : pair.1
+    }
+
+    /// The reaching paw must stay on its side of a planted paw, even
+    /// in a tight turn. Weight by the unscaled lift so stopping cannot
+    /// pull either hand sideways while the tips close on the bark.
+    func grips() -> (Grip,Grip) {
+        let left = unrestrictedPaw(-1), right = unrestrictedPaw(1)
+        let wl = left.lift*left.lift, wr = right.lift*right.lift
+        let sum = max(1e-10,wl+wr)
+        var a = Climb.Hold(height:left.height,angle:left.angle)
+        var b = Climb.Hold(height:right.height,angle:right.angle)
+        // Ease through five millimetres before either forearm reaches its limit.
+        let x = 0.057 - (b.angle-a.angle)*Course.radius
+        let band: Float = 0.005
+        let fade = max(0,min(1,(x+band)/(2*band)))
+        let gap = (band*fade*fade+max(0,x-band))/Course.radius
+        a.angle -= gap*wl/sum
+        b.angle += gap*wr/sum
+        a = a.braced(-1,against:boughs,lift:left.lift)
+        b = b.braced(1,against:boughs,lift:right.lift)
+        return ((a.angle,a.height,left.lift*liftFactor),(b.angle,b.height,right.lift*liftFactor))
     }
 
     private func unrestrictedPaw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
@@ -99,11 +120,13 @@ extension ViewPose {
         }
         guard phase > Climb.Gait.loaded else { return (hold.angle, hold.height, 0) }
 
-        // Leaves early, so that the paw does not trail out of the picture, and sooner still
-        // sideways, so that it clears the other arm in a hard turn.
+        // Both forearms are in their first swing while the
+        // shoulders are still accelerating. Use the quicker opening
+        // there, then ease lateral release after each full grip.
         let t = min(1, (phase - Climb.Gait.loaded) / (1 - Climb.Gait.loaded))
         func ease(_ w: Float) -> Float { w * w * (3 - 2 * w) }
-        let along = ease(pow(t, 0.75)), across = ease(t.squareRoot()), arch = sin(.pi * t)
+        let along = ease(pow(t, 0.75)), arch = sin(.pi * t)
+        let across = ease(landings==0 ? t.squareRoot() : pow(t,0.70))
         // The body's remaining travel shrinks to nothing at contact, so the paw meets still bark.
         let next = landing(after: cycle * (1 - phase))
         return (hold.angle + (next.angle - hold.angle) * across + side * arch * 0.005 / Course.radius,
@@ -123,6 +146,7 @@ struct ForestFrame {
     var focus: F4
     var feedback: F4
     var grid: F4
+    var shoulder: F4
 }
 
 /// Static bounds around consecutive triangles. The extra two centimetres
@@ -362,9 +386,19 @@ final class Renderer {
         let fov = ViewPose.projectionScale(aspect:aspect)
         let eyeRadius = max(Course.radius, bark.radius(a,h)) + ViewPose.eyeOffset
         let eye = radial * (eyeRadius+shift.z) + axis*(h+shift.y) + Course.tangent(a)*shift.x
+        let grips = pose.grips()
         func paw(_ side: Float) -> F4 {
-            let p = pose.paw(side)
+            let p = side<0 ? grips.0 : grips.1
             return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)
+        }
+        // Choose the nearest branch edge for the forearms. Keep
+        // angles continuous across the seam. A zero width disables bending.
+        var shoulder = F4.zero, nearest: Float = 0.47
+        for limb in pose.boughs where abs(limb.height-h) < limb.radius + 0.23 {
+            let offset = Climb.wrap(limb.angle-a)
+            guard abs(offset)-limb.halfWidth<nearest else {continue}
+            nearest = abs(offset)-limb.halfWidth
+            shoulder = F4(a+offset,limb.height,limb.halfWidth,1/limb.radius)
         }
         let light = simd_normalize(SIMD3<Float>(-0.34,0.932,0.19))
         let focus = axis * (round((h + 1.17) * 256)/256)
@@ -373,7 +407,7 @@ final class Renderer {
                            left:paw(-1),right:paw(1),focus:F4(focus,0),
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            grid:F4(Float(Grove.trunkColumns),Float(Grove.trunkRows),Grove.trunkBase,
-                                   Float(Grove.trunkRows)/Grove.trunkHeight))
+                                   Float(Grove.trunkRows)/Grove.trunkHeight),shoulder:shoulder)
     }
 
     #if CHECK_CULLING
