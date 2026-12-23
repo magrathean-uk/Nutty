@@ -16,9 +16,7 @@ if [[ ${1:-all} != audio ]]; then
   Tools/moss.sh "$tmp/output"
   magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -depth 8 "PNG24:$tmp/Canopy.png"
   Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/output/Canopy.ktx"
-  unzip -p "$src/Leaves/LeafSet016_2K-PNG.zip" '*_Color.png' > "$tmp/leaf.png"
-  unzip -p "$src/Leaves/LeafSet016_2K-PNG.zip" '*_Opacity.png' > "$tmp/alpha.png"
-  magick "$tmp/leaf.png" "$tmp/alpha.png" -alpha off -compose CopyOpacity -composite -resize 1024x1024 -depth 8 "$tmp/output/Leaf.png"
+  Tools/leaves.sh "$tmp/output/Leaf.png"
   Tools/dapple.sh "$tmp/output" "$tmp/output/Dapple.bin"
   cp "$tmp/output/"* "$o/"
 fi

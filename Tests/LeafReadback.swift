@@ -16,23 +16,23 @@ func read(_ name:String) throws -> [[UInt8]] {
         .SRGB:true,.generateMipmaps:true,.origin:MTKTextureLoader.Origin.topLeft,
         .textureUsage:MTLTextureUsage.shaderRead.rawValue])
     print(tex.width,tex.height,tex.pixelFormat.rawValue,tex.mipmapLevelCount)
-    guard tex.width==1024,tex.height==1024,tex.mipmapLevelCount==11,
+    guard tex.width==1024,tex.height==2048,tex.mipmapLevelCount==12,
           tex.pixelFormat == .bgra8Unorm_srgb || tex.pixelFormat == .rgba8Unorm_srgb else {exit(3)}
     return (0..<tex.mipmapLevelCount).map { level -> [UInt8] in
-        let side=1024>>level, pitch=max(256,4*side)
-        let buf = device.makeBuffer(length:pitch*side,options:.storageModeShared)!
+        let w=max(1,tex.width>>level), h=max(1,tex.height>>level), pitch=max(256,4*w)
+        let buf = device.makeBuffer(length:pitch*h,options:.storageModeShared)!
         let cmd=queue.makeCommandBuffer()!, op=cmd.makeBlitCommandEncoder()!
         op.copy(from:tex,sourceSlice:0,sourceLevel:level,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
-                sourceSize:MTLSize(width:side,height:side,depth:1),to:buf,destinationOffset:0,
-                destinationBytesPerRow:pitch,destinationBytesPerImage:pitch*side)
+                sourceSize:MTLSize(width:w,height:h,depth:1),to:buf,destinationOffset:0,
+                destinationBytesPerRow:pitch,destinationBytesPerImage:pitch*h)
         op.endEncoding()
         cmd.commit()
         cmd.waitUntilCompleted()
         precondition(cmd.status == .completed)
         let b=buf.contents().assumingMemoryBound(to:UInt8.self)
         var out=[UInt8]()
-        for row in 0..<side {
-            out.append(contentsOf:UnsafeBufferPointer(start:b+row*pitch,count:4*side))
+        for row in 0..<h {
+            out.append(contentsOf:UnsafeBufferPointer(start:b+row*pitch,count:4*w))
         }
         return out
     }

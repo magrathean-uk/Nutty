@@ -36,6 +36,21 @@ extension SoundChecks {
             }
         }
         expect(peak>0.26 && (6...6.12).contains(when) && last<0.001,"Wash did not follow the bough")
+        // Hold the player still. Moving branches should be audible on
+        // the bed, without implying a passing branch on either ear.
+        var breeze = MixLevels()
+        var low:Float = 1, high:Float = 0
+        for j in 0..<500 {
+            let passage = Passage(Climb(),forestTime:Float(j)/50)
+            breeze.advance(0.02,running:true,ducked:false,contactsOpen:true,air:passage)
+            if j>80 {
+                low = min(low,breeze.lowAir)
+                high = max(high,breeze.lowAir)
+            }
+            expect(breeze.balance==0 && breeze.highAir==0 && breeze.lowAir<0.12,"Wind gave a false turn cue")
+        }
+        expect(high-low>0.013,"No audible wind envelope")
+        print("Stationary canopy rustle low air",low,high)
         print("Passing air peak",sideDB,"dB at",when,"m, root 6 m. Final balance",last)
     }
 

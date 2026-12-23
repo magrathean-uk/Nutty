@@ -58,6 +58,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var endingAt: TimeInterval?
     private var previous = Climb()
     private var poseTiming = PoseTiming()
+    private var forest = ForestClock()
     private var rateEpoch = 0
     #if PRESENTATION_TEST
     var measurePresentation: ((Int, Double) -> Void)?
@@ -446,6 +447,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #if !PRESENTATION_TEST || KEYBOARD_TEST
         pollControls(at:now)
         #endif
+        let forestTime = forest.sample(at:now,running:phase != .paused && !reduceMotion)
         let delta = lastTime == 0 ? 0 : min(0.1,max(0,now-lastTime))
         lastTime = now
         if phase == .climbing {
@@ -495,7 +497,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 }
             }
             counter.show(run.height)
-            audio.move(run)
+            audio.move(run,forestTime:forestTime)
             if run.phase != phase {
                 let completed = recording
                 recording = nil
@@ -556,7 +558,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         } else {
             tail = 0
         }
-        let pose = ViewPose(from:previous,to:run,blend:blend,tail:tail,reduced:reduceMotion)
+        var pose = ViewPose(from:previous,to:run,blend:blend,tail:tail,reduced:reduceMotion)
+        // Recoil and paws were evaluated on the run clock. Wind and sky
+        // keep their own time through ready, result and retry transitions.
+        pose.time = forestTime
         #if PANEL_CHECK
         testPose = pose
         #endif

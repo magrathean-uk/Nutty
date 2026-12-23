@@ -46,6 +46,18 @@ struct Inspect {
             ViewPose(run:Climb()),
             climb(295, late:true), climb(371), climb(620), climb(1210), climb(1500)
         ]
+        if ProcessInfo.processInfo.environment["LEADER_VIEWS"] == "1" {
+            // Equal viewing distances and relative angle expose repetitions.
+            // These geometry checks are independent of the winning path.
+            views = []
+            for limb in Course.limbs {
+                for gap:Float in [2.45,1.08] {
+                    let h = limb.height-gap
+                    views.append(ViewPose(height:h,angle:limb.angle-0.13,
+                                         stride:h/0.42,time:h/1.5))
+                }
+            }
+        }
         if ProcessInfo.processInfo.environment["CONTACT_VIEWS"] == "1" {
             var hit = Climb(), graze = Climb()
             hit.start()

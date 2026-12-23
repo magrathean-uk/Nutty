@@ -147,15 +147,14 @@ struct ForestFrame {
     var feedback: F4
     var grid: F4
     var rootLeft, rootRight: F4
-    var sunX, sunY: F4
+    var sunX, sunY, breeze: F4
 }
 
-/// Static bounds around consecutive triangles. The extra two centimetres
-/// cover the leaf-tip sway and conservative clipping at the screen edge.
+/// Expand every moving batch by the largest combined branch and blade swing.
 private struct SectionBounds {
     let slice: Range<Int>
     let centre, half: SIMD3<Float>
-    init(_ mesh: OakMesh, _ slice: Range<Int>) {
+    init(_ mesh: OakMesh, _ slice: Range<Int>, allowance:Float) {
         var lo = SIMD3<Float>(repeating:Float.infinity), hi = -lo
         for index in mesh.indices[slice] {
             let p = mesh.vertices[Int(index)].position
@@ -165,7 +164,7 @@ private struct SectionBounds {
         }
         self.slice = slice
         centre = (hi+lo)*0.5
-        half = (hi-lo)*0.5+SIMD3(repeating:0.02)
+        half = (hi-lo)*0.5+SIMD3(repeating:allowance)
     }
 }
 
@@ -287,12 +286,24 @@ private struct GpuMesh {
     let vertices: MTLBuffer
     let indices: MTLBuffer
     let count: Int
+    private let movement: MTLBuffer?
 
-    init(_ device: MTLDevice, _ mesh: OakMesh, label: String, batchSize: Int = 0) throws {
+    init(_ device:MTLDevice,_ mesh:OakMesh,label:String,batchSize:Int = 0,
+         wind:[OakBreeze.Weight] = []) throws {
+        if wind.isEmpty {
+            movement = nil
+        } else {
+            guard wind.count == mesh.vertices.count,
+                  let data = device.makeBuffer(bytes:wind,length:wind.count*MemoryLayout<OakBreeze.Weight>.stride)
+            else {throw Renderer.Failure.noBuffer}
+            data.label = label + " wind weights"
+            movement = data
+        }
         if batchSize > 0 {
             let strideCount = batchSize * 3
             sections = stride(from:0,to:mesh.indices.count,by:strideCount).map {
-                SectionBounds(mesh, $0..<min(mesh.indices.count,$0+strideCount))
+                SectionBounds(mesh, $0..<min(mesh.indices.count,$0+strideCount),
+                              allowance:wind.isEmpty ? 0.02 : OakBreeze.extent)
             }
         } else {sections = []}
         guard let v = device.makeBuffer(bytes: mesh.vertices, length: mesh.vertices.count * MemoryLayout<OakVertex>.stride),
@@ -310,6 +321,7 @@ private struct GpuMesh {
               volume: ClipVolume? = nil) {
         var index = part
         e.setVertexBuffer(vertices, offset: 0, index: 0)
+        if let movement {e.setVertexBuffer(movement,offset:0,index:4)}
         e.setVertexBytes(&index, length: 4, index: 2)
         func send(_ slice: Range<Int>) {
             e.drawIndexedPrimitives(type:.triangle,indexCount:slice.count,indexType:.uint32,
@@ -352,7 +364,7 @@ final class Renderer {
     private var aaColour, aaDepth: MTLTexture?
     private let sky, main, shade, plants: MTLRenderPipelineState
     private let mossBuffer: MTLBuffer
-    private let sprigs, dapple: MTLTexture
+    private let sprigs, dapple, cloudNoise: MTLTexture
     private let bedStarts: [Int]
     private let depthState: MTLDepthStencilState
     private let shadow: MTLTexture
@@ -368,6 +380,20 @@ final class Renderer {
         self.device = device
         guard let queue = device.makeCommandQueue() else { throw Failure.noDevice }
         self.queue = queue
+        // A small repeatable noise tile drives three scales of cloud cover.
+        // Only open sky uses it. No timer or texture uploads per frame.
+        let tile = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:128,height:128,mipmapped:false)
+        tile.storageMode = .shared
+        tile.usage = .shaderRead
+        guard let cloud = device.makeTexture(descriptor:tile) else {throw Failure.noBuffer}
+        var seed:UInt32 = 0x9a41be1
+        let noise = (0..<16384).map { _ -> UInt8 in
+            seed = seed &* 1664525 &+ 1013904223
+            return UInt8(seed >> 24)
+        }
+        cloud.label = "High cloud"
+        noise.withUnsafeBytes { cloud.replace(region:MTLRegionMake2D(0,0,128,128),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:128) }
+        cloudNoise = cloud
         let requested = colourSamples ?? Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "1") ?? 1
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
@@ -468,8 +494,8 @@ final class Renderer {
         #if CHECK_CULLING
         trunk = try GpuMesh(device, grove.trunk, label: "Reference oak")
         #endif
-        wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384)
-        leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192)
+        wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind)
+        leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192, wind:grove.leafWind)
         left = try GpuMesh(device,Paws.make(side: -1), label: "Left paw")
         right = try GpuMesh(device,Paws.make(side: 1), label: "Right paw")
     }
@@ -520,7 +546,8 @@ final class Renderer {
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            grid:F4(Float(Grove.trunkColumns),Float(Grove.trunkRows),Grove.trunkBase,
                                    Float(Grove.trunkRows)/Grove.trunkHeight),rootLeft:left,rootRight:right,
-                           sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)))
+                           sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)),
+                           breeze:OakBreeze.clock(pose.time*OakSun.wind))
     }
 
     #if CHECK_CULLING
@@ -587,6 +614,8 @@ final class Renderer {
             encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setDepthStencilState(depthState)
             encoder.setVertexBuffer(radialSamples,offset:0,index:3)
+            var stationary = OakBreeze.Weight.zero
+            encoder.setVertexBytes(&stationary,length:MemoryLayout<OakBreeze.Weight>.stride,index:4)
             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
             #if CHECK_CULLING
@@ -632,6 +661,7 @@ final class Renderer {
         for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}
         render.setFragmentTexture(shadow,index:6)
         render.setFragmentTexture(dapple,index:8)
+        render.setFragmentTexture(cloudNoise,index:9)
         render.setRenderPipelineState(sky)
         render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         render.setRenderPipelineState(main)

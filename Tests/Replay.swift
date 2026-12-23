@@ -17,28 +17,40 @@ enum Replay {
     static func export(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor,
                        _ texture: MTLTexture, _ folder: URL, encoder: String) throws {
         let env = ProcessInfo.processInfo.environment
+        let lead = env["REPLAY_BREEZE"] == "1" ? 480 : 0
         let impact = env["REPLAY_IMPACT"] == "1"
         let graze = env["REPLAY_GRAZE"] == "1"
         let recording = try env["REPLAY_CSV"].map { try RunRecord.replay(String(contentsOfFile:$0,encoding:.utf8)) }
-        guard [impact,graze,recording != nil].filter({$0}).count<=1 else {throw Failure.route}
-        let name = recording != nil ? "Recorded-climb" : impact ? "First-impact" : graze ? "Close-pass" : "Full-climb"
+        guard [impact,graze,recording != nil,lead>0].filter({$0}).count<=1 else {throw Failure.route}
+        let name = lead>0 ? "Breeze-and-climb" : recording != nil ? "Recorded-climb" : impact ? "First-impact" : graze ? "Close-pass" : "Full-climb"
         var run = Climb(), events = [Hit](), frames = [ViewPose]()
         var motion = [Passage]()
+        // Hold the eye still to show the moving canopy. This optional
+        // study includes the forest bed throughout the four-second lead.
+        func pose(_ current:Climb,at tick:Int,tail:Float = 0) -> ViewPose {
+            var view = ViewPose(run:current,tail:tail)
+            view.time = Float(tick)/120
+            return view
+        }
+        for i in 0..<lead {
+            if i.isMultiple(of:2) {frames.append(pose(run,at:i))}
+            motion.append(Passage(run,forestTime:Float(i)/120))
+        }
         run.start()
         for tick in 0..<2400 {
-            if tick.isMultiple(of: 2) { frames.append(ViewPose(run:run)) }
-            motion.append(Passage(run))
+            if tick.isMultiple(of: 2) { frames.append(pose(run,at:lead+tick)) }
+            motion.append(Passage(run,forestTime:Float(lead+tick)/120))
             let value: Float
             if let recording {
                 guard tick < recording.count else {throw Failure.route}
                 value = recording[tick]
             } else {value = impact ? 0 : graze ? grazeSteer(tick) : traceSteer(tick)}
             for event in run.step(steer:value) {
-                events.append(Hit(tick:tick+1,contact:event,surface:ContactSurface(event,in:run,growth:renderer.bark.growth)))
+                events.append(Hit(tick:lead+tick+1,contact:event,surface:ContactSurface(event,in:run,growth:renderer.bark.growth)))
             }
             if run.phase != .climbing { break }
         }
-        motion.append(Passage(run))
+        motion.append(Passage(run,forestTime:Float(lead+run.ticks)/120))
         if let recording {
             guard recording.count+1 == motion.count && (run.phase == .impact || run.phase == .summit)
             else {throw Failure.route}
@@ -50,7 +62,7 @@ enum Replay {
         // Match the live camera and foliage while the last sound dies away.
         // An odd number of ticks puts the next video frame half a frame later.
         let extra = (motion.count-1)%2
-        for i in 0..<42 {frames.append(ViewPose(run:run,tail:Float(2*i+extra)/120))}
+        for i in 0..<42 {frames.append(pose(run,at:lead+run.ticks+2*i+extra,tail:Float(2*i+extra)/120))}
         let wav = folder.appendingPathComponent(name+".wav")
         guard let bank = SoundBank.load() else { throw Failure.soundBank }
         let sound = try mix(events, motion, count:frames.count * 800, bank:bank)

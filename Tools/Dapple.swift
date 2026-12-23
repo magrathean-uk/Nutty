@@ -79,18 +79,18 @@ struct Dapple {
         return data
     }
 
-    static func slice(_ index:Int, leaves:[OakVertex], alpha:Alpha) -> [UInt8] {
+    static func slice(_ index:Int, leaves:[OakVertex], weights:[OakBreeze.Weight], alpha:Alpha) -> [UInt8] {
         let phase = Float(index)*tau/Float(OakSun.slices)
+        let time = OakBreeze.clock(phase)
         var layers = Array(repeating:[Float](repeating:0,count:w*h),count:bands.count-1)
         var cards = [Int](repeating:0,count:layers.count)
         let offsets = [V(0.25,0.25),V(0.75,0.25),V(0.25,0.75),V(0.75,0.75)]
         for i in stride(from:0,to:leaves.count,by:4) {
             let v = leaves[i]
-            let angle = phase+(v.position.w-6)*tau*2
-            let move = P(0.009,0,0.004)*sin(angle)
+            let move = OakBreeze.offset(weights[i],time)
             func point(_ k:Int) -> P {
                 let l = leaves[i+k]
-                return P(l.position.x,l.position.y,l.position.z)+move*l.uvAux.w
+                return P(l.position.x,l.position.y,l.position.z)+move+OakBreeze.tip(l,phase:phase)
             }
             let start = point(0)
             let range = distance((start+point(3))*0.5)
@@ -105,7 +105,9 @@ struct Dapple {
             if x0>=x1 || y0>=y1 || abs(det)<0.025 {continue}
             let du = V(t.y,-u.y)/det, dv = V(-t.x,u.x)/det
             let origin = V(v.uvAux.x,v.uvAux.y)
-            let scale = V(1.0/3.0,0.5)
+            let right = leaves[i+1].uvAux, down = leaves[i+2].uvAux
+            let across = V(right.x,right.y)-origin
+            let along = V(down.x,down.y)-origin
             cards[next-1] += 1
             for y in y0..<y1 {
                 for x in x0..<x1 {
@@ -115,7 +117,7 @@ struct Dapple {
                         let q = d+offset
                         let uv = du*q.x+dv*q.y
                         if uv.x>=0 && uv.y>=0 && uv.x<1 && uv.y<1 {
-                            cover += alpha.inside(origin+uv*scale)
+                            cover += alpha.inside(origin+across*uv.x+along*uv.y)
                         }
                     }
                     if cover>0 {
@@ -175,13 +177,16 @@ struct Dapple {
     }
 
     static func main() throws {
+        setbuf(stdout,nil)
         let folder = URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         let output = URL(fileURLWithPath:CommandLine.arguments[2])
         let bark = Bark(Bundle(url:folder)!)
         precondition(bark.complete)
-        let leaves = Grove(bark:bark).leaves.vertices
+        let grove = Grove(bark:bark)
+        let leaves = grove.leaves.vertices
+        print("Cards",leaves.count/4,"motion samples",OakSun.slices)
         let alpha = try Alpha(folder.appendingPathComponent("Leaf.png"))
-        precondition(leaves.count==33345*4 && 0.50/b.y < bands[0])
+        precondition(leaves.count==grove.leafWind.count && leaves.count>=14000*4 && 0.50/b.y < bands[0])
         let p = P(0.26,8.3,-0.14)
         for d:Float in [-8,1,5,18] {
             precondition(simd_distance(project(p),project(p+d*sun))<0.001)
@@ -189,13 +194,32 @@ struct Dapple {
         }
         var bytes = Data()
         for i in 0..<OakSun.slices {
-            let part = slice(i,leaves:leaves,alpha:alpha)
+            let part = slice(i,leaves:leaves,weights:grove.leafWind,alpha:alpha)
             let obstructed = part.reduce(0) {$0+Int(255-$1)}
             print("Phase",i,"interception",Double(obstructed)/Double(w*h*255),
                   "pixels below 90%",part.filter {$0<230}.count,"minimum",part.min()!)
             bytes.append(contentsOf:part)
         }
-        check(bytes,bark:bark)
-        try bytes.write(to:output,options:.withoutOverwriting)
+        // Integrate over a triangular shutter in phase space. The 16
+        // layers cycle, so the two sides of zero are neighbours too.
+        // Fast tips no longer flash from black to sunlight in one layer.
+        var filtered = Data(count:bytes.count)
+        let plane = w*h
+        filtered.withUnsafeMutableBytes { target in
+            bytes.withUnsafeBytes { source in
+                let x = source.bindMemory(to:UInt8.self), out = target.bindMemory(to:UInt8.self)
+                for z in 0..<OakSun.slices {
+                    let before = (z+OakSun.slices-1)%OakSun.slices*plane
+                    let after = (z+1)%OakSun.slices*plane
+                    for i in 0..<plane {
+                        let centre = z*plane+i
+                        let sum = Int(x[before+i])+2*Int(x[centre])+Int(x[after+i])
+                        out[centre] = UInt8((sum+2)/4)
+                    }
+                }
+            }
+        }
+        check(filtered,bark:bark)
+        try filtered.write(to:output,options:.withoutOverwriting)
     }
 }

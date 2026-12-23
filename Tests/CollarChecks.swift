@@ -12,7 +12,8 @@ struct CollarChecks {
         var cells = Set<Int>()
         for (i,anchor) in grove.leafAnchors.enumerated() {
             let v = mesh.vertices[i*4]
-            let cell = Int((v.uvAux.x*3).rounded()) + 3*Int((v.uvAux.y*2).rounded())
+            let cell = grove.leafCells[i]
+            precondition(Grove.atlas(cell,.zero)==SIMD2(v.uvAux.x,v.uvAux.y))
             cells.insert(cell)
             let root = Grove.petioles[cell]
             let weights = [(1-root.x)*(1-root.y),root.x*(1-root.y),(1-root.x)*root.y,root.x*root.y]
@@ -27,11 +28,85 @@ struct CollarChecks {
                 furthest = max(furthest,simd_distance(point,anchor))
             }
             // Maximum of both winds, including their modulation.
-            worst = max(worst,simd_distance(rest,anchor) + abs(movement)*0.012)
+            worst = max(worst,simd_distance(rest,anchor) + abs(movement)*0.04)
         }
         print("Attached leaves",grove.leafAnchors.count,"cells",cells.count,
               "worst stem error mm",worst*1000,"longest corner mm",furthest*1000)
-        precondition(cells.count==6 && worst<0.00001 && furthest<0.18)
+        precondition(cells.count==14 && worst<0.00001 && furthest<0.18)
+    }
+
+    static func checkWind(_ grove:Grove) {
+        var clock = ForestClock()
+        precondition(clock.sample(at:0,running:true)==0)
+        let at = clock.sample(at:0.063,running:true)
+        for i in 0...16 {
+            precondition(clock.sample(at:0.07+Double(i),running:false)==at)
+        }
+        precondition(abs(clock.sample(at:16.08,running:true)-at-0.01)<0.00001)
+        precondition(abs(clock.sample(at:80,running:true)-at-0.11)<0.00001)
+        let gust = (0..<32).map { OakBreeze.clock(Float($0)*2*Float.pi/32) }
+        var movement:Float = 0, moving = 0, pinned = 0
+        var closest:Float = .infinity
+        let row = Grove.collarSides+1
+        var fixed = Set<Int>()
+        var leaders = Set<[Int]>()
+        for (_,base) in grove.collars {
+            let start = Grove.shoulderEnd-4
+            for k in 0..<(Grove.shoulderEnd+2)*row {
+                precondition(grove.woodWind[base+k] == .zero)
+                fixed.insert(base+k)
+                pinned += 1
+            }
+            var shape = [Int]()
+            for ring in [10,16,22,28,32] {
+                let p = grove.wood.vertices[base+(start+ring)*row].position
+                shape.append(Int((p.y*100).rounded())%100)
+                shape.append(Int((hypotf(p.x,p.z)*100).rounded()))
+            }
+            leaders.insert(shape)
+        }
+        precondition(leaders.count==12)
+        for (i,w) in grove.woodWind.enumerated() {
+            let p = grove.wood.vertices[i].position
+            precondition(p.x.isFinite && p.y.isFinite && p.z.isFinite)
+            if !fixed.contains(i) && p.y < Course.length+0.4 {
+                let radius = hypotf(p.x,p.z)
+                let reach = hypotf(w.x,w.y)*1.08+hypotf(w.z,w.w)*1.07
+                closest = min(closest,radius-reach)
+            }
+            if w == .zero {continue}
+            moving += 1
+            for t in gust {
+                movement = max(movement,simd_length(OakBreeze.offset(w,t)))
+            }
+        }
+        print("Leaders",leaders.count,"fixed shoulder vertices",pinned,"moving wood",moving,
+              "max swing mm",movement*1000,"closest outboard wood m",closest)
+        precondition(movement>0.06 && movement<OakBreeze.extent && closest>0.44)
+        var maxTip:Float = 0, minLeaf:Float = .infinity, worst:Float = 0
+        for (i,anchor) in grove.leafAnchors.enumerated() {
+            let id = 4*i, stem = Grove.petioles[grove.leafCells[i]]
+            let w = grove.leafWind[id]
+            for j in 1...3 {precondition(w==grove.leafWind[id+j])}
+            for t in 0..<16 {
+                let phase = Float(t)*Float.pi/8
+                let branch = OakBreeze.offset(w,gust[t*2])
+                var root = SIMD3<Float>.zero
+                for j in 0...3 {
+                    let v = grove.leaves.vertices[id+j]
+                    let move = branch+OakBreeze.tip(v,phase:phase)
+                    let point = SIMD3(v.position.x,v.position.y,v.position.z)+move
+                    let weight = (j%2==0 ? 1-stem.x : stem.x)*(j<2 ? 1-stem.y : stem.y)
+                    root += point*weight
+                    maxTip = max(maxTip,simd_length(move))
+                    if point.y < Course.length+0.4 {minLeaf = min(minLeaf,hypotf(point.x,point.z))}
+                }
+                worst = max(worst,simd_distance(root,anchor+branch))
+            }
+        }
+        print("Wind phases",16,"max leaf swing mm",maxTip*1000,
+              "worst moving anchor error mm",worst*1000,"closest blade m",minLeaf)
+        precondition(maxTip<OakBreeze.extent && worst<0.000011 && minLeaf>0.47)
     }
 
     static func checkMoss(_ grove: Grove) {
@@ -61,6 +136,7 @@ struct CollarChecks {
         print("Moss shoots",bed.shoots.count,counts,"longest mm",tallest*1000,"worst root error mm",error*1000)
     }
     static func main() {
+        setbuf(stdout,nil)
         precondition(Bundle.main.url(forResource:"Height", withExtension:"bin") != nil)
         let bark = Bark()
         let grove = Grove(bark:bark)
@@ -74,6 +150,7 @@ struct CollarChecks {
         print("Closed trunk joins",Grove.trunkRows+1)
         checkMoss(grove)
         checkLeaves(grove)
+        checkWind(grove)
         var worst: Float = 0
         var count = 0, folded = 0, buried = 0, samples = 0
         var minGap: Float = 1, surfaceWorst: Float = 0

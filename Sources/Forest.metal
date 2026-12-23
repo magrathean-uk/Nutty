@@ -5,7 +5,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
-    float4 focus, feedback, grid, shoulder[2], sunX, sunY;
+    float4 focus, feedback, grid, shoulder[2], sunX, sunY, breeze;
 };
 struct Raster {
     float4 clip [[position]];
@@ -33,12 +33,41 @@ vertex Sky skyVertex(uint i [[vertex_id]]) {
     float2 p = float2(i == 1 ? 3 : -1, i == 2 ? 3 : -1);
     return {float4(p,0.99999,1),p};
 }
-fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> sky [[texture(3)]]) {
-    float3 d=normalize(f.look.xyz + i.uv.x*f.rightX.xyz*f.rightX.w + i.uv.y*f.upY.xyz*f.upY.w);
-    float2 uv=float2(atan2(d.z,d.x)*0.15915494f+0.5f,acos(clamp(d.y,-1.f,1.f))*0.31830989f);
-    float3 env=sky.sample(soft,uv,level(0.05f)).rgb;
+// All rays use the same world basis as the projected wood. The distant
+// forest has depth, so climbing changes the outline against the sky. The
+// sun stays at infinity. Only the leaves and cloud layer move in the wind.
+inline float3 skyRay(float2 screen,constant Frame& f) {
+    return normalize(f.look.xyz + screen.x*f.rightX.xyz*f.rightX.w + screen.y*f.upY.xyz*f.upY.w);
+}
+inline float3 crownRay(float3 d,constant Frame& f) {
+    float3 o = f.eyeTime.xyz-float3(0,5,0);
+    float along = dot(d,o);
+    float distance = sqrt(max(0.f,along*along+36.f*36.f-dot(o,o)))-along;
+    float3 p = o+d*distance;
+    float wave = dot(p,float3(-.29f,.16f,-.12f));
+    float t = f.eyeTime.w*1.13f;
+    float sway = sin(t+wave)*.108f+sin(2.f*t+p.z*.44f)*.037f;
+    p.xz += float2(sway,.35f*sway+.031f*sin(2.f*t+p.x*.38f));
+    return normalize(p);
+}
+inline float cloudCover(float3 ray, float t, texture2d<float> pattern) {
+    // Intersect a high horizontal deck. No texture seam at the zenith.
+    float2 q = ray.xz/max(.24f,ray.y)*.043f-float2(.00065f,.00024f)*t;
+    float rough = pattern.sample(soft,q,level(0)).r*.56f
+                + pattern.sample(soft,q*2.13f+.237f,level(0)).r*.28f
+                + pattern.sample(soft,q*5.47f+.53f,level(0)).r*.16f;
+    return smoothstep(.46f,.73f,rough);
+}
+fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
+                        texture2d<float> sky [[texture(3)]],texture2d<float> pattern [[texture(9)]]) {
+    float3 d=skyRay(i.uv,f), dir=crownRay(d,f);
+    float2 uv=float2(atan2(dir.z,dir.x)*0.15915494f+0.5f,acos(clamp(dir.y,-1.f,1.f))*0.31830989f);
+    float3 env=sky.sample(soft,uv,level(0.12f)).rgb;
     float sun=saturate(dot(d,f.light.xyz));
-    float3 skyc=mix(float3(0.13f,0.39f,.96f),float3(.76f,.99f,1.28f),pow(sun,22.f));
+    float clouds=cloudCover(d,f.eyeTime.w,pattern);
+    float3 blue=mix(float3(.090f,.29f,.75f),float3(.64f,.84f,1.06f),1.f-d.y);
+    float3 skyc=mix(blue,float3(.77f,.91f,1.03f),clouds*.82f);
+    skyc=mix(skyc,float3(.84f,1.02f,1.35f),pow(sun,22.f));
     float3 c=mix(env*float3(.65f,.82f,.52f),skyc,smoothstep(.53f,.98f,min(env.r,env.b)));
     c+=float3(1,.82f,.49f)*(pow(sun,58.f)*.40f+pow(sun,1200.f)*4.5f);
     return half4(half3(finishLight(c)),1);
@@ -85,6 +114,26 @@ inline float archOffset(float angle,float height,float overlap,constant Frame& f
         total+=reach*(band*u*u+max(0.f,push-band))*clamp(x*5.f,-1.f,1.f);
     }
     return total;
+}
+
+inline float3 bendOak(float4 weights,float4 gust) {
+    float a=dot(weights.xy,gust.xy), b=dot(weights.zw,gust.zw);
+    return float3(a+.32f*b,-.13f*a+.46f*b,.37f*a+b);
+}
+inline Vertex moveOak(Vertex v,constant Frame& f,device const float4* weights,uint i) {
+    // Only the bough and foliage meshes have a table of ring motions.
+    if((v.p.w>=1.f && v.p.w<2.f) || v.p.w>=6.f)
+        v.p.xyz+=bendOak(weights[i],f.breeze);
+    return v;
+}
+inline float2 bladeWave(Vertex v,float time) {
+    float shift=(v.p.w-6.f)*12.566371f;
+    float t=time*1.13f;
+    return float2(sin(t+shift)+.4f*sin(3.f*t+2.f*shift),
+                  sin(6.f*t+3.f*shift+v.uv.z*5.f));
+}
+inline float3 bladeTip(float2 wave) {
+    return float3(.014f*wave.x,-.006f*wave.x+.008f*wave.y,.009f*wave.x+.004f*wave.y);
 }
 
 inline Raster place(Vertex v,constant Frame& f,uint object,device const float* radii) {
@@ -144,12 +193,12 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         }
         p=r*outer + float3(0,height,0);
         n=t*n.x+float3(0,n.y,0)+r*n.z;
-    } else if(v.p.w>=6.f){
+    } else if(v.p.w>=6.f && v.p.w<7.f){
         // All four corners share a phase. Displacement is zero exactly at
         // the petiole, even for a scan whose stem is off centre.
-        float phase=(v.p.w-6.f)*12.566371f;
-        float w=sin(f.eyeTime.w*1.13f+phase)+.21f*sin(f.eyeTime.w*3.72f+phase*2);
-        p.xz+=float2(.009f,.004f)*w*v.uv.w;
+        float2 wave=bladeWave(v,f.eyeTime.w);
+        p+=bladeTip(wave)*v.uv.w;
+        n=normalize(n+float3(.20f*wave.y,.16f*wave.x,-.14f*wave.y));
     }
     Raster o;
     #if defined(CHECK_CULLING)
@@ -163,13 +212,15 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
 }
 vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& f [[buffer(1)]],
                           constant uint& part [[buffer(2)]], device const float* radii [[buffer(3)]],
+                          device const float4* weights [[buffer(4)]],
                           uint i [[vertex_id]]) {
-    return place(v[i],f,part,radii);
+    return place(moveOak(v[i],f,weights,i),f,part,radii);
 }
 vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
                            constant uint& part [[buffer(2)]], device const float* radii [[buffer(3)]],
+                          device const float4* weights [[buffer(4)]],
                           uint i [[vertex_id]]) {
-    return float4(shadowNdc(place(v[i],f,part,radii).world,f),1);
+    return float4(shadowNdc(place(moveOak(v[i],f,weights,i),f,part,radii).world,f),1);
 }
 inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
     float3 q=shadowNdc(p,f);
@@ -312,13 +363,45 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
                 ao*=1.f-max(support,pads)*(1.f-saturate(a.w*61));
             }
         }
+    } else if(i.kind>6.5f) {
+        // Exposed end grain inside the torn bark edge. The splits narrow
+        // towards the pith. Keep them off the live collar.
+        float phase=i.uv.z;
+        float2 cut=float2(cos(phase),sin(phase));
+        float2 grainUV=float2(uv.x*cut.y-uv.y*cut.x,dot(uv,cut));
+        float4 chip=detail.sample(tile,grainUV*float2(.038f,.344f)+.27f);
+        float4 knot=detail.sample(tile,uv*.074f+phase);
+        float2 q=uv-float2(.096f,-.117f);
+        float r=length(q), t=atan2(q.y,q.x)+phase;
+        float rings=smoothstep(.42f,.93f,sin((r+.019f*sin(7.f*t)+.042f*knot.w)*85.f));
+        float split=pow(max(0.f,cos(4.f*t+.26f*sin(r*11.f)+.27f*chip.z)),115.f)*smoothstep(.29f,.95f,r);
+        float edge=smoothstep(.73f,.94f,length(uv)+.17f*(chip.w-.5f));
+        float ridge=grainUV.x-.23f+.12f*sin(grainUV.y*6.f+phase);
+        float crack=exp(-abs(ridge)*47.f);
+        float fibre=saturate((chip.z-.46f)*2.4f+.48f);
+        base=mix(float3(.092f,.046f,.026f),float3(.47f,.31f,.164f),fibre);
+        base*=clamp(.55f+1.2f*(knot.z-.3f),.21f,1.25f);
+        base*=1.f-.17f*rings;
+        base*=1.f-.79f*max(crack,split);
+        base=mix(base,float3(.045f,.026f,.016f)*(.46f+fibre),edge);
+        float3 face=normalize(cross(dx,dy));
+        if(dot(face,N)<0)face=-face;
+        float3 T=surfaceU(dx,dy,tx,ty,float3(1,0,0));
+        N=normalize(N+face*.79f+(chip.x-.5f)*T*1.12f+(knot.y-.5f)*cross(N,T)*.8f);
+        rough=.93f;
+        if(dot(N,V)<0)N=-N;
     } else if(i.kind>5.5f) {
         float4 albedo=leaf.sample(leafSampler,uv);
         if(f.feedback.w<0)coverage=smoothstep(.20f,.74f,albedo.a);
         else if(albedo.a<.46f)discard_fragment();
-        base=albedo.rgb*mix(float3(.24,.30,.14),float3(.55,.66,.31),i.uv.z);
-        transmission=.65f;
-        if(dot(N,V)<0)N=-N;
+        bool below=dot(N,V)<0;
+        bool autumn=uv.y>.5f;
+        float3 hue=autumn ? mix(float3(.35f,.28f,.21f),float3(.86f,.67f,.46f),i.uv.z)
+                          : mix(float3(.12f,.24f,.10f),float3(.73f,.82f,.34f),i.uv.z);
+        base=albedo.rgb*hue;
+        if(below){N=-N;base*=float3(1.08f,1.05f,1.17f);}
+        rough=autumn ? .82f : mix(.68f,.39f,i.uv.z);
+        transmission=autumn ? .29f : mix(.41f,.75f,i.uv.z);
     } else if(i.kind==3) {
         base=mix(float3(.024,.012,.008),float3(.125,.079,.052),i.uv.w);
         rough=.31f;

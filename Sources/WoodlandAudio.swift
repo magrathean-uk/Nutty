@@ -28,7 +28,7 @@ final class WoodlandAudio {
     }
 
     /// Send one small snapshot each draw. The mixing queue samples it at 50 Hz.
-    func move(_ run:Climb) { conductor.move(Passage(run)) }
+    func move(_ run:Climb, forestTime:Float) { conductor.move(Passage(run,forestTime:forestTime)) }
 
     /// Fades out. A collision or summit sound that is already playing finishes first.
     func pause() {
@@ -194,6 +194,7 @@ struct ContactCues {
 /// in front. Neighbouring limbs contribute continuously across the seam.
 struct Passage: Sendable, Equatable {
     let pace, proximity, side: Float
+    private(set) var rustle:Float = 0
     static let still = Passage(pace:0, proximity:0, side:0)
 
     private init(pace:Float, proximity:Float, side:Float) {
@@ -202,8 +203,9 @@ struct Passage: Sendable, Equatable {
         self.side = side
     }
 
-    init(_ run:Climb) {
+    init(_ run:Climb, forestTime:Float? = nil) {
         self.init(speed:run.speed, height:run.height, angle:run.angle, limbs:run.boughs)
+        rustle = OakBreeze.rustle(time:forestTime ?? run.elapsed,height:run.height,angle:run.angle)
     }
 
     init(speed:Float, height:Float, angle:Float, limbs:[Limb]) {
@@ -241,11 +243,12 @@ struct MixLevels {
     private(set) var proximity: Float = 0
     private var direction: Float = 0
 
-    var forest: Float { 0.50 - 0.12 * speed }
-    var lowAir: Float { 0.05 + 0.30 * speed }
+    private var rustle:Float = 0
+    var forest: Float { 0.50 - 0.12 * speed + 0.045 * rustle }
+    var lowAir: Float { 0.05 + 0.30 * speed + 0.066 * rustle }
     // Move only the high part of the air. Leave the broad canopy bed
     // and the lower wind in place so the whole wood never swings about.
-    var highAir: Float { 0.22 * speed * speed * (1+0.55*proximity) }
+    var highAir: Float { 0.22 * speed * speed * (1+0.55*proximity) * (1+0.21*rustle) }
     var balance: Float { 0.38 * direction }
     func airLevel(_ channel:Int) -> Float {
         // Stereo AVAudioPlayerNode.pan attenuates the far ear linearly.
@@ -263,6 +266,7 @@ struct MixLevels {
         approach(&speed, air.pace, dt, tau: 0.15)
         approach(&proximity,air.proximity,dt,tau:0.045)
         approach(&direction,air.side,dt,tau:0.045)
+        approach(&rustle,air.rustle,dt,tau:0.10)
     }
 
     private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {
