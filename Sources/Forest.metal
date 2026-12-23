@@ -74,6 +74,12 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         float4 a=f.paw[object-1];
         // The digits draw in on recovery. Use the same deformation in the
         // shadow pass so the claws and their shadows meet on contact.
+        // The metacarpals turn slightly inwards as a group. Leave the
+        // elbows alone. The bend stays fixed while the palm carries weight.
+        float swivel = smoothstep(-.054f,-.014f,p.y);
+        float gain = object==1 ? .139173f : -.139173f;
+        p.xy=mix(p.xy,p.xy*.990268f+float2(p.y,-p.x)*gain,swivel);
+        n.xy=mix(n.xy,n.xy*.990268f+float2(n.y,-n.x)*gain,swivel);
         float curl=saturate(a.w/0.012f);
         float digit=smoothstep(0.006f,0.028f,p.y)*curl;
         p.x*=1.f-.19f*digit;
@@ -98,15 +104,18 @@ inline Raster place(Vertex v,constant Frame& f,uint object,device const float* r
         float lift=a.w*(1.f-.45f*saturate(-p.y*9.f));
         p=r*(radius+p.z+lift) + float3(0,height,0);
         n=t*n.x+float3(0,n.y,0)+r*n.z;
-    } else if(v.p.w==6.f){
-        float w=sin(f.eyeTime.w*1.13f+p.x*4.f+p.z*2.8f);
+    } else if(v.p.w>=6.f){
+        // All four corners share a phase. Displacement is zero exactly at
+        // the petiole, even for a scan whose stem is off centre.
+        float phase=(v.p.w-6.f)*12.566371f;
+        float w=sin(f.eyeTime.w*1.13f+phase)+.21f*sin(f.eyeTime.w*3.72f+phase*2);
         p.xz+=float2(.009f,.004f)*w*v.uv.w;
     }
     Raster o;
     #if defined(CHECK_CULLING)
     o.collar=max(0.f,-v.n.w);
     #endif
-    o.world=p;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
+    o.world=p;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=object>0 ? v.p.y : fract(v.p.w)*4.f;
     float3 delta=p-f.eyeTime.xyz;
     float z=dot(delta,f.look.xyz);
     o.clip=float4(dot(delta,f.rightX.xyz)/f.rightX.w,dot(delta,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
@@ -229,9 +238,21 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
             float4 a=f.paw[j];
             float3 r=float3(sin(a.x),0,cos(a.x));
             float3 offset=p-r*a.z-float3(0,a.y,0);
-            float3 s=offset*float3(54,31,54);
-            s.y-=.32f;
-            ao*=1-.76f*exp(-dot(s,s))*(1.f-saturate(a.w*49));
+            // Ambient contact along the palm and four groups of pads.
+            // Restrict the fine terms to a few centimetres near a grip.
+            if(abs(offset.y)<.089f && dot(offset.xz,offset.xz)<.0036f){
+                float2 q=float2(dot(offset.xz,float2(r.z,-r.x)),offset.y);
+                float sign=j==0 ? 1.f : -1.f;
+                q=q*.990268f+float2(-q.y,q.x)*(.139173f*sign);
+                float2 palm=(q-float2(0,.004f))*float2(64.f,42.f);
+                float2 wrist=(q-float2(-sign*.004f,-.024f))*float2(61.f,37.f);
+                float support=max(.8f*exp(-dot(palm,palm)),.46f*exp(-dot(wrist,wrist)));
+                float4 x=(q.x+sign*float4(-.0128f,-.0046f,.0049f,.0134f))*215;
+                float4 y=(q.y-float4(.023f,.027f,.029f,.021f))*114;
+                float4 d=x*x+y*y;
+                float pads=.67f*exp(-min(min(d.x,d.y),min(d.z,d.w)));
+                ao*=1.f-max(support,pads)*(1.f-saturate(a.w*61));
+            }
         }
     } else if(i.kind>5.5f) {
         float4 albedo=leaf.sample(leafSampler,uv);
@@ -250,15 +271,20 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         float3 hairs=coat.sample(tile,uv).rgb;
         float guardHair=i.kind==5 ? 1.f : 0.f;
         float pale=guardHair*smoothstep(.32f,.98f,i.uv.w);
-        float variation=saturate((hairs.r-.46f)*1.4f+.62f*i.uv.z+.18f*hairs.b+.04f+pale*.09f);
-        base=mix(float3(.032,.014,.009),float3(.235,.098,.047),variation);
-        base*=1.f+clamp((hairs.r-.48f)*2.5f,-.6f,.8f);
-        base=mix(base,float3(.314,.194,.105),.225f*pale+.22f*smoothstep(.71f,.96f,hairs.b));
-        ao=mix(ao,sqrt(ao),.4f);
+        // Chestnut undercoat, cooler velvet on the digits and a few pale
+        // longer fibres. Use the same coordinates along the shaft and tuft.
+        float distal=smoothstep(-.006f,.025f,i.rim);
+        float variation=saturate((hairs.r-.46f)*1.35f+.70f*i.uv.z+.18f*hairs.b+.04f+pale*.13f);
+        base=mix(float3(.045,.018,.012),float3(.306,.129,.056),variation);
+        base*=1.f+clamp((hairs.r-.48f)*2.35f,-.6f,.82f);
+        float paleBand=.28f*pale+.29f*smoothstep(.66f,.94f,hairs.b);
+        base=mix(base,float3(.375,.236,.135),paleBand*(.73f+.4f*variation));
+        base=mix(base,base*float3(.86f,1.24f,1.49f)+float3(.018f,.019f,.015f),distal);
+        ao=mix(ao,sqrt(ao),.59f);
         float3 axis=normalize(float3(p.z,0,-p.x));
         N=normalize(N+axis*(hairs.y-.5f)*.66f);
         rough=.80f;
-        fuzz=.155f;
+        fuzz=.192f;
     }
     // Static, world-anchored canopy occlusion. Never sticks to the eye on a turn.
     float3 planar=p-L*p.y/max(.1f,L.y);

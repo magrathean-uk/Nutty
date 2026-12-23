@@ -41,6 +41,8 @@ enum Course {
 /// Shared Swift / Metal vertex, three consecutive float4. The integer part of
 /// position.w selects the material. On wood only, its fraction stores one quarter
 /// of the trunk blend weight. uvAux.zw then carries the trunk chart at the joint.
+/// On leaves the fraction stores half a wind cycle, uvAux.w is distance along
+/// the leaf from the anchored petiole in units of the texture cell height.
 struct OakVertex {
     var position: SIMD4<Float>
     var normal: SIMD4<Float>

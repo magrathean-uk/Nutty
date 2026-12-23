@@ -5,6 +5,35 @@ import simd
 /// branch is the outline that matters during a grazing pass, even round the back.
 @main
 struct CollarChecks {
+    static func checkLeaves(_ grove: Grove) {
+        let mesh = grove.leaves
+        precondition(mesh.vertices.count == 4*grove.leafAnchors.count && !grove.leafAnchors.isEmpty)
+        var worst: Float = 0, furthest: Float = 0
+        var cells = Set<Int>()
+        for (i,anchor) in grove.leafAnchors.enumerated() {
+            let v = mesh.vertices[i*4]
+            let cell = Int((v.uvAux.x*3).rounded()) + 3*Int((v.uvAux.y*2).rounded())
+            cells.insert(cell)
+            let root = Grove.petioles[cell]
+            let weights = [(1-root.x)*(1-root.y),root.x*(1-root.y),(1-root.x)*root.y,root.x*root.y]
+            var rest = SIMD3<Float>.zero
+            var movement: Float = 0
+            for j in 0...3 {
+                let p = mesh.vertices[i*4+j]
+                precondition((6..<6.501).contains(p.position.w) && p.position.w == v.position.w)
+                let point = SIMD3(p.position.x,p.position.y,p.position.z)
+                rest += point*weights[j]
+                movement += p.uvAux.w*weights[j]
+                furthest = max(furthest,simd_distance(point,anchor))
+            }
+            // Maximum of both winds, including their modulation.
+            worst = max(worst,simd_distance(rest,anchor) + abs(movement)*0.012)
+        }
+        print("Attached leaves",grove.leafAnchors.count,"cells",cells.count,
+              "worst stem error mm",worst*1000,"longest corner mm",furthest*1000)
+        precondition(cells.count==6 && worst<0.00001 && furthest<0.18)
+    }
+
     static func checkMoss(_ grove: Grove) {
         let radii = grove.trunk.vertices.map { hypotf($0.position.x,$0.position.z) }
         let bed = MossBeds(bark:grove.bark,radii:radii)
@@ -37,6 +66,7 @@ struct CollarChecks {
         let grove = Grove(bark:bark)
         precondition(grove.collars.count == 12)
         checkMoss(grove)
+        checkLeaves(grove)
         var worst: Float = 0
         var count = 0, folded = 0, buried = 0, samples = 0
         var minGap: Float = 1, surfaceWorst: Float = 0

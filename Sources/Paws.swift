@@ -151,10 +151,10 @@ enum Paws {
     private struct Anatomy {
         /// Digits II to V. A squirrel's fourth digit reaches furthest.
         let toes: [Toe] = [
-            Toe(V3(-7.6, 8.2, 7.0), V3(-10.8, 16.3, 8.0), V3(-13.0, 22.5, 4.9), V3(-14.0, 26.0, 2.4)),
-            Toe(V3(-2.6, 10.4, 7.8), V3(-3.9, 19.8, 8.9), V3(-4.9, 27.0, 5.2), V3(-5.3, 30.9, 2.4)),
-            Toe(V3(2.7, 10.6, 7.8), V3(3.9, 20.6, 8.9), V3(5.1, 28.0, 5.2), V3(5.7, 31.9, 2.4)),
-            Toe(V3(7.7, 7.6, 6.8), V3(10.9, 15.0, 7.8), V3(13.4, 20.9, 4.8), V3(14.6, 24.4, 2.4))
+            Toe(V3(-7.6, 8.2, 7.0), V3(-10.5, 15.5, 9.4), V3(-12.1, 21.2, 6.2), V3(-12.8, 24.5, 2.4)),
+            Toe(V3(-2.6, 10.4, 7.8), V3(-3.5, 19.2, 10.3), V3(-4.1, 25.7, 6.5), V3(-4.6, 28.7, 2.4)),
+            Toe(V3(2.7, 10.6, 7.8), V3(4.1, 20.3, 10.6), V3(4.8, 27.1, 6.6), V3(4.9, 30.4, 2.4)),
+            Toe(V3(7.7, 7.6, 6.8), V3(10.7, 13.8, 9.0), V3(12.5, 19.4, 5.9), V3(13.4, 22.1, 2.4))
         ]
         let hand: [Bone]
         let pads: [Ball]
@@ -526,7 +526,8 @@ enum Paws {
                 let sweep = tuft * 0.24 + random.signed() * 0.16
                 let direction = Paws.unit(lie + n * lift + sideways * sweep, or: lie)
                 let width = Paws.mix(0.31, 0.22, Paws.ramp(-30, 14, p.y)) * (0.75 + 0.5 * random.next())
-                let tone = Paws.clamp01(warm + random.signed() * 0.24 - (stray < 0.07 ? 0.3 : 0))
+                let tone = Paws.clamp01(warm + random.signed() * 0.29 + tuft*0.095
+                    + (stray > 0.88 ? 0.17 : (stray < 0.07 ? -0.3 : 0)))
                 addHair(root: p - n * 0.15, normal: n, direction: direction, length: length, width: width,
                         bend: n * -0.12 + sideways * (random.signed() * 0.08), segments: strand ? 2 : 1, open: open / 0.62, warm: tone)
             }
@@ -545,7 +546,8 @@ enum Paws {
                     let centre = 1.5 + reach * 0.12 - max(0,-p.y-91) * 0.08
                     let spread = 1 + Paws.ramp(2,30,p.y) * 0.78
                     let across = (p.x-centre)/spread
-                    let stripe = across + 0.38*sin(p.y*0.21 + across*0.35)
+                    let stripe = across + 0.31*sin(p.y*0.21 + across*0.35)
+                        + 0.16*sin(p.y*0.34 - across*0.21) + 0.10*Paws.noise(Self.xyz(p)/5.6,18)
                     result.vertices[i].uvAux.x = stripe/16 + (mirrored ? 0.415 : 0)
                     result.vertices[i].uvAux.y = (p.y + 0.25*across)/24 + (mirrored ? 0.27 : 0)
                 }

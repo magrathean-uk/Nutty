@@ -88,6 +88,7 @@ struct Grove {
     let bark: Bark
     #if CHECK_COLLARS
     private(set) var collars: [(limb: Limb, base: Int)] = []
+    private(set) var leafAnchors: [SIMD3<Float>] = []
     #endif
     private var random = CanopySeed()
 
@@ -282,14 +283,21 @@ struct Grove {
             let t = Float(j)/Float(samples)
             let k = length*t
             let bend = t*0.12*sign + 0.016*sin(t*9 + phase)
-            let p = base + axis*k + up*(length*t*t*0.29) + side*(bend*k)
+            // Vary the upward sweep and the bends after the contact shoulder.
+            // Preserve the first six sections and their tangent at the root.
+            let free = collar == nil ? t : max(0,(t-0.1875)/0.8125)
+            let elbow = free * free * (3 - 2*free)
+            let sweep = elbow*(0.186*sin(phase) + 0.052*sin(phase + 10*free))
+            let rise = 0.29*t*t + elbow*(0.157*cos(phase) + 0.041*sin(phase*3 + 9*free))
+            let p = base + axis*k + up*(length*rise) + side*(bend*k+sweep*length)
             points.append(p)
-            widths.append(radius*(1 - 0.82*t + 0.21*exp(-t*17)))
+            let swell = 1 + 0.067*elbow*sin(phase + t*22)
+            widths.append(radius*(1 - 0.82*t + 0.21*exp(-t*17))*swell)
         }
         tube(points:points,widths:widths,sides:collar != nil ? Self.collarSides : (depth == 3 ? 32 : depth == 2 ? 15 : 7),elevation:y,shade:1,collar:collar)
         if depth <= 1 {
             for j in 1...samples {
-                cluster(points[j],axis,side,depth == 0 ? 11 : 6)
+                cluster(points[j-1],points[j],axis,side,depth == 0 ? 11 : 6)
             }
         }
         if depth == 0 { return }
@@ -301,21 +309,33 @@ struct Grove {
         }
     }
 
-    private mutating func cluster(_ center: V, _ axis: V, _ side: V, _ count: Int) {
+    // Stem positions in the six cells, measured on the opacity scan.
+    static let petioles: [SIMD2<Float>] = [
+        [0.522,0.906], [0.412,0.843], [0.355,0.842],
+        [0.610,0.880], [0.610,0.861], [0.414,0.881]
+    ]
+    private mutating func cluster(_ start: V, _ end: V, _ axis: V, _ side: V, _ count: Int) {
         for _ in 0..<count {
             let a = turn*random.next()
             let along = simd_normalize(axis + side*(2*cos(a)) + up*(sin(a)-0.23))
             let cross = simd_normalize(simd_cross(along,up+side*(random.next()-0.5)))
             let span = 0.064+random.next()*0.095
-            let origin = center + along * (random.next()*0.12)
+            // Keep each petiole on the twig even as the tip moves.
+            let anchor = start + (end-start)*random.next()
+            #if CHECK_COLLARS
+            leafAnchors.append(anchor)
+            #endif
+            let phase = anchor.x*4 + anchor.z*2.8 + anchor.y*0.43
+            let wave = phase/turn-floor(phase/turn)
             let n = simd_normalize(simd_cross(cross,along))
             let cell = min(5,Int(6*random.next()))
             let colour = random.next()
+            let stem = Self.petioles[cell]
             let b = UInt32(leaves.vertices.count)
             for v in [SIMD2<Float>(0,0),[1,0],[0,1],[1,1]] {
-                let pos = origin + along*((1-v.y)*span) + cross*((v.x-0.5)*0.68*span)
+                let pos = anchor + along*((stem.y-v.y)*span) + cross*((v.x-stem.x)*0.68*span)
                 let uv = (v + SIMD2(Float(cell%3),Float(cell/3))) / SIMD2<Float>(3,2)
-                leaves.vertices.append(OakVertex(pos,n,uv,material:6,aux:[colour,1-v.y]))
+                leaves.vertices.append(OakVertex(pos,n,uv,material:6+0.5*wave,aux:[colour,stem.y-v.y]))
             }
             leaves.indices += [b,b+1,b+2,b+2,b+1,b+3]
         }
