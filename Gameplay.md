@@ -4,6 +4,10 @@ Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release 
 
 [Play on an Apple silicon Mac](../Builds/Nutty.app) · [Local ZIP](../Builds/Nutty-Mac.zip) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
+[Watch the breeze and climb](../Captures/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Turn-Left.mp4) · [Circle right](../Captures/Turn-Right.mp4)
+
+Leave the squirrel still at Start to see the wood and foliage move. Pause holds the wind. Reduce Motion stops the wind and collision impulse. Steering still turns the view and changes which parts of the crown are visible.
+
 ## Controls
 
 | Platform | Start, pause and retry | Steer |
@@ -32,13 +36,17 @@ The renderer uses a conventional Metal command queue. Mac uses a [Metal display 
 
 ## Reproduce the checks
 
-Run `Tools/check-bundle.sh ../Builds/Nutty.app` or pass the actual iOS and tvOS build paths to compare the final files with [the source assets](../Captures/Measurements/Glide/resources.sha256). The [cross-platform readback](../Captures/Measurements/Glide/README.md) also checks every mip level of the translucent leaves.
+Run `Tools/check-bundle.sh ../Builds/Nutty.app` or pass the actual iOS and tvOS build paths to compare the final files with [the source assets](../Captures/Measurements/Wind/resources.sha256). The [cross-platform readback](../Captures/Measurements/Wind/README.md) also checks every mip level of the translucent leaves.
 
 Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks also use Python 3. Use a fresh folder for each comparison.
 
 | Command | Result |
 | --- | --- |
 | `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
+| `Tools/inspect.sh /tmp/nutty-sky --forest` | Test the world-space sky in both turn directions, after a full turn, 10 m higher and with the camera still. For landscape set `FRAME_WIDTH=1024 FRAME_HEIGHT=576`. |
+| `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure a serial offscreen Metal workload at 1,206 × 2,622. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
+| `FOREST_PACKAGE="$PWD/../Builds/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
+| `LEADER_VIEWS=1 SAMPLE_COUNT=8 Tools/inspect.sh /tmp/nutty-forks` | Compare all four front limbs from 2.45 m and 1.08 m below their bases, at the same relative angle. |
 | `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=6 Tools/inspect.sh /tmp/nutty-8k` | Six 8K portrait stills from the start to the crown. |
 | `CONTACT_VIEWS=1 SAMPLE_COUNT=11 Tools/inspect.sh /tmp/nutty-brace` | The final frames of an impact, recoil and a close graze. |
@@ -49,12 +57,21 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `CHECK_ROUTES=1 CHECK_PAIRS=0 Tools/inspect.sh /tmp/nutty-lines --visibility` | Replay 68 reachable entries. Compare real colour and depth-tested shape during the last 1.1 s of each threatening approach. |
 | `LOOPS=5 STEP=3 Tools/inspect.sh /tmp/nutty-cost --cost` | Offscreen timing for the shadow and colour stages on GPUs with Metal timestamp counters. Stages can overlap. |
 | `Tools/inspect.sh /tmp/nutty-materials --study` | Keep camera and output fixed while comparing 2K and 4K detail, then edge sampling. The reference is rendered at four times each output dimension. Requires Homebrew libpng and about 650 MB of scratch space. |
-| `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact or `REPLAY_GRAZE=1` for a scrape and recovery. |
+| `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
+| `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](../Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
 
 The Nutty scheme has an iOS simulator test for start, pause, resume, impact and retry. It attaches screenshots to the result. Exclude simulator timings. For a physical test follow the [development plan](../12-Development-plan.md).
+
+The [offscreen timing study](../Captures/Measurements/Wind/README.md) includes independent route verification. For per-pass distributions run the following on a validated trace.
+
+```sh
+out=$(mktemp -d)
+xcrun swiftc -O -swift-version 5 -parse-as-library -j 1 Sources/{World,Climb,SampleRun}.swift Tools/ForestPasses.swift -o "$out/passes"
+gzip -cd ../Captures/Measurements/Wind/Pace60/pace.csv.gz | "$out/passes" > "$out/passes.csv"
+```
 
 ## Record a steering attempt
 
@@ -96,9 +113,9 @@ For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200`
 
 ## Where the picture and sound come from
 
-The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. [Only visible strips of the oak](../Captures/Measurements/Strips/README.md) need colour draws. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies distant light and canopy. Eight phases of the actual leaf geometry cast moving shade across the trunk and paws. The close shadow projection follows the climb in whole pixels. [See the light and grip checks](../Captures/Measurements/Grips/README.md). Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
+The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. [Only visible strips of the oak](../Captures/Measurements/Strips/README.md) need colour draws. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies the distant canopy. Projecting it onto a 36 m sphere gives the player a changing view on the way up. Clouds drift separately. The sun keeps a fixed world direction. Twelve branch profiles support 23,907 leaves drawn from 14 scans. A travelling bend moves twigs together and each blade flutters on its own stem. Sixteen phases of shade follow the geometry across the trunk and paws. The close shadow projection follows the climb in whole pixels. [See the light and grip checks](../Captures/Measurements/Grips/README.md). Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
 
-The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. Each contact gets its own playback level from its first sample. [Mixer results](../Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
+The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](../Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
 
 The [full run](../Captures/Full-climb.mp4), [graze and recovery](../Captures/Close-pass.mp4) and [impact](../Captures/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Captures/First-branch-8K.png) uses a smaller first turn to keep the bough above the paws.
 
