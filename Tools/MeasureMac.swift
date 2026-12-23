@@ -18,7 +18,7 @@ config.createsNewApplicationInstance = true
 config.addsToRecentItems = false
 config.environment = ["AUDIT_SECONDS":String(seconds),"AUDIT_HZ":String(hz),
                       "AUDIT_DIR":folder.path,"NUTTY_AUDIT_MUTE":"1","NUTTY_AUDIT_WINDOW":"1"]
-if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["1","2"].contains(choice) {
+if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1","2"].contains(choice) {
     config.environment["NUTTY_LINK_TRIAL"] = choice
 }
 let old = Set(NSRunningApplication.runningApplications(withBundleIdentifier:id).map(\.processIdentifier))

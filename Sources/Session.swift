@@ -59,9 +59,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         depthTarget = nil
         #if !targetEnvironment(simulator)
         let env = ProcessInfo.processInfo.environment
-        guard let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init),
-              latency == 1 || latency == 2,
-              let layer = canvas.layer as? CAMetalLayer else {return}
+        // The Mac comparison lowered draw-to-display time with one frame
+        // requested. Keep mobile MetalKit scheduling until device measurements.
+        #if os(macOS)
+        let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init) ?? 1
+        #else
+        let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init) ?? 0
+        #endif
+        guard latency == 1 || latency == 2, let layer = canvas.layer as? CAMetalLayer else {return}
         let link = CAMetalDisplayLink(metalLayer:layer)
         link.isPaused = true
         link.preferredFrameLatency = latency
@@ -163,7 +168,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         tiltAvailable = motion.isDeviceMotionAvailable
         updateMotion()
         #elseif os(macOS)
-        fastDisplay = (NSScreen.main?.maximumFramesPerSecond ?? 60) >= 120
+        fastDisplay = ((canvas.window?.screen ?? NSScreen.main)?.maximumFramesPerSecond ?? 60) >= 120
         monitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { [weak self] event in
             guard let self else {return event}
             let k = event.keyCode
@@ -227,10 +232,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
 
     func setCadence() {
         let rate = paced ? (highRate && fastDisplay ? 120 : 60) : 30
+        view?.preferredFramesPerSecond = rate
         if let displayLink {
             let requested = Float(rate)
             displayLink.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
-        } else { view?.preferredFramesPerSecond = rate }
+        }
     }
 
     func action() {
