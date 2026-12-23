@@ -141,9 +141,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var remoteUntil: TimeInterval = 0
     private var oldButton = false
     #if os(iOS) || PANEL_CHECK
+    @Published private(set) var tiltGuide = MotionSteering.Preparation.steady
     private func receiveGravity(x: Double, y: Double, measured: Double, arrived: Double) {
         steering.receive(x:x,y:y,measured:measured,received:arrived)
-        if warning != nil && steering.ready && !audited {warning = nil}
+        if warning != nil && steering.preparation(at:arrived) == .ready && !audited {
+            warning = nil
+        }
     }
     #endif
     #if PANEL_CHECK
@@ -303,7 +306,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         if phase == .climbing {pause();return}
         #if os(iOS) || PANEL_CHECK
         if tiltAvailable && !dragOnly && !controllerReady && !steering.begin(at:CACurrentMediaTime()) {
-            warning = "Hold steady for a moment, then try again."
+            tiltGuide = steering.preparation(at:CACurrentMediaTime())
+            warning = tiltGuide == .steady ? "Hold steady, then try again or tap Tilt for drag." : tiltGuide.instruction
             return
         }
         #endif
@@ -391,6 +395,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 return 0
             }
         }
+        #if os(iOS) || PANEL_CHECK
+        if phase != .climbing && tiltAvailable && !dragOnly && !controllerReady {
+            let next = steering.preparation(at:now)
+            if next != tiltGuide {tiltGuide = next}
+        }
+        #endif
         if let issue = steering.problem(at:now) {
             pause()
             warning = issue.message

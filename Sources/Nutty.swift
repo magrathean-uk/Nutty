@@ -90,12 +90,15 @@ struct ForestView: View {
     }
     private var instruction: String {
         if session.controllerReady {return "Use the left stick or D-pad to steer"}
+        #if os(iOS) || PANEL_CHECK
+        if session.tiltAvailable && !session.dragOnly {return session.tiltGuide.instruction}
+        #endif
         #if os(macOS)
         return "Use ← and → to dodge branches"
         #elseif os(tvOS)
         return "Steer with the remote or left stick"
         #else
-        return session.tiltAvailable && !session.dragOnly ? "Hold steady to start, then tilt to steer" : "Drag left or right to steer"
+        return "Drag left or right to steer"
         #endif
     }
     var body: some View {
@@ -161,13 +164,17 @@ struct ForestView: View {
                             .accessibilityLabel("Change requested refresh rate")
                             .accessibilityValue(session.highRate ? "120 hertz" : "60 hertz")
                         }
-                        #if os(iOS)
+                        #if os(iOS) || PANEL_CHECK
                         if session.tiltAvailable && !session.controllerReady {
                             Button { session.dragOnly.toggle() } label: {
-                                Label(session.dragOnly ? "Drag" : "Tilt", systemImage:session.dragOnly ? "hand.draw" : "gyroscope")
-                                    .font(.subheadline.bold()).padding(.horizontal,14).frame(height:44)
+                                let ready = !session.dragOnly && session.tiltGuide == .ready
+                                Label(session.dragOnly ? "Drag" : "Tilt",
+                                      systemImage:session.dragOnly ? "hand.draw" : (ready ? "checkmark" : "gyroscope"))
+                                    .foregroundStyle(ready ? accent : ivory)
+                                    .font(.subheadline.bold()).padding(.horizontal,14).frame(minWidth:94,minHeight:44)
                                     .background(.black.opacity(0.58),in:Capsule())
                             }
+                            .accessibilityValue(session.dragOnly ? "Drag" : (session.tiltGuide == .ready ? "Ready" : session.tiltGuide.instruction))
                             .accessibilityHint(session.dragOnly ? "Switch to tilt steering" : "Switch to drag steering")
                         }
                         #endif

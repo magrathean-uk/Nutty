@@ -20,6 +20,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     var sensor: Timer?
     var neutral = 3.0, turnAngle = 0.0, lastSensor = 0.0
     var sending = false, triedRate = false
+    var savedSteady:Double?
     let inputs: [(Float,CGFloat)] = [(0.75,-56),(1.81,0),(4.11,56),(6.09,0),(12.37,-56),(14.34,0)]
 
     static func main() {
@@ -44,7 +45,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     }
 
     func fail(_ reason:String) -> Never {
-        print("FAIL",stage,reason,session.phase,session.metres)
+        print("FAIL",stage,reason,session.phase,session.metres,session.tiltGuide,session.warning ?? "")
         fflush(stdout)
         exit(1)
     }
@@ -176,7 +177,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 11:
-            if dt>0.65 && session.warning == nil {
+            if dt>0.65 && session.warning == nil && session.tiltGuide == .ready {
                 press()
                 advance()
             }
@@ -197,9 +198,19 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             }
         case 14:
             guard session.phase == .paused && session.metres == stoppedHeight else {fail("Moved on interruption")}
-            if dt>0.65 && session.warning == nil {
-                press()
-                advance()
+            if dt>0.65 && session.warning == nil && session.tiltGuide == .ready {
+                if let savedSteady {
+                    if now-savedSteady>0.55 {
+                        press()
+                        advance()
+                    }
+                } else {
+                    // Synchronous image encoding can interrupt callbacks.
+                    // Require a fresh neutral after writing the proof.
+                    snapshot("Steady")
+                    savedSteady = CACurrentMediaTime()
+                    print("Steady panel export ms",(savedSteady!-now)*1000)
+                }
             }
         case 15:
             if session.phase == .summit {

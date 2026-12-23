@@ -88,8 +88,69 @@ struct TiltChecks {
         print("Causal tilt, interrupted streams and identical tick demands at 30 / 60 / 90 / 100 / 120 draws per second")
     }
 
+    static func stableStart() {
+        var trials = 0, accepted = 0, rejected = 0
+        for hz in [30,60,100,120] {
+            let rate = Double(hz)
+            for origin in [-179.9,-5.5,0,8.0,179.5] {
+                for style in 0..<6 {
+                    for sign in [-1.0,1.0] {
+                        var input = MotionSteering()
+                        var final = 0.0
+                        for i in 0...hz {
+                            let t = Double(i)/rate
+                            let disturbance:Double
+                            switch style {
+                            case 0: disturbance = 0
+                            case 1: disturbance = 0.92*cos(t*21)
+                            case 2: disturbance = i==hz ? 4.9:0
+                            case 3: disturbance = (t-0.56)*11
+                            case 4: disturbance = i%2==0 ? 0.78 : -1.03
+                            default: disturbance = i>hz-3 ? 2.3 : 0
+                            }
+                            final = (origin + sign*disturbance)*Double.pi/180
+                            input.receive(x:sin(final),y:-cos(final),measured:t,received:t+0.002)
+                        }
+                        let safe = style==0 || style==1 || style==4
+                        let status: MotionSteering.Preparation = safe ? .ready : .steady
+                        precondition(input.preparation(at:1.003)==status)
+                        precondition(input.begin(at:1.003)==safe)
+                        trials += 1
+                        if !safe {
+                            rejected+=1
+                            for i in 1...hz {
+                                let t = 1+Double(i)/rate
+                                input.receive(x:sin(final),y:-cos(final),measured:t,received:t+0.003)
+                            }
+                            precondition(input.begin(at:2.004))
+                        } else {accepted+=1}
+                        // Keep holding the last orientation, with half a
+                        // degree of extra motion in either direction.
+                        for i in 1...(2*hz) {
+                            let t = (safe ? 1.0:2.0) + Double(i)/rate
+                            let a = final + sin(Double(i)*0.21)*0.5*Double.pi/180
+                            input.receive(x:sin(a),y:-cos(a),measured:t,received:t+0.002)
+                            precondition(input.reading(at:t+0.003)?.demand == 0)
+                        }
+                    }
+                }
+            }
+        }
+        var input = MotionSteering()
+        input.receive(x:0,y:0.01,measured:0,received:0.001)
+        precondition(input.preparation(at:0.01) == .upright)
+        input.receive(x:0,y:-1,measured:0.02,received:0.021)
+        precondition(input.preparation(at:0.03) == .steady)
+        precondition(input.preparation(at:0.121) == .missing)
+        input.interrupt()
+        precondition(input.preparation(at:0.13) == .missing)
+        precondition(trials==240 && accepted==120 && rejected==120)
+        print("Neutral",trials,"trials",accepted,"ready",rejected,"deferred. All steady holds gave zero steering.")
+    }
+
     static func main() {
         delivery()
+        stableStart()
         for hz in [30,60,100,120] {
             var tilt = Tilt()
             let s = Double(hz)
