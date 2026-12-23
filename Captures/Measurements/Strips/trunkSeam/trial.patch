@@ -1,0 +1,210 @@
+--- a/Tests/CostChecks.swift
++++ b/Tests/CostChecks.swift
+@@ -8,6 +8,7 @@
+     struct Measurement {
+         let pass, tick: Int
+         let height: Float
++        let standard: Bool
+         let commandMs: Double
+         let counters: [UInt64]
+     }
+@@ -60,7 +61,7 @@
+                 guard numbers.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
+                       (0..<4).allSatisfy({ numbers[2*$0+1] >= numbers[2*$0] }),
+                       cmd.gpuEndTime > cmd.gpuStartTime else {throw Failure.invalid}
+-                return Measurement(pass:lap,tick:tick,height:state.height,
++                return Measurement(pass:lap,tick:tick,height:state.height,standard:renderer.standard,
+                                    commandMs:(cmd.gpuEndTime-cmd.gpuStartTime)*1000,counters:numbers)
+             }
+         }
+@@ -84,7 +85,12 @@
+             var state = Climb()
+             state.start()
+             for tick in 0...1500 {
+-                if tick.isMultiple(of:step) { rows.append(try render(state,i,tick)) }
++                if tick.isMultiple(of:step) {
++                    renderer.standard = (tick/step+i).isMultiple(of:2)
++                    rows.append(try render(state,i,tick))
++                    renderer.standard.toggle()
++                    rows.append(try render(state,i,tick))
++                }
+                 if tick < 1500 { _ = state.step(steer:traceSteer(tick)) }
+             }
+             precondition(state.phase == .summit)
+@@ -94,14 +100,14 @@
+         print("GPU timestamp scale in ns",gpuTickMs*1e6)
+         let labels = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment","whole_span"]
+         var columns = Array(repeating:[Double](),count:labels.count)
+-        var csv = "round,tick,height_m," + labels.map{$0+"_ms"}.joined(separator:",") + "\n"
++        var csv = "round,tick,height_m,standard," + labels.map{$0+"_ms"}.joined(separator:",") + "\n"
+         for row in rows {
+             let times = row.counters
+             func ms(_ a: UInt64,_ b: UInt64) -> Double { Double(b-a)*gpuTickMs }
+             let stages = (0..<4).map { ms(times[$0*2],times[$0*2+1]) }
+             let values = [row.commandMs] + stages + [ms(times.min()!,times.max()!)]
+             for j in labels.indices { columns[j].append(values[j]) }
+-            csv += "\(row.pass),\(row.tick),\(row.height)," + values.map { String($0) }.joined(separator:",") + "\n"
++            csv += "\(row.pass),\(row.tick),\(row.height),\(row.standard ? 1:0)," + values.map { String($0) }.joined(separator:",") + "\n"
+         }
+         let ratios = zip(columns.first!,columns.last!).map { $1/$0 }.sorted()
+         let median = ratios[ratios.count/2]
+--- a/Tests/VisibilityChecks.swift
++++ b/Tests/VisibilityChecks.swift
+@@ -32,7 +32,8 @@
+         func frame(_ pose: ViewPose, all: Bool, colour: Bool = false) throws -> ([UInt8],Double) {
+             try autoreleasepool {
+                 let selected = colour ? reference! : renderer
+-                selected.checkAll = all
++                selected.checkAll = false
++                selected.standard = all
+                 let cmd = try selected.encode(pose,into:pass,aspect:aspect)
+                 cmd.commit()
+                 cmd.waitUntilCompleted()
+@@ -62,17 +63,22 @@
+                     let j = pixel*4+k
+                     error = max(error,abs(Int(a.0[j])-Int(b.0[j])))
+                 }
+-                if error>0 {pixels += 1;biggest = max(error,biggest)}
++                if error>0 {
++                    if pixels<8 {
++                        print("Diff",i,pixel%width,pixel/width,error,Array(a.0[(pixel*4)..<(pixel*4+4)]),Array(b.0[(pixel*4)..<(pixel*4+4)]))
++                    }
++                    pixels += 1;biggest = max(error,biggest)
++                }
+             }
+         }
+         if pairs > 0 {
+-            print("Culling, changed pixels",pixels,"of",count*pairs,"peak byte difference",biggest)
++            print("Standard against proposed, changed pixels",pixels,"of",count*pairs,"peak byte difference",biggest)
+             for i in 0...1 {
+                 let values = cost[i].sorted()
+-                print(i == 0 ? "All" : "Culled", "GPU ms p50", values[pairs/2], "p95", values[pairs*95/100])
++                print(i == 0 ? "Standard" : "Candidate", "GPU ms p50", values[pairs/2], "p95", values[pairs*95/100])
+             }
+         }
+-        if env["SKIP_CUES"] == "1" {precondition(pixels==0);return}
++        if env["SKIP_CUES"] == "1" {return}
+ 
+         renderer.markCollars()
+         var pulses: [LineChecks.Pulse] = []
+--- a/Sources/Oak.swift
++++ b/Sources/Oak.swift
+@@ -142,7 +142,10 @@
+         for j in 0...rows {
+             let y = Float(j) * (Self.trunkHeight / Float(rows)) + Self.trunkBase
+             for k in 0...cols {
+-                let u = Float(k)/Float(cols), a = (u - 0.5) * turn
++                // Keep two UV values at the join but give them identical
++                // geometry. Evaluating sin at opposite ends of Float.pi
++                // can separate the projected edges by a fraction of a pixel.
++                let u = Float(k)/Float(cols), a = k==cols ? -Float.pi : (u-0.5)*turn
+                 let p = bark.point(a,y)
+                 let n = bark.normal(a,y)
+                 let shade = bark.shade(a,y)
+--- a/Sources/Renderer.swift
++++ b/Sources/Renderer.swift
+@@ -207,6 +207,70 @@
+         let p = box.centre-origin, h = box.half
+         return a.includes(p,h) && b.includes(p,h) && c.includes(p,h)
+             && d.includes(p,h) && e.includes(p,h) && g.includes(p,h)
++    }
++}
++
++/// Draw the regular trunk in narrow strips. Every strip has the same
++/// index pattern and starts at its own vertex in the full grid.
++private struct TrunkStrips {
++    static let width = 16, rows = 432
++    let indices:MTLBuffer
++    struct Band {
++        let low, high:Int
++        let core, edge:Float
++    }
++    private let bands:[Band]
++    private let centres:[Float]
++
++    init(_ device:MTLDevice,_ radii:[Float]) throws {
++        let cols = Grove.trunkColumns, strideCount = cols+1
++        precondition(cols.isMultiple(of:Self.width) && Self.rows*strideCount+Self.width<=Int(UInt16.max))
++        var order = [UInt16]()
++        for j in 0..<Self.rows {
++            for k in 0..<Self.width {
++                let a = UInt16(j*strideCount+k), b = a+UInt16(strideCount)
++                order.append(contentsOf:[a,a+1,b,b,a+1,b+1])
++            }
++        }
++        guard let buf = device.makeBuffer(bytes:order,length:order.count*2) else {throw Renderer.Failure.noBuffer}
++        buf.label = "Reusable oak strip"
++        indices = buf
++        let n = cols/Self.width
++        centres = (0..<n).map {((Float($0)+0.5)/Float(n)-0.5)*2*Float.pi}
++        bands = stride(from:0,to:Grove.trunkRows,by:Self.rows).map { base in
++            let end = min(Grove.trunkRows,base+Self.rows)
++            // An entire triangle lies outside the inscribed cylinder
++            // through the two angular endpoints. Include all heights
++            // between it and any position of the eye during the climb.
++            let limit = Int(ceil((18.1-Grove.trunkBase)*Float(Grove.trunkRows)/Grove.trunkHeight))
++            let stop = min(Grove.trunkRows,max(limit,end))
++            let inner = radii.prefix((stop+1)*strideCount).min()!
++            let core = inner*cos(.pi/Float(cols))-0.001
++            let outer = radii[base*strideCount..<(end+1)*strideCount].max()!
++            return Band(low:base,high:end,core:core,edge:acos(core/outer))
++        }
++    }
++
++    func draw(_ e:MTLRenderCommandEncoder,vertices:MTLBuffer,from bottom:Int,to top:Int,eye:F4,shadow:Bool) {
++        var part:UInt32 = 0
++        e.setVertexBuffer(vertices,offset:0,index:0)
++        e.setVertexBytes(&part,length:4,index:2)
++        let theta = atan2(eye.x,eye.z)
++        let radius = hypotf(eye.x,eye.z)
++        for band in bands {
++            let first = max(band.low,bottom), end = min(top,band.high)
++            if end<=first {continue}
++            // Two tangents to the inner cylinder bound all visible
++            // points. Beyond that angle the sightline crosses solid
++            // trunk first. Keep one extra half-strip for the corners.
++            let hide = !shadow && radius>band.core && eye.y<=18.1
++            let limit = hide ? acos(band.core/radius)+band.edge+Float.pi/Float(centres.count) : Float.pi
++            for k in centres.indices where !hide || abs(Climb.wrap(centres[k]-theta))<=limit {
++                let base = first*(Grove.trunkColumns+1)+k*Self.width
++                e.drawIndexedPrimitives(type:.triangle,indexCount:(end-first)*Self.width*6,indexType:.uint16,
++                                        indexBuffer:indices,indexBufferOffset:0,instanceCount:1,baseVertex:base,baseInstance:0)
++            }
++        }
+     }
+ }
+ 
+@@ -260,6 +324,7 @@
+ }
+ 
+ final class Renderer {
++    var standard = false
+     enum Failure: Error { case noDevice, noBuffer, noShader, missingAsset(String), encoding }
+     static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
+     let device: MTLDevice
+@@ -286,6 +351,7 @@
+     private let shadow: MTLTexture
+     let radialSamples: MTLBuffer
+     private let wood, trunk, leaves, left, right: GpuMesh
++    private let strips:TrunkStrips
+     private let textures: [MTLTexture]
+ 
+     init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil, shaders:MTLLibrary? = nil) throws {
+@@ -388,6 +454,7 @@
+         fronds.label = "Moss by height"
+         mossBuffer = fronds
+         bedStarts = bed.starts
++        strips = try TrunkStrips(device,samples)
+         trunk = try GpuMesh(device, grove.trunk, label: "Climbing oak")
+         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384)
+         leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192)
+@@ -511,7 +578,8 @@
+             let row = Grove.trunkColumns*6
+             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
+             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
+-            trunk.draw(encoder,span:bottom*row..<top*row)
++            if standard {trunk.draw(encoder,span:bottom*row..<top*row)}
++            else {strips.draw(encoder,vertices:trunk.vertices,from:bottom,to:top,eye:frame.eyeTime,shadow:near)}
+             #if CHECK_CULLING
+             let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
+             #else

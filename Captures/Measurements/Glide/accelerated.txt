@@ -1,0 +1,18 @@
+fallback collision directional difference dB 3.514681 3.5231137
+fallback clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Miss 117200 grips 0.0 0
+Measured fallback winning delay samples 0 0 240 gain 0.0 1.0 1.1060622 outliers 1
+Aligned fallback winning error dB -26.4700214557571
+Engine fallback winning samples 633600 peak 0.38879168 relative error dB -16.933851438124425 active contact windows 91 of 91 quietest RMS 0.00063548924
+FAIL line 308: fallback winning delay or level mismatch
+fallback winning: 91 contacts, grips 133 to 216 ms apart, peak 0.3887718, balance -0.2697267 dB
+Measured fallback graze delay samples 0 80 480 gain 0.8184173 1.0 1.0404712 outliers 0
+Aligned fallback graze error dB -144.54446341455017
+Engine fallback graze samples 640800 peak 0.41162527 relative error dB -12.324658493048348 active contact windows 92 of 92 quietest RMS 0.00060754054
+fallback graze: 92 contacts, grips 133 to 216 ms apart, peak 0.41147774, balance -0.18324704 dB
+Measured fallback impact delay samples 0 240 480 gain 0.99999994 1.0 1.0000001 outliers 0
+Aligned fallback impact error dB -202.094601172229
+Engine fallback impact samples 164800 peak 0.6286778 relative error dB -14.017156925335975 active contact windows 16 of 16 quietest RMS 0.0069129555
+fallback impact: 16 contacts, grips 133 to 216 ms apart, peak 0.62860626, balance 0.6867566 dB
+25507/25508 sound checks passed

@@ -1,0 +1,159 @@
+{
+  "id": "nutty-relief-03",
+  "revision": 1,
+  "purpose": "Offline first-fork bark horizon comparison",
+  "origin": {
+    "title": "Jolcham Oak Bark 01",
+    "creator": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/jolcham_oak_bark_01",
+    "assetLicence": "CC0-1.0",
+    "originalPixels": [
+      4096,
+      8192
+    ],
+    "layoutSeed": 39261222,
+    "sourcePanels": [
+      {
+        "map": "Oak-03-disp-8K.png",
+        "sha256": "876a084dc926f920a30b2ce1002c972a8cdecda6b91975b9da1ec52f2702de85",
+        "rowsHalfOpen": [
+          5568,
+          8192
+        ]
+      },
+      {
+        "map": "Oak-02-disp-8K.png",
+        "sha256": "75ebfc4b91ecfbead50a91eecf0b2a0e8d49bab7b7740fb8c62dc6698f364f85",
+        "rowsHalfOpen": [
+          0,
+          5888
+        ]
+      }
+    ]
+  },
+  "input": {
+    "file": "input/first-fork.u16le",
+    "bytes": 139460608,
+    "sha256": "34ddab8a324fcca8ee69892ac9313ab4a5d8640af9db61647860d63a2232de3d",
+    "type": "uint16le",
+    "channels": 1,
+    "storage": "row-major",
+    "row0": "crown end",
+    "pixels": [
+      8192,
+      8512
+    ],
+    "coreRowsHalfOpen": [
+      160,
+      8352
+    ],
+    "coreTopM": 4.6015625,
+    "coreBottomM": 2.6015625,
+    "panelJoinCoreRow": 2464,
+    "wrapX": true,
+    "wrapY": false,
+    "axis": "X follows increasing angle. Y increases towards roots.",
+    "thetaAtColumnCentreRad": "2*pi*((x+0.5)/8192-0.5)",
+    "heightAtCoreRowCentreM": "4.6015625-(y+0.5)/4096",
+    "range": [
+      14403,
+      54195
+    ]
+  },
+  "model": {
+    "radiusMM": 300,
+    "spansMM": [
+      27,
+      36,
+      45
+    ],
+    "heightOffsetMM": "span*(value/65535-0.5)",
+    "azimuths": 16,
+    "azimuthDegreesPerBin": 22.5,
+    "azimuthCardinalBins": [
+      "+x",
+      "crown",
+      "-x",
+      "roots"
+    ],
+    "angularOrder": "counterclockwise on upright image",
+    "stepMM": 0.25,
+    "steps": 128,
+    "filter": "bilinear",
+    "relativeHorizon": "above local nominal cylinder tangent",
+    "visibility": "mean cos squared of 16 quantised horizon angles"
+  },
+  "smoke": {
+    "patchPixels": [
+      64,
+      64
+    ],
+    "offsetsXY": {
+      "fork": [
+        4350,
+        4070
+      ],
+      "wrap": [
+        -32,
+        2432
+      ],
+      "top": [
+        2016,
+        0
+      ],
+      "bottom": [
+        6080,
+        8128
+      ]
+    },
+    "records": 49152,
+    "doubleReferenceComparisons": 7344,
+    "maxByteDifference": 1
+  },
+  "result": {
+    "layout": "headerless interleaved unsigned bytes, row-major",
+    "master": {
+      "suffix": ".h16s",
+      "pixels": [
+        8192,
+        8192
+      ],
+      "values": [
+        "horizon[0..15] in degrees times 255/90",
+        "visibility times 255"
+      ],
+      "bytes": 1140850688
+    },
+    "proxy": {
+      "suffix": ".h8s",
+      "pixels": [
+        1024,
+        1024
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16
+      ],
+      "reduction": "8 by 8 byte average rounded half up",
+      "bytes": 9437184
+    },
+    "reviewFile": "Review.html"
+  },
+  "execution": {
+    "queue": "workq",
+    "gpu": "GH200",
+    "gpuCount": 1,
+    "maxMinutes": 12,
+    "cuda": "12.6",
+    "hostCompilerModule": "gcc-native/12.3",
+    "defaultMode": "--smoke",
+    "fullIncludesSmoke": true
+  }
+}

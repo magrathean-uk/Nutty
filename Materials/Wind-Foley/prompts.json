@@ -1,0 +1,112 @@
+{
+  "Claws": {
+    "source": "Sound",
+    "caption": {
+      "description": "Extreme close wildlife Foley of a tiny red squirrel placing one forepaw on dry rough oak bark, then releasing it. A series of six separate, delicate takes with quiet gaps in between. For each contact a very soft fur-damped touch with a tiny cluster of sharp curved nail tips gripping corky wood, one quick high fine scratch and a slight woody tick. The sound is very small, detailed and organic. Alternate a dry rough landing with a soft muted one. No feet on the ground, no walking rhythm, no animal cries. Close dry stereo mic, quiet noise floor, no ambience, no music, no narration, no voices.",
+      "keywords": [
+        "wildlife Foley",
+        "tiny claws",
+        "oak bark",
+        "dry isolated contacts"
+      ]
+    },
+    "seconds": 10.2,
+    "sections": [
+      {
+        "start": 0.55,
+        "end": 0.92,
+        "description": "Tiny paw grips dry bark, short light scratch and release, isolated."
+      },
+      {
+        "start": 2.1,
+        "end": 2.47,
+        "description": "Soft furry landing on lichen with a tight cluster of delicate nail clicks, isolated."
+      },
+      {
+        "start": 3.65,
+        "end": 4.02,
+        "description": "Tiny paw grips dry bark, short light scratch and release, isolated."
+      },
+      {
+        "start": 5.2,
+        "end": 5.57,
+        "description": "Soft furry landing on lichen with a tight cluster of delicate nail clicks, isolated."
+      },
+      {
+        "start": 6.9,
+        "end": 7.2700000000000005,
+        "description": "Tiny paw grips dry bark, short light scratch and release, isolated."
+      },
+      {
+        "start": 8.76,
+        "end": 9.129999999999999,
+        "description": "Soft furry landing on lichen with a tight cluster of delicate nail clicks, isolated."
+      }
+    ]
+  },
+  "Bough": {
+    "source": "Sound",
+    "caption": {
+      "description": "Natural history sound effects recording of a real living oak bough flexing under a breeze, from a microphone attached close to the rough bark. Four isolated, irregular small dry wooden creaks and fibre ticks against a very quiet noise floor. Each has a brief low woody resonance with a fine granular rasp as the load relaxes. Different lengths and pitches, restrained and intimate, suitable for layering inside a forest. Outdoor open-air acoustics, no room tail. No door or metal, no exaggerated splintering, no birds, no human voice, no music, no footsteps, no broadband wind noise.",
+      "keywords": [
+        "nature documentary",
+        "close field recording",
+        "dry wood flex",
+        "isolated sound effects"
+      ]
+    },
+    "seconds": 10.8,
+    "sections": [
+      {
+        "start": 0.65,
+        "end": 1.72,
+        "description": "A small stressed limb flexes with a low grainy creak, then settles."
+      },
+      {
+        "start": 3.1,
+        "end": 3.75,
+        "description": "One short, quieter, slightly higher woody rub ending in two tiny ticks."
+      },
+      {
+        "start": 5.3,
+        "end": 7.08,
+        "description": "A slower, broader bend with three close-spaced dry wood fibres shifting. Gentle release."
+      },
+      {
+        "start": 8.7,
+        "end": 9.55,
+        "description": "A brief restrained oak tick and a light creak. Let the last resonance die naturally into quiet."
+      }
+    ]
+  },
+  "Crown": {
+    "source": "Sound",
+    "caption": {
+      "description": "A clean natural-history field recording at squirrel height inside a canopy of living oak leaves on a still summer day. A light breeze rolls through: a layered papery shiver of hundreds of small green oak leaves brushing, a handful of close soft flutters and faint individual stem ticks layered over a very still background, easing down, then a second gentler ripple moving through. High fidelity stereo, subtle and dry, irregular granular leaf sounds, a quiet forest with air audible only in the foliage. No rain, birds, music, voice, footsteps, traffic or wind buffeting the microphone. Quiet lead in and tail.",
+      "keywords": [
+        "broadleaf canopy",
+        "delicate rustle",
+        "naturalistic stereo ambience",
+        "sound effects"
+      ]
+    },
+    "seconds": 16.8,
+    "sections": [
+      {
+        "start": 0.5,
+        "end": 3.2,
+        "description": "The closest little blade flutters a few times against a neighbour in the otherwise calm tree."
+      },
+      {
+        "start": 3.2,
+        "end": 8.3,
+        "description": "A textured swell of fine overlapping green oak leaves starts at the left and spreads across the canopy, then subsides."
+      },
+      {
+        "start": 10.1,
+        "end": 14.8,
+        "description": "Second, softer leafy rustle from across the tree with a few isolated stem ticks, then back to stillness."
+      }
+    ]
+  }
+}

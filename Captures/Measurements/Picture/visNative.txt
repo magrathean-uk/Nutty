@@ -1,0 +1,4 @@
+Apple M3 Pro 1206 2622
+Culling, changed pixels 0 of 455347008 peak byte difference 0
+All GPU ms p50 1.795999996829778 p95 9.47254165657796
+Culled GPU ms p50 1.5786250005476177 p95 8.665000001201406

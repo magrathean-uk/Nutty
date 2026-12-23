@@ -1,0 +1,167 @@
+--- a/Sources/Session.swift
++++ b/Sources/Session.swift
+@@ -70,6 +70,25 @@
+     // Let the layer supply one drawable per display-link tick. Don't also ask
+     // MetalKit for a drawable while a link owns this layer.
+     private var displayLink: CAMetalDisplayLink?
++
++    // Mac-only timing comparison. Targets a view clock independent of
++    // drawable availability. The game never uses both event sources.
++    private final class Pulse: NSObject {
++        weak var session: Session?
++        @objc func receive(_ clock: CADisplayLink) {
++            guard let session else {clock.invalidate();return}
++            session.didPulse(clock)
++        }
++    }
++    private var viewClock: CADisplayLink?
++    private var predicted: Double?
++    private var presentationMode = 0
++    private func didPulse(_ clock: CADisplayLink) {
++        guard let view, clock === viewClock, !clock.isPaused else {return}
++        predicted = clock.targetTimestamp
++        defer { predicted = nil }
++        view.draw()
++    }
+     private(set) var requestedRate: Int?
+     private var depthTarget: MTLTexture?
+ 
+@@ -77,6 +96,10 @@
+         displayLink?.invalidate()
+         displayLink = nil
+         requestedRate = nil
++        viewClock?.invalidate()
++        viewClock = nil
++        predicted = nil
++        presentationMode = 0
+         depthTarget = nil
+         #if !targetEnvironment(simulator)
+         let env = ProcessInfo.processInfo.environment
+@@ -88,6 +111,22 @@
+         let latency = env["NUTTY_LINK_TRIAL"].flatMap(Float.init) ?? 0
+         #endif
+         guard let layer = canvas.layer as? CAMetalLayer else {return}
++        if [3,4,5,6].contains(latency) {
++            presentationMode = Int(latency)
++            if let count = Int(env["NUTTY_DRAWABLES"] ?? ""), (2...3).contains(count) {
++                layer.maximumDrawableCount = count
++            }
++            let receiver = Pulse()
++            receiver.session = self
++            let link = canvas.displayLink(target:receiver,selector:#selector(Pulse.receive(_:)))
++            link.isPaused = true
++            link.add(to:.main,forMode:.common)
++            viewClock = link
++            #if !PRESENTATION_TEST
++            capture?.driver = "CADisplayLink, presentation mode \(presentationMode)"
++            #endif
++            return
++        }
+         guard latency == 1 || latency == 2 else {
+             // Compare MetalKit's drawable queue without changing a link the
+             // system manages. Only a developer launch can select two here.
+@@ -110,7 +149,8 @@
+ 
+     private func drawWhenReady() {
+         let stopped = !loaded || !isActive || failure != nil
+-        view?.isPaused = displayLink != nil || stopped
++        view?.isPaused = viewClock != nil || displayLink != nil || stopped
++        viewClock?.isPaused = stopped
+         displayLink?.isPaused = stopped
+     }
+ 
+@@ -302,7 +342,10 @@
+         // rate. Do not restart an unchanged display clock on every retry.
+         guard let view, rate != requestedRate else {return}
+         requestedRate = rate
+-        if let displayLink {
++        if let viewClock {
++            let f = Float(rate)
++            viewClock.preferredFrameRateRange = CAFrameRateRange(minimum:f,maximum:f,preferred:f)
++        } else if let displayLink {
+             let requested = Float(rate)
+             displayLink.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
+         } else {
+@@ -434,7 +477,7 @@
+     #endif
+ 
+     func draw(in view: MTKView) {
+-        if displayLink == nil {drawFrame(in:view,update:nil)}
++        if displayLink == nil && (viewClock == nil || predicted != nil) {drawFrame(in:view,update:nil)}
+     }
+ 
+     private func drawFrame(in view: MTKView, update: CAMetalDisplayLink.Update?) {
+@@ -540,9 +583,8 @@
+         #endif
+         let rawBlend = phase == .climbing ? Float(min(debt*120,1)) : 1
+         let blend: Float
+-        if let update, phase == .climbing {
+-            blend = poseTiming.blend(step:run.ticks,raw:rawBlend,drawn:now,
+-                                     target:update.targetPresentationTimestamp)
++        if let target = update?.targetPresentationTimestamp ?? predicted, phase == .climbing {
++            blend = poseTiming.blend(step:run.ticks,raw:rawBlend,drawn:now,target:target)
+         } else {
+             blend = rawBlend
+         }
+@@ -610,7 +652,10 @@
+                 #if targetEnvironment(simulator)
+                 cmd.present(drawable)
+                 #else
+-                if paced && fastDisplay && !highRate {
++                if let predicted, presentationMode==3 || presentationMode==4 {
++                    let offset = presentationMode==3 ? 0.0 : 1.0/120
++                    cmd.present(drawable,atTime:predicted+offset-0.001)
++                } else if presentationMode != 6 && paced && fastDisplay && !highRate {
+                     cmd.present(drawable,afterMinimumDuration:0.016)
+                 } else {
+                     cmd.present(drawable)
+@@ -623,7 +668,7 @@
+                 let start = Double(previous.ticks), step = Double(run.ticks-previous.ticks)
+                 audit.record(number,clock:start+step*Double(blend),step:run.ticks,
+                              unadjusted:start+step*Double(rawBlend),height:pose.height,
+-                             start:now,submitted:submitted,waited:waited,update:update)
++                             start:now,submitted:submitted,waited:waited,update:update,viewTarget:predicted)
+             }
+             #endif
+         } catch {
+@@ -638,6 +683,7 @@
+     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+ 
+     deinit {
++        viewClock?.invalidate()
+         displayLink?.invalidate()
+         #if os(macOS)
+         if let monitor {NSEvent.removeMonitor(monitor)}
+--- a/Sources/FrameCapture.swift
++++ b/Sources/FrameCapture.swift
+@@ -279,7 +279,7 @@
+     /// Call straight after the commit, in the same draw as `observe`.
+     func record(_ serial: Int, clock: Double, step: Int, unadjusted: Double,
+                 height: Float, start: Double, submitted: Double,
+-                waited: Double, update: CAMetalDisplayLink.Update?) {
++                waited: Double, update: CAMetalDisplayLink.Update?, viewTarget:Double?) {
+         guard state == .measuring else { return }
+         let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
+         let record = Record(
+@@ -287,8 +287,8 @@
+                          cpu: (CACurrentMediaTime() - start - waited) * 1000, gpu: nil,
+                          nearBranch: near, thermal: thermal),
+             callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height,
+-            drawStart:start, metres:height, target:update?.targetTimestamp,
+-            plannedPresentation:update?.targetPresentationTimestamp,simulationStep:step,unadjusted:unadjusted)
++            drawStart:start, metres:height, target:update?.targetTimestamp ?? viewTarget,
++            plannedPresentation:update?.targetPresentationTimestamp ?? viewTarget,simulationStep:step,unadjusted:unadjusted)
+         if count < records.count { records[count] = record } else { records.append(record) }
+         count += 1
+         if settings.phonePixels && (size.width != 1206 || size.height != 2622) {
+--- a/Tools/MeasureMac.swift
++++ b/Tools/MeasureMac.swift
+@@ -18,7 +18,7 @@
+ config.addsToRecentItems = false
+ config.environment = ["AUDIT_SECONDS":String(seconds),"AUDIT_HZ":String(hz),
+                       "AUDIT_DIR":folder.path,"NUTTY_AUDIT_MUTE":"1","NUTTY_AUDIT_WINDOW":"1"]
+-if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1","2"].contains(choice) {
++if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1","2","3","4","5","6"].contains(choice) {
+     config.environment["NUTTY_LINK_TRIAL"] = choice
+ }
+ if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2","4"].contains(samples) {

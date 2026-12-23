@@ -1,0 +1,20 @@
+Colour samples 1
+Replay Breeze-and-climb m 18.0 s 12.5 limbs 4 events 91
+Sound peak 0.41603866 
+Exported 1032 frames at 1080 1920
+Checked Breeze-and-climb 1032 decoded with stereo 48 kHz
+Colour samples 1
+Replay Full-climb m 18.0 s 12.5 limbs 4 events 91
+Sound peak 0.4614548 
+Exported 792 frames at 1080 1920
+Checked Full-climb 792 decoded with stereo 48 kHz
+Colour samples 1
+Replay First-impact m 3.355287 s 2.7333333 limbs 0 events 16
+Sound peak 0.65375423 
+Exported 206 frames at 1080 1920
+Checked First-impact 206 decoded with stereo 48 kHz
+Colour samples 1
+Replay Close-pass m 18.0 s 12.65 limbs 4 events 92
+Sound peak 0.3971438 
+Exported 801 frames at 1080 1920
+Checked Close-pass 801 decoded with stereo 48 kHz

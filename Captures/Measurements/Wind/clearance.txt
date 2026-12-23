@@ -1,0 +1,9 @@
+Closed trunk joins 1153
+Moss shoots 141331 [33845, 30680, 17851, 7034, 17706, 19479, 3133, 6778, 4825] longest mm 9.827102 worst root error mm 0.0009034702
+Attached leaves 23907 cells 14 worst stem error mm 0.0039321 longest corner mm 159.12071
+Wood moving triangles 103030 near route 86656 continuous minimum radius m 0.6679795 offset bounds mm SIMD3<Float>(109.64, 25.550001, 64.369995)
+Leaf moving triangles 47814 near route 34155 continuous minimum radius m 0.5175617 offset bounds mm SIMD3<Float>(127.3976, 40.408394, 79.4096)
+Leaders 12 fixed shoulder vertices 10140 moving wood 61512 max swing mm 127.14078 closest outboard wood m 0.4643897
+Wind phases 16 max leaf swing mm 148.34563 worst moving anchor error mm 0.0042649615 closest blade m 0.5199936
+Fillet mesh worst mm 0.3494427 folds 0 buried 0 of 138240 min gap mm 1.6521215
+Wood at bark 6144 samples / 72 passes, maximum ellipse deviation bound 0.34823388 mm

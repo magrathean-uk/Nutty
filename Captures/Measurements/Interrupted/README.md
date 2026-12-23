@@ -1,0 +1,5 @@
+# Excluded window capture
+
+The Mac trial at 960 × 1,660 and 120 Hz started at 05:53:34 GMT on 23 December. The [watchdog](../../../Game/Sources/FrameCapture.swift) invalidated it when the window was no longer visible or its display changed. Those cases share one diagnostic. The log does not establish which occurred. The trial recorded 85,083 submissions. It had no timing verdict.
+
+The [original summary](glideMac120/summary.txt) is unchanged. The [partial trace](glideMac120/frames.csv.gz) was compressed, expanded and byte-compared with its source. The [independent verifier](../../../Game/Tools/verify-audit.py) [rejected the capture](glideMac120/rejection.txt) as expected. No samples from it count towards another run. A [second attempt](glideMac120R/summary.txt) started from warm-up in a new muted window without taking keyboard focus. The same visibility check stopped that run after 2,819 submissions. Its [partial trace](glideMac120R/frames.csv.gz) passed the compression round trip and [failed validation](glideMac120R/rejection.txt) as intended. No further windows were raised for this comparison.

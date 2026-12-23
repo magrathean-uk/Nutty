@@ -1,0 +1,48 @@
+green 0 bounds 356 283 2156 3743 base 1426 count 3698704
+green 1 bounds 2760 385 4868 3493 base 3847 count 3796051
+green 2 bounds 5396 486 7653 3482 base 6415 count 3557238
+green 3 bounds 293 4582 2610 7734 base 1659 count 3893681
+green 4 bounds 3119 4678 5132 7662 base 4390 count 3685544
+green 5 bounds 5650 4651 7529 7741 base 6593 count 3657072
+CUDA NVIDIA GH200 120GB
+PASS leaf-005 512 0.0168329 s
+dry 0 bounds 889 500 3383 1570 base 995 count 1528166
+dry 1 bounds 4943 500 7426 1570 base 953 count 1476384
+dry 2 bounds 776 2401 3309 3701 base 2988 count 1934749
+dry 3 bounds 4792 2434 7331 3716 base 3060 count 1919331
+dry 4 bounds 507 4493 3633 5896 base 5027 count 2645931
+dry 5 bounds 4601 4480 7760 5892 base 5195 count 2635676
+dry 6 bounds 755 6482 3259 7733 base 6868 count 1783075
+dry 7 bounds 4916 6598 7450 7887 base 7355 count 1801481
+CUDA NVIDIA GH200 120GB
+PASS leaf-006 512 0.0177519 s
+PASS 2 x leaf at 512 by 512, 6 maps plus proxies and geometry
+green 0 bounds 356 283 2156 3743 base 1426 count 3698704
+green 1 bounds 2760 385 4868 3493 base 3847 count 3796051
+green 2 bounds 5396 486 7653 3482 base 6415 count 3557238
+green 3 bounds 293 4582 2610 7734 base 1659 count 3893681
+green 4 bounds 3119 4678 5132 7662 base 4390 count 3685544
+green 5 bounds 5650 4651 7529 7741 base 6593 count 3657072
+CUDA NVIDIA GH200 120GB
+PASS leaf-000 8192 2.04865 s
+PASS leaf-001 8192 2.04509 s
+PASS leaf-002 8192 2.01438 s
+PASS leaf-003 8192 1.87572 s
+PASS leaf-004 8192 1.98196 s
+PASS leaf-005 8192 1.92412 s
+dry 0 bounds 889 500 3383 1570 base 995 count 1528166
+dry 1 bounds 4943 500 7426 1570 base 953 count 1476384
+dry 2 bounds 776 2401 3309 3701 base 2988 count 1934749
+dry 3 bounds 4792 2434 7331 3716 base 3060 count 1919331
+dry 4 bounds 507 4493 3633 5896 base 5027 count 2645931
+dry 5 bounds 4601 4480 7760 5892 base 5195 count 2635676
+dry 6 bounds 755 6482 3259 7733 base 6868 count 1783075
+dry 7 bounds 4916 6598 7450 7887 base 7355 count 1801481
+CUDA NVIDIA GH200 120GB
+PASS leaf-006 8192 2.23198 s
+PASS leaf-007 8192 2.23313 s
+PASS leaf-008 8192 2.23822 s
+PASS leaf-009 8192 2.22105 s
+PASS leaf-010 8192 2.2602 s
+PASS leaf-011 8192 2.24803 s
+PASS 12 x leaf at 8192 by 8192, 36 maps plus proxies and geometry

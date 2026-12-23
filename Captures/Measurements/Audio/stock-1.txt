@@ -1,0 +1,79 @@
+Passing air peak 3.5165188 dB at 6.03 m, root 6 m. Final balance 1.805376e-14
+assets: grip peaks 0.52 to 0.8787199, lean 3.2995331 to 7.038455 dB, most alike 0.4158097, bank 19482 kB of which contacts 7117 kB
+assets collision directional difference dB 5.039206 5.1874022
+assets clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Engine air side -1.0 balance -0.35475385 relative error dB -144.0527789666409
+Engine air side 0.0 balance 0.0 relative error dB -144.25254615264907
+Engine air side 1.0 balance 0.35475385 relative error dB -143.98575861732832
+Miss 36000 grips 3.654301 240
+Miss 44000 grips 4.117918 0
+Miss 50800 grips 2.86748 0
+Miss 57600 grips 2.8680265 0
+Miss 64000 grips 3.5674083 240
+Measured assets winning delay samples 0 0 240 gain 0.9543643 1.0 4.117918 outliers 5
+Aligned assets winning error dB -10.012700278188083
+Engine assets winning samples 633600 peak 0.82402325 relative error dB -13.739927415299828 active contact windows 91 of 91 quietest RMS 0.0006501493
+FAIL line 226: assets winning engine contact mismatch after aligning attacks
+FAIL line 230: assets winning delay or level mismatch
+assets winning: 91 contacts, grips 133 to 216 ms apart, peak 0.4345828, balance 0.39983693 dB
+Miss 36000 grips 3.654301 240
+Miss 44000 grips 4.117918 160
+Miss 50800 grips 2.86748 0
+Miss 57600 grips 2.8680265 0
+Miss 64400 grips 3.5652418 0
+Measured assets graze delay samples 0 0 480 gain 0.92531735 1.0 4.117918 outliers 5
+Aligned assets graze error dB -9.722836093159177
+Engine assets graze samples 640800 peak 0.82402325 relative error dB -11.786850681538949 active contact windows 92 of 92 quietest RMS 0.00062061474
+FAIL line 226: assets graze engine contact mismatch after aligning attacks
+FAIL line 230: assets graze delay or level mismatch
+assets graze: 92 contacts, grips 133 to 216 ms apart, peak 0.37041587, balance 0.46781802 dB
+Miss 36000 grips 3.654301 240
+Miss 44000 grips 4.117918 160
+Miss 50800 grips 2.86748 80
+Miss 57600 grips 2.8680265 0
+Miss 64400 grips 3.5652418 240
+Measured assets impact delay samples 0 160 240 gain 0.9985087 1.0000001 4.117918 outliers 5
+Aligned assets impact error dB -1.8640521991139107
+Engine assets impact samples 164800 peak 0.82402325 relative error dB -7.677952680263475 active contact windows 16 of 16 quietest RMS 0.0066236295
+FAIL line 226: assets impact engine contact mismatch after aligning attacks
+FAIL line 230: assets impact delay or level mismatch
+assets impact: 16 contacts, grips 133 to 216 ms apart, peak 0.65211695, balance 0.73022455 dB
+fallback: grip peaks 0.52 to 0.8787199, lean 3.4278104 to 6.5962596 dB, most alike 0.451977, bank 19614 kB of which contacts 8017 kB
+fallback collision directional difference dB 3.514681 3.5231137
+fallback clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Miss 36000 grips 3.716913 240
+Miss 44000 grips 4.063915 160
+Miss 50800 grips 2.886503 80
+Miss 57600 grips 2.9292657 0
+Miss 64000 grips 3.461778 0
+Measured fallback winning delay samples 0 0 720 gain 0.94711447 1.0 4.063915 outliers 5
+Aligned fallback winning error dB -9.744200124876292
+Engine fallback winning samples 633600 peak 0.79916257 relative error dB -12.056269075856171 active contact windows 91 of 91 quietest RMS 0.00064720726
+FAIL line 226: fallback winning engine contact mismatch after aligning attacks
+FAIL line 230: fallback winning delay or level mismatch
+fallback winning: 91 contacts, grips 133 to 216 ms apart, peak 0.3887718, balance -0.2697267 dB
+Miss 36000 grips 3.716913 240
+Miss 44000 grips 4.063915 160
+Miss 50800 grips 2.886503 80
+Miss 57600 grips 2.9292657 0
+Miss 64400 grips 3.4596758 0
+Measured fallback graze delay samples 0 0 480 gain 0.8184173 1.0 4.063915 outliers 5
+Aligned fallback graze error dB -9.74882492790474
+Engine fallback graze samples 640800 peak 0.79916257 relative error dB -13.413946997301988 active contact windows 92 of 92 quietest RMS 0.0006206124
+FAIL line 226: fallback graze engine contact mismatch after aligning attacks
+FAIL line 230: fallback graze delay or level mismatch
+fallback graze: 92 contacts, grips 133 to 216 ms apart, peak 0.41147774, balance -0.18324704 dB
+Miss 36000 grips 3.716913 240
+Miss 44000 grips 4.063915 160
+Miss 50800 grips 2.886503 80
+Miss 57600 grips 2.9292657 240
+Miss 64400 grips 3.4596758 240
+Measured fallback impact delay samples 0 160 240 gain 0.9987005 1.0002526 4.063915 outliers 5
+Aligned fallback impact error dB -7.117912891618261
+Engine fallback impact samples 164800 peak 0.77741915 relative error dB -9.607535864103845 active contact windows 16 of 16 quietest RMS 0.0069129555
+FAIL line 226: fallback impact engine contact mismatch after aligning attacks
+FAIL line 230: fallback impact delay or level mismatch
+fallback impact: 16 contacts, grips 133 to 216 ms apart, peak 0.62860626, balance 0.6867566 dB
+25449/25461 sound checks passed

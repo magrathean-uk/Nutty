@@ -1,0 +1,23 @@
+From the ground 7551 approach poses 133 impacts
+Isolated sides 216 approaches 13348 poses 168 grazes
+Primary routes peak m/s 2.893745 reach 0.038692474 0.17848396
+Sweep 5712 isolated approaches 797496 poses 3983 hits 2185 grazes
+Sweep speed 3.4320345 reach 0.03704834 0.17675686 short 0 long 0 fast 0
+Sweep min span 0.034512088 tight 42 min ellipse 0.9999957 buried 0
+Sweep 9600 isolated approaches 1358120 poses 6153 hits 2850 grazes
+Sweep speed 3.2375834 reach 0.039904594 0.17645979 short 0 long 0 fast 0
+Sweep min span 0.03733629 tight 60 min ellipse 0.99999577 buried 0
+Bough approaches 92283 poses 10365 terminal, inside root: 0 tips at 0 poses across 0 routes, terminal tips 0 deepest mm 0.0
+Metal claw tips 163384 planted, worst seating error mm 0.0009420037 slide mm 0.0 in flight 486656 minimum clearance mm 3.7627518
+Whole shadow pixel steps 89920 max phase error px 0.00024414062 volume margin 0.06398812 sun ray drift UV 2.149076e-07
+Both paws 46258 vertices per pose 98283 poses 4546375014 vertex samples
+Nearest eye um 34842 pairs 1980101 minimum lateral gap um 3095 at 42733 crosses 0
+coat bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+coat root envelope 0 in 0 poses, terminal 0 max um 0
+claw bark beyond 10 um 169316 in 32193 poses over 0.5 mm 0 max um 250 at 0.0 m
+claw root envelope 0 in 0 poses, terminal 0 max um 0
+skin bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+skin root envelope 0 in 0 poses, terminal 0 max um 0
+hair bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+hair root envelope 0 in 0 poses, terminal 0 max um 0
+All vertex checks, seated tips 163384 bark beyond 0.5 mm 0 inside root envelope 0

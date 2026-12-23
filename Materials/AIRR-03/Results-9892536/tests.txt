@@ -1,0 +1,4 @@
+PASS smoke 49152 records, 7344 independent byte comparisons, maximum error 1
+PASS smoke 49152 records, 7344 independent byte comparisons, maximum error 1
+PASS full sizes, 49152 smoke records and 126 proxy blocks
+PASS registered 256 by 256 crops for the fork and both joins

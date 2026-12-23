@@ -1,0 +1,16 @@
+30 step accepted true peak 0.19615385 at 3 m, angle deg 42.141674 side mm 220.65329
+30 ramp accepted true peak 0.02948718 at 3 m, angle deg 6.3639045 side mm 33.321323
+30 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+30 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 step accepted true peak 0.20911682 at 3 m, angle deg 45.069324 side mm 235.9824
+60 ramp accepted true peak 0.02948718 at 3 m, angle deg 6.4079075 side mm 33.551727
+60 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 step accepted true peak 0.21470085 at 3 m, angle deg 46.265774 side mm 242.247
+100 ramp accepted true peak 0.032307692 at 3 m, angle deg 7.0273523 side mm 36.795128
+100 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 step accepted true peak 0.21596517 at 3 m, angle deg 46.626194 side mm 244.13417
+120 ramp accepted true peak 0.02948718 at 3 m, angle deg 6.4237623 side mm 33.63474
+120 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0

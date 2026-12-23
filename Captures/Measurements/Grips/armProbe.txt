@@ -1,0 +1,23 @@
+Sweep 5712 isolated approaches 797496 poses 3983 hits 2185 grazes
+Sweep speed 3.4320345 reach 0.03704834 0.17675686 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1358120 poses 6153 hits 2850 grazes
+Sweep speed 3.2375834 reach 0.039904594 0.17645979 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1328624 poses 6354 hits 2806 grazes
+Sweep speed 3.2621176 reach 0.037638664 0.17661619 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1328148 poses 6425 hits 2915 grazes
+Sweep speed 3.233453 reach 0.039873123 0.17633486 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1269172 poses 6966 hits 3217 grazes
+Sweep speed 3.4867074 reach 0.03822422 0.1767416 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1273004 poses 7027 hits 3290 grazes
+Sweep speed 3.3524983 reach 0.03761673 0.17685318 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1365916 poses 6227 hits 2858 grazes
+Sweep speed 3.5275774 reach 0.03731823 0.1767807 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1244224 poses 7134 hits 3417 grazes
+Sweep speed 3.4412289 reach 0.04050827 0.17670989 short 0 long 0 fast 0
+Burst 7 9047 16.0 -1.63 -1.0 16.720001 -135 82 128 1322 3 3.7054794
+Sweep 9600 isolated approaches 1308952 poses 6579 hits 2935 grazes
+Sweep speed 3.7054794 reach 0.03754425 0.17679119 short 0 long 0 fast 1
+Forearm 827590 p95 14.075621 p99 16.508438 worst 25.305788 at 333220 1 over 30 0 peak segment mm 11.941774
+Both paws 46258 vertices per pose 413795 poses 19141329110 vertex samples
+Nearest eye um 34824 pairs 8366238 minimum lateral gap um -4492 at 215667 crosses 45
+Minimum projected gap um 365 at 44297

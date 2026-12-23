@@ -1,0 +1,12 @@
+5cee7b0621459093ffe31b2b39e430d9102dad9549c3584dcf680825ebc86bba
+Separate reference shader
+Apple M3 Pro 1206 2622 reference 4824 10488 frames per sequence 64 still false rate 120
+Rows 736 1680 2622
+first through tick 331
+crossing through tick 573
+last through tick 1223
+graze through tick 361
+impact through tick 343
+Samples 1 MAE, RMS, change RMS, p95 of frame change RMS 3.23161 7.02598 9.15118 10.62464
+Samples 2 MAE, RMS, change RMS, p95 of frame change RMS 3.07019 6.25551 8.05049 9.25766
+Samples 4 MAE, RMS, change RMS, p95 of frame change RMS 2.9394 5.7513 7.35745 8.47801

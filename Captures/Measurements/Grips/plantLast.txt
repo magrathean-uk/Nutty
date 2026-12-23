@@ -1,0 +1,23 @@
+brush -1.0 peak mm 4.88226 pitch degrees 0.25619435 s 0.033333335
+brush 1.0 peak mm 4.88226 pitch degrees 0.25619435 s 0.033333335
+hit -1.0 peak mm 10.239393 pitch degrees 1.0324352 s 0.041666668
+hit 1.0 peak mm 10.239393 pitch degrees 1.0324352 s 0.041666668
+straight: 85 plants, paw peak 2.65 m/s, change between views 0.43, last 2% before contact 0.17, reach 0.040...0.174 m
+full right: 90 plants, paw peak 2.80 m/s, change between views 0.52, last 2% before contact 0.35, reach 0.056...0.178 m
+full left: 90 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.28, reach 0.056...0.178 m
+reversals: 87 plants, paw peak 2.78 m/s, change between views 0.50, last 2% before contact 0.35, reach 0.052...0.179 m
+quick reversals: 85 plants, paw peak 2.68 m/s, change between views 0.44, last 2% before contact 0.27, reach 0.052...0.175 m
+late right: 89 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.22, reach 0.040...0.173 m
+late left: 89 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.28, reach 0.040...0.173 m
+winning: 86 plants, paw peak 2.74 m/s, change between views 0.48, last 2% before contact 0.26, reach 0.040...0.174 m
+impact: 15 plants, paw peak 2.67 m/s, change between views 0.44, last 2% before contact 0.17, reach 0.040...0.174 m
+scrapes met in a turn: 9
+straight: nearest fur to eye 55.9 mm, arms apart 75.5 mm at step 765, toes in a phone's picture 100%, loaded 100%
+full right: nearest fur to eye 55.7 mm, arms apart 58.2 mm at step 30, toes in a phone's picture 100%, loaded 99%
+full left: nearest fur to eye 55.9 mm, arms apart 59.8 mm at step 78, toes in a phone's picture 99%, loaded 99%
+reversals: nearest fur to eye 55.7 mm, arms apart 58.2 mm at step 30, toes in a phone's picture 100%, loaded 99%
+quick reversals: nearest fur to eye 55.9 mm, arms apart 60.4 mm at step 21, toes in a phone's picture 100%, loaded 100%
+late right: nearest fur to eye 56.0 mm, arms apart 62.9 mm at step 1473, toes in a phone's picture 100%, loaded 99%
+late left: nearest fur to eye 56.0 mm, arms apart 62.9 mm at step 495, toes in a phone's picture 100%, loaded 100%
+winning: nearest fur to eye 55.9 mm, arms apart 66.8 mm at step 1113, toes in a phone's picture 100%, loaded 100%
+331/331 checks passed

@@ -1,0 +1,152 @@
+CUDA NVIDIA GH200 120GB
+PASS branch-022 512 0.029871 s
+PASS branch-023 512 0.0294101 s
+branch 22 PASS 55722 vertices, 111440 faces, 0.491827 m3
+branch 23 PASS 59206 vertices, 118416 faces, 0.554148 m3
+PASS 2 x branch at 512 by 512, 6 maps plus proxies and geometry
+CUDA NVIDIA GH200 120GB
+PASS branch-000 8192 4.4915 s
+PASS branch-001 8192 4.38755 s
+PASS branch-002 8192 4.40336 s
+PASS branch-003 8192 4.37464 s
+PASS branch-004 8192 4.4171 s
+PASS branch-005 8192 4.40259 s
+PASS branch-006 8192 4.41589 s
+PASS branch-007 8192 4.39441 s
+PASS branch-008 8192 4.4371 s
+PASS branch-009 8192 4.46842 s
+PASS branch-010 8192 4.43636 s
+PASS branch-011 8192 4.37381 s
+PASS branch-012 8192 4.35358 s
+PASS branch-013 8192 4.38904 s
+PASS branch-014 8192 4.41931 s
+PASS branch-015 8192 4.40087 s
+PASS branch-016 8192 4.38786 s
+PASS branch-017 8192 4.42867 s
+PASS branch-018 8192 4.42766 s
+PASS branch-019 8192 4.40391 s
+PASS branch-020 8192 4.40812 s
+PASS branch-021 8192 4.43176 s
+PASS branch-022 8192 4.39919 s
+PASS branch-023 8192 4.43071 s
+PASS branch-024 8192 4.43241 s
+PASS branch-025 8192 4.4196 s
+PASS branch-026 8192 4.37686 s
+PASS branch-027 8192 4.43586 s
+PASS branch-028 8192 4.41227 s
+PASS branch-029 8192 4.40575 s
+PASS branch-030 8192 4.42292 s
+PASS branch-031 8192 4.41416 s
+PASS branch-032 8192 4.41534 s
+PASS branch-033 8192 4.40138 s
+PASS branch-034 8192 4.40119 s
+PASS branch-035 8192 4.39426 s
+PASS branch-036 8192 4.37905 s
+PASS branch-037 8192 4.37485 s
+PASS branch-038 8192 4.40971 s
+PASS branch-039 8192 4.40297 s
+PASS branch-040 8192 4.3838 s
+PASS branch-041 8192 4.36885 s
+PASS branch-042 8192 4.44266 s
+PASS branch-043 8192 4.44075 s
+PASS branch-044 8192 4.42177 s
+PASS branch-045 8192 4.3753 s
+PASS branch-046 8192 4.41975 s
+PASS branch-047 8192 4.42961 s
+PASS branch-048 8192 4.40093 s
+PASS branch-049 8192 4.41882 s
+PASS branch-050 8192 4.40761 s
+PASS branch-051 8192 4.41911 s
+PASS branch-052 8192 4.39912 s
+PASS branch-053 8192 4.40018 s
+PASS branch-054 8192 4.45061 s
+PASS branch-055 8192 4.36413 s
+PASS branch-056 8192 4.34769 s
+PASS branch-057 8192 4.38807 s
+PASS branch-058 8192 4.414 s
+PASS branch-059 8192 4.40771 s
+PASS branch-060 8192 4.40515 s
+PASS branch-061 8192 4.38334 s
+PASS branch-062 8192 4.39224 s
+PASS branch-063 8192 4.35182 s
+PASS branch-064 8192 4.36266 s
+PASS branch-065 8192 4.41538 s
+PASS branch-066 8192 4.38555 s
+PASS branch-067 8192 4.38573 s
+PASS branch-068 8192 4.44926 s
+PASS branch-069 8192 4.42024 s
+PASS branch-070 8192 4.38533 s
+PASS branch-071 8192 4.4073 s
+branch 0 PASS 52642 vertices, 105280 faces, 0.457284 m3
+branch 1 PASS 59220 vertices, 118436 faces, 0.513624 m3
+branch 2 PASS 56700 vertices, 113396 faces, 0.483081 m3
+branch 3 PASS 57096 vertices, 114192 faces, 0.513451 m3
+branch 4 PASS 60340 vertices, 120676 faces, 0.564247 m3
+branch 5 PASS 58688 vertices, 117372 faces, 0.517363 m3
+branch 6 PASS 59534 vertices, 119064 faces, 0.533028 m3
+branch 7 PASS 60374 vertices, 120744 faces, 0.543823 m3
+branch 8 PASS 60598 vertices, 121192 faces, 0.550335 m3
+branch 9 PASS 56748 vertices, 113492 faces, 0.449502 m3
+branch 10 PASS 61042 vertices, 122080 faces, 0.571549 m3
+branch 11 PASS 61444 vertices, 122884 faces, 0.572041 m3
+branch 12 PASS 55864 vertices, 111724 faces, 0.488358 m3
+branch 13 PASS 56230 vertices, 112468 faces, 0.463294 m3
+branch 14 PASS 57032 vertices, 114060 faces, 0.497307 m3
+branch 15 PASS 59424 vertices, 118844 faces, 0.53273 m3
+branch 16 PASS 49422 vertices, 98840 faces, 0.455105 m3
+branch 17 PASS 51248 vertices, 102492 faces, 0.477776 m3
+branch 18 PASS 50764 vertices, 101524 faces, 0.459292 m3
+branch 19 PASS 50614 vertices, 101224 faces, 0.44502 m3
+branch 20 PASS 56958 vertices, 113912 faces, 0.545605 m3
+branch 21 PASS 55314 vertices, 110632 faces, 0.473831 m3
+branch 22 PASS 55722 vertices, 111440 faces, 0.491827 m3
+branch 23 PASS 59206 vertices, 118416 faces, 0.554148 m3
+branch 24 PASS 52672 vertices, 105340 faces, 0.458713 m3
+branch 25 PASS 58322 vertices, 116640 faces, 0.50208 m3
+branch 26 PASS 54486 vertices, 108968 faces, 0.509044 m3
+branch 27 PASS 56832 vertices, 113660 faces, 0.501874 m3
+branch 28 PASS 56428 vertices, 112852 faces, 0.526681 m3
+branch 29 PASS 57556 vertices, 115108 faces, 0.523471 m3
+branch 30 PASS 53824 vertices, 107644 faces, 0.47632 m3
+branch 31 PASS 55670 vertices, 111336 faces, 0.502684 m3
+branch 32 PASS 56114 vertices, 112224 faces, 0.487595 m3
+branch 33 PASS 59760 vertices, 119516 faces, 0.542329 m3
+branch 34 PASS 55020 vertices, 110036 faces, 0.476684 m3
+branch 35 PASS 56446 vertices, 112888 faces, 0.4799 m3
+branch 36 PASS 55270 vertices, 110536 faces, 0.457588 m3
+branch 37 PASS 61436 vertices, 122872 faces, 0.54955 m3
+branch 38 PASS 56698 vertices, 113392 faces, 0.501555 m3
+branch 39 PASS 62232 vertices, 124460 faces, 0.564392 m3
+branch 40 PASS 50116 vertices, 100228 faces, 0.466895 m3
+branch 41 PASS 53388 vertices, 106772 faces, 0.499474 m3
+branch 42 PASS 51004 vertices, 102004 faces, 0.481869 m3
+branch 43 PASS 50648 vertices, 101292 faces, 0.460744 m3
+branch 44 PASS 57332 vertices, 114660 faces, 0.553352 m3
+branch 45 PASS 53628 vertices, 107268 faces, 0.466266 m3
+branch 46 PASS 54936 vertices, 109868 faces, 0.503841 m3
+branch 47 PASS 54336 vertices, 108668 faces, 0.485756 m3
+branch 48 PASS 55380 vertices, 110756 faces, 0.471558 m3
+branch 49 PASS 55516 vertices, 111028 faces, 0.457165 m3
+branch 50 PASS 59158 vertices, 118312 faces, 0.527679 m3
+branch 51 PASS 60868 vertices, 121732 faces, 0.554065 m3
+branch 52 PASS 56832 vertices, 113660 faces, 0.467546 m3
+branch 53 PASS 63380 vertices, 126756 faces, 0.55528 m3
+branch 54 PASS 61340 vertices, 122676 faces, 0.544973 m3
+branch 55 PASS 54594 vertices, 109184 faces, 0.454519 m3
+branch 56 PASS 60788 vertices, 121572 faces, 0.557438 m3
+branch 57 PASS 63172 vertices, 126340 faces, 0.561949 m3
+branch 58 PASS 55240 vertices, 110476 faces, 0.461018 m3
+branch 59 PASS 55810 vertices, 111616 faces, 0.445325 m3
+branch 60 PASS 59316 vertices, 118628 faces, 0.501774 m3
+branch 61 PASS 60670 vertices, 121340 faces, 0.523257 m3
+branch 62 PASS 60076 vertices, 120148 faces, 0.551295 m3
+branch 63 PASS 57870 vertices, 115736 faces, 0.481332 m3
+branch 64 PASS 53610 vertices, 107216 faces, 0.501042 m3
+branch 65 PASS 56132 vertices, 112260 faces, 0.495333 m3
+branch 66 PASS 53628 vertices, 107252 faces, 0.474364 m3
+branch 67 PASS 58556 vertices, 117108 faces, 0.538731 m3
+branch 68 PASS 52874 vertices, 105744 faces, 0.450212 m3
+branch 69 PASS 56798 vertices, 113608 faces, 0.514345 m3
+branch 70 PASS 57878 vertices, 115756 faces, 0.541739 m3
+branch 71 PASS 53866 vertices, 107728 faces, 0.447335 m3
+PASS 72 x branch at 8192 by 8192, 216 maps plus proxies and geometry

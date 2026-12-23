@@ -1,0 +1,11 @@
+sandbox_extension_issue_file_to_process failed for [temporary] 1 (Operation not permitted)
+Visible Metal view Apple M3 Pro (960.0, 1660.0) request 60
+Local control 0 0.76874995 123 true
+Local control 1 1.6187521 123 false
+Local control 2 2.118754 53 true
+Local control 3 4.3562555 124 true
+Local control 4 5.8812323 124 false
+Local control 5 12.4186325 0 true
+Local control 6 13.943609 0 false
+Saved Climb-85704CA4-F401-4901-8811-B1B2152DAA6D.csv
+Keyboard reached summit 18.0

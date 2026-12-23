@@ -1,0 +1,7 @@
+Apple M3 Pro 640 360
+Culling, changed pixels 0 of 22118400 peak byte difference 0
+Gate 1 headings 1 hits 1 scrapes 0 small frames 0 least connected pixels 1347 weakest mean edge 47.47
+Gate 2 headings 26 hits 23 scrapes 1 small frames 0 least connected pixels 1293 weakest mean edge 27.67
+Gate 3 headings 22 hits 6 scrapes 2 small frames 0 least connected pixels 1593 weakest mean edge 29.31
+Gate 4 headings 19 hits 18 scrapes 1 small frames 0 least connected pixels 1298 weakest mean edge 26.98
+Covered bough IDs [1, 2, 3, 4, 7, 8, 9, 10, 11] total paired frames 3216 below size threshold 0

@@ -1,0 +1,32 @@
+sandbox_extension_issue_file_to_process failed for [temporary] 1 (Operation not permitted)
+Stage 0 ready at 0.0
+Stage 1 ready at 0.0
+Stage 2 climbing at 0.15468745
+Stage 3 paused at 0.15468745
+Stage 4 paused at 0.15468745
+Stage 5 climbing at 2.406255
+Saved steering Climb-E41CE8AA-6BED-4D43-95C3-71138482423B.csv
+Stage 6 impact at 3.355287
+Stage 7 impact at 3.355287
+Drag -56.0 at 0.75624996
+Drag 0.0 at 1.8187529
+Drag 56.0 at 4.131259
+Drag 0.0 at 6.106229
+Drag -56.0 at 12.381133
+Drag 0.0 at 14.343603
+Stage 8 summit at 18.0
+Saved steering Climb-5820C912-217C-4EEF-B662-AC49DDA62DFC.csv
+Stage 9 summit at 18.0
+Stage 10 summit at 18.0
+Stage 11 summit at 18.0
+Stage 12 climbing at 0.08125
+Stage 13 paused at 0.12249996
+Steady panel export ms 96.15354167181067
+Stage 14 paused at 0.12249996
+Stage 15 summit at 18.0
+Saved steering Climb-71C7C5FA-4EE5-4430-938E-9B3F7D18016D.csv
+Verified drag 1500 steps Climb-5820C912-217C-4EEF-B662-AC49DDA62DFC.csv
+Verified impact 328 steps Climb-E41CE8AA-6BED-4D43-95C3-71138482423B.csv
+Verified tilt 1500 steps Climb-71C7C5FA-4EE5-4430-938E-9B3F7D18016D.csv
+Counter checks 2725 changes 395 session publications 63
+Passed SwiftUI buttons, counter, pause, retry, drag, tilt interruption, recalibration and three replays

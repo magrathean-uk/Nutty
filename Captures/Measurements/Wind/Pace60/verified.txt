@@ -1,0 +1,34 @@
+60 Hz, 1200 s, scheduled 72000, rendered 71991, skipped 9
+GPU end late 1046, CPU return late 1196, late or skipped on GPU 1055
+Late or skipped in worst 60 s 209, adjacent pairs 213
+Thermal samples by draw, nominal 71991, fair 0
+Routes by draw, clean 44306, grazed 22765, impact 4920
+Last scheduled draw 71999, last return 1199.991203 s
+Milliseconds                 p50       p95       p99       Max
+Wake                      1.1815    2.6188    3.0325   15.8595
+Simulate and encode       0.1764    0.3547    0.4832   14.9007
+Submission to GPU         0.2352    0.7785    1.1383   10.4177
+GPU                       7.8093   12.8575   15.3870   34.7319
+Due to GPU end            9.6398   14.6772   17.3889   40.6690
+Due to CPU return         9.8572   14.9241   17.6612   40.8391
+Start_s Stop_s Draws GPU_p95_ms GPU_late Skipped
+0 60 3600 8.9535 1 0
+60 120 3599 9.4003 8 1
+120 180 3598 11.6018 50 2
+180 240 3597 12.4072 84 3
+240 300 3600 10.7875 14 0
+300 360 3600 12.6445 88 0
+360 420 3600 13.2001 82 0
+420 480 3600 12.7140 51 0
+480 540 3600 12.2015 9 0
+540 600 3599 15.2092 202 1
+600 660 3600 12.4265 1 0
+660 720 3600 13.3935 15 0
+720 780 3600 13.5076 58 0
+780 840 3600 12.9299 32 0
+840 900 3598 14.8744 173 2
+900 960 3600 13.8252 97 0
+960 1020 3600 11.3506 38 0
+1020 1080 3600 10.5732 5 0
+1080 1140 3600 10.5639 30 0
+1140 1200 3600 9.4159 8 0

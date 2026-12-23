@@ -1,0 +1,65 @@
+diff --git a/Sources/Session.swift b/Sources/Session.swift
+index 4f108a4..f85ee90 100644
+--- a/Sources/Session.swift
++++ b/Sources/Session.swift
+@@ -58,6 +58,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
+     // Let the layer supply one drawable per display-link tick. Don't also ask
+     // MetalKit for a drawable while a link owns this layer.
+     private var displayLink: CAMetalDisplayLink?
++    private var waitForSchedule = false
+     private(set) var requestedRate: Int?
+     private var depthTarget: MTLTexture?
+ 
+@@ -65,6 +66,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
+         displayLink?.invalidate()
+         displayLink = nil
+         requestedRate = nil
++        waitForSchedule = false
+         depthTarget = nil
+         #if !targetEnvironment(simulator)
+         let env = ProcessInfo.processInfo.environment
+@@ -84,6 +86,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
+             }
+             return
+         }
++        // A Mac experiment keeps the GPU scene in the same Core Animation
++        // transaction as the controls. Keep the two costs separable.
++        #if os(macOS)
++        let sync = Int(env["NUTTY_LINK_SYNC"] ?? "") ?? 0
++        waitForSchedule = sync == 1 || sync == 2
++        layer.presentsWithTransaction = sync == 2
++        #endif
+         let link = CAMetalDisplayLink(metalLayer:layer)
+         link.isPaused = true
+         link.preferredFrameLatency = latency
+@@ -92,6 +101,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
+         displayLink = link
+         #if !PRESENTATION_TEST
+         capture?.driver = "CAMetalDisplayLink, requested latency \(latency)"
++        if waitForSchedule {
++            capture?.driver += layer.presentsWithTransaction ? ", transaction" : ", scheduled"
++        }
+         #endif
+         #endif
+     }
+@@ -598,6 +610,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
+             if update != nil {
+                 // CAMetalDisplayLink supplies the target. A timed present is invalid here.
+                 cmd.commit()
++                if waitForSchedule {cmd.waitUntilScheduled()}
+                 drawable.present()
+             } else {
+                 #if targetEnvironment(simulator)
+diff --git a/Tools/MeasureMac.swift b/Tools/MeasureMac.swift
+index 204e393..1b6bbe9 100644
+--- a/Tools/MeasureMac.swift
++++ b/Tools/MeasureMac.swift
+@@ -25,7 +25,7 @@ if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2",
+     config.environment["NUTTY_SAMPLES"] = samples
+ }
+ for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed"],"AUDIT_PIXELS":["1206x2622"],
+-                      "NUTTY_DRAWABLES":["2","3"]] {
++                      "NUTTY_DRAWABLES":["2","3"],"NUTTY_LINK_SYNC":["0","1","2"]] {
+     if let value = ProcessInfo.processInfo.environment[key] {
+         guard choices.contains(value) else {print("Invalid",key,"expected one of",choices);exit(2)}
+         config.environment[key] = value

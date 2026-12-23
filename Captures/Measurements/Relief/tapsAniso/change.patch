@@ -1,0 +1,11 @@
+--- a/Sources/Forest.metal
++++ b/Sources/Forest.metal
+@@ -19,7 +19,7 @@
+ #endif
+ };
+ struct Sky { float4 p [[position]]; float2 uv; };
+-constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
++constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
+ constexpr sampler soft(filter::linear, mip_filter::linear, address::repeat);
+ constexpr sampler leafSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+ constexpr sampler cmp(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);

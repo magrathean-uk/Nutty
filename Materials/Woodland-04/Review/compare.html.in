@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Nutty · Woodland studies</title>
+<style>
+:root{color-scheme:light;--ink:#17332b;--paper:#f9f8f1;--image:#ebeae1;--pine:#214a3a;--line:#d6d8c9;--muted:#4b6054;--rust:#8f411c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
+main{width:min(1130px,94vw);margin:auto;padding:0 1.2vw 4rem}
+header{display:flex;align-items:center;justify-content:space-between;padding:19px 0 15px;border-bottom:1px solid var(--line)}
+.word{display:flex;gap:11px;align-items:center;font:600 25px/1 Georgia,serif;letter-spacing:-.04em}
+.overline,small,.code{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.075em;text-transform:uppercase}
+small{font-size:11px;color:var(--muted)}
+h1{font:normal clamp(34px,4.4vw,58px)/1.04 Georgia,serif;letter-spacing:-.045em;margin:25px 0 10px}
+p{margin:.5em 0 .9em}
+.intro{color:var(--muted);margin-bottom:22px}
+button,select{font:inherit;min-height:40px;padding:.42rem .8rem;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:transparent;cursor:pointer}
+button:hover,select:hover{background:#e9ede2}
+:focus-visible{outline:3px solid #d08430;outline-offset:3px}
+button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:white}
+nav, .controls,.bar,.stepper{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+nav{padding-bottom:13px;border-bottom:1px solid var(--line)}
+nav button{font-weight:570;font-size:.92rem}
+nav span{font-size:.8em;font-variant-numeric:tabular-nums;opacity:.85;margin-left:4px}
+.bar{justify-content:space-between;margin:13px 0}
+.bar button{min-height:36px;font-size:.88rem}
+#linkage button{color:var(--rust);border-color:#dcc5b5}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{min-width:0}
+figure{margin:0;background:var(--image);border-radius:8px;position:relative;overflow:hidden}
+figcaption{position:absolute;top:15px;left:15px;color:var(--ink);background:#f9f8f1eb;padding:4px 8px 3px;border-radius:4px}
+canvas{display:block;width:100%;height:clamp(240px,37vh,440px);object-fit:contain}
+.cardfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+h2{font:normal clamp(20px,2.15vw,31px)/1.1 Georgia,serif;letter-spacing:-.026em;margin:0}
+.stepper{flex-wrap:nowrap}
+.stepper button{font-weight:bold;padding:.27em .74em}
+select{appearance:auto;min-width:78px;font-variant-numeric:tabular-nums;background:white}
+.desc{font-size:.92rem;color:var(--muted);min-height:2.7em;margin-top:10px}
+a{color:var(--pine);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--rust)}
+aside,footer{border-top:1px solid var(--line);margin-top:23px;padding-top:15px}
+aside img{width:100%;display:block;border-radius:6px;margin-top:14px}
+#note,footer{color:var(--muted);font-size:.9rem}
+[hidden]{display:none!important}
+@media(max-width:800px){.cardfoot{align-items:flex-start;flex-direction:column-reverse}.bar{gap:12px}canvas{height:32vw}.desc{min-height:4em}}
+@media(max-width:580px){main{width:95vw}header{padding:15px 0}.word{font-size:22px}.overline{font-size:10px}nav{display:grid;grid-template-columns:1fr 1fr}h1{font-size:clamp(28px,8.5vw,36px)}#cards{gap:9px}.cardfoot{margin-top:9px}canvas{height:49vw;margin-top:23px}.stepper{width:100%;gap:3px}.stepper button{padding:0;width:30px;min-width:24px}.stepper select{padding:0 .1rem;min-width:48px;flex:1;font-size:16px}figcaption{top:5px;left:5px;font-size:.68rem!important}article .desc{font-size:13px;min-height:5.7em}.download{font-size:13px}#linkage,#view{display:grid;grid-template-columns:auto auto;flex:1 0 auto;width:100%}#view{grid-template-columns:repeat(4,1fr)}.bar button{padding:5px 2px}#view button{font-size:.79rem}h2{font-size:21px}.intro{font-size:15px}.code{letter-spacing:.01em}nav button{padding:.5rem .25rem}.word{font-size:22px}.desc{overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="word"><svg width="26" height="30" viewBox="0 0 26 30" fill="none" aria-hidden="true"><g transform="rotate(21 13 16)" stroke="#214a3a" stroke-width="2"><path d="M13 9q-1-4 3-7"/><path fill="#ac5d2e" d="M4 14c0 8 3 10 9 14 6-4 9-6 9-14Z"/><path fill="#214a3a" d="M2 14C2 5 24 5 24 14c-3 2-19 2-22 0Z"/></g></svg>Nutty</div>
+<div class="overline">Woodland &nbsp; / &nbsp; Study 04</div></header>
+<h1>Compare the woodland.</h1>
+<p class="intro">Explore 216 variations. Hold one still and change the other to spot repeated shapes or markings.</p>
+<nav aria-label="Collection">
+<button data-set="branch">Branches <span>72</span></button><button data-set="fur">Fur <span>48</span></button>
+<button data-set="green">Green leaves <span>48</span></button><button data-set="dry">Dry leaves <span>48</span></button>
+</nav>
+<div class="bar">
+<div class="controls" id="view" aria-label="Branch view"><button data-mode="wood">Textured</button><button data-mode="shape">Shape</button><button data-mode="colour">Bark map</button><button data-mode="growth">Growth</button></div>
+<div class="controls" id="linkage"><button id="next">Contrast</button><button id="near">Closest outline</button></div>
+</div>
+<div id="cards"></div>
+<template id="card">
+<article><figure><canvas width="470" height="470"></canvas><figcaption class="code"></figcaption></figure>
+<div class="cardfoot"><h2></h2><div class="stepper"><button class="minus">←</button><select></select><button class="plus">→</button></div></div>
+<p class="desc" aria-live="polite"></p>
+<a class="download" rel="noreferrer" href="#">Get 8K pack</a></article>
+</template>
+<aside id="bend" hidden>
+<h2>Fur 005 · fixed guide roots</h2>
+<p>Rest, left gust, right gust, contact and release. The upper view shows the actual guides. The lower strip shows the same contact patch from the side with radial height magnified 2.9×.</p>
+<img id="poses" alt="Five guide poses. The fourth shows the flattened contact patch.">
+</aside>
+<aside id="note"></aside>
+<footer>Offline study · NVIDIA GH200 · JPEG previews of source data and geometry. These are separate from the phone build. Only the pack links use the network.</footer>
+<noscript>Open the JPEG contact sheets in the Previews folder to compare without JavaScript.</noscript>
+<script id="library" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const data=JSON.parse($("#library").textContent);
+const groups={branch:[5,14],fur:[5,29],green:[44,24],dry:[48,55]};
+const names={branch:"Branch",fur:"Fur",green:"Leaf",dry:"Leaf"};
+const forms=["Tight fork","Open fork","Sweep","Droop","Healed stub","Torn stub"];
+const files={}; let group="branch",mode="wood";
+function num(i){return String(i).padStart(3,"0")}
+function pack(family,variant){
+ const n={leaf:6,fur:6,branch:4}[family],lo=Math.floor(variant/n)*n;
+ return family+"-"+num(lo)+"-"+num(lo+n-1)+".zip";
+}
+function sheet(key){
+ if(!files[key]){const img=new Image();img.src=data.images[key];files[key]=img}
+ return files[key];
+}
+function paint(canvas,key,box){
+ const img=sheet(key);canvas.width=box[2];canvas.height=box[3];
+ const draw=()=>{if(canvas.dataset.selection===key+box.join(",")){
+  const c=canvas.getContext("2d");c.drawImage(img,...box,0,0,canvas.width,canvas.height);
+  canvas.dataset.rendered="1";
+ }};
+ canvas.dataset.selection=key+box.join(",");canvas.dataset.rendered="0";
+ if(img.complete&&img.naturalWidth)draw();else img.addEventListener("load",draw,{once:true});
+}
+function display(j){
+ const id=groups[group][j],card=$$("article")[j],row=data.sets[group][id];
+ const choose=s=>card.querySelector(s);
+ const canvas=choose("canvas");
+ let title,detail,key,box,zip;
+ if(group==="branch"){
+  const slot=id%24;
+  if(mode==="growth"){
+   key="growth";box=[7+(id%9)*270,6+Math.floor(id/9)*294,256,256];
+  }else if(mode==="colour"){
+   key="branch-colour";box=[7+(id%9)*350,6+Math.floor(id/9)*374,336,336];
+  }else{
+   key=mode+"-"+(row[2]+1);
+   box=[4+Math.floor(slot/4)*478,4+(slot%4)*503,470,470];
+  }
+  title=forms[row[0]];detail=["Upright","Leaning","Older"][row[2]]+" · habit "+(row[1]+1)+" · "+row[3].toLocaleString("en-GB")+" triangles. One closed surface.";
+  if(mode==="growth")detail="Mean coverage on the unwrapped map. Moss "+row[4].toFixed(2)+"% · lichen "+row[5].toFixed(2)+"%.";
+  zip=pack("branch",id);
+ }else if(group==="fur"){
+  title="Palette "+(Math.floor(id/8)+1)+" · "+(id%8+1);
+  detail="Opposing gusts move tips "+row[0].toFixed(2)+" mm apart. Pressed guides flatten by "+row[1].toFixed(2)+" mm on average.";
+  key="fur-colour";box=[7+(id%8)*350,6+Math.floor(id/8)*374,336,336];zip=pack("fur",id);
+ }else{
+  title="Specimen "+(row[1]+1);detail="Atlas "+num(row[0])+" · slot "+(id%8+1)+" · flex "+row[2].toFixed(2)+". "+(group==="green"?"LeafSet016":"LeafSet012")+".";
+  key=group;box=[10+(id%8)*276,10+(row[0]%6)*548,256,505];zip=pack("leaf",row[0]);
+ }
+ paint(canvas,key,box);
+ const label=names[group]+" "+num(id);
+ choose("select").value=String(id);
+ choose("figcaption").textContent=label;
+ choose("h2").textContent=title;
+ canvas.setAttribute("aria-label",label+" · "+title);
+ canvas.setAttribute("role","img");
+ choose(".desc").textContent=detail;
+ choose(".download").href="https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/"+zip;
+ choose(".download").textContent="8K pack "+zip.split("-").slice(1).join("–").replace(".zip","")+" ↗";
+}
+function refresh(){
+ document.querySelectorAll("[data-set]").forEach(b=>b.setAttribute("aria-pressed",String(group===b.dataset.set)));
+ document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.mode)));
+ $("#view").hidden=group!=="branch";$("#bend").hidden=group!=="fur";
+ if(group==="fur"){
+  $("#poses").src=data.images.poses;
+  $("#near").textContent="Same palette";$("#next").textContent="Same pattern slot";
+  $("#note").textContent="Each map is an unlit wrist surface. The length, groom direction, stiffness and roughness fields travel with the guides. Both comparisons use independent seeds.";
+ }else{
+  const choice=data.choices[group][groups[group][0]];
+  $("#near").textContent="Closest · "+choice[2].toFixed(1)+"%";
+  $("#next").textContent="Next contrast";
+  $("#note").textContent=(group==="branch"&&mode==="growth"?"Green shows added moss. Pale blue shows added lichen. The dark field is bare bark. The comparison controls still use the underlying branch shape. ": "")+(group==="branch"?
+   "Compare the projecting halves of the branches from this fixed direction. The cut trunk ends mark the limits of each study.":
+   "Each blade occupies a 2048 × 4096 slot in a larger sheet. The outline check centres each blade and fits its long side into a square, keeping its proportions.")+
+   " Closest picks the most similar outline to the left sample in this collection. The percentage measures the overlap of two masks divided by their union. Next contrast follows the suggested comparison order.";
+ }
+ display(0);display(1);
+}
+function switchTo(key){
+ group=key;
+ for(const picker of $$("select")){
+  picker.replaceChildren(...Object.keys(data.sets[key]).map(id=>new Option(num(id),id)));
+ }
+ refresh();
+}
+for(let j=0;j<2;j++){
+ const node=$("#card").content.firstElementChild.cloneNode(true);
+ const picker=node.querySelector("select");
+ const side=j===0?"left":"right";
+ picker.setAttribute("aria-label","Choose "+side+" sample");
+ picker.onchange=()=>{groups[group][j]=Number(picker.value);refresh()};
+ for(const delta of [-1,1]){
+  const button=node.querySelector(delta===1?".plus":".minus");
+  button.setAttribute("aria-label",(delta===1?"Next ":"Previous ")+side+" sample");
+  button.onclick=()=>{picker.selectedIndex=(picker.selectedIndex+delta+picker.length)%picker.length;picker.onchange()};
+ }
+ $("#cards").append(node);
+}
+for(const b of $$("[data-set]"))b.onclick=()=>switchTo(b.dataset.set);
+for(const b of $$("[data-mode]"))b.onclick=()=>{mode=b.dataset.mode;refresh()};
+for(const [id,k] of [["#near",1],["#next",0]])$(id).onclick=()=>{
+ const a=groups[group][0];
+ groups[group][1]=group==="fur"?(k?8*Math.floor(a/8)+(a+4)%8:(a+24)%48):data.choices[group][a][k];refresh();
+};
+switchTo(group);
+</script>
+</main></body></html>

@@ -1,0 +1,30 @@
+Baseline regeneration maximum sample error 0.0
+Level match 1.5511869188393057
+Samples 633600 contacts 86 scratches 19 creaks 4 layers peak 0.3435169 mix peak 0.5819461 RMS change dB 9.64327466553287e-16
+Full-climb.wav
+[STREAM]
+codec_name=pcm_f32le
+sample_rate=48000
+channels=2
+duration=13.200000
+[/STREAM]
+    I:         -20.0 LUFS
+    Peak:       -6.7 dBFS
+Breeze-mix.wav
+[STREAM]
+codec_name=pcm_f32le
+sample_rate=48000
+channels=2
+duration=13.200000
+[/STREAM]
+    I:         -20.3 LUFS
+    Peak:       -4.7 dBFS
+Layers.wav
+[STREAM]
+codec_name=pcm_f32le
+sample_rate=48000
+channels=2
+duration=13.200000
+[/STREAM]
+    I:         -33.4 LUFS
+    Peak:       -9.3 dBFS

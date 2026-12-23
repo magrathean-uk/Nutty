@@ -1,0 +1,7 @@
+Before
+Bough approaches 7551 poses 133 impacts, inside root: 3881 tips at 1070 poses across 126 routes, terminal tips 696 deepest mm 73.0351
+Braced
+331/331 checks passed
+Fillet mesh worst mm 0.3494427 folds 0 buried 0 of 138240 min gap mm 1.6521215
+Bough approaches 7551 poses 133 impacts, inside root: 0 tips at 0 poses across 0 routes, terminal tips 0 deepest mm 0.0
+Metal claw tips 17936 planted, worst seating error mm 0.0005545735 slide mm 0.0 in flight 75992 minimum clearance mm 3.7664473

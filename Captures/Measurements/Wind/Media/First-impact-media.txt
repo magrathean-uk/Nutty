@@ -1,0 +1,28 @@
+[STREAM]
+codec_name=h264
+width=1080
+height=1920
+pix_fmt=yuv420p
+avg_frame_rate=60/1
+duration=3.433333
+nb_read_frames=206
+[/STREAM]
+[STREAM]
+codec_name=aac
+sample_rate=48000
+channels=2
+avg_frame_rate=0/0
+duration=3.433333
+nb_read_frames=161
+[/STREAM]
+    I:         -21.6 LUFS
+    Threshold: -32.2 LUFS
+
+  Loudness range:
+    LRA:         0.0 LU
+    Threshold: -42.1 LUFS
+    LRA low:   -22.1 LUFS
+    LRA high:  -22.0 LUFS
+
+  True peak:
+    Peak:       -3.6 dBFS

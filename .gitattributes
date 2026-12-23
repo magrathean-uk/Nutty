@@ -1,2 +1,13 @@
-*.bin binary
+*.png binary
+*.jpg binary
 *.ktx binary
+*.bin binary
+*.gz binary
+*.h8s binary
+*.h16s binary
+*.wav binary
+*.dat binary
+*.sha256 text eol=lf
+*.sh text eol=lf
+*.sbatch text eol=lf
+*.py text eol=lf

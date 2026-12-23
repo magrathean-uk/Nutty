@@ -1,0 +1,11 @@
+Projected leaf cards by depth [0, 19, 170, 799, 520, 9, 18, 0, 0]
+Phase 0 interception 0.08822305118336397 pixels below 90% 104052 minimum 0
+Phase 1 interception 0.08841299019607843 pixels below 90% 104304 minimum 0
+Phase 2 interception 0.08858811920764399 pixels below 90% 104505 minimum 0
+Phase 3 interception 0.0886505007276348 pixels below 90% 104485 minimum 0
+Phase 4 interception 0.08856784596162684 pixels below 90% 104377 minimum 0
+Phase 5 interception 0.08837804457720588 pixels below 90% 104116 minimum 0
+Phase 6 interception 0.08820384306066177 pixels below 90% 103952 minimum 0
+Phase 7 interception 0.08814900716145833 pixels below 90% 103938 minimum 0
+Bark 864000 samples. Mean interception 0.12181912672476398 varying points / 108000 24968 largest adjacent phase step 39
+Bark points with at least ten per cent shade per two metres [4103, 789, 6320, 1054, 0, 0, 0, 4603, 7674]

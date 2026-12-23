@@ -1,0 +1,30 @@
+Apple M3 Pro offscreen 1206 2622 samples 1
+Thread QoS 33
+Requested slots 72000 Hz 60 warm-up draws 300, elapsed seconds 1200
+Minute 1 draws 3600 skipped 0 late 1 thermal 0
+Minute 2 draws 7199 skipped 1 late 10 thermal 0
+Minute 3 draws 10797 skipped 3 late 62 thermal 0
+Minute 4 draws 14394 skipped 6 late 156 thermal 0
+Minute 5 draws 17994 skipped 6 late 173 thermal 0
+Minute 6 draws 21594 skipped 6 late 279 thermal 0
+Minute 7 draws 25194 skipped 6 late 388 thermal 0
+Minute 8 draws 28794 skipped 6 late 448 thermal 0
+Minute 9 draws 32394 skipped 6 late 464 thermal 0
+Minute 10 draws 35993 skipped 7 late 680 thermal 0
+Minute 11 draws 39593 skipped 7 late 684 thermal 0
+Minute 12 draws 43193 skipped 7 late 709 thermal 0
+Minute 13 draws 46793 skipped 7 late 776 thermal 0
+Minute 14 draws 50393 skipped 7 late 810 thermal 0
+Minute 15 draws 53991 skipped 9 late 1002 thermal 0
+Minute 16 draws 57591 skipped 9 late 1110 thermal 0
+Minute 17 draws 61191 skipped 9 late 1150 thermal 0
+Minute 18 draws 64791 skipped 9 late 1156 thermal 0
+Minute 19 draws 68391 skipped 9 late 1187 thermal 0
+Minute 20 draws 71991 skipped 9 late 1196 thermal 0
+Elapsed from first deadline origin 1199.9912850833498 s, draws 71991 missing 9 complete late 1196 last route 120 last tick 120
+Wake lateness ms p50 1.1815416666536294 p95 2.61875000001055 p99 3.032541666641464 max 15.85945833335245
+Simulation and encode ms p50 0.17641669558088324 p95 0.35470835086925945 p99 0.48316667977132965 max 14.90066669438761
+GPU ms p50 7.809333328623325 p95 12.857458321377635 p99 15.38704166887328 max 34.73187499912456
+Scheduled start to GPU end ms p50 9.639833330084002 p95 14.67716666911656 p99 17.388916661730036 max 40.66895832849582
+Scheduled start to CPU return ms p50 9.857208345806612 p95 14.924125016364087 p99 17.661166703305753 max 40.83908334334296
+GPU end past target 1046

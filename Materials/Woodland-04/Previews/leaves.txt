@@ -1,0 +1,6 @@
+green maximum and mean adjacent overlap, including the wrap
+ID order 0.755841372 0.6671896603333334
+comparison order 0.719199058 0.6420165697291667
+dry maximum and mean adjacent overlap, including the wrap
+ID order 0.863255034 0.7080940267916667
+comparison order 0.732575758 0.6907851201041667

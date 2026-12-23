@@ -1,0 +1,30 @@
+Test p 390 850 1
+Apple M3 Pro 390 850
+Culling, changed pixels 0 of 39780000 peak byte difference 0
+All GPU ms p50 3.3561250020284206 p95 7.1627916768193245
+Culled GPU ms p50 2.789291669614613 p95 7.300124998437241
+Gate 1 headings 1 hits 1 scrapes 0 small frames 0 least connected pixels 5579 weakest mean edge 43.34
+Gate 2 headings 26 hits 23 scrapes 1 small frames 0 least connected pixels 5438 weakest mean edge 24.92
+Gate 3 headings 22 hits 6 scrapes 2 small frames 0 least connected pixels 6438 weakest mean edge 26.03
+Gate 4 headings 19 hits 18 scrapes 1 small frames 0 least connected pixels 5326 weakest mean edge 25.59
+Covered bough IDs [1, 2, 3, 4, 7, 8, 9, 10, 11] total paired frames 3216 below size threshold 0
+Test h 640 360 1
+Apple M3 Pro 640 360
+Culling, changed pixels 0 of 29952000 peak byte difference 0
+All GPU ms p50 1.0015000007115304 p95 6.640750012593344
+Culled GPU ms p50 0.7087916892487556 p95 6.102624989580363
+Gate 1 headings 1 hits 1 scrapes 0 small frames 0 least connected pixels 1347 weakest mean edge 47.01
+Gate 2 headings 26 hits 23 scrapes 1 small frames 0 least connected pixels 1293 weakest mean edge 27.65
+Gate 3 headings 22 hits 6 scrapes 2 small frames 0 least connected pixels 1593 weakest mean edge 29.22
+Gate 4 headings 19 hits 18 scrapes 1 small frames 0 least connected pixels 1298 weakest mean edge 26.95
+Covered bough IDs [1, 2, 3, 4, 7, 8, 9, 10, 11] total paired frames 3216 below size threshold 0
+Test n 1206 2622 1
+Apple M3 Pro 1206 2622
+Culling, changed pixels 0 of 695669040 peak byte difference 0
+All GPU ms p50 3.279500000644475 p95 9.872666647424921
+Culled GPU ms p50 2.9784583603031933 p95 9.566749999066815
+Test m 1206 2622 4
+Apple M3 Pro 1206 2622
+Culling, changed pixels 0 of 347834520 peak byte difference 0
+All GPU ms p50 4.1740833257790655 p95 9.719166671857238
+Culled GPU ms p50 3.675375017337501 p95 8.121999999275431

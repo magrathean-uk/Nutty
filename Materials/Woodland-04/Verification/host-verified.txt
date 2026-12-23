@@ -1,0 +1,3 @@
+PASS 12 x leaf at 8192 by 8192, 36 maps plus proxies and geometry
+PASS 48 x fur at 8192 by 8192, 144 maps plus proxies and geometry
+PASS 72 x branch at 8192 by 8192, 216 maps plus proxies and geometry

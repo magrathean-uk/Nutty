@@ -1,0 +1,9 @@
+Apple M3 Pro 1206 2622 colour samples 4 rounds 4 step 3
+GPU timestamp scale in ns 1.0000000027420102
+Median counter span / Metal command interval 1.000000002612573
+command n 4008 p50 1.3657 p95 2.4764 p99 2.8774 max 3.6606 ms
+shadow_vertex n 4008 p50 0.0881 p95 0.1809 p99 0.3734 max 0.5794 ms
+shadow_fragment n 4008 p50 0.0855 p95 0.5963 p99 1.2484 max 1.4762 ms
+colour_vertex n 4008 p50 0.2791 p95 0.4247 p99 0.5279 max 0.8858 ms
+colour_fragment n 4008 p50 0.9422 p95 1.6678 p99 2.2833 max 2.9906 ms
+whole_span n 4008 p50 1.3658 p95 2.4763 p99 2.8774 max 3.6606 ms

@@ -1,0 +1,5 @@
+Reproduced 1500 physics ticks and all contacts in Climb-85704CA4-F401-4901-8811-B1B2152DAA6D.csv
+Reproduced 1500 physics ticks and all contacts in Climb-5820C912-217C-4EEF-B662-AC49DDA62DFC.csv
+Reproduced 1500 physics ticks and all contacts in Climb-71C7C5FA-4EE5-4430-938E-9B3F7D18016D.csv
+Reproduced 328 physics ticks and all contacts in Climb-E41CE8AA-6BED-4D43-95C3-71138482423B.csv
+Space, arrows and A reached the summit

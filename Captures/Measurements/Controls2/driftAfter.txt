@@ -1,0 +1,16 @@
+30 step accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+30 ramp accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+30 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+30 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 step accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 ramp accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+60 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 step accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 ramp accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+100 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 step accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 ramp accepted false peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 tremor accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0
+120 still accepted true peak 0.0 at 3 m, angle deg 0.0 side mm 0.0

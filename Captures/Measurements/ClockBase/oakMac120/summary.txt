@@ -1,0 +1,33 @@
+COMPLETE
+requested 1200 s at 120 Hz
+build optimised, mute requested
+system Version 27.3 (Build 26C62), GPU Apple M3 Pro, display 120 Hz
+drawable 960 x 1660, non-activating
+timing CAMetalDisplayLink, requested latency 1.0, colour samples 1, drawables 3, memoryless depth, Metal allocated bytes at end 143753216
+scenario mixed, completed clean 59, recovered 30, impacts 30
+branch_heights_m 3.6,7.6,12.0,16.0
+first_due_s 135635.66803670838, anchor_s 135635.15970337504, anchor steady
+submissions 144046, climbs started 120
+footprint_bytes first 442762464, max 460227808, last 457016544
+ALL slots 144000 missed 2707 (1.8799%) adjacent 14 longest 4
+  counted 141293 extra 1 repeated pose 60 repeated time 0 dropped 2603 no callback 0
+  worst minute from slot 132924 missed 385
+  gap_ms n 141293 p50 8.333 p95 8.333 p99 16.667 max 41.666
+  draw_cpu_ms n 143957 p50 0.430 p95 0.732 p99 0.904 max 6.689
+  gpu_ms n 143957 p50 4.850 p95 9.638 p99 10.651 max 22.253
+  peak thermal nominal
+LAST_5_MIN slots 36000 missed 1230 (3.4167%) adjacent 4 longest 2
+  counted 34770 extra 0 repeated pose 12 repeated time 0 dropped 1204 no callback 0
+  worst minute from slot 132924 missed 385
+  gap_ms n 34770 p50 8.333 p95 8.333 p99 16.667 max 25.000
+  draw_cpu_ms n 35986 p50 0.487 p95 0.775 p99 0.957 max 1.844
+  gpu_ms n 35986 p50 5.701 p95 9.881 p99 10.586 max 18.678
+  peak thermal nominal
+NEAR_BRANCH slots 35546 missed 692 (1.9468%) adjacent 7 longest 4
+  counted 34854 extra 0 repeated pose 0 repeated time 0 dropped 667 no callback 0
+  gap_ms n 35239 p50 8.333 p95 8.333 p99 16.667 max 41.666
+  draw_cpu_ms n 35521 p50 0.430 p95 0.732 p99 0.906 max 6.689
+  gpu_ms n 35521 p50 4.642 p95 9.493 p99 10.414 max 15.109
+  peak thermal nominal
+outside 89 malformed 0 conflicting 0 missing serials 0
+display measured 120.00104 Hz, schedule drift 1.25 slots WARNING misses include clock drift

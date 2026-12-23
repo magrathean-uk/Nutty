@@ -1,0 +1,43 @@
+Passing air peak 3.5165188 dB at 6.03 m, root 6 m. Final balance 1.805376e-14
+assets: grip peaks 0.52 to 0.8787199, lean 3.2995331 to 7.038455 dB, most alike 0.4158097, bank 19482 kB of which contacts 7117 kB
+assets collision directional difference dB 5.039206 5.1874022
+assets clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Engine air side -1.0 balance -0.35475385 relative error dB -144.0527789666409
+Engine air side 0.0 balance 0.0 relative error dB -144.25254615264907
+Engine air side 1.0 balance 0.35475385 relative error dB -143.98575861732832
+Paced assets winning lateness ms 3.13912499404978
+Measured assets winning delay samples 0 0 240 gain 0.95673656 1.0 1.0592928 outliers 0
+Aligned assets winning error dB -146.07772959302028
+Engine assets winning samples 633600 peak 0.4345828 relative error dB -18.21024238286362 active contact windows 91 of 91 quietest RMS 0.00063849596
+assets winning: 91 contacts, grips 133 to 216 ms apart, peak 0.4345828, balance 0.39983693 dB
+Paced assets graze lateness ms 2.840958346496336
+Measured assets graze delay samples 0 0 240 gain 0.92531735 1.0 1.1320982 outliers 0
+Aligned assets graze error dB -146.24326547935863
+Engine assets graze samples 640800 peak 0.37041587 relative error dB -19.521399126292422 active contact windows 92 of 92 quietest RMS 0.0006075425
+assets graze: 92 contacts, grips 133 to 216 ms apart, peak 0.37041587, balance 0.46781802 dB
+Paced assets impact lateness ms 2.859833315596916
+Measured assets impact delay samples 0 0 160 gain 0.9999999 1.0 1.0000001 outliers 0
+Aligned assets impact error dB -196.98334596594887
+Engine assets impact samples 164800 peak 0.65065706 relative error dB -24.610646945214476 active contact windows 16 of 16 quietest RMS 0.0066236295
+assets impact: 16 contacts, grips 133 to 216 ms apart, peak 0.65211695, balance 0.73022455 dB
+fallback: grip peaks 0.52 to 0.8787199, lean 3.4278104 to 6.5962596 dB, most alike 0.451977, bank 19614 kB of which contacts 8017 kB
+fallback collision directional difference dB 3.514681 3.5231137
+fallback clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Paced fallback winning lateness ms 2.857708328519948
+Measured fallback winning delay samples 0 0 240 gain 0.9625515 1.0 1.1060622 outliers 0
+Aligned fallback winning error dB -144.8792385663319
+Engine fallback winning samples 633600 peak 0.38879168 relative error dB -17.09730126749794 active contact windows 91 of 91 quietest RMS 0.00063548924
+fallback winning: 91 contacts, grips 133 to 216 ms apart, peak 0.3887718, balance -0.2697267 dB
+Paced fallback graze lateness ms 6.269416669965722
+Measured fallback graze delay samples 0 0 240 gain 0.8184173 1.0 1.0825528 outliers 0
+Aligned fallback graze error dB -144.5601741739131
+Engine fallback graze samples 640800 peak 0.41162527 relative error dB -16.50173200337179 active contact windows 92 of 92 quietest RMS 0.00060754054
+fallback graze: 92 contacts, grips 133 to 216 ms apart, peak 0.41147774, balance -0.18324704 dB
+Paced fallback impact lateness ms 4.819958325242624
+Measured fallback impact delay samples 0 0 240 gain 0.99999994 1.0 1.0000001 outliers 0
+Aligned fallback impact error dB -202.09460117116632
+Engine fallback impact samples 164800 peak 0.6286778 relative error dB -17.25495202125342 active contact windows 16 of 16 quietest RMS 0.0069129555
+fallback impact: 16 contacts, grips 133 to 216 ms apart, peak 0.62860626, balance 0.6867566 dB
+25461/25461 sound checks passed

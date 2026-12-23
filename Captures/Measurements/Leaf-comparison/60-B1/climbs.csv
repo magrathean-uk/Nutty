@@ -1,0 +1,3 @@
+lap,heat,resident_bytes,metal_bytes,submitted,presented,missing_stamp,missing_gpu,mean_fps,long_gaps,gap_p95_ms,gap_max_ms,gpu_p95_ms
+1,0,286670848,275922944,750,749,1,0,59.92,3,16.667,25.0,10.815
+2,0,286867456,275922944,751,751,0,0,59.96,1,16.667,25.0,10.599

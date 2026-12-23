@@ -1,0 +1,8 @@
+Apple M3 Pro 960 540
+Culling, changed pixels 0 of 93312000 peak byte difference 0
+All GPU ms p50 0.6290416640695184 p95 3.648375000921078
+Culled GPU ms p50 0.5496666562976316 p95 4.679291669162922
+Gate 1 branch 1 release 0 last hand tick 254 size threshold held s 2.1166666 last 1.1 s min largest component 3027
+Gate 2 branch 2 release 369 last hand tick 565 size threshold held s 1.6333333 last 1.1 s min largest component 3271
+Gate 3 branch 10 release 689 last hand tick 936 size threshold held s 2.0583334 last 1.1 s min largest component 3718
+Gate 4 branch 4 release 1041 last hand tick 1236 size threshold held s 1.625 last 1.1 s min largest component 3472

@@ -1,0 +1,30 @@
+Stage 0 ready at 0.0
+Stage 1 ready at 0.0
+Stage 2 climbing at 0.19062494
+Stage 3 paused at 0.19062494
+Stage 4 paused at 0.19062494
+Stage 5 climbing at 2.406255
+Stage 6 impact at 3.355287
+Stage 7 impact at 3.355287
+Drag -56.0 at 0.78124994
+Drag 0.0 at 1.8312529
+Drag 56.0 at 4.143759
+Drag 0.0 at 6.093729
+Drag -56.0 at 12.393633
+Drag 0.0 at 14.343603
+Stage 8 summit at 18.0
+Stage 9 summit at 18.0
+Stage 10 summit at 18.0
+Stage 11 summit at 18.0
+Stage 12 climbing at 0.094062485
+Stage 13 paused at 0.14354162
+Stage 14 paused at 0.14354162
+Stage 15 summit at 18.0
+Verified tilt 1500 steps
+Verified impact 328 steps
+Verified drag 1500 steps
+Passed SwiftUI buttons, counter, pause, retry, drag, tilt interruption, recalibration and three replays
+
+Drag 1500 ticks, 1 segments, 18.0 m. Inputs {'keys': 1104, 'drag': 396}.
+Impact 328 ticks, 2 segments, 3.355287 m. Inputs {'keys': 328}.
+Tilt 1500 ticks, 2 segments, 18.0 m. Inputs {'tilt': 1500}. Sample ages in ms, minimum 4.09, p50 9.92, p95 13.62, maximum 89.93. Minimum time from delivery to tick 0.0489 ms.

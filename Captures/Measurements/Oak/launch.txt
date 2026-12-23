@@ -1,0 +1,2 @@
+New process alive true finished launching true own windows 1
+Test instance closed true

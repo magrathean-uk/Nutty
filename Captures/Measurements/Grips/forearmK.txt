@@ -1,0 +1,8 @@
+Sweep 5712 isolated approaches 797496 poses 3983 hits 2185 grazes
+Sweep speed 3.4320345 reach 0.03704834 0.17675686 short 0 long 0 fast 0
+Sweep 9600 isolated approaches 1358120 poses 6153 hits 2850 grazes
+Sweep speed 3.2375834 reach 0.039904594 0.17645979 short 0 long 0 fast 0
+Forearm 196566 p95 13.99431 p99 16.508053 worst 23.153372 at 77613 2 over 30 0 peak segment mm 11.941774
+Both paws 46258 vertices per pose 98283 poses 4546375014 vertex samples
+Nearest eye um 34841 pairs 1980101 minimum lateral gap um 3051 at 42733 crosses 0
+All vertex checks, seated tips 163384 bark beyond 0.5 mm 0 inside root envelope 0

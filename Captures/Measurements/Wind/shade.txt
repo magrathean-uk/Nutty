@@ -1,0 +1,22 @@
+Cards 23907 motion samples 16
+Projected leaf cards by depth [48, 762, 491, 442, 170, 107, 46, 0, 0]
+Phase 0 interception 0.09775442684397978 pixels below 90% 125790 minimum 0
+Phase 1 interception 0.09681473675896139 pixels below 90% 123666 minimum 0
+Phase 2 interception 0.09672954484528186 pixels below 90% 123091 minimum 0
+Phase 3 interception 0.09707819919960171 pixels below 90% 123474 minimum 0
+Phase 4 interception 0.09744390151079964 pixels below 90% 123865 minimum 0
+Phase 5 interception 0.09819079829197304 pixels below 90% 125328 minimum 0
+Phase 6 interception 0.09851953244676777 pixels below 90% 126336 minimum 0
+Phase 7 interception 0.09861149806602329 pixels below 90% 126360 minimum 0
+Phase 8 interception 0.0990542662377451 pixels below 90% 126548 minimum 0
+Phase 9 interception 0.09919961368336397 pixels below 90% 126571 minimum 0
+Phase 10 interception 0.09941682703354779 pixels below 90% 126400 minimum 0
+Phase 11 interception 0.09954522226371017 pixels below 90% 126845 minimum 0
+Phase 12 interception 0.09939003738702512 pixels below 90% 126721 minimum 0
+Phase 13 interception 0.09916427313112745 pixels below 90% 127145 minimum 0
+Phase 14 interception 0.09893944833792892 pixels below 90% 127267 minimum 0
+Phase 15 interception 0.09833782719630821 pixels below 90% 126779 minimum 0
+Bark 1728000 samples. Mean interception 0.13020435956790125 varying points / 108000 48659 largest adjacent phase step 114
+Bark points with at least ten per cent shade per two metres [7715, 6968, 7700, 6585, 6003, 2215, 0, 19, 2798]
+f1734112108db20cb2fba0a5cd4f97188294ffd90304201bc97b80095e3a4093  Assets/Leaf.png
+2a2d0ce82c524ce4da3c6ab0d626274e85d9489242fa2a673195502baf614ae6  Assets/Dapple.bin

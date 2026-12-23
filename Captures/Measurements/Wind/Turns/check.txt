@@ -1,0 +1,19 @@
+Left 100 Hz summit 1500 grazes 0 gates rad [-0.7781259, -1.486336, -3.0848975, -4.877177] finish degrees -360.54025 min angular margin 0.1362746
+Left 30 Hz summit 1500 grazes 0 gates rad [-0.7778978, -1.4861525, -3.0857012, -4.878] finish degrees -360.4723 min angular margin 0.13605717
+Left 60 Hz summit 1500 grazes 0 gates rad [-0.77828825, -1.4868077, -3.084804, -4.876787] finish degrees -360.49622 min angular margin 0.13672891
+Left 120 Hz summit 1500 grazes 0 gates rad [-0.77766573, -1.4854368, -3.0833445, -4.875174] finish degrees -360.41446 min angular margin 0.13536707
+Right 100 Hz summit 1500 grazes 0 gates rad [1.4385755, 2.6966436, 3.15298, 5.553233] finish degrees 360.41467 min angular margin 0.33020517
+Right 30 Hz summit 1500 grazes 0 gates rad [1.4375104, 2.695405, 3.153117, 5.553639] finish degrees 360.4629 min angular margin 0.33006784
+Right 60 Hz summit 1500 grazes 0 gates rad [1.4382757, 2.6964798, 3.1535568, 5.553535] finish degrees 360.4174 min angular margin 0.3296282
+Right 120 Hz summit 1500 grazes 0 gates rad [1.4377921, 2.6956198, 3.1517951, 5.551527] finish degrees 360.31943 min angular margin 0.33138964
+Both full turns completed at 4 sensor rates. All 4 draw schedules matched at each rate.
+Colour samples 1
+Replay Recorded-climb m 18.0 s 12.5 limbs 4 events 91
+Sound peak 0.4302835 
+Exported 792 frames at 1080 1920
+Colour samples 1
+Replay Recorded-climb m 18.0 s 12.5 limbs 4 events 91
+Sound peak 0.4401594 
+Exported 792 frames at 1080 1920
+Checked Left 792 decoded with stereo 48 kHz
+Checked Right 792 decoded with stereo 48 kHz

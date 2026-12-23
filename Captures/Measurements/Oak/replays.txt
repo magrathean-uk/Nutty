@@ -1,0 +1,27 @@
+Colour samples 1
+Replay Full-climb m 18.0 s 12.5 limbs 4 events 91
+Sound peak 0.4345828 
+Exported 792 frames at 1080 1920
+Colour samples 1
+Replay First-impact m 3.355287 s 2.7333333 limbs 0 events 16
+Sound peak 0.65211695 
+Exported 206 frames at 1080 1920
+Colour samples 1
+Replay Close-pass m 18.0 s 12.65 limbs 4 events 92
+Sound peak 0.37041587 
+Exported 801 frames at 1080 1920
+Full-climb
+codec_name=h264|width=1080|height=1920|r_frame_rate=60/1|duration=13.200000|nb_read_frames=792
+codec_name=aac|sample_rate=48000|channels=2|r_frame_rate=0/0|duration=13.200000|nb_read_frames=619
+    I:         -20.8 LUFS
+    Peak:       -7.4 dBFS
+Close-pass
+codec_name=h264|width=1080|height=1920|r_frame_rate=60/1|duration=13.350000|nb_read_frames=801
+codec_name=aac|sample_rate=48000|channels=2|r_frame_rate=0/0|duration=13.350000|nb_read_frames=626
+    I:         -20.8 LUFS
+    Peak:       -8.3 dBFS
+First-impact
+codec_name=h264|width=1080|height=1920|r_frame_rate=60/1|duration=3.433333|nb_read_frames=206
+codec_name=aac|sample_rate=48000|channels=2|r_frame_rate=0/0|duration=3.433333|nb_read_frames=161
+    I:         -22.2 LUFS
+    Peak:       -3.6 dBFS

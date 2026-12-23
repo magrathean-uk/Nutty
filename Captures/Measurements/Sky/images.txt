@@ -1,0 +1,4 @@
+Apple M3 Pro 1206 2622
+Sky order, changed pixels 0 of 474319800 peak byte difference 0
+First GPU ms p50 7.6599166641244665 p95 11.119583330582827
+Last GPU ms p50 7.905124992248602 p95 11.020708334399387

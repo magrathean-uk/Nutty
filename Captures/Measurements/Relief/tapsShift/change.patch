@@ -1,0 +1,11 @@
+--- a/Sources/Forest.metal
++++ b/Sources/Forest.metal
+@@ -209,7 +209,7 @@
+     float2 dir=float2(dot(V,T),-dot(V,B));
+     float facing=saturate(dot(V,N));
+     float relief=(cut.w-.50f)*(.75f-.48f*moss)/(.46f+.54f*facing);
+-    float weight=1-smoothstep(.001f,.004f,max(length(fx),length(fy)));
++    float weight=1-smoothstep(.004f,.016f,max(length(fx),length(fy)));
+     if(weight>.001f) {
+         fine+=relief*weight*dir*float2(.022f,.012f);
+         cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));

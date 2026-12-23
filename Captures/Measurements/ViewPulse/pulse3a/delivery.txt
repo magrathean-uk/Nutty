@@ -1,0 +1,11 @@
+Replayed heights 5684 max error mm 0.0
+Advance_mm n 5630 unseen 0 p50 24.999 p95 25.008 p99 25.048 max 50.712
+Near_mm n 1400 unseen 0 p50 24.999 p95 25.009 p99 25.051 max 50.712
+Observed starts after first 9 max clock deviation ms 2.6193447411060333e-07
+turn_ms n 21 unseen 0 p50 46.406 p95 48.236 p99 48.243 max 48.243
+release_ms n 20 unseen 0 p50 38.125 p95 39.933 p99 48.238 max 48.238
+grip_ms n 608 unseen 0 p50 39.886 p95 48.243 p99 56.517 max 56.585
+scrape_ms n 3 unseen 0 p50 48.209 p95 48.230 p99 48.230 max 48.230
+clear_ms n 27 unseen 0 p50 43.767 p95 48.215 p99 48.218 max 48.218
+impact_ms n 2 unseen 0 p50 39.907 p95 48.181 p99 48.181 max 48.181
+finish_ms n 6 unseen 0 p50 36.323 p95 39.835 p99 39.835 max 39.835

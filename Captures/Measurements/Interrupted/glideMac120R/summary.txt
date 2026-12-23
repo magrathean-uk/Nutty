@@ -1,0 +1,11 @@
+INVALID The window was hidden or its display changed
+requested 1200 s at 120 Hz
+build optimised, mute requested
+system Version 27.3 (Build 26C62), GPU Apple M3 Pro, display 120 Hz
+drawable 960 x 1660, non-activating
+timing CAMetalDisplayLink, requested latency 1.0, colour samples 1, drawables 3, memoryless depth, Metal allocated bytes at end 143753216
+scenario mixed, completed clean 1, recovered 1, impacts 1
+branch_heights_m 3.6,7.6,12.0,16.0
+first_due_s 142257.56114429169, anchor_s 142257.05281095835, anchor steady
+submissions 2819, climbs started 4
+footprint_bytes first 444810440, max 447464648, last 446743752

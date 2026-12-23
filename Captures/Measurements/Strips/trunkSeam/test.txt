@@ -1,0 +1,4 @@
+Apple M3 Pro 1206 2622
+Standard against proposed, changed pixels 0 of 347834520 peak byte difference 0
+Standard GPU ms p50 1.869125000666827 p95 5.089500016765669
+Candidate GPU ms p50 1.7384583479724824 p95 4.132125002797693

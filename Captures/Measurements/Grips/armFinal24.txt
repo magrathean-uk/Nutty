@@ -1,0 +1,58 @@
+From the ground 7551 approach poses 133 impacts
+Isolated sides 216 approaches 13348 poses 168 grazes
+Primary routes peak m/s 2.9303122 reach 0.040564537 0.17848396
+Initial stream 24
+Sweep 5712 isolated approaches 797496 poses 3983 hits 2185 grazes
+Sweep speed 3.2879448 reach 0.03874874 0.17675686 short 0 long 0 fast 0
+Sweep min span 0.031292096 tight 76 min ellipse 0.99999595 buried 0
+Series 0 indices 26899 53730
+Sweep 9600 isolated approaches 1289464 poses 6753 hits 3114 grazes
+Sweep speed 3.3381221 reach 0.039273262 0.17671871 short 0 long 0 fast 0
+Sweep min span 0.028589085 tight 273 min ellipse 0.9999954 buried 0
+Series 1 indices 53730 98883
+Sweep 9600 isolated approaches 1334640 poses 6426 hits 2998 grazes
+Sweep speed 3.2347364 reach 0.03916359 0.17675948 short 0 long 0 fast 0
+Sweep min span 0.02960807 tight 238 min ellipse 0.9999959 buried 0
+Series 2 indices 98883 143709
+Sweep 9600 isolated approaches 1209852 poses 7455 hits 3522 grazes
+Sweep speed 3.3701851 reach 0.041911125 0.17670345 short 0 long 0 fast 0
+Sweep min span 0.028954744 tight 351 min ellipse 0.9999955 buried 0
+Series 3 indices 143709 189564
+Sweep 9600 isolated approaches 1379560 poses 6000 hits 2689 grazes
+Sweep speed 3.354169 reach 0.038324356 0.17686653 short 0 long 0 fast 0
+Sweep min span 0.031254053 tight 89 min ellipse 0.9999958 buried 0
+Series 4 indices 189564 233964
+Sweep 9600 isolated approaches 1337756 poses 6333 hits 2938 grazes
+Sweep speed 3.460011 reach 0.03935337 0.17666149 short 0 long 0 fast 0
+Sweep min span 0.028087422 tight 193 min ellipse 0.99999636 buried 0
+Series 5 indices 233964 278697
+Sweep 9600 isolated approaches 1230468 poses 7344 hits 3375 grazes
+Sweep speed 3.5250728 reach 0.03979206 0.17688227 short 0 long 0 fast 0
+Sweep min span 0.03006509 tight 301 min ellipse 0.9999958 buried 0
+Series 6 indices 278697 324441
+Sweep 9600 isolated approaches 1337976 poses 6297 hits 2726 grazes
+Sweep speed 3.5195506 reach 0.039974213 0.1767726 short 0 long 0 fast 0
+Sweep min span 0.029886901 tight 172 min ellipse 0.99999547 buried 0
+Series 7 indices 324441 369138
+Sweep 9600 isolated approaches 1340092 poses 6328 hits 2633 grazes
+Sweep speed 3.5233989 reach 0.03993225 0.17674923 short 0 long 0 fast 0
+Sweep min span 0.029165208 tight 145 min ellipse 0.99999577 buried 0
+Series 8 indices 369138 413866
+Bough approaches 412906 poses 57148 terminal, inside root: 0 tips at 0 poses across 0 routes, terminal tips 0 deepest mm 0.0
+Metal claw tips 763444 planted, worst seating error mm 0.0010314106 slide mm 0.0 in flight 1999172 minimum clearance mm 3.7627816
+Across gap centres 2520 pairs, worst shift mm 0.45173565 over 1 mm 0
+Forearm 837812 p95 13.885209 p99 16.300276 worst 26.73252 at 366386 11 over 30 0 peak segment mm 13.061428
+Whole shadow pixel steps 370228 max phase error px 0.00024414062 volume margin 0.06398812 sun ray drift UV 2.149076e-07
+Both paws 46258 vertices per pose 418906 poses 19377753748 vertex samples
+Nearest eye um 34846 pairs 8470277 minimum lateral gap um 926 at 322858 crosses 0
+Minimum projected gap um 745 at 44297
+Tightest 7.5585747 -1.73 SIMD4<Float>(-1.8034803, 7.698211, 0.31981948, 0.0) SIMD4<Float>(-1.586147, 7.6840854, 0.3109207, 0.0) SIMD4<Float>(-2.43, 7.6, 0.65, 6.6666665) SIMD4<Float>(-0.5799999, 7.6, 0.62, 6.451613)
+coat bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+coat root envelope 0 in 0 poses, terminal 0 max um 0
+claw bark beyond 10 um 792895 in 141305 poses over 0.5 mm 0 max um 250 at 0.0 m
+claw root envelope 0 in 0 poses, terminal 0 max um 0
+skin bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+skin root envelope 0 in 0 poses, terminal 0 max um 0
+hair bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+hair root envelope 0 in 0 poses, terminal 0 max um 0
+All vertex checks, seated tips 763444 bark beyond 0.5 mm 0 inside root envelope 0

@@ -1,0 +1,18 @@
+DIAGNOSTIC at 120 Hz, 98 s, mixed, 32 observed passes
+Includes partial passes. Draw CPU excludes work outside the draw function.
+Review retry intervals, heat, repeatability and hand feel separately.
+slots_missed - <= 144 unknown
+worst_rolling_minute 141 <= 7 over
+adjacent_misses 2 <= 0 over
+all_draw_cpu_ms_p95 0.666625 <= 3 within
+near_draw_cpu_ms_p95 0.684042 <= 3 within
+last_5_min_draw_cpu_ms_p95 - <= 3 unknown
+passes_missing_draw_cpu_ms 0 <= 0 within
+passes_over_draw_cpu_ms_p95 0 <= 0 within
+run_008_pass_04_draw_cpu_ms_p95 0.824667 <= 3 within
+all_gpu_ms_p95 9.974375 <= 6 over
+near_gpu_ms_p95 9.989 <= 6 over
+last_5_min_gpu_ms_p95 - <= 6 unknown
+passes_missing_gpu_ms 0 <= 0 within
+passes_over_gpu_ms_p95 32 <= 0 over
+run_006_pass_04_gpu_ms_p95 10.71825 <= 6 over

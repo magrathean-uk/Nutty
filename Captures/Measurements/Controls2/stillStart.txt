@@ -1,0 +1,6 @@
+Causal tilt, interrupted streams and identical tick demands at 30 / 60 / 90 / 100 / 120 draws per second
+Neutral 240 trials 120 ready 120 deferred. All steady holds gave zero steering.
+Passed gravity, calibration and response at 30 Hz
+Passed gravity, calibration and response at 60 Hz
+Passed gravity, calibration and response at 100 Hz
+Passed gravity, calibration and response at 120 Hz

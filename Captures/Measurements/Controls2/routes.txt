@@ -1,0 +1,8 @@
+Sensor 30 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 77.83306061778816
+Sensor 60 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 59.74998761328987
+Sensor 100 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 55.84521938014575
+Sensor 120 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 50.708327139978415
+Fixed turns clean 324 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 486000 oldest reading ms 77.83306061778816
+Varying release by up to 60 ms and angle by 0.7 degrees clean 324 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 486000 oldest reading ms 58.722474962715765
+Varying release by up to 130 ms and angle by 1.5 degrees clean 233 recovered 59 hits per fork [0, 12, 0, 20] ticks per schedule 473716 oldest reading ms 58.722474962715765
+972 phone streams, 4 draw schedules, 5782864 checked ticks. All matched.

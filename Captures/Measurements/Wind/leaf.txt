@@ -1,0 +1,59 @@
+macosx arm64 · 17 matching resources
+iphoneos arm64 · 17 matching resources
+iphonesimulator x86_64 arm64 · 17 matching resources
+appletvos arm64 · 17 matching resources
+1024 2048 81 12
+1024 2048 81 12
+Level 0 bytes 8388608 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1783632 total 0 max 0
+Level 1 bytes 2097152 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 446322 total 0 max 0
+Level 2 bytes 524288 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 111732 total 0 max 0
+Level 3 bytes 131072 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 28002 total 0 max 0
+Level 4 bytes 32768 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 7041 total 0 max 0
+Level 5 bytes 8192 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1791 total 0 max 0
+Level 6 bytes 2048 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 453 total 0 max 0
+Level 7 bytes 512 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 99 total 0 max 0
+Level 8 bytes 128 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 6 total 0 max 0
+Level 9 bytes 32 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 10 bytes 8 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 11 bytes 4 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+1024 2048 81 12
+Level 0 bytes 8388608 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1783632 total 0 max 0
+Level 1 bytes 2097152 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 446322 total 0 max 0
+Level 2 bytes 524288 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 111732 total 0 max 0
+Level 3 bytes 131072 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 28002 total 0 max 0
+Level 4 bytes 32768 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 7041 total 0 max 0
+Level 5 bytes 8192 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1791 total 0 max 0
+Level 6 bytes 2048 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 453 total 0 max 0
+Level 7 bytes 512 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 99 total 0 max 0
+Level 8 bytes 128 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 6 total 0 max 0
+Level 9 bytes 32 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 10 bytes 8 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 11 bytes 4 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+1024 2048 81 12
+Level 0 bytes 8388608 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1783632 total 0 max 0
+Level 1 bytes 2097152 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 446322 total 0 max 0
+Level 2 bytes 524288 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 111732 total 0 max 0
+Level 3 bytes 131072 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 28002 total 0 max 0
+Level 4 bytes 32768 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 7041 total 0 max 0
+Level 5 bytes 8192 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1791 total 0 max 0
+Level 6 bytes 2048 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 453 total 0 max 0
+Level 7 bytes 512 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 99 total 0 max 0
+Level 8 bytes 128 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 6 total 0 max 0
+Level 9 bytes 32 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 10 bytes 8 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 11 bytes 4 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+1024 2048 81 12
+Level 0 bytes 8388608 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1783632 total 0 max 0
+Level 1 bytes 2097152 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 446322 total 0 max 0
+Level 2 bytes 524288 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 111732 total 0 max 0
+Level 3 bytes 131072 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 28002 total 0 max 0
+Level 4 bytes 32768 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 7041 total 0 max 0
+Level 5 bytes 8192 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 1791 total 0 max 0
+Level 6 bytes 2048 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 453 total 0 max 0
+Level 7 bytes 512 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 99 total 0 max 0
+Level 8 bytes 128 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 6 total 0 max 0
+Level 9 bytes 32 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 10 bytes 8 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 11 bytes 4 absolute total 0 max 0 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+iphonesimulator missing or altered resource Leaf.png
+Both checks rejected a test bundle with a repacked leaf

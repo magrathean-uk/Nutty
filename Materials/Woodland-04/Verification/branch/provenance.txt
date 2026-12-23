@@ -1,0 +1,11 @@
+Nutty woodland study 04
+branch
+--full
+b81c2d3a92a2523bda91a9e0fd58899cc30460515be3f69d0084af8fe06a6fed  -
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2024 NVIDIA Corporation
+Built on Thu_Sep_12_02:27:38_PDT_2024
+Cuda compilation tools, release 12.6, V12.6.77
+Build cuda_12.6.r12.6/compiler.34841621_0
+12.3.0
+Python 3.6.15

@@ -1,0 +1,39 @@
+# Read and reproduce the comparisons
+
+[Open the viewer](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/Compare.html) by saving the HTML and opening it in a browser. The page is self-contained. Pack downloads are optional. The diagrams use the returned data. The shaded branches are offline projections with one camera and light, separate from the Metal renderer.
+
+## Run evidence
+
+The [submission manifest](../Kit/SHA256SUMS) ties all three runs to the same eleven maps and seven tools. Every GPU job tested two small cases, sampled its strips against host code, decoded its PNGs against the original buffers and checked the saved files. The three review archives passed 716 internal file checks in total. Each review tar in the public release retains the original member content, with account and group information removed from the archive headers.
+
+| Family | Compiler record | Small return | Public tar SHA-256 | Internal member checks |
+| --- | --- | --- | --- | --- |
+| Fur | [Provenance](../Verification/fur/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-fur-review.tar.gz) | [SHA-256](../Verification/fur/woodland-fur-review.tar.gz.sha256) | [262 files](../Verification/fur/review.sha256) |
+| Leaf | [Provenance](../Verification/leaf/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-leaf-review.tar.gz) | [SHA-256](../Verification/leaf/woodland-leaf-review.tar.gz.sha256) | [70 files](../Verification/leaf/review.sha256) |
+| Branch | [Provenance](../Verification/branch/provenance.txt) | [Review](https://github.com/magrathean-uk/Nutty/releases/download/woodland-04/woodland-branch-review.tar.gz) | [SHA-256](../Verification/branch/woodland-branch-review.tar.gz.sha256) | [384 files](../Verification/branch/review.sha256) |
+
+The [CPU and GPU comparison](../Verification/preview-comparison.csv) covers all 132 independently encoded 1024² RGBA previews. Of 138,412,032 pixels, 3,151 changed in just one channel by one integer step. This check uses colour and opacity previews. Full-resolution integrity uses a separate SHA-256 list for every file, including geometry and metadata.
+
+- [Fur guides](../Previews/poses.csv) compare all five OBJ curve groups. The upper diagram plots actual front-facing guides. The lower view shows an exposed patch in axial and radial coordinates. Colour helps separate roots from tips. A single guide stands for many future hairs.
+- [Branch comparisons](../Previews/branch-outlines.csv) measure the projecting half of a fixed orthographic image. [Leaf comparisons](../Previews/leaf-outlines.csv) use the original 8K opacity channel at a threshold of 96, centre on the occupied bounding box and fit the longest dimension into a 96 × 96 square. No mirror or rotation search is applied.
+- [Suggested orders](order.py) keep one of each donor or branch form in every full group. The program minimises the worst adjacent overlap, including the wrap, using a deterministic search. It offers a review order. A safe route still depends on approach speed, steering time and clearances.
+- [Growth](../Previews/growth.csv) averages every added moss and lichen value in the returned branch trait maps. For the similarity check, average 32 × 32 texels into each 256² mask cell, sum the smaller coverages for two masks and divide by the sum of their larger coverages. Compare at fixed UV alignment. Scan marks in the source colour can recur independently. The seam columns record mean absolute RGB jumps across the wrap and between neighbouring columns in the 1024² preview.
+
+## Rebuild the sheets
+
+Use [the restore tool](../../../Distribution/README.md) for `fur`, `branch` and `leaf`. Start in this directory with libpng, libjpeg and zlib on the C++17 compiler paths. Choose an empty output directory.
+
+```sh
+mkdir review-output
+c++ -O2 -std=c++17 -I../Kit/jobs proof.cc -lpng -ljpeg -lz -o proof
+./proof ../Masters review-output colour
+./proof ../Masters review-output fur
+./proof ../Masters review-output leaf
+./proof ../Masters review-output branch
+./proof ../Masters review-output growth
+python3 order.py ../Masters review-output leaf > review-output/leaves.txt
+python3 order.py ../Masters review-output branch > review-output/branches.txt
+python3 report.py ../Masters review-output review-output/Compare.html
+```
+
+For a separate CPU reference, the [baker](../Kit/README.md) can produce the matching host sets. Compile `compare.cc` with the same include path and libpng, then pass it the host and GPU directories as the first and second arguments. Review the resulting CSV. Compression and compiler rounding can change the encoded files on another system.

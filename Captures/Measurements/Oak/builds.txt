@@ -1,0 +1,32 @@
+7a703bc05057c6b80a7503371f295d6dbfa38c55
+Xcode 27.3
+Build version 27C47
+swift-driver version: 1.168.6 Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+mac Release arm64 · 17 resources matched
+macosx
+macosx27.3
+9e5daf5fcd1fe46be2fe0f201d7e6633bfdfc5d07ff78341a0eab257e0db6b3d  default.metallib
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+ios Release arm64 · 17 resources matched
+iphoneos
+iphoneos27.3
+dea8d5675ad16e2a178cd3b620ddbbf9c3130c2fcd544de0ae299564cb1d51f8  default.metallib
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+sim Release x86_64 arm64 · 17 resources matched
+iphonesimulator
+iphonesimulator27.3
+d16ff52912aeb6b7858472aeab542d77d45e6a3b6a7bd0ad4322daa0c7aaadee  default.metallib
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+tv Release arm64 · 17 resources matched
+appletvos
+appletvos27.3
+50ce63b2c6b0bce67ca28a6365e3618cca427d28df62f29adb2323151ba59977  default.metallib
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+Nutty-Mac.zip: OK
+Nutty.app: valid on disk
+Nutty.app: satisfies its Designated Requirement
+ef6a9bfa56b0ed40ede64d05e91cf40813ecd6388e158770829f300e1c47fc63  Nutty-Mac.zip

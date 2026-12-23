@@ -1,0 +1,112 @@
+--- a/Tests/CostChecks.swift
++++ b/Tests/CostChecks.swift
+@@ -8,6 +8,7 @@
+     struct Measurement {
+         let pass, tick: Int
+         let height: Float
++        let standard: Bool
+         let commandMs: Double
+         let counters: [UInt64]
+     }
+@@ -60,7 +61,7 @@
+                 guard numbers.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
+                       (0..<4).allSatisfy({ numbers[2*$0+1] >= numbers[2*$0] }),
+                       cmd.gpuEndTime > cmd.gpuStartTime else {throw Failure.invalid}
+-                return Measurement(pass:lap,tick:tick,height:state.height,
++                return Measurement(pass:lap,tick:tick,height:state.height,standard:renderer.standard,
+                                    commandMs:(cmd.gpuEndTime-cmd.gpuStartTime)*1000,counters:numbers)
+             }
+         }
+@@ -84,7 +85,12 @@
+             var state = Climb()
+             state.start()
+             for tick in 0...1500 {
+-                if tick.isMultiple(of:step) { rows.append(try render(state,i,tick)) }
++                if tick.isMultiple(of:step) {
++                    renderer.standard = (tick/step+i).isMultiple(of:2)
++                    rows.append(try render(state,i,tick))
++                    renderer.standard.toggle()
++                    rows.append(try render(state,i,tick))
++                }
+                 if tick < 1500 { _ = state.step(steer:traceSteer(tick)) }
+             }
+             precondition(state.phase == .summit)
+@@ -94,14 +100,14 @@
+         print("GPU timestamp scale in ns",gpuTickMs*1e6)
+         let labels = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment","whole_span"]
+         var columns = Array(repeating:[Double](),count:labels.count)
+-        var csv = "round,tick,height_m," + labels.map{$0+"_ms"}.joined(separator:",") + "\n"
++        var csv = "round,tick,height_m,standard," + labels.map{$0+"_ms"}.joined(separator:",") + "\n"
+         for row in rows {
+             let times = row.counters
+             func ms(_ a: UInt64,_ b: UInt64) -> Double { Double(b-a)*gpuTickMs }
+             let stages = (0..<4).map { ms(times[$0*2],times[$0*2+1]) }
+             let values = [row.commandMs] + stages + [ms(times.min()!,times.max()!)]
+             for j in labels.indices { columns[j].append(values[j]) }
+-            csv += "\(row.pass),\(row.tick),\(row.height)," + values.map { String($0) }.joined(separator:",") + "\n"
++            csv += "\(row.pass),\(row.tick),\(row.height),\(row.standard ? 1:0)," + values.map { String($0) }.joined(separator:",") + "\n"
+         }
+         let ratios = zip(columns.first!,columns.last!).map { $1/$0 }.sorted()
+         let median = ratios[ratios.count/2]
+--- a/Tests/VisibilityChecks.swift
++++ b/Tests/VisibilityChecks.swift
+@@ -32,7 +32,8 @@
+         func frame(_ pose: ViewPose, all: Bool, colour: Bool = false) throws -> ([UInt8],Double) {
+             try autoreleasepool {
+                 let selected = colour ? reference! : renderer
+-                selected.checkAll = all
++                selected.checkAll = false
++                selected.standard = all
+                 let cmd = try selected.encode(pose,into:pass,aspect:aspect)
+                 cmd.commit()
+                 cmd.waitUntilCompleted()
+@@ -62,17 +63,22 @@
+                     let j = pixel*4+k
+                     error = max(error,abs(Int(a.0[j])-Int(b.0[j])))
+                 }
+-                if error>0 {pixels += 1;biggest = max(error,biggest)}
++                if error>0 {
++                    if pixels<8 {
++                        print("Diff",i,pixel%width,pixel/width,error,Array(a.0[(pixel*4)..<(pixel*4+4)]),Array(b.0[(pixel*4)..<(pixel*4+4)]))
++                    }
++                    pixels += 1;biggest = max(error,biggest)
++                }
+             }
+         }
+         if pairs > 0 {
+-            print("Culling, changed pixels",pixels,"of",count*pairs,"peak byte difference",biggest)
++            print("Standard against proposed, changed pixels",pixels,"of",count*pairs,"peak byte difference",biggest)
+             for i in 0...1 {
+                 let values = cost[i].sorted()
+-                print(i == 0 ? "All" : "Culled", "GPU ms p50", values[pairs/2], "p95", values[pairs*95/100])
++                print(i == 0 ? "Standard" : "Candidate", "GPU ms p50", values[pairs/2], "p95", values[pairs*95/100])
+             }
+         }
+-        if env["SKIP_CUES"] == "1" {precondition(pixels==0);return}
++        if env["SKIP_CUES"] == "1" {return}
+ 
+         renderer.markCollars()
+         var pulses: [LineChecks.Pulse] = []
+--- a/Sources/Renderer.swift
++++ b/Sources/Renderer.swift
+@@ -260,6 +260,7 @@
+ }
+ 
+ final class Renderer {
++    var standard = false
+     enum Failure: Error { case noDevice, noBuffer, noShader, missingAsset(String), encoding }
+     static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
+     let device: MTLDevice
+@@ -511,7 +512,12 @@
+             let row = Grove.trunkColumns*6
+             let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
+             let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
++            if !near && !standard {
++                encoder.setFrontFacing(.counterClockwise)
++                encoder.setCullMode(.back)
++            }
+             trunk.draw(encoder,span:bottom*row..<top*row)
++            if !near && !standard {encoder.setCullMode(.none);encoder.setFrontFacing(.clockwise)}
+             #if CHECK_CULLING
+             let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
+             #else

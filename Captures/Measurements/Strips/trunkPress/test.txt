@@ -1,0 +1,13 @@
+Apple M3 Pro 1206 2622
+Standard against proposed, changed pixels 0 of 774722340 peak byte difference 0
+Standard GPU ms p50 1.886166661279276 p95 4.380166676128283
+Candidate GPU ms p50 1.7532499914523214 p95 4.68437498784624
+Apple M3 Pro 1206 2622 colour samples 4 rounds 4 step 3
+GPU timestamp scale in ns 1.00000000002359
+Median counter span / Metal command interval 1.0000000001895055
+command n 4008 p50 1.8743 p95 10.6518 p99 15.5379 max 25.7490 ms
+shadow_vertex n 4008 p50 0.1029 p95 1.6337 p99 3.0899 max 7.0300 ms
+shadow_fragment n 4008 p50 0.0895 p95 2.3695 p99 4.7378 max 10.0001 ms
+colour_vertex n 4008 p50 0.3165 p95 2.3433 p99 4.2377 max 9.6775 ms
+colour_fragment n 4008 p50 1.2341 p95 6.5925 p99 11.7840 max 21.7813 ms
+whole_span n 4008 p50 1.8743 p95 10.6518 p99 15.5379 max 25.7490 ms

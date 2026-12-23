@@ -1,0 +1,194 @@
+Causal tilt, interrupted streams and identical tick demands at 30 / 60 / 90 / 100 / 120 draws per second
+Neutral 240 trials 120 ready 120 deferred. All steady holds gave zero steering.
+Passed gravity, calibration and response at 30 Hz
+Passed gravity, calibration and response at 60 Hz
+Passed gravity, calibration and response at 100 Hz
+Passed gravity, calibration and response at 120 Hz
+Sensor 30 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 77.83306061778816
+Sensor 60 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 59.74998761328987
+Sensor 100 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 55.84521938014575
+Sensor 120 Hz clean 81 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 121500 oldest reading ms 50.708327139978415
+Fixed turns clean 324 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 486000 oldest reading ms 77.83306061778816
+Varying release by up to 60 ms and angle by 0.7 degrees clean 324 recovered 0 hits per fork [0, 0, 0, 0] ticks per schedule 486000 oldest reading ms 58.722474962715765
+Varying release by up to 130 ms and angle by 1.5 degrees clean 233 recovered 59 hits per fork [0, 12, 0, 20] ticks per schedule 473716 oldest reading ms 58.722474962715765
+972 phone streams, 4 draw schedules, 5782864 checked ticks. All matched.
+Press, release, short tap, opposing inputs, stick, pulse expiry, pause and retry passed
+keys [2] matched 198 ticks 232265 frame-held differences 99 outcomes 11 finish flips 3
+keys [4] matched 198 ticks 232265 frame-held differences 189 outcomes 31 finish flips 13
+keys [2, 1, 3, 1, 6, 2, 5, 2] matched 198 ticks 232265 frame-held differences 198 outcomes 31 finish flips 10
+keys [1, 2, 2, 12, 1, 2] matched 198 ticks 232265 frame-held differences 198 outcomes 52 finish flips 19
+drag [2] matched 792 ticks 806305 frame-held differences 396 outcomes 23 finish flips 6
+drag [4] matched 792 ticks 806305 frame-held differences 720 outcomes 78 finish flips 29
+drag [2, 1, 3, 1, 6, 2, 5, 2] matched 792 ticks 806305 frame-held differences 792 outcomes 94 finish flips 37
+drag [1, 2, 2, 12, 1, 2] matched 792 ticks 806305 frame-held differences 738 outcomes 149 finish flips 51
+controller [2] matched 792 ticks 806305 frame-held differences 396 outcomes 23 finish flips 6
+controller [4] matched 792 ticks 806305 frame-held differences 720 outcomes 78 finish flips 29
+controller [2, 1, 3, 1, 6, 2, 5, 2] matched 792 ticks 806305 frame-held differences 792 outcomes 94 finish flips 37
+controller [1, 2, 2, 12, 1, 2] matched 792 ticks 806305 frame-held differences 738 outcomes 149 finish flips 51
+remote [2] matched 198 ticks 229015 frame-held differences 189 outcomes 12 finish flips 1
+remote [4] matched 198 ticks 229015 frame-held differences 198 outcomes 35 finish flips 15
+remote [2, 1, 3, 1, 6, 2, 5, 2] matched 198 ticks 229015 frame-held differences 198 outcomes 17 finish flips 5
+remote [1, 2, 2, 12, 1, 2] matched 198 ticks 229015 frame-held differences 189 outcomes 54 finish flips 21
+7920 trials 8295560 ticks. All matched the one-tick schedule.
+Frame-held differences 6750 outcomes 931 finish flips 333
+Synthetic 60 Hz raw 11999 p50 0.18256 p95 0.33645 p99 0.35523 max 0.35995 RMS 0.20310
+Synthetic 60 Hz aligned 11999 p50 0.01652 p95 0.03532 p99 0.03748 max 0.04381 RMS 0.02040
+Synthetic 120 Hz raw 11999 p50 0.18256 p95 0.33645 p99 0.35523 max 0.35995 RMS 0.20310
+Synthetic 120 Hz aligned 11999 p50 0.01652 p95 0.03532 p99 0.03748 max 0.04381 RMS 0.02040
+Passed 48000 pose clock checks and restart
+Verified scripted routes, fractional progress, skipped frames and terminal omissions
+Gate 1 accepted 1/1, verified exits 3/3, no exit 0, best under 1.1 s 0, worst latest 254 ticks
+Gate 2 accepted 123/405, verified exits 369/369, no exit 0, best under 1.1 s 0, worst latest 178 ticks
+Gate 3 accepted 102/405, verified exits 306/306, no exit 0, best under 1.1 s 0, worst latest 205 ticks
+Gate 4 accepted 97/405, verified exits 291/291, no exit 0, best under 1.1 s 0, worst latest 179 ticks
+Bounded steering sample. Filtered 150 deg/s, 12 extra ticks of lag, clear by at least 10.5 mm.
+neutral 328 impact height 3.355287 cleared 0 brushes 0
+clean 1500 summit height 18.0 cleared 4 brushes 0
+graze 1518 summit height 18.0 cleared 4 brushes 1
+tilt 1500 summit height 18.0 cleared 4 brushes 0
+Passed recording opt-in, pause, contacts, exact replay and rejection of corrupt data
+Passed boundaries, evidence, phases and long captures at 60 Hz
+Passed boundaries, evidence, phases and long captures at 120 Hz
+Audited 216,000 shuffled submissions in 45 ms at 88 bytes each
+60 and 120 Hz limits, per-pass p95, missing samples and partial captures passed
+Late draw, target, GPU, dropped and regular long frames distinguished
+Pose bounds, unmodified fallback and terminal steps passed
+Verified clean, graze and recovery, impact, immediate retry and the next cycle
+Passed audit settings, warm-up, schedule, refresh rate and CSV checks
+Outer approach 5760 steps, worst change per vertical mm 0.22144319 mm
+brush -1.0 peak mm 4.88226 pitch degrees 0.25619435 s 0.033333335
+brush 1.0 peak mm 4.88226 pitch degrees 0.25619435 s 0.033333335
+hit -1.0 peak mm 10.239393 pitch degrees 1.0324352 s 0.041666668
+hit 1.0 peak mm 10.239393 pitch degrees 1.0324352 s 0.041666668
+straight: 85 plants, paw peak 2.65 m/s, change between views 0.43, last 2% before contact 0.17, reach 0.040...0.174 m
+full right: 90 plants, paw peak 2.80 m/s, change between views 0.52, last 2% before contact 0.35, reach 0.056...0.178 m
+full left: 90 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.28, reach 0.056...0.178 m
+reversals: 87 plants, paw peak 2.78 m/s, change between views 0.50, last 2% before contact 0.35, reach 0.052...0.179 m
+quick reversals: 85 plants, paw peak 2.68 m/s, change between views 0.44, last 2% before contact 0.27, reach 0.052...0.175 m
+late right: 89 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.22, reach 0.040...0.173 m
+late left: 89 plants, paw peak 2.79 m/s, change between views 0.52, last 2% before contact 0.28, reach 0.040...0.173 m
+winning: 86 plants, paw peak 2.74 m/s, change between views 0.48, last 2% before contact 0.26, reach 0.040...0.174 m
+impact: 15 plants, paw peak 2.67 m/s, change between views 0.45, last 2% before contact 0.17, reach 0.040...0.174 m
+scrapes met in a turn: 9
+straight: nearest fur to eye 63.2 mm, arms apart 75.5 mm at step 765, toes in a phone's picture 100%, loaded 100%
+full right: nearest fur to eye 63.1 mm, arms apart 59.5 mm at step 51, toes in a phone's picture 100%, loaded 99%
+full left: nearest fur to eye 63.0 mm, arms apart 59.8 mm at step 78, toes in a phone's picture 99%, loaded 99%
+reversals: nearest fur to eye 63.1 mm, arms apart 59.5 mm at step 51, toes in a phone's picture 100%, loaded 99%
+quick reversals: nearest fur to eye 63.1 mm, arms apart 60.4 mm at step 21, toes in a phone's picture 100%, loaded 100%
+late right: nearest fur to eye 63.2 mm, arms apart 62.9 mm at step 1473, toes in a phone's picture 100%, loaded 99%
+late left: nearest fur to eye 63.2 mm, arms apart 62.9 mm at step 495, toes in a phone's picture 100%, loaded 100%
+winning: nearest fur to eye 63.2 mm, arms apart 66.8 mm at step 1113, toes in a phone's picture 100%, loaded 100%
+332/332 checks passed
+Compressed textures, Metal allocated bytes 64651264
+Roughness bytes, mean 240.55664889302312 SD 2.317424765549948
+Height and growth, error in bytes, mean absolute SIMD2<Double>(1.9184823136311024, 3.342922450826107) RMS SIMD2<Double>(2.5636230003985503, 4.084599373197824)
+Detail value and relief, mean SIMD2<Double>(0.49405376546533514, 0.4999901156959873) standard deviation SIMD2<Double>(0.16757113699714568, 0.0995446319290756)
+Moss cells, foot to crown [14153, 12620, 7401, 2928, 7446, 8294, 1320, 2809, 1977] classification disagreements 0 of 564354
+Passing air peak 3.5165188 dB at 6.03 m, root 6 m. Final balance 1.805376e-14
+assets: grip peaks 0.52 to 0.8787199, lean 3.2995331 to 7.038455 dB, most alike 0.4158097, bank 19482 kB of which contacts 7117 kB
+assets collision directional difference dB 5.039206 5.1874022
+assets clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Engine air side -1.0 balance -0.35475385 relative error dB -144.0527789666409
+Engine air side 0.0 balance 0.0 relative error dB -144.25254615264907
+Engine air side 1.0 balance 0.35475385 relative error dB -143.98575861732832
+Ambient clock 304131 samples checked 3650048 max difference 5.9604645e-08 peak 0.39432478
+Ambient clock 911999 samples checked 3650048 max difference 5.9604645e-08 peak 0.3824381
+Ambient clock 10070445 samples checked 3650048 max difference 5.9604645e-08 peak 0.38859627
+Graph clock assets winning wall paced
+Paced assets winning lateness ms 5.950458318693563
+Measured assets winning delay samples 0 0 240 gain 0.95673656 1.0 1.0592928 outliers 0
+Aligned assets winning error dB -146.08452419183536
+Engine assets winning samples 633600 peak 0.4345828 relative error dB -20.715523254174606 active contact windows 91 of 91 quietest RMS 0.00063849596
+assets winning: 91 contacts, grips 133 to 216 ms apart, peak 0.4345828, balance 0.39983693 dB
+Graph clock assets graze wall paced
+Paced assets graze lateness ms 7.547958317445591
+Measured assets graze delay samples 0 0 240 gain 0.92531735 1.0 1.1320982 outliers 0
+Aligned assets graze error dB -146.24326547950344
+Engine assets graze samples 640800 peak 0.37041587 relative error dB -22.461306728883095 active contact windows 92 of 92 quietest RMS 0.0006075425
+assets graze: 92 contacts, grips 133 to 216 ms apart, peak 0.37041587, balance 0.46781802 dB
+Graph clock assets impact wall paced
+Paced assets impact lateness ms 6.519916700199246
+Measured assets impact delay samples 0 0 240 gain 0.9999999 1.0 1.0000001 outliers 0
+Aligned assets impact error dB -196.98334596551632
+Engine assets impact samples 164800 peak 0.65065706 relative error dB -15.001275993065686 active contact windows 16 of 16 quietest RMS 0.0066236295
+assets impact: 16 contacts, grips 133 to 216 ms apart, peak 0.65211695, balance 0.73022455 dB
+fallback: grip peaks 0.52 to 0.8787199, lean 3.4278104 to 6.5962596 dB, most alike 0.451977, bank 19614 kB of which contacts 8017 kB
+fallback collision directional difference dB 3.514681 3.5231137
+fallback clear directional difference dB 7.7575855 7.777837
+Winning grip locations on strong moss 2 of 86
+Graph clock fallback winning wall paced
+Paced fallback winning lateness ms 2.510291669750586
+Measured fallback winning delay samples 0 0 240 gain 0.9625515 1.0 1.1060622 outliers 0
+Aligned fallback winning error dB -144.8479238739636
+Engine fallback winning samples 633600 peak 0.36816582 relative error dB -20.477645467317643 active contact windows 91 of 91 quietest RMS 0.00063548924
+fallback winning: 91 contacts, grips 133 to 216 ms apart, peak 0.3887718, balance -0.2697267 dB
+Graph clock fallback graze wall paced
+Paced fallback graze lateness ms 2.6248333451803774
+Measured fallback graze delay samples 0 0 240 gain 0.8184173 1.0 1.0825528 outliers 0
+Aligned fallback graze error dB -144.5572798890626
+Engine fallback graze samples 640800 peak 0.41162527 relative error dB -23.003459548916364 active contact windows 92 of 92 quietest RMS 0.00060754054
+fallback graze: 92 contacts, grips 133 to 216 ms apart, peak 0.41147774, balance -0.18324704 dB
+Graph clock fallback impact wall paced
+Paced fallback impact lateness ms 2.6105416764039546
+Measured fallback impact delay samples 0 0 240 gain 0.99999994 1.0 1.0000001 outliers 0
+Aligned fallback impact error dB -202.09460117154526
+Engine fallback impact samples 164800 peak 0.6286778 relative error dB -21.415052472329975 active contact windows 16 of 16 quietest RMS 0.0069129555
+fallback impact: 16 contacts, grips 133 to 216 ms apart, peak 0.62860626, balance 0.6867566 dB
+25508/25508 sound checks passed
+Closed trunk joins 1153
+Moss shoots 141331 [33845, 30680, 17851, 7034, 17706, 19479, 3133, 6778, 4825] longest mm 9.827102 worst root error mm 0.0009034702
+Attached leaves 33345 cells 6 worst stem error mm 0.0039393213 longest corner mm 154.70427
+Fillet mesh worst mm 0.3494427 folds 0 buried 0 of 138240 min gap mm 1.6521215
+Wood at bark 6144 samples / 72 passes, maximum ellipse deviation bound 0.34823388 mm
+From the ground 7551 approach poses 133 impacts
+Isolated sides 216 approaches 13348 poses 168 grazes
+Primary routes peak m/s 2.9303122 reach 0.040564537 0.17848396
+Initial stream 0
+Sweep 5712 isolated approaches 797496 poses 3983 hits 2185 grazes
+Sweep speed 3.2879448 reach 0.03874874 0.17675686 short 0 long 0 fast 0
+Sweep min span 0.031292096 tight 76 min ellipse 0.99999595 buried 0
+Series 0 indices 26899 53730
+Sweep 9600 isolated approaches 1358120 poses 6153 hits 2850 grazes
+Sweep speed 3.2073195 reach 0.04109764 0.17645979 short 0 long 0 fast 0
+Sweep min span 0.03478217 tight 145 min ellipse 0.99999577 buried 0
+Series 1 indices 53730 98283
+Bough approaches 97323 poses 10365 terminal, inside root: 0 tips at 0 poses across 0 routes, terminal tips 0 deepest mm 0.0
+Metal claw tips 171680 planted, worst seating error mm 0.00091220136 slide mm 0.0 in flight 516048 minimum clearance mm 3.7628114
+Across gap centres 2520 pairs, worst shift mm 0.45173565 over 1 mm 0
+Forearm 206646 p95 13.716133 p99 16.309122 worst 24.343487 at 99141 1 over 30 0 peak segment mm 13.061428
+Whole shadow pixel steps 91688 max phase error px 0.00024414062 volume margin 0.06398812 sun ray drift UV 2.149076e-07
+Both paws 46258 vertices per pose 103323 poses 4779515334 vertex samples
+Nearest eye um 34854 pairs 2077439 minimum lateral gap um 2051 at 59750 crosses 0
+Minimum projected gap um 745 at 44297
+Tightest 7.5585747 -1.73 SIMD4<Float>(-1.8034803, 7.698211, 0.31981948, 0.0) SIMD4<Float>(-1.586147, 7.6840854, 0.3109207, 0.0) SIMD4<Float>(-2.43, 7.6, 0.65, 6.6666665) SIMD4<Float>(-0.5799999, 7.6, 0.62, 6.451613)
+coat bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+coat root envelope 0 in 0 poses, terminal 0 max um 0
+claw bark beyond 10 um 177888 in 34336 poses over 0.5 mm 0 max um 250 at 0.0 m
+claw root envelope 0 in 0 poses, terminal 0 max um 0
+skin bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+skin root envelope 0 in 0 poses, terminal 0 max um 0
+hair bark beyond 10 um 0 in 0 poses over 0.5 mm 0 max um 0 at 0.0 m
+hair root envelope 0 in 0 poses, terminal 0 max um 0
+All vertex checks, seated tips 171680 bark beyond 0.5 mm 0 inside root envelope 0
+dense: 3000 touches, 1499 scrapes, worst time difference 0.0005184512655245221 of a tick
+old sweep on those scrapes: 6 false impacts, 1 not seen in their tick
+6157/6157 checks passed
+opening round the back at 3.6 m: 0.98218274 rad
+opening round the back at 7.6 m: 0.69980514 rad
+opening round the back at 12.0 m: 0.9330735 rad
+opening round the back at 16.0 m: 0.9576281 rad
+neutral: impact at 3.355287 m, 2.7333333 s
+winning trace: 3.6 m at angle -0.7960066, clearance 0.28399345 rad
+winning trace: 7.6 m at angle 0.7065007, clearance 0.34349933 rad
+winning trace: 12.0 m at angle 0.7065007, clearance 0.33650067 rad
+winning trace: 16.0 m at angle -0.7960063, clearance 0.28399366 rad
+winning trace with 0.1 s and 7% errors: 81/81 summits
+winning trace: summit at 18.0 m, 12.5 s, passed 4
+random steering: 1971 impacts, 29 summits
+held tilt summits: 0/4001 []
+single turn summits, side -1.0: 0/52500 []
+sturdiest single turn with 0.1 s and 7% errors: 0/27 summits
+single turn summits, side 1.0: 5/52500 [(tilt: 0.75, start: 160, length: 541), (tilt: 0.75, start: 160, length: 545), (tilt: 0.75, start: 160, length: 549), (tilt: 0.75, start: 160, length: 553), (tilt: 0.75, start: 160, length: 557)]
+sturdiest single turn with 0.1 s and 7% errors: 4/27 summits
+1039/1039 checks passed

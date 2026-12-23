@@ -1,0 +1,19 @@
+Press, release, short tap, opposing inputs, stick, pulse expiry, pause and retry passed
+keys [2] matched 198 ticks 232265 frame-held differences 99 outcomes 11 finish flips 3
+keys [4] matched 198 ticks 232265 frame-held differences 189 outcomes 31 finish flips 13
+keys [2, 1, 3, 1, 6, 2, 5, 2] matched 198 ticks 232265 frame-held differences 198 outcomes 31 finish flips 10
+keys [1, 2, 2, 12, 1, 2] matched 198 ticks 232265 frame-held differences 198 outcomes 52 finish flips 19
+drag [2] matched 792 ticks 806305 frame-held differences 396 outcomes 23 finish flips 6
+drag [4] matched 792 ticks 806305 frame-held differences 720 outcomes 78 finish flips 29
+drag [2, 1, 3, 1, 6, 2, 5, 2] matched 792 ticks 806305 frame-held differences 792 outcomes 94 finish flips 37
+drag [1, 2, 2, 12, 1, 2] matched 792 ticks 806305 frame-held differences 738 outcomes 149 finish flips 51
+controller [2] matched 792 ticks 806305 frame-held differences 396 outcomes 23 finish flips 6
+controller [4] matched 792 ticks 806305 frame-held differences 720 outcomes 78 finish flips 29
+controller [2, 1, 3, 1, 6, 2, 5, 2] matched 792 ticks 806305 frame-held differences 792 outcomes 94 finish flips 37
+controller [1, 2, 2, 12, 1, 2] matched 792 ticks 806305 frame-held differences 738 outcomes 149 finish flips 51
+remote [2] matched 198 ticks 229015 frame-held differences 189 outcomes 12 finish flips 1
+remote [4] matched 198 ticks 229015 frame-held differences 198 outcomes 35 finish flips 15
+remote [2, 1, 3, 1, 6, 2, 5, 2] matched 198 ticks 229015 frame-held differences 198 outcomes 17 finish flips 5
+remote [1, 2, 2, 12, 1, 2] matched 198 ticks 229015 frame-held differences 189 outcomes 54 finish flips 21
+7920 trials 8295560 ticks. All matched the one-tick schedule.
+Frame-held differences 6750 outcomes 931 finish flips 333

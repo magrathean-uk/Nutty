@@ -1,0 +1,11 @@
+--- a/Sources/Forest.metal
++++ b/Sources/Forest.metal
+@@ -203,7 +203,7 @@
+     float2 fine=uv*scale;
+     fine+=float2(.062f,.108f)*sin(float2(uv.y*93.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*55.f));
+     fine+=float2(.15f,.063f)*sin(float2(uv.y*19.1f+sin(uv.x*6.28319f),uv.x*6.28319f-uv.y*31.f));
+-    float2 fx=tx*scale,fy=ty*scale;
++    float2 fx=dfdx(fine),fy=dfdy(fine);
+     float4 cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
+     // Local relief folds under the tops of dry plates. Limit the shift at grazing angles.
+     float2 dir=float2(dot(V,T),-dot(V,B));

@@ -1,0 +1,14 @@
+Colour samples 1
+Apple M3 Pro pose 0 height 0.0 angle 0.0 GPU ms 70.03312499728054
+Apple M3 Pro pose 1 height 2.943757 angle -0.22455421 GPU ms 67.90024999645539
+Apple M3 Pro pose 2 height 3.8937607 angle -0.7960066 GPU ms 69.64791667996906
+Apple M3 Pro pose 3 height 7.006215 angle 0.7065007 GPU ms 60.564624989638105
+Apple M3 Pro pose 4 height 14.381103 angle -0.7229438 GPU ms 66.20699999621138
+Apple M3 Pro pose 5 height 18.0 angle -0.7960063 GPU ms 72.91837499360554
+Start render from pose 0, 4608 by 8192
+First-branch render from pose 1, 4608 by 8192
+Clear render from pose 2, 4608 by 8192
+Second-fork render from pose 3, 4608 by 8192
+Last-fork render from pose 4, 4608 by 8192
+Crown render from pose 5, 4608 by 8192
+395M	total

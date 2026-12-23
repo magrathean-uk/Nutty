@@ -1,0 +1,6 @@
+Apple M3 Pro offscreen 1206 2622 samples 1
+Apple M3 Pro offscreen 1206 2622 samples 1
+Release vs inspection 97 pairs 306726804 pixels 0 changed 0 over 4, peak 0 mean RGB difference 0.0
+Apple M3 Pro offscreen 960 540 samples 1
+Apple M3 Pro offscreen 960 540 samples 1
+Release vs inspection 97 pairs 50284800 pixels 0 changed 0 over 4, peak 0 mean RGB difference 0.0

@@ -1,0 +1,10 @@
+Apple M3 Pro 1206 2622 reference 4824 10488 frames per sequence 64 still false
+Rows 736 1680 2622
+first through tick 394
+crossing through tick 636
+last through tick 1286
+graze through tick 424
+impact through tick 406
+Samples 1 MAE, RMS, change RMS, p95 of frame change RMS 3.46231 7.55283 9.81531 12.33333
+Samples 2 MAE, RMS, change RMS, p95 of frame change RMS 3.30601 6.86315 8.83148 11.08342
+Samples 4 MAE, RMS, change RMS, p95 of frame change RMS 3.17761 6.41552 8.21346 10.37493

@@ -1,0 +1,2 @@
+Outer approach 5760 steps, worst change per vertical mm 0.22144319 mm
+332/332 checks passed

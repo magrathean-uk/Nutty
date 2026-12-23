@@ -1,0 +1,24 @@
+Apple M3 Pro offscreen 480 852 samples 1
+Paused sky identical
+360 deg mean absolute RGB difference 0.0032285146061554514 pixels with mean >=8 0 of 408960
+left mean absolute RGB difference 70.9754450312989 pixels with mean >=8 390460 of 408960
+left overlap 266316 reprojected vs fixed RGB error 10.603741419967257 72.59061290597135
+right mean absolute RGB difference 66.86586952269171 pixels with mean >=8 385321 of 408960
+right overlap 266349 reprojected vs fixed RGB error 10.382175266285962 68.1692253396859
+rise mean absolute RGB difference 58.15154293818466 pixels with mean >=8 362138 of 408960
+rise overlap 221268 reprojected vs fixed RGB error 10.472989014829679 60.61779983248067
+Sky drift mean absolute RGB difference 27.955789482263953 pixels with mean >=8 258831 of 408960
+Whole scene at rest mean absolute RGB difference 13.102719092331768 pixels with mean >=8 107530 of 408960
+Foreground pixels varying by >12 in a channel 27391 of 290612
+Apple M3 Pro offscreen 1024 576 samples 1
+Paused sky identical
+360 deg mean absolute RGB difference 0.003980848524305556 pixels with mean >=8 0 of 589824
+left mean absolute RGB difference 68.03866125036168 pixels with mean >=8 560432 of 589824
+left overlap 393076 reprojected vs fixed RGB error 12.431886793732849 70.16143273395815
+right mean absolute RGB difference 69.78749423556857 pixels with mean >=8 563973 of 589824
+right overlap 393097 reprojected vs fixed RGB error 10.873172948831119 71.17878793274943
+rise mean absolute RGB difference 59.753029152199076 pixels with mean >=8 539922 of 589824
+rise overlap 276584 reprojected vs fixed RGB error 12.67992725537269 60.70800793490103
+Sky drift mean absolute RGB difference 26.37205222800926 pixels with mean >=8 360440 of 589824
+Whole scene at rest mean absolute RGB difference 17.952429312246817 pixels with mean >=8 243253 of 589824
+Foreground pixels varying by >12 in a channel 28843 of 234506

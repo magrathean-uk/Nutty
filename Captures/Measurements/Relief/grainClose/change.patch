@@ -1,0 +1,28 @@
+--- a/Sources/Forest.metal
++++ b/Sources/Forest.metal
+@@ -204,16 +204,17 @@
+     fine+=float2(.062f,.108f)*sin(float2(uv.y*93.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*55.f));
+     fine+=float2(.15f,.063f)*sin(float2(uv.y*19.1f+sin(uv.x*6.28319f),uv.x*6.28319f-uv.y*31.f));
+     float2 fx=tx*scale,fy=ty*scale;
+-    float4 cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
+-    // Local relief folds under the tops of dry plates. Limit the shift at grazing angles.
+-    float2 dir=float2(dot(V,T),-dot(V,B));
+-    float facing=saturate(dot(V,N));
+-    float relief=(cut.w-.50f)*(.75f-.48f*moss)/(.46f+.54f*facing);
+-    float weight=1-smoothstep(.001f,.004f,max(length(fx),length(fy)));
++    // Height chooses the viewing offset. Use a finer footprint
++    // there, then filter the visible colour and normal at screen scale.
++    float weight=1-smoothstep(0.0030f,0.0120f,max(length(fx),length(fy)));
+     if(weight>.001f) {
+-        fine+=relief*weight*dir*float2(.022f,.012f);
+-        cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
++        float z=detail.sample(tile,fine,gradient2d(fx*.24f,fy*.24f)).w;
++        float2 dir=float2(dot(V,T),-dot(V,B));
++        float facing=saturate(dot(V,N));
++        float relief=(z-.50f)*(.75f-.48f*moss)/(.46f+.54f*facing);
++        fine+=relief*weight*dir*float2(.022f,.012f);
+     }
++    float4 cut=detail.sample(tile,fine,gradient2d(fx*.72f,fy*.72f));
+     float ridge=smoothstep(.23f,.56f,cut.w);
+     float plate=(1-moss);
+     float lum=dot(base,float3(.24f,.65f,.11f));

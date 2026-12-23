@@ -1,0 +1,13 @@
+1024 1024 81 11
+1024 1024 81 11
+Level 0 bytes 4194304 absolute total 11607062 max 255 alpha 0 coverage changed 0 RGB above cutoff 36192 of 1045746 total 786451 max 118
+Level 1 bytes 1048576 absolute total 3152530 max 255 alpha 0 coverage changed 0 RGB above cutoff 13569 of 261609 total 266604 max 102
+Level 2 bytes 262144 absolute total 855144 max 255 alpha 0 coverage changed 0 RGB above cutoff 5419 of 65457 total 107037 max 105
+Level 3 bytes 65536 absolute total 232099 max 195 alpha 0 coverage changed 0 RGB above cutoff 2166 of 16410 total 46434 max 115
+Level 4 bytes 16384 absolute total 65675 max 142 alpha 0 coverage changed 0 RGB above cutoff 911 of 4113 total 15672 max 75
+Level 5 bytes 4096 absolute total 18638 max 76 alpha 0 coverage changed 0 RGB above cutoff 419 of 1053 total 5125 max 39
+Level 6 bytes 1024 absolute total 5505 max 41 alpha 0 coverage changed 0 RGB above cutoff 180 of 273 total 1436 max 23
+Level 7 bytes 256 absolute total 1381 max 18 alpha 0 coverage changed 0 RGB above cutoff 55 of 60 total 261 max 13
+Level 8 bytes 64 absolute total 284 max 11 alpha 0 coverage changed 0 RGB above cutoff 6 of 6 total 26 max 7
+Level 9 bytes 16 absolute total 69 max 8 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
+Level 10 bytes 4 absolute total 17 max 7 alpha 0 coverage changed 0 RGB above cutoff 0 of 0 total 0 max 0
