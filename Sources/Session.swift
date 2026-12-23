@@ -39,6 +39,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private weak var view: MTKView?
     private var lastTime = 0.0, debt = 0.0, frameCount = 0, fpsStart = 0.0
     private var isActive = true
+    var reduceMotion = false
+    private var endingAt: TimeInterval?
     private var previous = Climb()
     private var rateEpoch = 0
     #if PRESENTATION_TEST
@@ -124,6 +126,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var oldButton = false
     #if os(iOS)
     private let motion = CMMotionManager()
+    private var impactFeedback: UIImpactFeedbackGenerator?
     private var generation = 0
     private func updateMotion() {
         generation += 1
@@ -166,6 +169,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         canvas.framebufferOnly = true
         #if os(iOS)
         fastDisplay = (canvas.window?.screen ?? UIScreen.main).maximumFramesPerSecond >= 120
+        if !audited {
+            if #available(iOS 17.5, *) {
+                impactFeedback = UIImpactFeedbackGenerator(style:.rigid,view:canvas)
+            } else {
+                impactFeedback = UIImpactFeedbackGenerator(style:.rigid)
+            }
+        }
         tiltAvailable = motion.isDeviceMotionAvailable
         updateMotion()
         #elseif os(macOS)
@@ -230,7 +240,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         #if !PRESENTATION_TEST
         if let capture, capture.running {return true}
         #endif
-        return phase == .climbing
+        return phase == .climbing || (phase == .impact && endingAt != nil && !reduceMotion)
     }
     private var audited: Bool {
         #if PRESENTATION_TEST
@@ -266,6 +276,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
             recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime())
         }
         previous = run
+        endingAt = nil
         rateEpoch += 1
         phase = run.phase
         metres = run.height
@@ -435,6 +446,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                                   sample:reading?.measured,delivered:reading?.received)
                 for event in events {
                     audio.play(event, surface: ContactSurface(event, in:run, growth:render.bark.growth))
+                    #if os(iOS)
+                    // A single pulse only after play stops. Vibration mid-turn
+                    // could itself affect the next gravity sample.
+                    if event == .collision && !controllerReady && !reduceMotion {
+                        impactFeedback?.impactOccurred(intensity:0.66)
+                    }
+                    #endif
                 }
             }
             if abs(run.height-metres) > 0.045 {metres = run.height}
@@ -445,14 +463,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 completed?.finish()
                 steering.stop()
                 phase = run.phase
+                endingAt = now
                 metres = run.height
                 if metres > best && !audited {
                     best = metres
                     UserDefaults.standard.set(Double(best),forKey:"bestMetres")
                 }
                 setCadence()
+                let lastEpoch = rateEpoch
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.72) { [weak self] in
-                    if self?.phase == .impact || self?.phase == .summit { self?.audio.stop() }
+                    guard let self, self.rateEpoch == lastEpoch else {return}
+                    if self.phase == .impact || self.phase == .summit { self.audio.stop() }
                 }
             }
         }
@@ -479,7 +500,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         let waited = audit == nil ? 0 : CACurrentMediaTime()-asked
         #endif
         let blend = phase == .climbing ? Float(min(debt*120,1)) : 1
-        let pose=ViewPose(from:previous,to:run,blend:blend)
+        let tail: Float
+        if phase == .impact || phase == .summit {
+            tail = min(0.7,endingAt.map { Float(now-$0) } ?? 0.7)
+            if tail >= 0.7 && endingAt != nil {
+                endingAt = nil
+                setCadence()
+            }
+        } else {
+            tail = 0
+        }
+        let pose = ViewPose(from:previous,to:run,blend:blend,tail:tail,reduced:reduceMotion)
         do {
             let cmd = try render.encode(pose,into:pass,aspect:Float(drawable.texture.width)/Float(drawable.texture.height))
             #if !targetEnvironment(simulator)

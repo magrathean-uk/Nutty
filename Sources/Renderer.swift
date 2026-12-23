@@ -8,6 +8,8 @@ struct ViewPose {
     var stride: Float
     var time: Float
     var turning: Float = 0
+    /// Eye shift in the local frame (across, up, away from trunk) and pitch.
+    var reaction: SIMD4<Float> = .zero
     /// Without holds, the paws are placed as if this height, angle and turn had been steady.
     var leftHold: Climb.Hold? = nil
     var rightHold: Climb.Hold? = nil
@@ -21,10 +23,25 @@ extension ViewPose {
     static func projectionScale(aspect: Float) -> Float {
         max(tan(Float.pi*38/180), min(0.96,0.42/max(aspect,0.1)))
     }
-    init(run: Climb) { self.init(from: run, to: run, blend: 1) }
+    init(run: Climb, tail: Float = 0, reduced: Bool = false) {
+        self.init(from:run,to:run,blend:1,tail:tail,reduced:reduced)
+    }
+
+    static let reactionLength: Float = 0.36
+    static func recoil(_ hit: Climb.Blow, at time: Float) -> SIMD4<Float> {
+        // Displacement of a critically damped spring after a velocity impulse.
+        // Use a single quiet deflection with no oscillating camera shake.
+        let age = time-hit.time
+        guard age > 0 && age < reactionLength else {return .zero}
+        let decay: Float = hit.fatal ? 25 : 33
+        let fade = min(1,(reactionLength-age)*20)
+        let travel = hit.lostSpeed * age * exp(-decay * age) * fade * fade * (3-2*fade)
+        // Positive side means the bough was on our right, so glance left.
+        return SIMD4(-hit.side * 0.31,-0.44,0.115,hit.fatal ? 0.82 : 0.49)*travel
+    }
 
     /// Part way through one simulation step, `blend` in 0...1.
-    init(from previous: Climb, to run: Climb, blend: Float) {
+    init(from previous: Climb, to run: Climb, blend: Float, tail: Float = 0, reduced: Bool = false) {
         func between(_ a: Float, _ b: Float) -> Float { a + (b - a) * blend }
         let stride = between(previous.stride, run.stride)
         self.init(height: between(previous.height, run.height), angle: between(previous.angle, run.angle),
@@ -37,6 +54,13 @@ extension ViewPose {
         }
         leftHold = hold(-1, \.leftHold)
         rightHold = hold(1, \.rightHold)
+        if !reduced {
+            if run.phase == .impact || run.phase == .summit {time += max(0,tail)}
+            // If a second contact replaces a scrape partway through the tick,
+            // retain the old impulse until the new contact time.
+            let hit = run.blow.flatMap { time < $0.time ? previous.blow : $0 }
+            if let hit {reaction = Self.recoil(hit,at:time)}
+        }
     }
 
     /// Counts the same half-cycle edges as the simulation's `.left` and `.right`.
@@ -316,12 +340,13 @@ final class Renderer {
         let a = pose.angle
         let h = pose.height
         let radial = Course.radial(a), axis = SIMD3<Float>(0,1,0)
-        let pitch = ViewPose.pitch
+        let shift = pose.reaction
+        let pitch = ViewPose.pitch + shift.w
         let forward = axis*cos(pitch) - radial*sin(pitch)
         let up = radial*cos(pitch) + axis*sin(pitch)
         let fov = ViewPose.projectionScale(aspect:aspect)
         let eyeRadius = max(Course.radius, bark.radius(a,h)) + ViewPose.eyeOffset
-        let eye = radial * eyeRadius + axis*h
+        let eye = radial * (eyeRadius+shift.z) + axis*(h+shift.y) + Course.tangent(a)*shift.x
         func paw(_ side: Float) -> F4 {
             let p = pose.paw(side)
             return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)

@@ -32,6 +32,7 @@ struct PlantChecks {
             print("usage: plant <folder with Height.bin>"); exit(2)
         }
         rest()
+        reactions()
         for route in routes {
             follow(route.name, route.limbs ? Climb() : Climb(limbs: []), route.steer)
         }
@@ -48,6 +49,55 @@ struct PlantChecks {
         clearances(Bark(bundle))
         print("\(checks - failures)/\(checks) checks passed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func reactions() {
+        var peaks = [Float]()
+        for severe in [false,true] {
+            for side: Float in [-1,1] {
+                let bough = Limb(height:3.6,angle:side * (severe ? 0.18 : 0.50),halfWidth:0.4,radius:0.15)
+                var climb = Climb(limbs:[bough])
+                climb.start()
+                var before = climb
+                for _ in 0..<500 where climb.blow == nil {
+                    before = climb
+                    _ = climb.step(steer:0)
+                }
+                guard let event = climb.blow else {expect(false,"missing contact");continue}
+                expect(event.fatal == severe && side*event.side > 0,"impact side and type")
+                expect(event.time >= before.elapsed-1e-6 && event.time <= climb.elapsed,"sub-step time")
+                expect(abs(event.lostSpeed - (1.5-climb.speed)) < 0.00001,"velocity loss")
+                expect(ViewPose(from:before,to:climb,blend:0).reaction == .zero,"no early camera response")
+                var peak: Float = 0, peakTilt: Float = 0
+                var fixed = true, calm = true, aimed = true, pace: Float = 0
+                for tick in 0...72 {
+                    let tail: Float = severe ? Float(tick)/120 : 0
+                    let pose = ViewPose(run:climb,tail:tail)
+                    let steady = ViewPose(run:climb,tail:tail,reduced:true)
+                    let r = pose.reaction
+                    fixed = fixed && (pose.paw(-1) == steady.paw(-1)) && (pose.paw(1) == steady.paw(1))
+                        && pose.height == steady.height && pose.angle == steady.angle
+                    calm = calm && steady.reaction == .zero && (tick < 45 || r == .zero)
+                    aimed = aimed && r.x*side <= 0 && r.y <= 0 && r.z >= 0 && r.w >= 0
+                    let metres = simd_length(SIMD3(r.x,r.y,r.z))
+                    if metres > peak {peak = metres; pace = Float(tick)/120}
+                    peakTilt = max(peakTilt,r.w)
+                    if !severe {_ = climb.step(steer:0)}
+                }
+                print(severe ? "hit" : "brush",side,"peak mm",peak*1000,"pitch degrees",peakTilt*180/Float.pi,"s",pace)
+                expect(fixed,"paws and steering independent of reaction")
+                expect(calm && aimed,"damped away from obstacle and reduced motion respected")
+                expect(peak > 0.002 && peak < 0.013 && peakTilt < 0.022,"bounded response")
+                expect((0.015...0.05).contains(pace),"early peak")
+                peaks.append(peak)
+                climb.start()
+                expect(climb.blow == nil && ViewPose(run:climb).reaction == .zero,"clean retry")
+            }
+        }
+        if peaks.count == 4 {
+            expect(abs(peaks[0]-peaks[1]) < 1e-6 && abs(peaks[2]-peaks[3]) < 1e-6,"mirrored response")
+            expect(peaks[2] > peaks[0]*1.7,"hits more pronounced than brushes")
+        }
     }
 
     /// The still framing before the paws were anchored: stride 0.045 of the former gait.

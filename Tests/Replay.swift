@@ -26,7 +26,7 @@ enum Replay {
         var speeds = [Float]()
         run.start()
         for tick in 0..<2400 {
-            if tick.isMultiple(of: 2) { frames.append(pose(run)) }
+            if tick.isMultiple(of: 2) { frames.append(ViewPose(run:run)) }
             speeds.append(run.speed)
             let value: Float
             if let recording {
@@ -47,7 +47,10 @@ enum Replay {
             guard events.filter({$0.contact == .scrape}).count == (graze ? 1 : 0) else {throw Failure.route}
         }
         print("Replay", name, "m",run.height, "s",run.elapsed, "limbs",run.passed, "events",events.count)
-        frames += Array(repeating: pose(run), count: 42)
+        // Match the live camera and foliage while the last sound dies away.
+        // An odd number of ticks puts the next video frame half a frame later.
+        let extra = (speeds.count-1)%2
+        for i in 0..<42 {frames.append(ViewPose(run:run,tail:Float(2*i+extra)/120))}
         let wav = folder.appendingPathComponent(name+".wav")
         guard let bank = SoundBank.load() else { throw Failure.soundBank }
         let sound = try mix(events, speeds, count:frames.count * 800, bank:bank)
@@ -90,10 +93,6 @@ enum Replay {
         ff.waitUntilExit()
         guard ff.terminationStatus == 0 else { throw Failure.encoding(ff.terminationStatus) }
         print("Exported",frames.count,"frames at",w,h)
-    }
-
-    private static func pose(_ run: Climb) -> ViewPose {
-        ViewPose(run:run)
     }
 
     /// The stereo track as the live graph would play it: same bank, cues, bus levels, ducking and

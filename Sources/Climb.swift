@@ -77,6 +77,14 @@ struct Climb: Equatable, Sendable {
     /// Where the limb of the latest `.scrape` or `.collision` stood: -1 at the squirrel's far
     /// left, 0 dead ahead, 1 at its far right. A scrape is always near one end.
     private(set) var contactSide: Float = 0
+
+    /// Instant and change of velocity from the continuous sweep. The camera
+    /// uses this without moving the collision body or shifting either hold.
+    struct Blow: Equatable, Sendable {
+        let time, side, lostSpeed: Float
+        let fatal: Bool
+    }
+    private(set) var blow: Blow?
     /// Seconds spent climbing; pauses are excluded.
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
@@ -160,6 +168,11 @@ struct Climb: Equatable, Sendable {
             guard let touch else { return contacts }
 
             contactSide = touch.side
+            let losesTurn = touch.fatal || angularVelocity * touch.side > 0
+            let riseLost = touch.fatal ? speed : speed * (1 - Tuning.scrapeSpeedKept)
+            let swingLost = losesTurn ? angularVelocity * Course.radius : 0
+            blow = Blow(time:elapsed - Tuning.dt * left * (1 - part),side:touch.side,
+                        lostSpeed:hypotf(riseLost,swingLost),fatal:touch.fatal)
             if touch.fatal {
                 halt(.impact)
                 return contacts + [.collision]

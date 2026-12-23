@@ -52,6 +52,7 @@ struct Surface: UIViewRepresentable {
 struct ForestView: View {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let ivory = Color(red:1,green:0.98,blue:0.89)
     private let accent = Color(red:0.84,green:0.97,blue:0.52)
     private let pine = Color(red:0.055,green:0.12,blue:0.074)
@@ -177,6 +178,7 @@ struct ForestView: View {
         }
         .foregroundStyle(ivory).preferredColorScheme(.dark)
         .onChange(of: scene) { _, value in session.setActive(value == .active) }
+        .onChange(of: reduceMotion, initial:true) { _, value in session.reduceMotion = value }
         #if os(iOS)
         .statusBarHidden().persistentSystemOverlays(.hidden)
         #elseif os(tvOS)
