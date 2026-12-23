@@ -20,6 +20,9 @@ xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Til
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/FrameAudit.swift Tests/FrameAuditChecks.swift -o "$p/scoring"
 "$p/scoring"
 python3 -B Tests/TargetChecks.py
+python3 -B Tests/ForestTimingChecks.py
+xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,Tilt,RunRecord}.swift Tests/OrbitChecks.swift -o "$p/orbit"
+"$p/orbit"
 xcrun swiftc -O -j 2 -swift-version 5 -parse-as-library Sources/{World,Climb,SampleRun,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
 "$p/test"
 xcrun swiftc -swift-version 5 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"

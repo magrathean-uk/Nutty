@@ -14,11 +14,11 @@ struct ForestChecks {
     let folder: URL
     var aspect: Float { Float(width)/Float(height) }
 
-    init(_ gpu: MTLDevice, width: Int, height: Int, readback: Bool) throws {
+    init(_ gpu: MTLDevice, width: Int, height: Int, readback: Bool, bundle:Bundle = .main) throws {
         self.width = width
         self.height = height
         folder = URL(fileURLWithPath:CommandLine.arguments[1])
-        renderer = try Renderer(device:gpu)
+        renderer = try Renderer(device:gpu,bundle:bundle)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:Renderer.colourFormat,
                                                          width:width,height:height,mipmapped:false)
         d.usage = .renderTarget
@@ -276,17 +276,83 @@ struct ForestChecks {
         print("GPU end past target",rows.filter {$0.end>Double($0.slot+1)/h}.count)
     }
 
+    // The standalone toolchain and Xcode can emit different libraries.
+    // Compare the pixels from the actual app resources on this GPU.
+    func compareRelease(_ bundle: Bundle) throws {
+        let shipping = try ForestChecks(renderer.device,width:width,height:height,readback:true,bundle:bundle)
+        var count = 0, total = 0, changed = 0, visible = 0, worst = 0
+        var report = "case,tick,sky_only,mean_rgb_difference,changed_pixels,over_four,maximum\n"
+        func pair(_ pose:ViewPose, _ section:String, _ tick:Int, _ sky:Bool) throws {
+            let left = try pixels(pose,sky:sky)
+            let right = try shipping.pixels(pose,sky:sky)
+            var different = 0, large = 0, sum = 0, peak = 0
+            if left != right {
+                for j in stride(from:0,to:left.count,by:4) {
+                    var delta = 0
+                    for k in 0..<3 {
+                        let d = abs(Int(left[j+k])-Int(right[j+k]))
+                        delta = max(delta,d)
+                        sum += d
+                    }
+                    precondition(left[j+3] == right[j+3])
+                    if delta>0 {different += 1}
+                    if delta>4 {large += 1}
+                    peak = max(peak,delta)
+                }
+            }
+            count += 1
+            total += sum
+            changed += different
+            visible += large
+            worst = max(worst,peak)
+            let mean = Double(sum)/Double(width*height*3)
+            report += "\(section),\(tick),\(sky),\(mean),\(different),\(large),\(peak)\n"
+        }
+        for i in 0..<12 {
+            let pose = ViewPose(height:Float(i)*1.5,angle:Float(i)*Float.pi/6,
+                                stride:Float(i)*1.5/0.42,time:Float(i)*0.73)
+            try pair(pose,"azimuth",i,true)
+            try pair(pose,"azimuth",i,false)
+        }
+        for path: AuditScenario.Path in [.clean,.graze,.impact] {
+            var run = Climb()
+            run.start()
+            while run.phase == .climbing {
+                let events = run.step(steer:path.steer(run.ticks))
+                if run.ticks%47==0 || run.phase != .climbing || events.contains(.scrape) {
+                    try pair(ViewPose(run:run),path.rawValue,run.ticks,false)
+                }
+            }
+            precondition(run.ticks==path.terminalTick)
+        }
+        let n = width*height*count
+        try Data(report.utf8).write(to:folder.appendingPathComponent("bundle.csv"),options:.atomic)
+        print("Release vs inspection",count,"pairs",n,"pixels",changed,"changed",visible,
+              "over 4, peak",worst,"mean RGB difference",Double(total)/Double(3*n))
+        fflush(stdout)
+        precondition(visible*1000<n && Double(total)/Double(3*n)<0.05)
+    }
+
     static func main() throws {
         guard let gpu = MTLCreateSystemDefaultDevice() else { throw Renderer.Failure.noDevice }
         let env = ProcessInfo.processInfo.environment
         let seconds = Int(env["FOREST_SECONDS"] ?? "") ?? 0
         let rate = Int(env["FOREST_RATE"] ?? "") ?? 60
         precondition([60,120].contains(rate) && (0...7200).contains(seconds))
+        var package: Bundle?
+        if let path = env["FOREST_PACKAGE"] {
+            guard let found = Bundle(url:URL(fileURLWithPath:path)),found.bundleIdentifier=="dev.nutty.oak",
+                  found.url(forResource:"default",withExtension:"metallib") != nil else {
+                throw Renderer.Failure.missingAsset("Nutty.app")
+            }
+            package = found
+        }
         let test = try ForestChecks(gpu,
             width:Int(env["FRAME_WIDTH"] ?? "") ?? (seconds == 0 ? 480 : 1206),
             height:Int(env["FRAME_HEIGHT"] ?? "") ?? (seconds == 0 ? 852 : 2622),
-            readback:seconds==0)
-        if seconds == 0 {try test.skyChecks()}
+            readback:seconds==0,bundle:seconds>0 ? package ?? .main : .main)
+        if seconds == 0, let package {try test.compareRelease(package)}
+        else if seconds == 0 {try test.skyChecks()}
         else {try test.pace(seconds:seconds,rate:rate)}
     }
 }

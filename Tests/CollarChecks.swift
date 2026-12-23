@@ -35,7 +35,54 @@ struct CollarChecks {
         precondition(cells.count==14 && worst<0.00001 && furthest<0.18)
     }
 
+    /// Use an enclosing half-space per triangle, including the space
+    /// between vertices. The result holds between sampled poses, even if
+    /// the travelling waves and the individual blade all peak together.
+    static func windEnvelope(_ mesh:OakMesh, _ wind:[OakBreeze.Weight], leaves:Bool) {
+        typealias Vec = SIMD3<Float>
+        typealias Axis = SIMD2<Float>
+        precondition(mesh.vertices.count == wind.count && mesh.indices.count%3 == 0)
+        let swing = Vec(1,0.13,0.37)
+        let ripple = Vec(0.32,0.46,1)
+        let flutter = Vec(0.014,0.006,0.009)*1.4 + Vec(0,0.008,0.004)
+        var maximum = Vec.zero, bounds = [Vec]()
+        for i in mesh.vertices.indices {
+            let w = wind[i]
+            var offset = swing*hypotf(w.x,w.y) + ripple*hypotf(w.z,w.w)
+            if leaves {offset += flutter * abs(mesh.vertices[i].uvAux.w)}
+            maximum = simd_max(maximum,offset)
+            bounds.append(offset)
+        }
+        func position(_ i:Int) -> Axis {
+            let p = mesh.vertices[i].position
+            return Axis(p.x,p.z)
+        }
+        var radius = Float.infinity, lower = 0, count = 0
+        for k in stride(from:0,to:mesh.indices.count,by:3) {
+            let a = Int(mesh.indices[k]), b = Int(mesh.indices[k+1]), c = Int(mesh.indices[k+2])
+            if bounds[a] == .zero && bounds[b] == .zero && bounds[c] == .zero {continue}
+            count += 1
+            let ids = [a,b,c]
+            guard ids.contains(where:{mesh.vertices[$0].position.y-bounds[$0].y<=Course.length+0.4}) else {continue}
+            lower += 1
+            let axis = simd_normalize(position(a)+position(b)+position(c))
+            precondition(axis.x.isFinite && axis.y.isFinite)
+            for i in ids {
+                // Every convex combination of these projected points is
+                // at least as far from the axis as the smallest projection.
+                let r = simd_dot(position(i),axis)-simd_dot(Axis(bounds[i].x,bounds[i].z),abs(axis))
+                radius = min(radius,r)
+            }
+        }
+        print(leaves ? "Leaf" : "Wood","moving triangles",count,"near route",lower,
+              "continuous minimum radius m",radius,"offset bounds mm",maximum*1000)
+        // GripChecks keeps the sampled eye inside the same 510 mm radius.
+        precondition(lower>0 && radius>0.510 && maximum.max()<OakBreeze.extent)
+    }
+
     static func checkWind(_ grove:Grove) {
+        windEnvelope(grove.wood,grove.woodWind,leaves:false)
+        windEnvelope(grove.leaves,grove.leafWind,leaves:true)
         var clock = ForestClock()
         precondition(clock.sample(at:0,running:true)==0)
         let at = clock.sample(at:0.063,running:true)

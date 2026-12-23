@@ -224,6 +224,12 @@ struct GripChecks {
         fflush(stdout)
         precondition(planted>7000 && flying>20_000 && maxError<0.00003 && worstSlide<0.00001 && minClear>0.003)
         try forearms(device,queue,library,render,inputs,frames,firstPair)
+        // Compare the full range of programmed and sampled camera poses
+        // with the all-phase lower bounds from CollarChecks.windEnvelope.
+        let eyeRadius = frames.map {hypotf($0.eyeTime.x,$0.eyeTime.z)}.max()!
+        let eyeHeight = frames.map {$0.eyeTime.y}.max()!
+        print("Largest eye radius m",eyeRadius,"height m",eyeHeight,"over",frames.count,"poses")
+        precondition(eyeRadius<0.510 && eyeHeight<Course.length+0.4)
         sunTrack(frames)
         try volumes(device:device,library:library,queue:queue,render:render,poses:inputs,
                     frames:frames,approach:firstApproach,planted:planted,roots:roots,terminal:terminal)
