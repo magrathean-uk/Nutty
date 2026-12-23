@@ -1,5 +1,5 @@
 // Contact sheets and outline checks from the actual offline results.
-// C++17. Link libpng, zlib and libjpeg. Run outside the game.
+// Build as C++23. Link libpng, zlib and libjpeg. Run outside the game.
 #include "companions.hpp"
 #include <jpeglib.h>
 #include <bitset>

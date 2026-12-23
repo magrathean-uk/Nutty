@@ -9,8 +9,8 @@ h=${FRAME_HEIGHT:-2048}
 k=${REFERENCE_FACTOR:-4}
 export SAMPLE_COUNT=${SAMPLE_COUNT:-6}
 lib=$(brew --prefix libpng)
-clang++ -O3 -std=c++17 -I"$lib/include" -L"$lib/lib" Tests/ImageChecks.cpp -lpng -o "$root/check"
-clang++ -O2 -std=c++17 Tools/first-mip.cpp -o "$root/strip"
+clang++ -O3 -std=c++23 -I"$lib/include" -L"$lib/lib" Tests/ImageChecks.cpp -lpng -o "$root/check"
+clang++ -O2 -std=c++23 Tools/first-mip.cpp -o "$root/strip"
 function sample_variant {
   mkdir "$out/$1"
   FRAME_WIDTH=$2 FRAME_HEIGHT=$3 NUTTY_SAMPLES=$4 "$root/MacOS/Inspect" "$out/$1" > "$out/$1/samples.txt"

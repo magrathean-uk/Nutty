@@ -3,7 +3,7 @@ import MetalKit
 
 /// Self-contained, non-key test window. No input injection, changes to system
 /// audio, external capture permissions or access to the player's saved score.
-@main
+@main @MainActor
 final class Window: NSObject, NSApplicationDelegate {
     private let session = Session()
     private var panel: NSPanel!
@@ -32,9 +32,11 @@ final class Window: NSObject, NSApplicationDelegate {
         heat = ProcessInfo.processInfo.thermalState
         heatObserver = NotificationCenter.default.addObserver(forName:ProcessInfo.thermalStateDidChangeNotification,
                                                                 object:nil,queue:.main) { [weak self] _ in
-            guard let self else {return}
-            let state = ProcessInfo.processInfo.thermalState
-            if state.rawValue > self.heat.rawValue { self.heat = state }
+            MainActor.assumeIsolated {
+                guard let self else {return}
+                let state = ProcessInfo.processInfo.thermalState
+                if state.rawValue > self.heat.rawValue { self.heat = state }
+            }
         }
         let visible = screen.visibleFrame
         let env = ProcessInfo.processInfo.environment
@@ -113,6 +115,7 @@ final class Window: NSObject, NSApplicationDelegate {
             #else
             session.action()
             #endif
+            print("Graphics", session.graphicsDriver)
             print("Visible Metal view",canvas.device!.name,canvas.drawableSize,"request",session.requestedRate ?? canvas.preferredFramesPerSecond)
         }
         #if KEYBOARD_TEST
@@ -136,6 +139,7 @@ final class Window: NSObject, NSApplicationDelegate {
     }
 
     private func report() {
+        print("MetalFX active at finish", session.scaledImage)
         let ids = firstID..<session.serial
         let times = ids.compactMap { stamps[$0] }
         let commands = ids.compactMap { gpu[$0] }

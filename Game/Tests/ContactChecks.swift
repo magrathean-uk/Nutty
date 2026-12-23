@@ -1,11 +1,11 @@
 import Foundation
 
 /// Standalone checks of when and where the body meets a limb:
-///   swiftc -O -swift-version 5 Sources/World.swift Sources/Climb.swift Tests/ContactChecks.swift -o <out> && <out>
+///   swiftc -O -swift-version 6 Sources/World.swift Sources/Climb.swift Tests/ContactChecks.swift -o <out> && <out>
 ///
 /// The references are independent of the solver: closed-form contact points, and a plain
 /// point-by-point overlap test, run densely as the truth and at 4 samples as the old rule.
-@main
+@main @MainActor
 struct ContactChecks {
     typealias T = Climb.Tuning
     static var checks = 0

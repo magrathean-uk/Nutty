@@ -2,7 +2,7 @@
 # $1 points at temporary intermediates. $2 is the staging directory.
 set -euo pipefail
 export MAGICK_THREAD_LIMIT=3
-clang++ -O3 -std=c++17 -I"$(brew --prefix libpng)/include" -L"$(brew --prefix libpng)/lib" Tools/Bake.cpp -lpng -o "$1/bake"
+clang++ -O3 -std=c++23 -I"$(brew --prefix libpng)/include" -L"$(brew --prefix libpng)/lib" Tools/Bake.cpp -lpng -o "$1/bake"
 "$1/bake" "$1"
 cp "$1/height.raw" "$2/Height.bin"
 cp "$1/growth.raw" "$2/Growth.bin"

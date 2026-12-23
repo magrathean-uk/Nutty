@@ -2,10 +2,10 @@ import Foundation
 import simd
 
 /// Standalone paw contact checks. Nothing is drawn or played:
-///   swiftc -O -swift-version 5 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
+///   swiftc -O -swift-version 6 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
 ///       Sources/SampleRun.swift Tests/PlantChecks.swift -o <out> && <out> Assets
 /// The folder holds Height.bin. Every run is viewed eight times per simulation step.
-@main
+@main @MainActor
 struct PlantChecks {
     static var checks = 0, failures = 0
     static func expect(_ condition: Bool, _ message: String, line: Int = #line) {

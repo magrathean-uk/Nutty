@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 
 /// Checks the parts of `FrameCapture` that need no display. Build with
 /// Sources/{World,Climb,SampleRun,FrameAudit,FrameCapture}.swift and -parse-as-library.
@@ -8,8 +9,9 @@ struct CaptureChecks {
         precondition(passed, "\(what) (line \(line))")
     }
 
-    static func main() {
+    @MainActor static func main() throws {
         settings()
+        try interruptedAudit()
         traceChecks()
         for rate in [FrameAudit.Rate.sixty, .oneTwenty] {
             warmup(rate)
@@ -18,6 +20,32 @@ struct CaptureChecks {
         refresh()
         csv()
         print("Passed audit settings, warm-up, schedule, refresh rate and CSV checks")
+    }
+
+    @MainActor static func interruptedAudit() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: folder) }
+        weak var recording: FrameCapture?
+        do {
+            let owner = FrameCapture.fromEnvironment(["AUDIT_SECONDS": "1", "AUDIT_DIR": folder.path])
+            recording = owner
+        }
+        check(recording?.waiting == true, "dropping the owner must preserve the audit")
+        let runs = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        check(runs.count == 1, "one audit directory")
+        let summary = runs[0].appendingPathComponent("summary.txt")
+        recording?.watch(at: CACurrentMediaTime() + 61)
+        let deadline = Date().addingTimeInterval(5)
+        while recording != nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+        check(recording == nil, "the watchdog must release a stopped audit")
+        let text = try String(contentsOf: summary, encoding: .utf8)
+        check(text.hasPrefix("INVALID The game did not become visible"), "report the interruption")
+        check(files.fileExists(atPath: runs[0].appendingPathComponent("frames.csv").path), "save partial trace")
+        print("Released an interrupted audit after writing its reason and trace")
     }
 
     static func settings() {

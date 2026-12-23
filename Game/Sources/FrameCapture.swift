@@ -11,6 +11,7 @@ import UIKit
 /// it, and the final report, which is written in the background once drawing evidence is complete.
 ///
 /// All times are seconds on the mach absolute clock. GPU costs are differences on the GPU clock.
+@MainActor
 final class FrameCapture {
     struct Settings: Equatable {
         var seconds: Int
@@ -128,13 +129,13 @@ final class FrameCapture {
     private let folder: URL?
     private weak var view: MTKView?
     private var display: Display?
-    private var watchdog: Timer?
+    private weak var watchdog: Timer?
     private var began = 0.0, lastDraw = 0.0
     private var warmup: Warmup
     private var steadyAnchor = false, anchor = 0.0
     private var audit: FrameAudit?
     private var records: [Record] = []
-    private var count = 0
+    private var count = 0, scaledFrames = 0
     private var size = (width: 0, height: 0)
     var driver = "MTKView"
     private var thermal = ProcessInfo.processInfo.thermalState
@@ -150,8 +151,8 @@ final class FrameCapture {
 
     // MARK: - Lifetime
 
-    static func fromEnvironment() -> FrameCapture? {
-        switch Settings.read(ProcessInfo.processInfo.environment) {
+    static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> FrameCapture? {
+        switch Settings.read(environment) {
         case nil: return nil
         case .success(let settings)?: return FrameCapture(settings, problem: nil)
         case .failure(let problem)?:
@@ -184,7 +185,12 @@ final class FrameCapture {
                                         cpu: nil, gpu: nil, nearBranch: false, thermal: .nominal),
                            callback: nil, wait: 0, footprint: 0, width: 0, height: 0)
         records = Array(repeating: blank, count: (settings.seconds + 5) * settings.rate.rawValue * 11 / 10)
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.watch() }
+        // The run loop keeps the audit alive until stop() invalidates the
+        // timer. Closing a window can otherwise release its last owner before
+        // the partial trace and the reason for stopping reach disk.
+        let timer = Timer(timeInterval: 1, repeats: true) { [self] _ in
+            MainActor.assumeIsolated { self.watch(at: CACurrentMediaTime()) }
+        }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
     }
@@ -233,17 +239,17 @@ final class FrameCapture {
         if state == .measuring, let audit, now >= audit.closes + 1.5 { stop(invalid: nil) }
     }
 
-    private func watch() {
-        let now = CACurrentMediaTime()
+    func watch(at now: Double) {
         guard running else {
             if state == .waiting && now - born > 60 { fail("The game did not become visible, active and loaded in 60 s") }
             return
         }
+        guard let view else { fail("The rendering view was released"); return }
         footprint = Self.footprint()
         checkConditions()
         if now - lastDraw > 2 { fail("Drawing stopped for over 2 s") }
         if state == .warming && now - began > 30 { fail("No usable presentation times in 30 s") }
-        if let view, Display(view) != display { fail("The window was hidden or its display changed") }
+        if Display(view) != display { fail("The window was hidden or its display changed") }
     }
 
     private func checkConditions() {
@@ -255,7 +261,7 @@ final class FrameCapture {
     // MARK: - Frames
 
     /// Watches one drawable. Returns its serial if it should be recorded once committed.
-    func observe(_ drawable: CAMetalDrawable, _ command: MTLCommandBuffer, at now: Double) -> Int? {
+    func observe(_ drawable: CAMetalDrawable, at now: Double) -> Int? {
         let recording = state == .measuring && now < (audit?.closes ?? 0) + 0.25
         let serial = recording ? count : nil
         #if !targetEnvironment(simulator)
@@ -264,13 +270,6 @@ final class FrameCapture {
         drawable.addPresentedHandler { [weak self] frame in
             let time = frame.presentedTime, called = CACurrentMediaTime()
             DispatchQueue.main.async { self?.presented(serial, at: time, called: called) }
-        }
-        if let serial {
-            command.addCompletedHandler { [weak self] result in
-                let ok = result.status == .completed
-                let start = result.gpuStartTime, end = result.gpuEndTime
-                DispatchQueue.main.async { self?.completed(serial, ok, start:start, end:end) }
-            }
         }
         #endif
         return serial
@@ -315,9 +314,10 @@ final class FrameCapture {
         }
     }
 
-    private func completed(_ serial: Int, _ ok: Bool, start: Double, end: Double) {
+    func completed(_ serial: Int, _ ok: Bool, start: Double, end: Double, scaled: Bool) {
         guard state == .measuring, serial < count else { return }
         guard ok else {fail("A GPU command failed");return}
+        if scaled { scaledFrames += 1 }
         // Unsupported or unavailable timings remain blank, never zero work.
         guard start.isFinite && end.isFinite && start > 0 && end > start else {return}
         records[serial].gpuStart = start
@@ -326,7 +326,7 @@ final class FrameCapture {
     }
 
     /// Whole periods from a real presentation, starting half a second ahead of any measured frame.
-    static func schedule(_ settings: Settings, anchor: Double, now: Double) -> FrameAudit? {
+    nonisolated static func schedule(_ settings: Settings, anchor: Double, now: Double) -> FrameAudit? {
         let hz = Double(settings.rate.rawValue)
         return FrameAudit(rate: settings.rate, firstDue: anchor + ((now + 0.5 - anchor) * hz).rounded(.up) / hz,
                           slots: settings.seconds * settings.rate.rawValue)
@@ -400,6 +400,7 @@ final class FrameCapture {
         system \(ProcessInfo.processInfo.operatingSystemVersionString), GPU \(view?.device?.name ?? "unknown"), display \(display?.hz ?? 0) Hz
         drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
         timing \(driver), Metal allocated bytes at end \(allocated)
+        MetalFX scaled frames \(scaledFrames)
         scenario \(settings.scenario.rawValue), completed clean \(cleanFinishes), recovered \(recoveries), impacts \(hits)
         branch_heights_m \(Course.limbs.map { String($0.height) }.joined(separator:","))
         first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
@@ -409,7 +410,7 @@ final class FrameCapture {
         """
     }
 
-    static func summary(_ report: FrameAudit.Report) -> String {
+    nonisolated static func summary(_ report: FrameAudit.Report) -> String {
         func spread(_ name: String, _ s: FrameAudit.Spread?) -> String {
             guard let s else { return "  \(name) none\n" }
             return "  \(name) " + String(format: "n %ld p50 %.3f p95 %.3f p99 %.3f max %.3f\n", s.count, s.p50, s.p95, s.p99, s.max)
@@ -432,7 +433,7 @@ final class FrameCapture {
     }
 
     /// A panel that is not exactly at its nominal rate slides against the schedule. That is reported, never corrected.
-    private static func drift(_ frames: [Record], _ audit: FrameAudit, _ hz: Int) -> String {
+    private nonisolated static func drift(_ frames: [Record], _ audit: FrameAudit, _ hz: Int) -> String {
         guard let actual = refreshRate(frames.compactMap(\.frame.presented).filter { $0 > 0 }, nominal: Double(hz)) else {
             return "display rate unknown\n"
         }
@@ -442,7 +443,7 @@ final class FrameCapture {
     }
 
     /// Counts whole refreshes between presentations, so missed frames do not change the answer.
-    static func refreshRate(_ times: [Double], nominal: Double) -> Double? {
+    nonisolated static func refreshRate(_ times: [Double], nominal: Double) -> Double? {
         let times = times.sorted()
         guard let first = times.first, let last = times.last, last > first else { return nil }
         let refreshes = zip(times, times.dropFirst()).reduce(0.0) { $0 + (($1.1 - $1.0) * nominal).rounded() }
@@ -450,7 +451,7 @@ final class FrameCapture {
     }
 
     /// An empty presented time means no callback came. Zero means Metal reported a dropped frame.
-    static func csv(_ records: [Record]) -> String {
+    nonisolated static func csv(_ records: [Record]) -> String {
         var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
             + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres,"
             + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s,simulation_step,unadjusted_tick\n"
@@ -465,7 +466,7 @@ final class FrameCapture {
         return text
     }
 
-    private static func freshFolder(_ settings: Settings) throws -> URL {
+    private nonisolated static func freshFolder(_ settings: Settings) throws -> URL {
         let files = FileManager.default
         let parent: URL
         if let path = settings.folder {
@@ -492,7 +493,7 @@ final class FrameCapture {
     }
 
     /// The figure Xcode's memory gauge shows. Zero if unavailable.
-    private static func footprint() -> UInt64 {
+    private nonisolated static func footprint() -> UInt64 {
         var info = task_vm_info_data_t()
         var length = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let status = withUnsafeMutablePointer(to: &info) { pointer in
@@ -509,7 +510,7 @@ private struct Display: Equatable {
     let id: UInt32
     let hz: Int
 
-    init?(_ view: MTKView) {
+    @MainActor init?(_ view: MTKView) {
         #if os(macOS)
         guard let window = view.window, window.occlusionState.contains(.visible), let screen = window.screen else { return nil }
         id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0

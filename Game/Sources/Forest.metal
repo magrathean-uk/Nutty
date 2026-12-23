@@ -609,3 +609,9 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     lit*=1.f-.68f*float(i.tone.z);
     return half4(half3(finishLight(lit)),coverage);
 }
+
+// MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view
+// at exact pixel centres. The display target performs the final sRGB encode.
+fragment half4 presentScaled(Sky i [[stage_in]], texture2d<half, access::read> image [[texture(0)]]) {
+    return image.read(uint2(i.p.xy));
+}

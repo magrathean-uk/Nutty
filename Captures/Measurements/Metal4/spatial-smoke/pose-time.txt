@@ -1,0 +1,7 @@
+Recorded poses 60 Hz, checked 2718 observed 3105 mean shift ms 0.0 largest absolute shift ms 0.0
+All raw 3099 p50 0.04683 p95 0.90567 p99 0.97567 max 33.33529 RMS 0.93794
+All aligned 3099 p50 0.04683 p95 0.90567 p99 0.97567 max 33.33529 RMS 0.93794
+Near raw 774 p50 0.04325 p95 0.91242 p99 0.95554 max 8.32837 RMS 0.56589
+Near aligned 774 p50 0.04325 p95 0.91242 p99 0.95554 max 8.32837 RMS 0.56589
+Regular raw 3083 p50 0.04642 p95 0.90229 p99 0.96383 max 12.06187 RMS 0.53521
+Regular aligned 3083 p50 0.04642 p95 0.90229 p99 0.96383 max 12.06187 RMS 0.53521

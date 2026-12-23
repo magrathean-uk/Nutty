@@ -26,7 +26,7 @@ Run from the Game directory on the build Mac. The script uses a temporary local 
 work=$(mktemp -d)
 mkdir "$work/out"
 cp Assets/{Height,Growth}.bin Assets/*.wav "$work"
-xcrun swiftc -O -swift-version 5 -j 1 -parse-as-library \
+xcrun swiftc -O -swift-version 6 -j 1 -parse-as-library \
     Sources/{World,Climb,Oak,SampleRun,WoodlandAudio,RunRecord,Paws,Renderer}.swift \
     Tests/Replay.swift Tools/ForestFoley.swift -o "$work/audition"
 "$work/audition" ../Materials/Wind-Foley/Original.wav ../Materials/Wind-Foley "$work/out"

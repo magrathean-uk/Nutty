@@ -2,7 +2,7 @@
 
 Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release to stay on that side. A graze slows you down. A square hit ends the attempt. Best height stays on the device.
 
-[Play on an Apple silicon Mac](../Builds/Nutty.app) · [Local ZIP](../Builds/Nutty-Mac.zip) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
+[Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
 [Watch the breeze and climb](../Captures/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Turn-Left.mp4) · [Circle right](../Captures/Turn-Right.mp4)
 
@@ -28,24 +28,29 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 ## Build and runtime
 
-The Xcode project includes the resources. There is no asset download, service login or remote rendering during play. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation needs a local development team and provisioning. The arm64 Mac build has an ad hoc signature for local testing.
+The Xcode project includes the resources. There is no asset download, service login or remote rendering during play. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation needs a local development team and provisioning. The archived Mac build has an ad hoc signature for local testing. Build the current source for the renderer comparison.
 
-This checkout has been built with Xcode 27.3 (27C47), Swift 6.4.4 in Swift 5 language mode, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. The minimum targets are iOS 17, macOS 14 and tvOS 17. XcodeGen 2.49.1 regenerates the project from `project.yml` when the file list changes.
+This checkout has been built with Xcode 27.3 (27C47), Swift 6.4.4 in Swift 6 language mode with complete concurrency checking, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. The minimum targets are iOS 17, macOS 14 and tvOS 17. XcodeGen 2.49.1 regenerates the project from `project.yml` when the file list changes.
 
-The renderer uses a conventional Metal command queue. Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
+Metal 4 runs at native resolution on supported single-sample devices from iOS 26, macOS 26 or tvOS 27.2. The project builds a second shader library for MSL 4.1 on OS 27 or later. Simulators, older devices and MSAA tests use the original Metal queue.
+
+For the [graphics comparison](../Captures/Measurements/Metal4/README.md), set `NUTTY_METAL=legacy` for the original queue and shader library or `NUTTY_METAL=4` to require the new queue. MetalFX Spatial is off by default. Set `NUTTY_METALFX=1` to request it at 85% width and height, or `NUTTY_METALFX=adaptive` to test automatic switching under GPU pressure. Check the recorded scaled frame count. Both options can stay native if the scaler is unavailable.
+
+Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
 
 ## Reproduce the checks
 
-Run `Tools/check-bundle.sh ../Builds/Nutty.app` or pass the actual iOS and tvOS build paths to compare the final files with [the source assets](../Captures/Measurements/Wind/resources.sha256). The [cross-platform readback](../Captures/Measurements/Wind/README.md) also checks every mip level of the translucent leaves.
+Run `Tools/check-bundle.sh /path/to/current/Nutty.app` with one or more freshly built apps to check both shader libraries and compare the final files with [the source assets](../Captures/Measurements/Wind/resources.sha256). The [cross-platform readback](../Captures/Measurements/Wind/README.md) also checks every mip level of the translucent leaves.
 
-Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks also use Python 3. Use a fresh folder for each comparison.
+Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks use Python 3.15.3. The offline C++ tools now use C++23. Use a fresh folder for each comparison.
 
 | Command | Result |
 | --- | --- |
+| `GRAPHICS_FRAMES=300 Tools/graphics-check.sh /tmp/nutty-graphics` | Compare GPU and CPU times for identical poses, check concurrent draws and resizing, and save three PNGs. Requires macOS 27, Metal 4 and MetalFX Spatial support. |
 | `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
 | `Tools/inspect.sh /tmp/nutty-sky --forest` | Test the world-space sky in both turn directions, after a full turn, 10 m higher and with the camera still. For landscape set `FRAME_WIDTH=1024 FRAME_HEIGHT=576`. |
-| `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure a serial offscreen Metal workload at 1,206 × 2,622. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
-| `FOREST_PACKAGE="$PWD/../Builds/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
+| `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure serial offscreen rendering at 1,206 × 2,622. Set `NUTTY_METAL=4` or `NUTTY_METAL=legacy` to compare queues. Keep MetalFX off. The log names the actual renderer and shader library. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
+| `FOREST_PACKAGE="/path/to/current/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
 | `LEADER_VIEWS=1 SAMPLE_COUNT=8 Tools/inspect.sh /tmp/nutty-forks` | Compare all four front limbs from 2.45 m and 1.08 m below their bases, at the same relative angle. |
 | `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=6 Tools/inspect.sh /tmp/nutty-8k` | Six 8K portrait stills from the start to the crown. |
@@ -69,7 +74,7 @@ The [offscreen timing study](../Captures/Measurements/Wind/README.md) includes i
 
 ```sh
 out=$(mktemp -d)
-xcrun swiftc -O -swift-version 5 -parse-as-library -j 1 Sources/{World,Climb,SampleRun}.swift Tools/ForestPasses.swift -o "$out/passes"
+xcrun swiftc -O -swift-version 6 -parse-as-library -j 1 Sources/{World,Climb,SampleRun}.swift Tools/ForestPasses.swift -o "$out/passes"
 gzip -cd ../Captures/Measurements/Wind/Pace60/pace.csv.gz | "$out/passes" > "$out/passes.csv"
 ```
 
@@ -89,12 +94,12 @@ REPLAY_CSV="$(find "$out/inputs" -type f -name '*.csv' -print -quit)" Tools/film
 
 ```sh
 out=$(mktemp -d)
-xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+xcrun swift -swift-version 6 Tools/MeasureMac.swift /path/to/current/Nutty.app "$out/run" 1200 60
 python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
   --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
 
-The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
+Pass the path to a locally signed build. The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -102,7 +107,7 @@ On Mac only, `AUDIT_PIXELS=1206x2622` fits a phone-shaped view in the window and
 
 ```sh
 out=$(mktemp -d)
-AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift -swift-version 6 Tools/MeasureMac.swift /path/to/current/Nutty.app "$out/run" 1200 60
 python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
   --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```

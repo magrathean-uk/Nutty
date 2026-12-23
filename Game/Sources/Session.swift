@@ -10,6 +10,7 @@ import AppKit
 
 // Publish only a change the decimal readout can show. Its subscriber
 // is the label itself, so moving one tenth never rebuilds the control tree.
+@MainActor
 final class HeightCounter: ObservableObject {
     @Published private(set) var tenths = 0
     func show(_ metres:Float) {
@@ -18,7 +19,8 @@ final class HeightCounter: ObservableObject {
     }
 }
 
-final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplayLinkDelegate {
+@MainActor
+final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAMetalDisplayLinkDelegate {
     @Published private(set) var phase = RunPhase.ready
     let counter = HeightCounter()
     var metres: Float {run.height}
@@ -46,6 +48,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     private var run = Climb()
     private var recording: RunRecord?
     private var render: Renderer?
+    private var presentation: Presentation?
+    #if PRESENTATION_TEST
+    var graphicsDriver: String { presentation?.driver ?? "unavailable" }
+    var scaledImage: Bool { presentation?.usedScaling == true }
+    #endif
     #if PANEL_CHECK
     var testRenderer: Renderer? {render}
     private(set) var testPose: ViewPose?
@@ -255,9 +262,19 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                 guard let self = self, self.view === canvas else {return}
                 switch result {
                 case .success(let r):
+                    let presentation: Presentation
+                    do { presentation = try Presentation(r) }
+                    catch {
+                        self.failure = "Could not prepare Metal. " + String(describing: error)
+                        #if !PRESENTATION_TEST
+                        self.capture?.fail(self.failure ?? "Graphics load failed")
+                        #endif
+                        return
+                    }
                     self.render = r
+                    self.presentation = presentation
                     #if !PRESENTATION_TEST
-                    self.capture?.driver += ", colour samples \(r.samples)"
+                    self.capture?.driver += ", \(presentation.driver), colour samples \(r.samples)"
                     if let canvas, let layer = canvas.layer as? CAMetalLayer {
                         self.capture?.driver += ", drawables \(layer.maximumDrawableCount)"
                         self.capture?.driver += canvas.depthStencilStorageMode == .memoryless
@@ -439,7 +456,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     }
 
     private func drawFrame(in view: MTKView, update: CAMetalDisplayLink.Update?) {
-        guard let render = render, view.drawableSize.height > 0 else {return}
+        guard let render, let presentation, view.drawableSize.height > 0 else {return}
         let now = CACurrentMediaTime()
         #if !PRESENTATION_TEST
         if let capture {direct(capture,in:view,at:now)}
@@ -566,7 +583,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
         testPose = pose
         #endif
         do {
-            let cmd = try render.encode(pose,into:pass,aspect:Float(drawable.texture.width)/Float(drawable.texture.height))
+            var completion: GPUCompletion?
             #if !targetEnvironment(simulator)
             if telemetry && phase == .climbing {
                 let epoch = rateEpoch
@@ -596,34 +613,28 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
                     guard time > 0 else { return }
                     DispatchQueue.main.async { self?.measurePresentation?(number,time) }
                 }
-                cmd.addCompletedHandler { [weak self] result in
-                    let ms = (result.gpuEndTime-result.gpuStartTime)*1000
-                    DispatchQueue.main.async { self?.measureGPU?(number,ms) }
+                completion = { [weak self] result in
+                    DispatchQueue.main.async { self?.measureGPU?(number, result.milliseconds) }
                 }
             }
             #else
-            let number = audit?.observe(drawable,cmd,at:now)
-            #endif
-            #if !PRESENTATION_TEST
-            let submitted = audit == nil ? 0 : CACurrentMediaTime()
-            #endif
-            if update != nil {
-                // CAMetalDisplayLink supplies the target. A timed present is invalid here.
-                cmd.commit()
-                drawable.present()
-            } else {
-                #if targetEnvironment(simulator)
-                cmd.present(drawable)
-                #else
-                if paced && fastDisplay && !highRate {
-                    cmd.present(drawable,afterMinimumDuration:0.016)
-                } else {
-                    cmd.present(drawable)
+            let number = audit?.observe(drawable, at: now)
+            if let audit, let number {
+                completion = { result in
+                    DispatchQueue.main.async {
+                        audit.completed(number, result.error == nil, start: result.start,
+                                        end: result.end, scaled: result.scaled)
+                    }
                 }
-                #endif
-                cmd.commit()
             }
-            #if !PRESENTATION_TEST
+            #endif
+            // CAMetalDisplayLink supplies its own presentation target.
+            let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
+                displayLink: update != nil, rate: requestedRate ?? 60,
+                limitDuration: paced && fastDisplay && !highRate, completion: completion)
+            #if PRESENTATION_TEST
+            _ = submitted
+            #else
             if let audit, let number {
                 let start = Double(previous.ticks), step = Double(run.ticks-previous.ticks)
                 audit.record(number,clock:start+step*Double(blend),step:run.ticks,
@@ -642,7 +653,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, CAMetalDisplay
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
-    deinit {
+    isolated deinit {
         displayLink?.invalidate()
         #if os(macOS)
         if let monitor {NSEvent.removeMonitor(monitor)}

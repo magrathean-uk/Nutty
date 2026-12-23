@@ -209,6 +209,41 @@ private struct ClipVolume {
     }
 }
 
+/// Both command APIs consume the same mesh ranges and draw order. Only binding
+/// resources and submitting the commands differ.
+protocol ForestDrawing {
+    func pipeline(_ state: MTLRenderPipelineState)
+    func mesh(_ vertices: MTLBuffer, offset: Int, part: UInt32, wind: MTLBuffer?)
+    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int)
+    func draw(_ type: MTLPrimitiveType, count: Int, instances: Int)
+    func depth(_ state: MTLDepthStencilState)
+}
+
+private struct MetalDrawing: ForestDrawing {
+    let encoder: MTLRenderCommandEncoder
+    func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state) }
+    func depth(_ state: MTLDepthStencilState) { encoder.setDepthStencilState(state) }
+    func mesh(_ vertices: MTLBuffer, offset: Int, part: UInt32, wind: MTLBuffer?) {
+        var index = part
+        encoder.setVertexBuffer(vertices, offset: offset, index: 0)
+        encoder.setVertexBytes(&index, length: MemoryLayout<UInt32>.stride, index: 2)
+        if let wind {
+            encoder.setVertexBuffer(wind, offset: 0, index: 4)
+        } else {
+            var still = OakBreeze.Weight.zero
+            encoder.setVertexBytes(&still, length: MemoryLayout<OakBreeze.Weight>.stride, index: 4)
+        }
+    }
+    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int) {
+        encoder.drawIndexedPrimitives(type: .triangle, indexCount: count, indexType: type,
+                                      indexBuffer: buffer, indexBufferOffset: offset,
+                                      instanceCount: 1, baseVertex: base, baseInstance: 0)
+    }
+    func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        encoder.drawPrimitives(type: type, vertexStart: 0, vertexCount: count, instanceCount: instances)
+    }
+}
+
 /// Draw the regular trunk in narrow strips. Every strip has the same
 /// index pattern and starts at its own vertex in the full grid.
 private struct TrunkStrips {
@@ -257,10 +292,10 @@ private struct TrunkStrips {
         }
     }
 
-    func draw(_ e:MTLRenderCommandEncoder,from bottom:Int,to top:Int,eye:F4,shadow:Bool) {
-        var part:UInt32 = 0
-        e.setVertexBuffer(vertices,offset:0,index:0)
-        e.setVertexBytes(&part,length:4,index:2)
+    var buffers: [MTLBuffer] { [vertices, indices] }
+
+    func draw(_ e: some ForestDrawing, from bottom:Int, to top:Int, eye:F4, shadow:Bool) {
+        e.mesh(vertices, offset: 0, part: 0, wind: nil)
         let lowerEye = Grove.trunkBase + Float(bottom)*Grove.trunkHeight/Float(Grove.trunkRows)
         let theta = atan2(eye.x,eye.z)
         let radius = hypotf(eye.x,eye.z)
@@ -274,8 +309,7 @@ private struct TrunkStrips {
             let limit = hide ? acos(band.core/radius)+band.edge+Float.pi/Float(centres.count) : Float.pi
             for k in centres.indices where !hide || abs(Climb.wrap(centres[k]-theta))<=limit {
                 let base = first*(Grove.trunkColumns+1)+k*Self.width
-                e.drawIndexedPrimitives(type:.triangle,indexCount:(end-first)*Self.width*6,indexType:.uint16,
-                                        indexBuffer:indices,indexBufferOffset:0,instanceCount:1,baseVertex:base,baseInstance:0)
+                e.indexed(indices, count: (end-first)*Self.width*6, type: .uint16, offset: 0, base: base)
             }
         }
     }
@@ -317,15 +351,13 @@ private struct GpuMesh {
         count = mesh.indices.count
     }
 
-    func draw(_ e: MTLRenderCommandEncoder, part: UInt32 = 0, span: Range<Int>? = nil,
+    var buffers: [MTLBuffer] { [vertices, indices] + (movement.map { [$0] } ?? []) }
+
+    func draw(_ e: some ForestDrawing, part: UInt32 = 0, span: Range<Int>? = nil,
               volume: ClipVolume? = nil) {
-        var index = part
-        e.setVertexBuffer(vertices, offset: 0, index: 0)
-        if let movement {e.setVertexBuffer(movement,offset:0,index:4)}
-        e.setVertexBytes(&index, length: 4, index: 2)
+        e.mesh(vertices, offset: 0, part: part, wind: movement)
         func send(_ slice: Range<Int>) {
-            e.drawIndexedPrimitives(type:.triangle,indexCount:slice.count,indexType:.uint32,
-                                    indexBuffer:indices,indexBufferOffset:slice.lowerBound * 4)
+            e.indexed(indices, count: slice.count, type: .uint32, offset: slice.lowerBound * 4, base: 0)
         }
         guard let volume, !sections.isEmpty else {send(span ?? 0..<count);return}
         // Keep submission order. Batch across short gaps so a tiny discarded
@@ -365,12 +397,16 @@ final class Renderer {
     var skyOnly = false
     #endif
     private var aaColour, aaDepth: MTLTexture?
-    private let sky, main, shade, plants: MTLRenderPipelineState
+    private let sky, main, plants: MTLRenderPipelineState
+    let shade: MTLRenderPipelineState
+    let library: MTLLibrary
+    let libraryName: String
     private let mossBuffer: MTLBuffer
     private let sprigs, dapple, cloudNoise: MTLTexture
     private let bedStarts: [Int]
     private let depthState: MTLDepthStencilState
-    private let shadow: MTLTexture
+    private static let shadowEdge = 1536
+    private var classicShadow: MTLTexture?
     let radialSamples: MTLBuffer
     private let wood, leaves, left, right: GpuMesh
     private let strips: TrunkStrips
@@ -379,7 +415,19 @@ final class Renderer {
     #endif
     private let textures: [MTLTexture]
 
-    init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil, shaders:MTLLibrary? = nil) throws {
+    private static func modernLibrary(device: MTLDevice, bundle: Bundle) -> MTLLibrary? {
+        #if !targetEnvironment(simulator)
+        if #available(iOS 27, macOS 27, tvOS 27, *), device.supportsFamily(.metal4),
+           ProcessInfo.processInfo.environment["NUTTY_METAL"] != "legacy",
+           let url = bundle.url(forResource: "Forest41", withExtension: "metallib") {
+            return try? device.makeLibrary(URL: url)
+        }
+        #endif
+        return nil
+    }
+
+    init(device: MTLDevice, bundle: Bundle = .main, colourSamples: Int? = nil, shaders:MTLLibrary? = nil,
+         preferModernShaders: Bool = true) throws {
         self.device = device
         guard let queue = device.makeCommandQueue() else { throw Failure.noDevice }
         self.queue = queue
@@ -401,7 +449,20 @@ final class Renderer {
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
         self.samples = sampleCount
-        let library = try shaders ?? device.makeDefaultLibrary(bundle: bundle)
+        // OS 27 devices get a separate MSL 4.1 library. Keep the deployment
+        // target library for older systems, simulators and reference tests.
+        let library: MTLLibrary
+        if let shaders {
+            library = shaders
+            libraryName = "reference"
+        } else if preferModernShaders, let modern = Self.modernLibrary(device: device, bundle: bundle) {
+            library = modern
+            libraryName = "Forest41"
+        } else {
+            library = try device.makeDefaultLibrary(bundle: bundle)
+            libraryName = "default"
+        }
+        self.library = library
         func pipeline(_ vertex: String, _ pixel: String? = nil) throws -> MTLRenderPipelineState {
             let desc = MTLRenderPipelineDescriptor()
             desc.label = vertex
@@ -425,13 +486,7 @@ final class Renderer {
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1536, height: 1536, mipmapped: false)
-        desc.usage = [.renderTarget, .shaderRead]
-        desc.storageMode = .private
-        guard let state = device.makeDepthStencilState(descriptor: ds),
-              let z = device.makeTexture(descriptor: desc) else { throw Failure.noBuffer }
-        shadow = z
-        shadow.label = "Near sun"
+        guard let state = device.makeDepthStencilState(descriptor: ds) else { throw Failure.noBuffer }
         depthState = state
         let loader = MTKTextureLoader(device: device)
         textures = try ["Bark","Grain","Detail","Canopy","Leaf","Coat"].map { name in
@@ -538,7 +593,7 @@ final class Renderer {
         let light = OakSun.direction
         // Move the shadow camera in whole light-plane pixels. This keeps
         // branch shadows on the same piece of bark between steps.
-        let step = 4.10 / (Float(shadow.width)*OakSun.vertical.y)
+        let step = 4.10 / (Float(Self.shadowEdge)*OakSun.vertical.y)
         let focus = axis * (round((h + 1.17)/step)*step)
         let x = OakSun.across * (OakSun.scale/Float(OakSun.width))
         let y = OakSun.vertical * (OakSun.scale/Float(OakSun.height))
@@ -603,42 +658,89 @@ final class Renderer {
         return ms
     }
 
-    /// Offscreen captures and the interactive view share the same two passes.
-    func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
-        guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
-        command.label = "Climb"
+    // A shadow map belongs to one command queue. Allocate the compatibility
+    // queue's map only when that path is actually used.
+    func makeShadow() throws -> MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float,
+            width: Self.shadowEdge, height: Self.shadowEdge, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        d.storageMode = .private
+        guard let shadow = device.makeTexture(descriptor: d) else { throw Failure.noBuffer }
+        shadow.label = "Near sun"
+        return shadow
+    }
+
+    var sceneBuffers: [MTLBuffer] {
+        var list = strips.buffers + [mossBuffer, radialSamples]
+        for mesh in [wood, leaves, left, right] { list += mesh.buffers }
+        return list
+    }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, shade, plants] }
+    func fragmentTextures(shadowMap: MTLTexture) -> [MTLTexture] {
+        textures + [shadowMap, sprigs, dapple, cloudNoise]
+    }
+
+    func uniforms(_ pose: ViewPose, aspect: Float) -> ForestFrame {
         var frame = parameters(pose,aspect:aspect)
         #if CHECK_CULLING
         frame.feedback.w = marking ? 1 : (samples > 1 ? -1 : 0)
         #else
         frame.feedback.w = samples > 1 ? -1 : 0
         #endif
-        func world(_ encoder: MTLRenderCommandEncoder, near: Bool) {
-            encoder.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
-            encoder.setDepthStencilState(depthState)
-            encoder.setVertexBuffer(radialSamples,offset:0,index:3)
-            var stationary = OakBreeze.Weight.zero
-            encoder.setVertexBytes(&stationary,length:MemoryLayout<OakBreeze.Weight>.stride,index:4)
-            let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
-            let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
-            #if CHECK_CULLING
-            if checkAll {
-                let row = Grove.trunkColumns*6
-                trunk.draw(encoder,span:bottom*row..<top*row)
-            }
-            let drawStrips = !checkAll
-            let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
-            #else
-            let drawStrips = true
-            let clip = ClipVolume(frame,shadow:near)
-            #endif
-            if drawStrips {
-                strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near)
-            }
-            wood.draw(encoder,volume:clip)
-            left.draw(encoder,part:1)
-            right.draw(encoder,part:2)
-            if !near { leaves.draw(encoder,volume:clip) }
+        return frame
+    }
+
+    func drawWorld(_ encoder: some ForestDrawing, pose: ViewPose, frame: ForestFrame, near: Bool) {
+        encoder.depth(depthState)
+        let bottom = max(0,Int((pose.height - Grove.trunkBase - (near ? 2 : 0.2))*Float(Grove.trunkRows)/Grove.trunkHeight))
+        let top = near ? min(Grove.trunkRows,bottom+Int(7.4*Float(Grove.trunkRows)/Grove.trunkHeight)) : Grove.trunkRows
+        #if CHECK_CULLING
+        if checkAll {
+            let row = Grove.trunkColumns*6
+            trunk.draw(encoder,span:bottom*row..<top*row)
+        }
+        let drawStrips = !checkAll
+        let clip: ClipVolume? = checkAll ? nil : ClipVolume(frame,shadow:near)
+        #else
+        let drawStrips = true
+        let clip = ClipVolume(frame,shadow:near)
+        #endif
+        if drawStrips {
+            strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near)
+        }
+        wood.draw(encoder,volume:clip)
+        left.draw(encoder,part:1)
+        right.draw(encoder,part:2)
+        if !near { leaves.draw(encoder,volume:clip) }
+    }
+
+    func drawColour(_ encoder: some ForestDrawing, pose: ViewPose, frame: ForestFrame) {
+        encoder.pipeline(sky)
+        encoder.draw(.triangle, count: 3, instances: 1)
+        #if CHECK_FOREST
+        if skyOnly { return }
+        #endif
+        encoder.pipeline(main)
+        drawWorld(encoder, pose: pose, frame: frame, near: false)
+        let first = bedStarts[max(0,min(MossBeds.rows,Int((pose.height-0.16)*128)))]
+        let end = bedStarts[max(0,min(MossBeds.rows,Int((pose.height+0.86)*128)))]
+        if end > first {
+            encoder.pipeline(plants)
+            encoder.mesh(mossBuffer, offset: first*MemoryLayout<MossBeds.Shoot>.stride, part: 0, wind: nil)
+            encoder.draw(.triangleStrip, count: 4, instances: end-first)
+        }
+    }
+
+    /// Offscreen captures and the interactive view share the same two passes.
+    func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
+        guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
+        command.label = "Climb"
+        let shadow = try classicShadow ?? makeShadow()
+        if classicShadow == nil { classicShadow = shadow }
+        var frame = uniforms(pose, aspect: aspect)
+        func bind(_ encoder: MTLRenderCommandEncoder) {
+            encoder.setVertexBytes(&frame, length: MemoryLayout<ForestFrame>.stride, index: 1)
+            encoder.setVertexBuffer(radialSamples, offset: 0, index: 3)
         }
         let depth = MTLRenderPassDescriptor()
         depth.depthAttachment.texture = shadow
@@ -652,7 +754,8 @@ final class Renderer {
         sun.label = "Contact and limb shadow"
         sun.setRenderPipelineState(shade)
         sun.setDepthBias(0.0001,slopeScale:1.2,clamp:0.002)
-        world(sun,near:true)
+        bind(sun)
+        drawWorld(MetalDrawing(encoder: sun), pose: pose, frame: frame, near: true)
         sun.endEncoding()
         let colour = try antialiased(pass)
         #if PROFILE_SCENE
@@ -661,25 +764,11 @@ final class Renderer {
         guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
-        for (i, t) in textures.enumerated() {render.setFragmentTexture(t,index:i)}
-        render.setFragmentTexture(shadow,index:6)
-        render.setFragmentTexture(dapple,index:8)
-        render.setFragmentTexture(cloudNoise,index:9)
-        render.setRenderPipelineState(sky)
-        render.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
-        #if CHECK_FOREST
-        if skyOnly { render.endEncoding(); return command }
-        #endif
-        render.setRenderPipelineState(main)
-        world(render,near:false)
-        let first = bedStarts[max(0,min(MossBeds.rows,Int((pose.height-0.16)*128)))]
-        let end = bedStarts[max(0,min(MossBeds.rows,Int((pose.height+0.86)*128)))]
-        if end > first {
-            render.setRenderPipelineState(plants)
-            render.setVertexBuffer(mossBuffer,offset:first*MemoryLayout<MossBeds.Shoot>.stride,index:0)
-            render.setFragmentTexture(sprigs,index:7)
-            render.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:end-first)
+        for (i, t) in fragmentTextures(shadowMap: shadow).enumerated() {
+            render.setFragmentTexture(t, index: i)
         }
+        bind(render)
+        drawColour(MetalDrawing(encoder: render), pose: pose, frame: frame)
         render.endEncoding()
         return command
     }

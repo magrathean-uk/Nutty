@@ -14,7 +14,7 @@ for name in Left Right; do
 done
 p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-turn.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
-xcrun swiftc -O -swift-version 5 -j 2 -parse-as-library Sources/{World,Climb,Tilt,RunRecord}.swift \
+xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library Sources/{World,Climb,Tilt,RunRecord}.swift \
     Tests/OrbitChecks.swift -o "$p/check"
 "$p/check" "$dir"
 unset REPLAY_BREEZE REPLAY_GRAZE REPLAY_IMPACT

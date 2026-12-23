@@ -17,7 +17,7 @@ for app in "$@"; do
     resources="$root"
     binary="$root/Nutty"
   fi
-  if [[ ! -x "$binary" || ! -s "$resources/default.metallib" ]]; then
+  if [[ ! -x "$binary" || ! -s "$resources/default.metallib" || ! -s "$resources/Forest41.metallib" ]]; then
     echo "Missing executable or Metal library in $app" >&2
     exit 1
   fi

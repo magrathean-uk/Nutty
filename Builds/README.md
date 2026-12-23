@@ -4,7 +4,9 @@ Open [Nutty.xcodeproj](../Game/Nutty.xcodeproj) in Xcode. Choose `NuttyMac` on a
 
 [How to play](../Game/Gameplay.md) · [Watch the current climb](../Captures/Previews/README.md) · [Recorded checks](../Game/CHECKPOINT.md)
 
-## Local build evidence
+## Local build evidence for the earlier wind build
+
+The archived app predates the Swift 6 language migration and the Metal 4 comparison. Build from source for the current two-library bundle check.
 
 The [ZIP checksum](checksums.sha256) identifies a local Apple silicon development build in the [working archive](../Materials/Inventory/README.md). No app binary is distributed here. For that local copy, run `shasum -a 256 -c checksums.sha256` in this folder with the ZIP alongside the checksum.
 

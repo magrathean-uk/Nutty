@@ -2,9 +2,11 @@
 
 [Open the viewer](../Compare.html) by saving the HTML and opening it in a browser. The page is self-contained. All previews are embedded. The diagrams use the returned data. The shaded branches are offline projections with one camera and light, separate from the Metal renderer.
 
+The [C++23 checks](Toolchain/README.md) cover the current scripts. They include all three Linux CUDA builds and the six small CPU examples. The larger comparison below uses the original archived runs.
+
 ## Run evidence
 
-The [submission manifest](../Kit/SHA256SUMS) ties all three runs to the same eleven maps and seven tools. Every GPU job tested two small cases, sampled its strips against host code, decoded its PNGs against the original buffers and checked the saved files. The three review archives passed 716 internal file checks in total. Each review tar in the local working archive retains the original member content, with account and group information removed from the archive headers.
+The [submission manifest](../Verification/fur/input.sha256) ties all three runs to the same eleven maps and seven tools. Each family keeps an identical copy. The [current kit manifest](../Kit/SHA256SUMS) describes newer job tools. The compiler records below are historical. Every GPU job tested two small cases, sampled its strips against host code, decoded its PNGs against the original buffers and checked the saved files. The three review archives passed 716 internal file checks in total. Each review tar in the local working archive retains the original member content, with account and group information removed from the archive headers.
 
 | Family | Compiler record | Small return | Local tar SHA-256 | Internal member checks |
 | --- | --- | --- | --- | --- |
@@ -43,7 +45,7 @@ The host and GPU share material rules and input scans. This comparison can detec
 
 ### Repeat the comparison
 
-Build the [CPU baker](../Kit/README.md) in the extracted packet and give it a fresh output folder. The following calls generate the required PNGs. The separate junction mesh step is unnecessary for this comparison.
+Build the [CPU baker](../Kit/README.md) in the extracted packet and give it a fresh output folder. A build from the current checkout uses C++23 and has not been compared with these results. The following calls generate the required PNGs. The separate junction mesh step is unnecessary for this comparison.
 
 ```sh
 mkdir host
@@ -55,7 +57,7 @@ mkdir host
 From this review directory, with the returned [masters available locally](../../Inventory/README.md), substitute your own host path below. The comparison reads matching files in pairs. Allow roughly 512 MiB for the two largest decoded plates per worker. The default build reads one pair at a time. OpenMP support is optional.
 
 ```sh
-c++ -O3 -std=c++17 -I../Kit/jobs compare-masters.cc -lpng -lz -o compare-masters
+c++ -O3 -std=c++23 -I../Kit/jobs compare-masters.cc -lpng -lz -o compare-masters
 ./compare-masters /path/to/host ../Masters > check.csv
 ```
 
@@ -63,19 +65,19 @@ Check the command finished successfully before reading the CSV. Compiler setting
 
 ## Rebuild the sheets
 
-Use the [local master sets](../../Inventory/README.md) for `fur`, `branch` and `leaf`. Start in this directory with libpng, libjpeg and zlib on the C++17 compiler paths. Choose an empty output directory.
+Use the [local master sets](../../Inventory/README.md) for `fur`, `branch` and `leaf`. Start in this directory with libpng, libjpeg and zlib on the C++23 compiler paths. Use Python 3.15.3, and set `NUTTY_PYTHON` if it is not `python3` on your path. Choose an empty output directory.
 
 ```sh
 mkdir review-output
-c++ -O2 -std=c++17 -I../Kit/jobs proof.cc -lpng -ljpeg -lz -o proof
+c++ -O2 -std=c++23 -I../Kit/jobs proof.cc -lpng -ljpeg -lz -o proof
 ./proof ../Masters review-output colour
 ./proof ../Masters review-output fur
 ./proof ../Masters review-output leaf
 ./proof ../Masters review-output branch
 ./proof ../Masters review-output growth
-python3 order.py ../Masters review-output leaf > review-output/leaves.txt
-python3 order.py ../Masters review-output branch > review-output/branches.txt
-python3 report.py ../Masters review-output review-output/Compare.html
+"${NUTTY_PYTHON:-python3}" order.py ../Masters review-output leaf > review-output/leaves.txt
+"${NUTTY_PYTHON:-python3}" order.py ../Masters review-output branch > review-output/branches.txt
+"${NUTTY_PYTHON:-python3}" report.py ../Masters review-output review-output/Compare.html
 ```
 
 For a separate CPU reference, the [baker](../Kit/README.md) can produce the matching host sets. Compile `compare.cc` with the same include path and libpng, then pass it the host and GPU directories as the first and second arguments. Review the resulting CSV. Compression and compiler rounding can change the encoded files on another system.

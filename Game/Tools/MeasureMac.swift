@@ -25,6 +25,7 @@ if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2",
     config.environment["NUTTY_SAMPLES"] = samples
 }
 for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed"],"AUDIT_PIXELS":["1206x2622"],
+                      "NUTTY_METAL":["legacy","4"],"NUTTY_METALFX":["0","1","adaptive"],
                       "NUTTY_DRAWABLES":["2","3"]] {
     if let value = ProcessInfo.processInfo.environment[key] {
         guard choices.contains(value) else {print("Invalid",key,"expected one of",choices);exit(2)}
@@ -34,7 +35,7 @@ for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed"],"AUDIT_PIXELS":["1206x2
 let old = Set(NSRunningApplication.runningApplications(withBundleIdentifier:id).map(\.processIdentifier))
 var trial: NSRunningApplication?
 var done = false
-func finish(_ code: Int32) {
+@MainActor func finish(_ code: Int32) {
     if done {return}
     done = true
     guard let app=trial,!app.isTerminated else { exit(code) }
@@ -44,14 +45,14 @@ func finish(_ code: Int32) {
         exit(code)
     }
 }
-NSWorkspace.shared.openApplication(at:url,configuration:config) { app,error in
+let launched: @MainActor @Sendable (NSRunningApplication?, Error?) -> Void = { app, error in
     guard let app, app.bundleURL?.standardizedFileURL == url, !old.contains(app.processIdentifier) else {
         print("Launch failed or reused an existing process",error?.localizedDescription ?? "")
         exit(1)
     }
     trial = app
     let start = ProcessInfo.processInfo.systemUptime
-    func check() {
+    @MainActor func check() {
         guard !done else {return}
         let elapsed = ProcessInfo.processInfo.systemUptime-start
         if app.isTerminated { print("Trial exited during measurement");finish(1);return }
@@ -67,9 +68,12 @@ NSWorkspace.shared.openApplication(at:url,configuration:config) { app,error in
         } else if elapsed>30 {
             print("No evidence directory after 30 s");finish(1);return
         }
-        DispatchQueue.main.asyncAfter(deadline:.now()+1,execute:check)
+        DispatchQueue.main.asyncAfter(deadline:.now()+1) { check() }
     }
     check()
+}
+NSWorkspace.shared.openApplication(at:url,configuration:config) { app,error in
+    DispatchQueue.main.async { launched(app, error) }
 }
 DispatchQueue.main.asyncAfter(deadline:.now()+Double(seconds+115)) {
     print("Trial timeout");finish(1)

@@ -38,6 +38,8 @@ Lower is better. These values measure error in the change between adjacent frame
 
 ## DLSS, MetalFX and the 8K masters
 
+**Implementation on 23 December.** The [Mac comparison](Captures/Measurements/Metal4/README.md) uses MetalFX Spatial at 85% of each output dimension. Native rendering remains the default. The temporal scaler, its motion vectors and the phone resolutions below are future tests.
+
 [NVIDIA DLSS](https://www.nvidia.com/en-us/geforce/technologies/dlss/) targets GeForce RTX hardware. [MetalFX](https://developer.apple.com/documentation/metalfx) is the native Apple family to evaluate. Neither creates missing 3D structure in the oak. Keep the [8K material sources](Materials/Climb-8K/README.md), prepare filtered, compressed levels for the phone and bring the next trunk into memory before its landing is visible. The runtime scaler works on the camera image.
 
 | Candidate | Test for Nutty | What rules it out |

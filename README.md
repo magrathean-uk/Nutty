@@ -22,6 +22,8 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 ## What works today
 
+The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](Captures/Measurements/Metal4/README.md).
+
 One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second clean climb. Wind bends the outer branches and leaves, moving their shadows and changing the rustle. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the new tree and sky checks](Captures/Measurements/Wind/README.md) · [Earlier interface tests](Captures/Measurements/Glide/README.md) · [When a turn takes effect](Captures/Measurements/Hand/README.md) · [How the tilt check works](Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](Captures/Measurements/Relief/README.md) · [What the sound engine plays](Captures/Measurements/Audio/README.md). Physical iPhone and Apple TV performance still need measuring. The features below remain in the plan.
 
 ## After the first phone playtest
@@ -31,7 +33,7 @@ One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second cle
 - **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](01-Nuts-history.md).
 - **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](16-Fur-and-forest.md) before expanding the forest.
 - **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](06-Photorealism.md).
-- **Match the screen.** Try [MetalFX Temporal](15-Effects-and-immersion.md) first. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](05-iOS-Metal.md) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
+- **Match the screen.** Try [MetalFX Temporal](15-Effects-and-immersion.md) first. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](05-iOS-Metal.md) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
 - **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](12-Development-plan.md).
 
 ## Read in any order

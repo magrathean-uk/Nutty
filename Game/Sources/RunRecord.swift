@@ -54,7 +54,8 @@ final class RunRecord {
     private static func contacts(_ values: [Contact]) -> String {
         values.isEmpty ? "-" : values.map {String(describing:$0)}.joined(separator:"+")
     }
-    func csv() -> String {
+    func csv() -> String { Self.csv(rows) }
+    private static func csv(_ rows: [Row]) -> String {
         var data = Self.header+"\n"
         func stamp(_ value: Double?) -> String {value.map {String($0)} ?? ""}
         for (i,x) in rows.enumerated() {
@@ -106,7 +107,11 @@ final class RunRecord {
     }
 
     func save() throws -> URL {
-        let text = csv()
+        try Self.save(rows, in: folder)
+    }
+
+    private static func save(_ rows: [Row], in folder: URL) throws -> URL {
+        let text = csv(rows)
         _ = try Self.replay(text)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         let url = folder.appendingPathComponent("Climb-"+UUID().uuidString+".csv")
@@ -121,8 +126,9 @@ final class RunRecord {
         do {let url = try save();print("Saved",url.lastPathComponent)}
         catch {fatalError("Keyboard recording failed: \(error)")}
         #else
-        DispatchQueue.global(qos:.utility).async { [self] in
-            do {let url = try save();print("Saved steering",url.lastPathComponent)}
+        // The copy-on-write snapshot is independent of the next run.
+        DispatchQueue.global(qos:.utility).async { [rows, folder] in
+            do {let url = try Self.save(rows, in: folder);print("Saved steering",url.lastPathComponent)}
             catch {print("Steering could not be saved",error)}
         }
         #endif

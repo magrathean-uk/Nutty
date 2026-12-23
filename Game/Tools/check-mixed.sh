@@ -10,9 +10,9 @@ game=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/nutty-mixed.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 5 -parse-as-library \
+xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 6 -parse-as-library \
     "$game/Sources/PoseTiming.swift" "$game/Tests/PoseTimingChecks.swift" -o "$work/pose"
-xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 5 -parse-as-library "$game"/Sources/{World,Climb,SampleRun}.swift "$game"/Tests/DeliveryChecks.swift -o "$work/delivery"
+xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 6 -parse-as-library "$game"/Sources/{World,Climb,SampleRun}.swift "$game"/Tests/DeliveryChecks.swift -o "$work/delivery"
 index=0
 for capture in "$@"; do
     printf '\nChecking %s\n' "$(basename "$capture")"

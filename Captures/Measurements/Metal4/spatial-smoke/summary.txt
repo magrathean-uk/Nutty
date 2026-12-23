@@ -1,0 +1,27 @@
+COMPLETE
+requested 52 s at 60 Hz, smoke only
+build optimised, mute requested
+system Version 27.3 (Build 26C62), GPU Apple M3 Pro, display 120 Hz
+drawable 1206 x 2622, non-activating
+timing MTKView, Metal 4, Forest41.metallib, MetalFX on, colour samples 1, drawables 3, memoryless depth, Metal allocated bytes at end 205832192
+MetalFX scaled frames 3161
+scenario mixed, completed clean 3, recovered 1, impacts 1
+branch_heights_m 3.6,7.6,12.0,16.0
+first_due_s 178032.15808437503, anchor_s 178031.64141770836, anchor steady
+submissions 3161, climbs started 6
+footprint_bytes first 505382112, max 508789960, last 508363976
+ALL slots 3120 missed 9 (0.2885%) adjacent 1 longest 2
+  counted 3111 extra 4 repeated pose 0 repeated time 0 dropped 0 no callback 0
+  gap_ms n 3114 p50 16.667 p95 16.672 p99 16.673 max 49.996
+  draw_cpu_ms n 3115 p50 0.407 p95 0.805 p99 0.896 max 1.940
+  gpu_ms n 3115 p50 5.740 p95 13.359 p99 15.073 max 21.629
+  peak thermal nominal
+LAST_5_MIN none
+NEAR_BRANCH slots 776 missed 0 (0.0000%) adjacent 0 longest 0
+  counted 776 extra 0 repeated pose 0 repeated time 0 dropped 0 no callback 0
+  gap_ms n 792 p50 16.667 p95 16.673 p99 16.673 max 25.000
+  draw_cpu_ms n 776 p50 0.418 p95 0.795 p99 0.895 max 0.967
+  gpu_ms n 776 p50 5.283 p95 13.583 p99 15.317 max 21.629
+  peak thermal nominal
+outside 46 malformed 0 conflicting 0 missing serials 0
+display measured 119.91574 Hz, schedule drift -2.19 slots WARNING misses include clock drift

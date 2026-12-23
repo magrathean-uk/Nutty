@@ -35,6 +35,8 @@
 		3C210A2272D73E2252281F87 /* RunRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3D87391F46400361BC873B /* RunRecord.swift */; };
 		3D48B542B7E9E061EC6B53B6 /* Detail.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 44BE2D2183FE797EB81D496C /* Detail.ktx */; };
 		3EED8973D2D0BC163760D856 /* grip4.wav in Resources */ = {isa = PBXBuildFile; fileRef = B5BA43B668405F5815E73AAD /* grip4.wav */; };
+		40D528875C2833AC29CF655E /* Metal4Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */; };
+		4402C5CF3D17C3E434545220 /* Metal4Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */; };
 		4764E096FD5C86CC5306A64E /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
 		48FB08FBEDCCD53E1326D01E /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
 		4955301A539B8C0494500C7C /* Canopy.ktx in Resources */ = {isa = PBXBuildFile; fileRef = A88C025BEC553C654B4498CD /* Canopy.ktx */; };
@@ -48,6 +50,7 @@
 		56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0930870216A7367B48F55EA /* Renderer.swift */; };
 		57400012270DA12777BB6EEC /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
 		5E37A09E65959EE9950EDEEF /* Detail.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 44BE2D2183FE797EB81D496C /* Detail.ktx */; };
+		5E68ABF86C35EDF9E63D0351 /* Metal4Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */; };
 		60CC49FF094F8A049C9D262F /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
 		60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
 		622E726BEE2CA5A7B53FA112 /* Dapple.bin in Resources */ = {isa = PBXBuildFile; fileRef = 71EC635B68185117E1CAF54A /* Dapple.bin */; };
@@ -77,9 +80,11 @@
 		A26D5487D6A4A01539959997 /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
 		A3161319B2D17F9C49F106C4 /* FrameAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68720A697512849A2B7FFACA /* FrameAudit.swift */; };
 		A4651BA290720523978BE9B6 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
+		A6EDD7E57E62224744A09D44 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
 		A7430609E92D564A38F0A8E5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
 		A784D3AAADB5777EDFED33C1 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
 		AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
+		AF4C2371C9D74C67B84F22C4 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
 		B05982DE1315B42311DC698E /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		B0B6699BD238FCCF244BE6B1 /* SampleRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE43D436AED1192F67CCC98 /* SampleRun.swift */; };
 		B238ACDD16C04F4FDAB5AB19 /* ClimbUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36168EA168E470E1DD79834C /* ClimbUI.swift */; };
@@ -100,6 +105,7 @@
 		D36BB4539688FED43344D75D /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
 		D7AF24AA20D61406C9A98196 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
 		D96102C5F965117A305D80D2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
+		DB07E833E97538149ED757D9 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
 		DB0F3ECFA4D9FA9CE357EE42 /* FrameAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68720A697512849A2B7FFACA /* FrameAudit.swift */; };
 		DBFABD5681B9EA28435E31F0 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
 		DE8424A87AAAAF2DF0F4D993 /* Sprigs.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */; };
@@ -123,6 +129,8 @@
 
 /* Begin PBXFileReference section */
 		0D3D87391F46400361BC873B /* RunRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRecord.swift; sourceTree = "<group>"; };
+		18929312B6040708694AF49F /* Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presentation.swift; sourceTree = "<group>"; };
+		1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metal4Drawing.swift; sourceTree = "<group>"; };
 		23775AE7CA9ED803BB355247 /* NuttyMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NuttyMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		23A0CA8CD27CA91FB0064998 /* Grain.ktx */ = {isa = PBXFileReference; path = Grain.ktx; sourceTree = "<group>"; };
 		2A397C82E94857ECFFFC5747 /* Leaf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Leaf.png; sourceTree = "<group>"; };
@@ -207,10 +215,12 @@
 				68720A697512849A2B7FFACA /* FrameAudit.swift */,
 				88406EA93E5F2AABC9B95264 /* FrameCapture.swift */,
 				419B4506A3BF968615CCAA81 /* HandSteering.swift */,
+				1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */,
 				CBF2760C1469064E64E05031 /* Nutty.swift */,
 				878818DA9C64F76BDDBC1207 /* Oak.swift */,
 				C8F9B8C1487A608AC64BDAD1 /* Paws.swift */,
 				FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */,
+				18929312B6040708694AF49F /* Presentation.swift */,
 				D0930870216A7367B48F55EA /* Renderer.swift */,
 				0D3D87391F46400361BC873B /* RunRecord.swift */,
 				4BE43D436AED1192F67CCC98 /* SampleRun.swift */,
@@ -250,6 +260,7 @@
 			buildPhases = (
 				5509227BE0AD4A778CA46FF0 /* Sources */,
 				AFF3E7C4F82558D7760BF0E9 /* Resources */,
+				657CAF494D344D50A804E5A3 /* Compile Metal 4.1 shaders */,
 			);
 			buildRules = (
 			);
@@ -268,6 +279,7 @@
 			buildPhases = (
 				4E4261605FFD888C9C9CFC2E /* Sources */,
 				CB00A9A899BFEA30BE90FDD9 /* Resources */,
+				393E7E56A00AE7373BA7A614 /* Compile Metal 4.1 shaders */,
 			);
 			buildRules = (
 			);
@@ -286,6 +298,7 @@
 			buildPhases = (
 				F7B0CB4C28A7233C922A14DD /* Sources */,
 				A2A98F2FCDAB7D84A3F538A6 /* Resources */,
+				36BCFB897E2E96E199E9A415 /* Compile Metal 4.1 shaders */,
 			);
 			buildRules = (
 			);
@@ -429,6 +442,75 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		36BCFB897E2E96E199E9A415 /* Compile Metal 4.1 shaders */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Tools/modern-shaders.sh",
+				"$(SRCROOT)/Sources/Forest.metal",
+			);
+			name = "Compile Metal 4.1 shaders";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Forest41.air",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"$SCRIPT_INPUT_FILE_0\"";
+		};
+		393E7E56A00AE7373BA7A614 /* Compile Metal 4.1 shaders */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Tools/modern-shaders.sh",
+				"$(SRCROOT)/Sources/Forest.metal",
+			);
+			name = "Compile Metal 4.1 shaders";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Forest41.air",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"$SCRIPT_INPUT_FILE_0\"";
+		};
+		657CAF494D344D50A804E5A3 /* Compile Metal 4.1 shaders */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Tools/modern-shaders.sh",
+				"$(SRCROOT)/Sources/Forest.metal",
+			);
+			name = "Compile Metal 4.1 shaders";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Forest41.air",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"$SCRIPT_INPUT_FILE_0\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		4E4261605FFD888C9C9CFC2E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -439,10 +521,12 @@
 				A3161319B2D17F9C49F106C4 /* FrameAudit.swift in Sources */,
 				4ADD8BA427380C0719742B7C /* FrameCapture.swift in Sources */,
 				60CC49FF094F8A049C9D262F /* HandSteering.swift in Sources */,
+				4402C5CF3D17C3E434545220 /* Metal4Drawing.swift in Sources */,
 				4BEB6637ED5B6F64BCA75C32 /* Nutty.swift in Sources */,
 				CC3213457A84D96CE300BF55 /* Oak.swift in Sources */,
 				77D564EC8C5498285FF50348 /* Paws.swift in Sources */,
 				014A5887283B669CA6CF6946 /* PoseTiming.swift in Sources */,
+				A6EDD7E57E62224744A09D44 /* Presentation.swift in Sources */,
 				56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */,
 				49774BAF9761BC3A830637A4 /* RunRecord.swift in Sources */,
 				A16BB2B7D60FD9715B5DF927 /* SampleRun.swift in Sources */,
@@ -462,10 +546,12 @@
 				DB0F3ECFA4D9FA9CE357EE42 /* FrameAudit.swift in Sources */,
 				6CE13D6C84F5BC651746C17F /* FrameCapture.swift in Sources */,
 				0985B0726E0CBE9E0E012B6D /* HandSteering.swift in Sources */,
+				5E68ABF86C35EDF9E63D0351 /* Metal4Drawing.swift in Sources */,
 				9F02BFF8758583314B0D4E27 /* Nutty.swift in Sources */,
 				01DFCD1876729B7272E5A802 /* Oak.swift in Sources */,
 				98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */,
 				651D0E33D4E91A54F4E1EFC9 /* PoseTiming.swift in Sources */,
+				AF4C2371C9D74C67B84F22C4 /* Presentation.swift in Sources */,
 				3338A452ACFD10164202AE01 /* Renderer.swift in Sources */,
 				3C210A2272D73E2252281F87 /* RunRecord.swift in Sources */,
 				B0B6699BD238FCCF244BE6B1 /* SampleRun.swift in Sources */,
@@ -493,10 +579,12 @@
 				663AF55465A1D93C82A637B6 /* FrameAudit.swift in Sources */,
 				D23FB1DBCA0E5B532CD35476 /* FrameCapture.swift in Sources */,
 				961051DF820F1D6D2CF3A44E /* HandSteering.swift in Sources */,
+				40D528875C2833AC29CF655E /* Metal4Drawing.swift in Sources */,
 				C11F32E3B403D040EA722E1E /* Nutty.swift in Sources */,
 				2C3D5823F5103366EF7C55D1 /* Oak.swift in Sources */,
 				AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */,
 				C9DA7A79DDF3E6FC8C09D434 /* PoseTiming.swift in Sources */,
+				DB07E833E97538149ED757D9 /* Presentation.swift in Sources */,
 				6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */,
 				15B7B6BADEDEEA05FAB975C4 /* RunRecord.swift in Sources */,
 				C8D2B488BC040B89389EE455 /* SampleRun.swift in Sources */,
@@ -668,7 +756,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++23";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -727,7 +815,8 @@
 				PRODUCT_NAME = Nutty;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 			};
 			name = Debug;
@@ -738,7 +827,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++23";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -790,7 +879,8 @@
 				PRODUCT_NAME = Nutty;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 			};
 			name = Release;

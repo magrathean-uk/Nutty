@@ -4,7 +4,7 @@
 #include <memory>
 #include <chrono>
 #define CK(x) do{auto err=(x);if(err!=cudaSuccess){fprintf(stderr,"CUDA line %d: %s\n",__LINE__,cudaGetErrorString(err));exit(2);}}while(0)
-constexpr int S=4096,W=8192,H=8192,NC=6,NR=9,NT=54,ROLL=16,TRIES=384,WX=208,WY=208,CAP=384;
+constexpr int S=4096,W=8192,H=8192,NC=6,NR=9,NT=NC*NR,ROLL=16,TRIES=384,WX=208,WY=208,CAP=384;
 constexpr int STRIDE=2*WX;
 struct Tile {int x,y;};
 struct P {U p[9];};

@@ -22,6 +22,8 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 ## What works today
 
+The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md).
+
 One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second clean climb. Wind bends the outer branches and leaves, moving their shadows and changing the rustle. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the new tree and sky checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) · [Earlier interface tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) · [When a turn takes effect](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) · [How the tilt check works](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) · [What the sound engine plays](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). Physical iPhone and Apple TV performance still need measuring. The features below remain in the plan.
 
 ## After the first phone playtest
@@ -31,7 +33,7 @@ One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second cle
 - **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](#01-the-original-game).
 - **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](#16-fur-wind-and-woodland-variety) before expanding the forest.
 - **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](#06-photorealism).
-- **Match the screen.** Try [MetalFX Temporal](#15-effects-and-immersion) first. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](#05-ios-and-metal) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
+- **Match the screen.** Try [MetalFX Temporal](#15-effects-and-immersion) first. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](#05-ios-and-metal) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
 - **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](#12-development-plan).
 
 ## Read in any order
@@ -491,13 +493,13 @@ The useful result is a player correcting the turn on their next full climb. Comp
 
 Budgets and trial sizes below are proposals. The [prototype log](#first-climb-checkpoint) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](#02-the-supplied-film) hides much of the animal and has access to future frames. Neither assumption works during play.
 
-The [current build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses MetalKit on mobile. Camera rays intersect the surrounding crown 36 m from its centre. The sun stays at infinity and clouds drift overhead. The shader bends the outer wood and leaves. Close shadows follow the near wood and 16 light maps supply moving leaf shade. On Mac, CAMetalDisplayLink supplies the drawable and an estimated presentation time. The view can change the interpolation time by at most 1.875 ms while keeping both endpoints fixed. The input queue uses 120 Hz deadlines independently. [Compare presentation methods](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ViewPulse/README.md) and [trace how a turn reaches the screen](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ClockBase/README.md).
+The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses MetalKit on mobile. Camera rays intersect the surrounding crown 36 m from its centre. The sun stays at infinity and clouds drift overhead. The shader bends the outer wood and leaves. Close shadows follow the near wood and 16 light maps supply moving leaf shade. On Mac, CAMetalDisplayLink supplies the drawable and an estimated presentation time. The view can change the interpolation time by at most 1.875 ms while keeping both endpoints fixed. The input queue uses 120 Hz deadlines independently. [Compare presentation methods](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ViewPulse/README.md) and [trace how a turn reaches the screen](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ClockBase/README.md).
 
 The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) took 12.86 ms of GPU work at p95 over 20 minutes at a 60 Hz request and 8.09 ms in a shorter three-minute 120 Hz check. Both exceed the proposed GPU budgets. The tests were offscreen on an M3 Pro. The [installed build](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Session.swift) starts at 60 Hz with a manual 120 Hz choice on fast displays. These offscreen timings cannot establish a sustainable rate on the phone.
 
 ### Choose a narrow target
 
-- **[Native Swift and Metal](#11-engine-and-tools).** The first build uses an ordinary Metal command queue. Compare a Metal 4 queue separately if the device supports it. Portrait iPhone, [MetalKit’s MTKView](https://developer.apple.com/documentation/metalkit/mtkview/) for the drawing surface, native settings and accessibility. Give input, simulation, sound and presentation a shared clock.
+- **[Native Swift and Metal](#11-engine-and-tools).** The [current source](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) uses Metal 4 on supported devices and retains the original queue for comparison. Test the two paths on the same phone with MetalFX off first. Portrait iPhone, [MetalKit’s MTKView](https://developer.apple.com/documentation/metalkit/mtkview/) for the drawing surface, native settings and accessibility. Give input, simulation, sound and presentation a shared clock.
 - **Adaptive by default during play.** Prefer a rate near 90 fps if it holds at the chosen visual quality. Test 80 first on ProMotion iPhones. Keep 60 as the baseline on ordinary screens and the fallback under pressure. Only test 120 with spare capacity. Use one rendering clock. Keep Apple TV at its supported output. Slow the idle menu.
 - **First physical test.** Start with the [iPhone 17 Pro Max](https://support.apple.com/en-gb/125091) used for installation. The [16 Pro](https://support.apple.com/en-gb/121031) remains a size comparison. Try a standard [iPhone 13](https://support.apple.com/en-gb/111872) as a lower-end comparison if available. The build targets iOS 17 or later. The oldest supported phone remains open.
 - **One reproducible course.** Freeze the 18 m oak, initial pose, lighting, surface and inputs. Add a full turn for the seam test. Keep transfers, weather and the separate hollow study out of the initial run.
@@ -1292,11 +1294,11 @@ Run the same test for each animal in a suitable season and in a condition where 
 
 **Use Swift and a small custom Metal renderer for iPhone, Apple silicon Mac and Apple TV.** Start on iPhone. The aim is the most convincing moving picture the hardware can sustain. Unreal Engine 5.9 is the strongest alternative for building and lighting scenes quickly. Unity remains an option if editing lots of routes becomes the main cost. Android is outside scope.
 
-The [playable build](#nutty--the-old-oak) uses Swift for gameplay, SwiftUI for the interface, MetalKit with a conventional Metal command queue and Metal Shading Language for drawing. It runs without a Metal 4 requirement. The [package checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) used Xcode 27.3 and Swift 6.4.4 in Swift 5 language mode. A future change to a Metal 4 queue needs to earn its place in a measured comparison on a supported device.
+The [playable build](#nutty--the-old-oak) uses Swift 6, SwiftUI, MetalKit and Metal Shading Language. Its [renderer comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers the original Metal queue, native Metal 4 and Metal 4 with spatial scaling. Earlier measurements in this guide refer to the corresponding archived builds.
 
-### Versions checked on 22 December 2026
+### Versions checked on 22–23 December 2026
 
-Use stable releases. These are dated selections. The [first build](#nutty--the-old-oak) uses Swift, MetalKit, Metal shaders and SwiftUI. Record exact versions for each comparison. Check the linked channels again before upgrades. Keep the app’s deployment target separate from the SDK used to build it.
+Nutty builds with Xcode 27.3 and the bundled 27.3 SDKs. XcodeGen 2.49.1 regenerates the checked-in project. The app has no third-party package dependencies. The alternative engine and art tool versions below are research notes from 22 December. The [first build](#nutty--the-old-oak) uses Swift, MetalKit, Metal shaders and SwiftUI. Record exact versions for each comparison. Check the linked channels again before upgrades. Keep the app’s deployment target separate from the SDK used to build it.
 
 | Component | Verified version or channel | Decision |
 | --- | --- | --- |
@@ -1307,7 +1309,7 @@ Use stable releases. These are dated selections. The [first build](#nutty--the-o
 | Apple frameworks | MetalKit, QuartzCore, Core Motion, AVFAudio, UIKit and SwiftUI from iOS SDK 27.3 | Use their SDK versions. No separate engine, input or sound package to pin. |
 | Offline art | [Blender 5.3.1 stable and 5.2.6 LTS](https://builder.blender.org/download/daily/) | Use the current stable 5.3.1 for the original model, UV work, rig and Cycles comparisons. 5.2.6 is the alternative for a longer support window. Freeze one before authoring. Blender is a proposed tool. |
 
-**Compatibility.** Metal 4 begins on A14-class iPhones with a suitable OS. MSL 4.1 targets iOS 27 onwards. A Metal-capable phone does not automatically support every feature or a 120 Hz display. Check [device families](https://developer.apple.com/documentation/metal/detecting-gpu-features-and-metal-software-versions), drawable formats, scaler capabilities and actual screen cadence independently. Use the [iPhone 17 Pro Max](https://support.apple.com/en-gb/125091) first for adaptive refresh. The 16 Pro and standard 13 remain comparison devices. If older iOS becomes necessary, reassess shader language and API availability before making a second path.
+**Compatibility.** Metal 4 begins on A14-class iPhones with a suitable OS. MSL 4.1 targets iOS 27 onwards. A Metal-capable phone does not automatically support every feature or a 120 Hz display. Check [device families](https://developer.apple.com/documentation/metal/detecting-gpu-features-and-metal-software-versions), drawable formats, scaler capabilities and actual screen cadence independently. Use the [iPhone 17 Pro Max](https://support.apple.com/en-gb/125091) first for adaptive refresh. The 16 Pro and standard 13 remain comparison devices. The app still targets iOS 17, macOS 14 and tvOS 17. The default shader library is compiled for those minimums. The renderer loads a separate MSL 4.1 library on capable hardware running OS 27 or later.
 
 ### Engine choices for this particular game
 
@@ -1339,9 +1341,11 @@ Unreal is an engine. Metal is Apple’s graphics API. Unreal itself renders thro
 
 Use one signed turn request. Match the time to full steer and reversal to the feasible course. Rate-limit digital input, test rapid left/right taps, and check [directional remote behaviour](https://developer.apple.com/news/?id=33cpm46r) on hardware. Maintain one course clock, hit shape, grip solver and height rule. Preserve the first visible warning in each aspect ratio. Measure TV input-to-screen delay including the television. A wider field of view must not expose a later branch earlier in a competitive comparison.
 
-All three local SDKs report 27.3. [Metal 4 command queues](https://developer.apple.com/documentation/metal/mtl4commandqueue) have an OS 26 availability floor across iOS, macOS and tvOS. MSL 4.1 needs OS 27. Query [the actual GPU family](https://developer.apple.com/documentation/metal/mtlgpufamily/metal4) and individual feature support. A valid SDK alone does not confirm a device. Start with these current SDKs. The minimum models remain uncommitted. Share the renderer, keep app lifecycle, display, audio and input adapters platform-specific.
+All three local SDKs report 27.3. [Metal 4 command queues](https://developer.apple.com/documentation/metal/mtl4commandqueue) have an OS 26 availability floor across iOS, macOS and tvOS. MSL 4.1 needs OS 27. Query [the actual GPU family](https://developer.apple.com/documentation/metal/mtlgpufamily/metal4) and individual feature support. A valid SDK alone does not confirm a device. Start with these current SDKs. Nutty uses the new queue on supported single-sample hardware from iOS 26, macOS 26 and tvOS 27.2. The TV path currently shares the availability check for the MetalFX implementation. Simulators and multisample studies use the original queue.
 
 ### Optional offline compute
+
+The [current asset jobs](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Kit/README.md) use C++23. Their cluster targets are [CUDA 13.5.1](https://developer.nvidia.com/cuda-toolkit-archive), [NVCC 13.5.79](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html), [GCC 16.2](https://gcc.gnu.org/releases.html) and Python 3.15.3. The [Linux tests](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Review/Toolchain/README.md) compiled the six GPU kernels for x86-64 and Arm hosts. A cluster run is still pending. Mac CPU tools use Apple Clang. These tools run offline and add no dependencies to the app.
 
 The [AIRR asset experiment](#14-research-notes) produced two test layouts from a single oak scan. The [offline studies](#oak-at-8k) use estimated lighting. A measured comparison is still due. Either engine can use cleared, baked results. Keep remote compute off the critical path.
 
@@ -1351,7 +1355,7 @@ The [AIRR asset experiment](#14-research-notes) produced two test layouts from a
 | --- | --- | --- |
 | App and input | Swift, UIKit-hosted MetalKit view, SwiftUI for pause and settings, [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) | One drawing clock. Motion produces timestamped demand. The interface never drives the solver. Include a clear [motion usage description](https://developer.apple.com/documentation/bundleresources/information-property-list/nsmotionusagedescription). |
 | Physics | Swift value types, vectors and a bounded contact solver at 120 Hz | Radial steering, swept body, planted supports and recovery. A large rigid-body engine would still need custom claw and bark constraints. Profile before considering a C++ kernel. |
-| Graphics | Swift issuing [Metal 4 commands](https://developer.apple.com/documentation/metal/mtl4commandqueue), MSL shaders, MetalFX Temporal as the first scaler to test | Prepare the opaque and shadow passes first. Track memory lifetime, residency and barriers explicitly. Reuse command storage after GPU completion. Compare single-sample MetalFX with a native reference. Keep at most 2× MSAA as a fallback on the spatial or native path. Leave generated frames off during play. |
+| Graphics | Swift issuing [Metal 4 commands](https://developer.apple.com/documentation/metal/mtl4commandqueue), MSL shaders and optional MetalFX Spatial. MetalFX Temporal remains a phone experiment | Prepare the opaque and shadow passes first. Track memory lifetime, residency and barriers explicitly. Reuse command storage after GPU completion. Compare single-sample MetalFX with a native reference. Keep at most 2× MSAA as a fallback on the spatial or native path. Leave generated frames off during play. |
 | Sound | Swift events into [AVAudioEngine](https://developer.apple.com/documentation/avfaudio/avaudioengine) | Preload short clips. A grip has one timestamp shared by paw, shadow and sound. Keep loading and object churn away from the audio callback. |
 | Content | Blender masters, [glTF 2.0](https://www.khronos.org/gltf/) interchange for mesh, skin and clips, separate source maps, later ASTC textures and prepared audio | Test metre scale, handedness, tangents, material channels, alpha, skin weights and a single planted toe before wider conversion. Export route and contact data explicitly. No general importer needed in the frame loop. |
 
@@ -1742,6 +1746,8 @@ Lower is better. These values measure error in the change between adjacent frame
 
 ### DLSS, MetalFX and the 8K masters
 
+**Implementation on 23 December.** The [Mac comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) uses MetalFX Spatial at 85% of each output dimension. Native rendering remains the default. The temporal scaler, its motion vectors and the phone resolutions below are future tests.
+
 [NVIDIA DLSS](https://www.nvidia.com/en-us/geforce/technologies/dlss/) targets GeForce RTX hardware. [MetalFX](https://developer.apple.com/documentation/metalfx) is the native Apple family to evaluate. Neither creates missing 3D structure in the oak. Keep the [8K material sources](#nine-sections-of-a-climbing-oak), prepare filtered, compressed levels for the phone and bring the next trunk into memory before its landing is visible. The runtime scaler works on the camera image.
 
 | Candidate | Test for Nutty | What rules it out |
@@ -2024,7 +2030,7 @@ Sky pixels encode the local opening from black to white. Brighter horizon values
 - The [master checksums](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Results-9892536/masters.sha256) and all 34 review checks matched after transfer. Rebuilding the viewer from the three returned fields gave a byte-identical file. Against the [local CPU viewer](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Relief-preview.html), only four of 6,684,672 channel values differed, all by one step. One difference was at 27 mm and three at 36 mm. The wrap crops matched exactly.
 - The [offline reader](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Results-9892536/bark-report.cc) processed all 201,326,592 records and matched all 51 channel totals in the [GPU log](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Results-9892536/full/return/checks.txt). Increasing depth never lowered a directional horizon or increased sky openness. Each exported PNG decoded to the same source channel. [Checksums for the views](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Results-9892536/views.sha256) also cover the comparison and summary.
 
-To repeat the full-field check, use the [local relief files](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). Compile the reader as C++17 with libpng and zlib, adding `../../Woodland-04/Kit/jobs` to the include path for `plates.hpp`. Run in a disposable copy of this folder. It writes the six PNGs and prints the CSV.
+To repeat the full-field check, use the [local relief files](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). Compile the reader as C++23 with libpng and zlib, adding `../../Woodland-04/Kit/jobs` to the include path for `plates.hpp`. Run in a disposable copy of this folder. It writes the six PNGs and prints the CSV.
 
 These fields cover local occlusion only. A real branch still needs its own shape, a grounded shadow and a visible way round it. Compare with the [branch study](#woodland-04--paws-branches-and-leaves). Phone performance remains unmeasured.
 
@@ -2115,7 +2121,7 @@ Use one planted paw, a single solid fork and a leaf that crosses a sunlit edge. 
 
 Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release to stay on that side. A graze slows you down. A square hit ends the attempt. Best height stays on the device.
 
-[Play on an Apple silicon Mac](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Local ZIP](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#first-climb-checkpoint)
+[Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#first-climb-checkpoint)
 
 [Watch the breeze and climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) · [Circle left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4)
 
@@ -2141,24 +2147,29 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 ### Build and runtime
 
-The Xcode project includes the resources. There is no asset download, service login or remote rendering during play. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation needs a local development team and provisioning. The arm64 Mac build has an ad hoc signature for local testing.
+The Xcode project includes the resources. There is no asset download, service login or remote rendering during play. Choose the Nutty scheme for portrait iPhone, NuttyMac for Mac or NuttyTV for Apple TV. Device installation needs a local development team and provisioning. The archived Mac build has an ad hoc signature for local testing. Build the current source for the renderer comparison.
 
-This checkout has been built with Xcode 27.3 (27C47), Swift 6.4.4 in Swift 5 language mode, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. The minimum targets are iOS 17, macOS 14 and tvOS 17. XcodeGen 2.49.1 regenerates the project from `project.yml` when the file list changes.
+This checkout has been built with Xcode 27.3 (27C47), Swift 6.4.4 in Swift 6 language mode with complete concurrency checking, SwiftUI, MetalKit, Metal Shading Language, Core Motion, Game Controller and AVAudioEngine. The minimum targets are iOS 17, macOS 14 and tvOS 17. XcodeGen 2.49.1 regenerates the project from `project.yml` when the file list changes.
 
-The renderer uses a conventional Metal command queue. Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
+Metal 4 runs at native resolution on supported single-sample devices from iOS 26, macOS 26 or tvOS 27.2. The project builds a second shader library for MSL 4.1 on OS 27 or later. Simulators, older devices and MSAA tests use the original Metal queue.
+
+For the [graphics comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md), set `NUTTY_METAL=legacy` for the original queue and shader library or `NUTTY_METAL=4` to require the new queue. MetalFX Spatial is off by default. Set `NUTTY_METALFX=1` to request it at 85% width and height, or `NUTTY_METALFX=adaptive` to test automatic switching under GPU pressure. Check the recorded scaled frame count. Both options can stay native if the scaler is unavailable.
+
+Mac uses a [Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylinkdelegate/metaldisplaylink%28_%3Aneedsupdate%3A%29) and presents the supplied drawable after commit. The game [requests a one-frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency). Window composition can add time. Mobile platforms retain MetalKit scheduling pending device evidence. The simulator uses a fallback without presentation callbacks.
 
 ### Reproduce the checks
 
-Run `Tools/check-bundle.sh ../Builds/Nutty.app` or pass the actual iOS and tvOS build paths to compare the final files with [the source assets](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/resources.sha256). The [cross-platform readback](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) also checks every mip level of the translucent leaves.
+Run `Tools/check-bundle.sh /path/to/current/Nutty.app` with one or more freshly built apps to check both shader libraries and compare the final files with [the source assets](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/resources.sha256). The [cross-platform readback](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) also checks every mip level of the translucent leaves.
 
-Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks also use Python 3. Use a fresh folder for each comparison.
+Run from this directory. The render tools need Apple silicon with Metal, the Xcode toolchain and a writable output folder. The full checks use Python 3.15.3. The offline C++ tools now use C++23. Use a fresh folder for each comparison.
 
 | Command | Result |
 | --- | --- |
+| `GRAPHICS_FRAMES=300 Tools/graphics-check.sh /tmp/nutty-graphics` | Compare GPU and CPU times for identical poses, check concurrent draws and resizing, and save three PNGs. Requires macOS 27, Metal 4 and MetalFX Spatial support. |
 | `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
 | `Tools/inspect.sh /tmp/nutty-sky --forest` | Test the world-space sky in both turn directions, after a full turn, 10 m higher and with the camera still. For landscape set `FRAME_WIDTH=1024 FRAME_HEIGHT=576`. |
-| `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure a serial offscreen Metal workload at 1,206 × 2,622. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
-| `FOREST_PACKAGE="$PWD/../Builds/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
+| `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure serial offscreen rendering at 1,206 × 2,622. Set `NUTTY_METAL=4` or `NUTTY_METAL=legacy` to compare queues. Keep MetalFX off. The log names the actual renderer and shader library. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
+| `FOREST_PACKAGE="/path/to/current/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
 | `LEADER_VIEWS=1 SAMPLE_COUNT=8 Tools/inspect.sh /tmp/nutty-forks` | Compare all four front limbs from 2.45 m and 1.08 m below their bases, at the same relative angle. |
 | `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=6 Tools/inspect.sh /tmp/nutty-8k` | Six 8K portrait stills from the start to the crown. |
@@ -2182,7 +2193,7 @@ The [offscreen timing study](https://github.com/magrathean-uk/Nutty/blob/main/Ca
 
 ```sh
 out=$(mktemp -d)
-xcrun swiftc -O -swift-version 5 -parse-as-library -j 1 Sources/{World,Climb,SampleRun}.swift Tools/ForestPasses.swift -o "$out/passes"
+xcrun swiftc -O -swift-version 6 -parse-as-library -j 1 Sources/{World,Climb,SampleRun}.swift Tools/ForestPasses.swift -o "$out/passes"
 gzip -cd ../Captures/Measurements/Wind/Pace60/pace.csv.gz | "$out/passes" > "$out/passes.csv"
 ```
 
@@ -2202,12 +2213,12 @@ REPLAY_CSV="$(find "$out/inputs" -type f -name '*.csv' -print -quit)" Tools/film
 
 ```sh
 out=$(mktemp -d)
-xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+xcrun swift -swift-version 6 Tools/MeasureMac.swift /path/to/current/Nutty.app "$out/run" 1200 60
 python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
   --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
 
-The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
+Pass the path to a locally signed build. The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -2215,7 +2226,7 @@ On Mac only, `AUDIT_PIXELS=1206x2622` fits a phone-shaped view in the window and
 
 ```sh
 out=$(mktemp -d)
-AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift Tools/MeasureMac.swift ../Builds/Nutty.app "$out/run" 1200 60
+AUDIT_SCENARIO=mixed AUDIT_PIXELS=1206x2622 xcrun swift -swift-version 6 Tools/MeasureMac.swift /path/to/current/Nutty.app "$out/run" 1200 60
 python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv" \
   --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
@@ -2240,13 +2251,21 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 
 ## First climb checkpoint
 
-**23 December 2026, 06:59 GMT.** [Play on Mac](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Local ZIP](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Controls and build instructions](#nutty--the-old-oak) · [One-oak plan](#12-development-plan)
+**23 December 2026.** The updated project builds in Swift 6 language mode with complete concurrency checks. The [Metal 4 comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers native rendering and optional spatial upscaling. The minimum operating system versions and the 18 m course stay the same.
+
+The iPhone 17 Pro simulator on iOS 27.2 passed cold start, a tap near the corner of the 44-point Pause control, a held pause, resume, a first-branch impact and retry. The inactive controls leave the iOS view hierarchy. The automated test checks that the hidden buttons disappear. The simulator showed the controller steering prompt.
+
+The project checks passed again, including 1,039 simulation cases, 6,157 contact checks, 26,009 sound checks and 332 paw placement checks. The phone installation and the archived Mac app below still use the earlier build.
+
+### Earlier wind build and phone installation
+
+**23 December 2026, 06:59 GMT.** [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Controls and build instructions](#nutty--the-old-oak) · [One-oak plan](#12-development-plan)
 
 Press Space. Go left of the first fork, turn right, hold that line past the third and go left again for the fourth. Release the key to brake. Neutral steering ends at 3.36 m. The fixed finish is 18 m.
 
-### What is in the local build
+### What the archived build contains
 
-- The [current app](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](https://github.com/magrathean-uk/Nutty/blob/main/Builds/checksums.sha256) and [hidden launch and exit](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Gameplay, tilt and sustained performance on that phone remain untested. Nothing was published.
+- The [archived app](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](https://github.com/magrathean-uk/Nutty/blob/main/Builds/checksums.sha256) and [hidden launch and exit](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Gameplay, tilt and sustained performance on that phone remain untested. Nothing was published.
 - All 54 [AIRR maps](#nine-sections-of-a-climbing-oak) contribute to the nine two-metre sections. A separate 4K scan supplies close fissures. Six compressed textures allocated 64,651,264 bytes on Metal. The surface test sampled 589,824 cells. The sound and shader moss classifications agreed on all 564,354 cells outside the threshold margin. Final commercial clearance for the compute outputs remains open.
 - The [visible oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Strips/README.md) uses shared strips of triangles and a closed UV join. Switching from full to reduced geometry retained all 1,113,235,560 pixels in the test sweep. [Fine cracks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) use the same level of detail for depth and colour. The [twelve boughs](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) vary in reach, forks, sag and broken wood. The outer tips bend with 23,907 attached leaves from fourteen scans. Sixteen phases cast moving shade. The collision surfaces stay fixed. The [wind bounds](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/clearance.txt) put the nearest moving leaf at least 31 mm outside the largest camera radius in the [full test](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/full-suite.txt). A [projected crown](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/sky.txt) responds to height and steering, with clouds moving above it. The daylight and dry grip remain fixed. Pause or Reduce Motion holds the wind still.
 - The [sound graph](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md) varies the four claw contacts and the release with each landing. Moss damps the sound. Passing wood shifts the air to that side. The breeze shapes the forest and air levels. A graze scrapes, a collision cracks and thumps. The bed carries on at the elapsed sample after a restart. An [accelerated offline check](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/accelerated.txt) could not match one fallback grip. The [current paced suite](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/test.txt) passed 26,009 checks including all 398 event windows on recorded and fallback banks. The largest matched offset was 5 ms in software. These are wood and brush proxies. Small speakers and realism to a listener remain open.
@@ -2285,7 +2304,7 @@ The current Mac build smooths only the pose between physics steps. Its maximum c
 
 The [first 20-minute mixed run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Reference/README.md) at `d71ffbd` averaged 59.96 fps on an M3 Pro at 1,206 × 2,622. Averages hid 172 missed slots, worst minute 21 and 49 long transitions in 119 retries. The target is 72 or fewer missed slots with at most three in any full minute. [Display scheduling](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Display/README.md) · [Sampling](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Sampling/README.md)
 
-Neither 60 nor 120 has been demonstrated on an iPhone. A simulated iPhone passed the initial interface sequence before the latest changes. Later launches stalled before the test app started, including on fresh virtual devices. They are shut down. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep this a single oak until those pass.
+Neither 60 nor 120 has been demonstrated on an iPhone. The Swift 6 simulator test completes the interface sequence. Only a device can provide the required timing evidence. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep this a single oak until those pass.
 
 ### Early measurement history, 22 December
 

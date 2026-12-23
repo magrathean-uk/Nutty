@@ -52,6 +52,19 @@ struct Surface: UIViewRepresentable {
 }
 #endif
 
+private extension View {
+    @ViewBuilder func climbOverlay(visible: Bool) -> some View {
+        #if os(iOS)
+        // On iOS a transparent stack can still expose its buttons to UI
+        // automation. Only the active controls belong in the view hierarchy.
+        if visible { self }
+        #else
+        // Keep both layouts mounted across retries on Mac and TV.
+        self.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(!visible)
+        #endif
+    }
+}
+
 private struct HeightLabel: View {
     @ObservedObject var counter: HeightCounter
 
@@ -74,7 +87,6 @@ struct ForestView: View {
     #endif
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    // Keep the cover and play controls in place when swapping them.
     // Only use the last visible cover state while hidden, so the distance
     // changing at speed cannot relayout the result panel behind the scene.
     @State private var lastCover = RunPhase.ready
@@ -149,15 +161,14 @@ struct ForestView: View {
                         Button { session.pause() } label: {
                             Image(systemName:"pause.fill").frame(width:44,height:44)
                                 .background(.black.opacity(0.57),in:Circle())
+                                .contentShape(Rectangle())
                         }.accessibilityLabel("Pause")
                         .buttonStyle(.plain)
                     }
                     Spacer()
                 }.padding(.horizontal,20).padding(.top,8)
             }
-            .opacity(playing ? 1 : 0)
-            .allowsHitTesting(playing)
-            .accessibilityHidden(!playing)
+            .climbOverlay(visible: playing)
             ZStack {
                 LinearGradient(colors:[.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
                                startPoint:.top,endPoint:.bottom).ignoresSafeArea().allowsHitTesting(false)
@@ -230,9 +241,7 @@ struct ForestView: View {
                     .frame(maxWidth:470)
                 }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
             }
-            .opacity(playing ? 0 : 1)
-            .allowsHitTesting(!playing)
-            .accessibilityHidden(playing)
+            .climbOverlay(visible: !playing)
         }
         .onChange(of: session.phase) { _, value in
             guard value != .climbing else {return}
