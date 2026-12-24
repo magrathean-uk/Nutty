@@ -30,14 +30,24 @@ final class RemoteUI: XCTestCase {
         XCTAssertTrue(leaves(app))
     }
 
+    /// With nobody steering, the first branch ends a run in under three seconds. A
+    /// stalled simulator can miss that, and Menu then rightly leaves from the result
+    /// screen. Start again if so. Do not query the screen between the two presses.
     @MainActor
-    func testMenuPausesResumesAndLeavesFromResult() {
-        let app = open(), remote = XCUIRemote.shared
-        // With nobody steering, the first branch ends the run in under three
-        // seconds. Do not query the screen between these two presses.
-        remote.press(.select)
-        remote.press(.menu)
-        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+    private func openPaused() -> XCUIApplication? {
+        for _ in 0..<3 {
+            let app = open()
+            XCUIRemote.shared.press(.select)
+            XCUIRemote.shared.press(.menu)
+            if app.buttons["Resume"].waitForExistence(timeout: 5) { return app }
+            app.terminate()
+        }
+        return nil
+    }
+
+    @MainActor
+    func testMenuPausesResumesAndLeavesFromResult() throws {
+        let app = try XCTUnwrap(openPaused(), "Menu never paused a run"), remote = XCUIRemote.shared
         remote.press(.menu)
         XCTAssertTrue(app.buttons["Climb again"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
