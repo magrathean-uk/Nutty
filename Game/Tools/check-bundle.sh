@@ -22,6 +22,13 @@ for app in "$@"; do
     exit 1
   fi
   platform=$(plutil -extract DTPlatformName raw "$root/Info.plist")
+  # Xcode drops an INFOPLIST_KEY_ setting it does not know without a warning,
+  # so read the ProMotion key back from the built app.
+  if [[ $platform == iphone* &&
+        $(plutil -extract CADisableMinimumFrameDurationOnPhone raw "$root/Info.plist" 2>/dev/null) != true ]]; then
+    echo "$platform Info.plist has no CADisableMinimumFrameDurationOnPhone. iPhone would stay at 60 Hz." >&2
+    exit 1
+  fi
   count=0
   for path in "$base"/*; do
     file="${path##*/}"
