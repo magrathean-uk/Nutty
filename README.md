@@ -6,7 +6,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 ![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](Captures/Start-screen.jpg)
 
-![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](Captures/Endless-day.jpg)
+![Six moments of one endless climb: morning, noon, an autumn oak in a shower, evening, dusk and night. Three are seen through the squirrel's eyes and three from behind it.](Captures/Endless-day.jpg)
 
 **Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
 

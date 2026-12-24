@@ -87,9 +87,24 @@ enum Replay {
             models[number] = fresh
             return fresh
         }
+        // Three seconds of the start screen and the way into the climb come first.
+        let waiting = 3*120, gliding = Int(MenuView.glide*120)
+        for i in 0..<(ProcessInfo.processInfo.environment["REPLAY_START"] == "1" ? waiting+gliding : 0) {
+            var pose = ViewPose(from:run,to:run,blend:1)
+            let along = Float(i-waiting)/Float(gliding)
+            pose.time = Float(i)/120
+            (pose.menu,pose.perch) = MenuView.moving(along)
+            chase = along < 0.62 ? 1 : ChaseView.changing(chase,towards:0,seconds:1/120)
+            pose.chase = chase
+            if i.isMultiple(of:2) {frames.append(pose)}
+            motion.append(.still)
+            air.append(nil)
+            quick.append(false)
+            around.append(Surroundings(pose))
+        }
         run.start()
         while run.ticks < 120*240 && tail < 170 {
-            if run.ticks.isMultiple(of:2) || run.phase != .climbing {
+            if motion.count.isMultiple(of:2) || run.phase != .climbing {
                 frames.append(ViewPose(from:last,to:run,blend:1,tail:Float(tail)/120))
                 frames[frames.count-1].time = Float(motion.count)/120
                 let behind = both && !run.tree.isMultiple(of:2) && run.climb.height > 3

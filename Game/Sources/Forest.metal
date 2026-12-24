@@ -1286,7 +1286,10 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         // longer fibres. Use the same coordinates along the shaft and tuft.
         float distal=smoothstep(-.006f,.025f,i.rim);
         float variation=saturate((hairs.r-.46f)*1.35f+.70f*i.uv.z+.18f*hairs.b+.04f+pale*.13f);
-        base=mix(float3(.14,.021,.004),float3(.45,.088,.012),variation);
+        base=mix(float3(.125,.030,.008),float3(.43,.128,.030),variation);
+        // Without the warm sun on it, in rain and at dusk, orange must not turn to red.
+        float cool=saturate(f.skylight.w+.6f*f.weather.x);
+        base=mix(base,dot(base,float3(.35f,.55f,.10f))*float3(1.55f,.78f,.42f),.55f*cool);
         base*=1.f+clamp((hairs.r-.48f)*2.35f,-.6f,.82f);
         float paleBand=.28f*pale+.29f*smoothstep(.66f,.94f,hairs.b);
         base=mix(base,float3(.66,.29,.075),paleBand*(.73f+.4f*variation));
@@ -1401,7 +1404,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
             }
             // Under the moon colour all but goes: leaves and bark turn slate, the paws keep some
             // of their chestnut.
-            float drain=i.kind>5.5f && i.kind<6.5f ? .72f : i.kind<1.5f || i.kind>6.5f ? .45f : .2f;
+            float drain=i.kind>5.5f && i.kind<6.5f ? .72f : i.kind<1.5f || i.kind>6.5f ? .45f : .3f;
             night=mix(night,dot(night,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),drain*f.skylight.w);
         }
         c=night;

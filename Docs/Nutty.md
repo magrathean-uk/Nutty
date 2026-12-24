@@ -6,7 +6,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 ![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Start-screen.jpg)
 
-![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Endless-day.jpg)
+![Six moments of one endless climb: morning, noon, an autumn oak in a shower, evening, dusk and night. Three are seen through the squirrel's eyes and three from behind it.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Endless-day.jpg)
 
 **Playable prototype.** Open [Nutty.xcodeproj](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md).
 
@@ -2398,7 +2398,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
 | `TREES=1 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, from the start screen over a leap and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
-| `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_BOTH=1` to see every second tree from behind. |
+| `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_START=1` to begin on the start screen and `REPLAY_BOTH=1` to see every second tree from behind. |
 | `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` twelve stills from four trees, from morning through a night to dawn. `MENU_VIEWS=1` shows the start screen and the way into the climb. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
 | `Tools/icons.sh --icons` | Resize the [owner's picture](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/Squirrel.png) into the icons of all three apps. Without the option it also renders the top shelf of the Apple TV. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |

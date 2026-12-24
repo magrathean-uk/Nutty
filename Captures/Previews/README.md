@@ -1,12 +1,12 @@
 # Watch the work in progress
 
-Start with [the endless climb](Endless.mp4). It cuts seven moments out of one scripted run over twelve trees, from morning through the night to dawn, half of them from behind the squirrel. Every other recording here is older and shows the practice oak as it looked on 23 December.
+Start with [the endless climb](Endless.mp4). It begins on the start screen and cuts five moments out of one scripted run over four trees, from morning to night, some of them from behind the squirrel. Every other recording here is older and shows the practice oak as it looked on 23 December.
 
 In [Breeze and climb](Breeze-and-climb.mp4), the first four seconds show the canopy before the run. Watch the stationary fork at the centre and the separate movement at the tips. Use headphones to follow the wood and air around the climber.
 
 | Recording | Duration | What to check |
 | --- | ---: | --- |
-| [Endless climb](Endless.mp4) | 48.00 s | Leaps, finds, both views, the light of a whole day and a shower. |
+| [Endless climb](Endless.mp4) | 42.50 s | The start screen, the way into the climb, leaps over the forest floor, finds and both views. |
 | [Breeze and climb](Breeze-and-climb.mp4) | 17.20 s | Leaf flutter, branch sway, moving shade and the first turn. |
 | [Clean run](Full-climb.mp4) | 13.20 s | Paw contact and the opening at each fork. |
 | [Brush](Close-pass.mp4) | 13.35 s | A light scrape, loss of speed and recovery. |
