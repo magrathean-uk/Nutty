@@ -69,7 +69,8 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
     texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
     texture2d<float> leaf [[texture(4)]],texture2d<float> coat [[texture(5)]],
-    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
+    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
+    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         if(i.kind==6.f && leaf.sample(leafSampler,i.uv.xy).a<.46f)discard_fragment();
@@ -106,7 +107,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,bark,grain,detail);
+    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,bark,grain,DenseBark{plates,form,cushion,detail});
     else if(blade) leafSurface(s,i,spot,f,leaf,at.tone.w);
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);

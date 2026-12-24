@@ -14,6 +14,8 @@ if [[ ${1:-all} != audio ]]; then
   Tools/detail.sh "$tmp/output"
   Tools/coat.sh "$tmp/output"
   Tools/moss.sh "$tmp/output"
+  Tools/plates.sh "$tmp/output"
+  Tools/cushion.sh "$tmp/output"
   magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -depth 8 "PNG24:$tmp/Canopy.png"
   Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/output/Canopy.ktx"
   Tools/leaves.sh "$tmp/output/Leaf.png"
