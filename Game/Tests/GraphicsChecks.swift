@@ -191,6 +191,15 @@ struct GraphicsChecks {
                 precondition(result.scaled == (i == 2), "Required graphics path was unavailable")
             }
         }
+        // The squirrel's hairs are fitted to the pixels of the picture, on either path.
+        var behind = poses[250]
+        behind.chase = 1
+        _ = try measure(presenters[0], behind, resized)
+        let coat = resized.read()
+        _ = try measure(presenters[1], behind, resized)
+        let hair = compare(coat, resized.read())
+        print("Squirrel from behind in a small window, Metal 4 against classic: RGB error", hair.mae)
+        precondition(hair.mae < 0.25, "The paths draw the squirrel's hair differently")
         var timings = "index,tick,order,path,cpu_submit_ms,gpu_ms\n"
         var stats = "tick,path,changed_pixels,rgb_mae,signed_rgb_bias\n"
         let orders = [[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]
