@@ -26,8 +26,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #if !os(macOS)
             // Tilt and a game controller never touch the screen, so the system
             // counts a climb as idle time. Menus may still dim and lock. An
-            // audit holds the display itself for its whole length.
-            if !audited {UIApplication.shared.isIdleTimerDisabled = phase == .climbing}
+            // audit holds the display itself while it runs. Play that goes on
+            // after it has ended is ordinary play again.
+            if capture?.running != true {
+                UIApplication.shared.isIdleTimerDisabled = phase == .climbing
+            }
             #endif
         }
     }
