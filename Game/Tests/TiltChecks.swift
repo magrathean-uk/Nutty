@@ -96,7 +96,7 @@ struct TiltChecks {
         for hz in [30,60,100,120] {
             let rate = Double(hz)
             for origin in [-179.9,-5.5,0,8.0,179.5] {
-                for style in 0..<9 {
+                for style in 0..<11 {
                     for sign in [-1.0,1.0] {
                         var input = MotionSteering()
                         for i in 0...hz {
@@ -111,7 +111,9 @@ struct TiltChecks {
                             case 5: disturbance = (0.60...0.85).contains(t) ? 7*sin((t-0.60)*25) : 0   // the thumb
                             case 6: disturbance = t < 0.35 ? 14*(1-t/0.35) : 0       // still coming up
                             case 7: disturbance = i%2==0 ? 3 : -3                    // never in the middle
-                            default: disturbance = Int(t*8)%2==0 ? 3 : -3            // nor here, twice as slowly
+                            case 8: disturbance = Int(t*8)%2==0 ? 3 : -3             // nor here, only slower
+                            case 9: disturbance = (0.45...0.79).contains(t) ? 20 : 0 // a short lean and back
+                            default: disturbance = (0.45...0.79).contains(t) ? 5 : 0 // and a slight one
                             }
                             let a = (origin+sign*disturbance)*Double.pi/180
                             input.receive(x:sin(a),y:-cos(a),measured:t,received:t+0.002)
@@ -132,7 +134,7 @@ struct TiltChecks {
                 }
             }
         }
-        precondition(trials==360 && worst==0)
+        precondition(trials==440 && worst==0)
 
         // With time before the climb it goes on looking, and steers nothing until then. The first
         // reading is enough to begin.

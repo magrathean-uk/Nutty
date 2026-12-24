@@ -19,26 +19,33 @@ struct Tilt {
     static let sameHold = 20.0
     var ready: Bool {isUpright && !recent.isEmpty}
 
-    /// The mean of the middle half of the last second, by time. The jolt of the thumb and a lean that
-    /// has only just begun lie in the outer quarters, however far they go. A hand that swings to and
-    /// fro is neutral half way, which the single middle reading would miss.
+    /// Where the phone was for most of the last second, by time. First the middle reading, then the
+    /// middle half of those near it. A lean that lasts a third of a second and the jolt of the thumb
+    /// are far from it and do not count. A hand that swings to and fro is neutral half way.
     private var usual: Double? {
         guard isUpright, let latest = recent.last else {return nil}
         // Unwrap around the last attitude. A gap in the readings counts as one ordinary sample.
         var previous = recent[0].time-0.01
-        var held = recent.map {item -> (angle: Double, weight: Double) in
+        let held = recent.map {item -> Held in
             defer {previous = item.time}
             return (Self.wrap(item.angle-latest.angle),min(0.04,max(0.001,item.time-previous)))
-        }
-        held.sort {$0.angle < $1.angle}
-        let quarter = held.reduce(0) {$0+$1.weight}/4
+        }.sorted {$0.angle < $1.angle}
+        let middle = Self.centre(held,share:0.02)
+        let near = held.filter {abs($0.angle-middle)*180/Double.pi <= Self.stray}
+        return Self.wrap(latest.angle+Self.centre(near,share:0.5))
+    }
+    private typealias Held = (angle: Double, weight: Double)
+    /// A reading further than this from the middle one, in degrees, is a movement and not the hold.
+    private static let stray = 6.5
+    /// The mean of the middle share of the readings, which come in order of their angle.
+    private static func centre(_ held: [Held], share: Double) -> Double {
+        let all = held.reduce(0) {$0+$1.weight}, low = all*(1-share)/2, high = all-low
         var passed = 0.0, sum = 0.0
         for item in held {
-            let inside = min(passed+item.weight,3*quarter)-max(passed,quarter)
-            if inside > 0 {sum += item.angle*inside}
+            sum += item.angle*max(0,min(passed+item.weight,high)-max(passed,low))
             passed += item.weight
         }
-        return Self.wrap(latest.angle+sum/(2*quarter))
+        return sum/(high-low)
     }
     /// The phone has rested within three degrees of `angle` for most of the last second.
     private func rested(at angle: Double) -> Bool {
