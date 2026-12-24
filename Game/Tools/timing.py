@@ -8,9 +8,10 @@ import statistics
 from pathlib import Path
 
 
-def p(values, fraction):
+def p(values, percent):
+    """Nearest rank, the rule FrameAudit.swift uses."""
     ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int(len(ordered) * fraction))]
+    return ordered[(len(ordered) * percent + 99) // 100 - 1]
 
 
 def inspect(rows, hz):
@@ -28,15 +29,15 @@ def inspect(rows, hz):
         "missing_gpu": len(rows) - len(gpu),
         "mean_fps": round(len(gaps) * 1000 / sum(gaps), 3),
         "long_gaps": sum(g > 1200 / hz for g in gaps),
-        "gap_p95_ms": round(p(gaps, 0.95), 3),
+        "gap_p95_ms": round(p(gaps, 95), 3),
         "gap_max_ms": round(max(gaps), 3),
-        "gpu_p95_ms": round(p(gpu, 0.95), 3),
+        "gpu_p95_ms": round(p(gpu, 95), 3),
     }
 
 
 def describe(title, gaps, gpu, hz):
     def stats(data):
-        return " / ".join(f"{n:.2f}" for n in (p(data, .5), p(data, .95), p(data, .99), max(data)))
+        return " / ".join(f"{n:.2f}" for n in (p(data, 50), p(data, 95), p(data, 99), max(data)))
 
     print(title, f"{len(gaps)} gaps, {len(gaps)*1000/sum(gaps):.3f} fps, "
           f"{sum(g > 1200 / hz for g in gaps)} long gaps")

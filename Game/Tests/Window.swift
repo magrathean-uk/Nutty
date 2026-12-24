@@ -27,7 +27,7 @@ final class Window: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let screen = NSScreen.main else { fail("No display") }
+        guard let screen = NSScreen.builtIn ?? .main else { fail("No display") }
         guard (1...256).contains(rounds) else {fail("CLIMBS must be between 1 and 256")}
         heat = ProcessInfo.processInfo.thermalState
         heatObserver = NotificationCenter.default.addObserver(forName:ProcessInfo.thermalStateDidChangeNotification,
@@ -150,8 +150,9 @@ final class Window: NSObject, NSApplicationDelegate {
         let target = 1000.0 / (session.highRate ? 120 : 60)
         func stats(_ data:[Double]) -> String {
             let s = data.sorted()
-            func at(_ p: Double) -> Double { s[min(s.count-1,Int(Double(s.count)*p))] }
-            return String(format:"median %.2f p95 %.2f p99 %.2f max %.2f ms",at(0.5),at(0.95),at(0.99),s.last!)
+            // Nearest rank, as in FrameAudit.swift and timing.py.
+            func at(_ percent: Int) -> Double { s[(s.count*percent+99)/100-1] }
+            return String(format:"median %.2f p95 %.2f p99 %.2f max %.2f ms",at(50),at(95),at(99),s.last!)
         }
         var info = mach_task_basic_info()
         var length = mach_msg_type_number_t(MemoryLayout.size(ofValue:info)/4)

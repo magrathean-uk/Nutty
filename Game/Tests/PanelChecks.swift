@@ -30,14 +30,14 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        UserDefaults.standard.removeObject(forKey:"bestMetres")
+        for key in ["bestMetres","highRate","telemetry","dragOnly"] {UserDefaults.standard.removeObject(forKey:key)}
         let runner = PanelChecks()
         app.delegate = runner
         withExtendedLifetime(runner) {app.run()}
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let bounds = NSScreen.main?.visibleFrame else {fail("No Mac display")}
+        guard let bounds = (NSScreen.builtIn ?? .main)?.visibleFrame else {fail("No Mac display")}
         let rect = NSRect(x:bounds.minX+20,y:bounds.minY+14,width:CGFloat(w),height:CGFloat(h))
         panel = NSPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         panel.ignoresMouseEvents = true
@@ -185,8 +185,10 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 11:
-            if dt>0.65 && session.warning == nil && session.tiltGuide == .ready {
-                press()
+            // The tap was too early for a neutral. It starts the climb by itself.
+            if dt>1.5 {fail("The early tap was forgotten")}
+            if session.phase == .climbing {
+                if dt<0.35 {fail("Started with no neutral")}
                 advance()
             }
         case 12:
