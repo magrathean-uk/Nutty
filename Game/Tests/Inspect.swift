@@ -71,6 +71,16 @@ struct Inspect {
                 if [330,336,344,352,360,370].contains(i+1) {views.append(ViewPose(run:graze))}
             }
         }
+        if ProcessInfo.processInfo.environment["OFFLINE_VIEWS"] == "1" {
+            // Samples 297, 1872 and 3443 of the offline replay packet, for a comparison with
+            // Materials/AIRR-05/CPU-2026-12-24. Each path starts with its resting pose.
+            views = [(297,traceSteer),(323,grazeSteer),(327,{ _ in 0 })].map { (ticks,steer:(Int) -> Float) in
+                var run = Climb()
+                run.start()
+                for i in 0..<ticks {_ = run.step(steer:steer(i))}
+                return ViewPose(run:run)
+            }
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
         for i in 0..<n {
@@ -105,7 +115,7 @@ struct Inspect {
         }
         if !samples.isEmpty {
             let s = samples.sorted()
-            print("Mac offscreen",width,height,"frames",s.count,"GPU ms p50",s[s.count/2],"p95",s[Int(0.95*Double(s.count))],"max",s.last!)
+            print("Mac offscreen",width,height,"frames",s.count,"GPU ms p50",s[s.count/2],"p95",s[(s.count*95+99)/100-1],"max",s.last!)
         }
     }
 }

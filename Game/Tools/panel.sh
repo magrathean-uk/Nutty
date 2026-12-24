@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 out="${1:?supply a fresh absolute directory}"
 [[ $out = /* && ! -e $out ]] || { echo 'Use a new absolute output path';exit 2; }
 mkdir -p "$out"
+checks=PanelChecks
+if [[ ${2:-} == --keys ]]; then checks=FocusChecks; fi
 p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-panel.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 app="$p/Panel.app"
@@ -16,6 +18,10 @@ cat >"$root/Info.plist" <<'PLIST'
 PLIST
 Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -O -swift-version 6 -j 3 -D PANEL_CHECK -parse-as-library \
-    Sources/*.swift Tests/PanelChecks.swift -o "$root/MacOS/Panel"
+    Sources/*.swift "Tests/$checks.swift" -o "$root/MacOS/Panel"
 unset AUDIT_SECONDS
+if [[ $checks == FocusChecks ]]; then
+  NUTTY_AUDIT_MUTE=1 "$root/MacOS/Panel"
+  exit
+fi
 NUTTY_RECORD=1 NUTTY_RECORD_DIR="$out" NUTTY_AUDIT_MUTE=1 "$root/MacOS/Panel" "$out"

@@ -24,6 +24,8 @@ targetTemplates:
       - path: Sources
       - path: Assets
         buildPhase: resources
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
     postBuildScripts:
       - name: Compile Metal 4.1 shaders
         script: /bin/bash "$SCRIPT_INPUT_FILE_0"
@@ -50,8 +52,8 @@ targets:
         STRIP_PNG_TEXT: NO
         SUPPORTS_MACCATALYST: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Xcode has no generated setting for the ProMotion key, so it drops one.
-        # This file is merged with the generated Info.plist.
+        # Xcode has no generated setting for the ProMotion and Game Mode keys, so
+        # it drops them. This file is merged with the generated Info.plist.
         INFOPLIST_FILE: Nutty-Info.plist
         INFOPLIST_KEY_NSMotionUsageDescription: Tilt your iPhone to steer around branches.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
@@ -66,6 +68,10 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.action-games
+        INFOPLIST_FILE: NuttyMac-Info.plist
+        # Intel Macs cannot load the ASTC textures.
+        ARCHS: arm64
+        CODE_SIGN_ENTITLEMENTS: NuttyMac.entitlements
         ENABLE_HARDENED_RUNTIME: YES
   NuttyUITests:
     type: bundle.ui-testing
@@ -93,10 +99,12 @@ targets:
   NuttyTV:
     templates: [Game]
     platform: tvOS
+    sources: [TVIcons.xcassets]
     scheme:
       testTargets: [NuttyTVUITests]
     settings:
       base:
         COMPRESS_PNG_FILES: NO
         STRIP_PNG_TEXT: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

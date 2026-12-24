@@ -47,4 +47,21 @@ final class ClimbUI: XCTestCase {
         add(climb)
         app.terminate()
     }
+
+    /// The panel grows with the player's text size. The start button must stay on the screen.
+    @MainActor
+    func testStartFitsAtTheLargestText() {
+        let app = XCUIApplication()
+        app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let start = app.buttons["Start climb"]
+        XCTAssertTrue(start.waitForExistence(timeout: 35))
+        XCTAssertTrue(app.frame.contains(start.frame))
+        let ready = XCTAttachment(screenshot: app.screenshot())
+        ready.name = "Large text"
+        ready.lifetime = .keepAlways
+        add(ready)
+        app.terminate()
+    }
 }

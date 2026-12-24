@@ -1,9 +1,22 @@
 import SwiftUI
 import MetalKit
 
+#if os(macOS)
+/// One window is the whole game, so closing it quits. A frame audit stays until
+/// it has written its reason for stopping.
+final class Lifetime: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil
+    }
+}
+#endif
+
 #if !PANEL_CHECK
 @main
 struct Nutty: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor private var lifetime: Lifetime
+    #endif
     var body: some Scene {
         WindowGroup {
             #if os(macOS)
@@ -60,23 +73,52 @@ private extension View {
         if visible { self }
         #else
         // Keep both layouts mounted across retries on Mac and TV.
-        self.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(!visible)
+        let layout = self.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(!visible)
+        #if os(macOS)
+        // Tab must not stop at a button that cannot be seen.
+        layout.disabled(!visible)
+        #else
+        layout
+        #endif
         #endif
     }
 }
 
 /// Apple TV lays out in 1,920 x 1,080 points and is read from across the room.
 /// Apple's smallest size there is 23 points, which is where this puts 13.
-private func readable(_ points: CGFloat) -> CGFloat {
+/// `scale` follows the player's own text size, and is 1 at the usual setting.
+/// Beyond half as large again the panel would cover the tree it starts from.
+private func size(_ points: CGFloat, _ scale: CGFloat) -> CGFloat {
     #if os(tvOS)
     return points*1.8
     #else
-    return points
+    return points*min(scale,1.5)
     #endif
 }
 
+#if !os(tvOS)
+/// Sideways drags on the bark. SwiftUI does not call `onEnded` for a touch the
+/// system takes away, but always resets the gesture state, so that is what
+/// releases the turn.
+private struct DragSurface: View {
+    let steer: (Float?) -> Void
+    @GestureState private var touching = false
+
+    var body: some View {
+        Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+            .gesture(DragGesture(minimumDistance:4)
+                .updating($touching) { _, state, _ in state = true }
+                .onChanged { event in steer(Float(event.translation.width)/75) }
+                .onEnded { _ in steer(nil) })
+            .onChange(of: touching) { _, held in if !held {steer(nil)} }
+    }
+}
+#endif
+
 private struct HeightLabel: View {
     @ObservedObject var counter: HeightCounter
+    @ScaledMetric private var textScale: CGFloat = 1
+    private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
 
     var body: some View {
         let metres = Float(counter.tenths)/10
@@ -101,6 +143,12 @@ struct ForestView: View {
     // changing at speed cannot relayout the result panel behind the scene.
     @State private var lastCover = RunPhase.ready
     @State private var lastHeight: Float = 0
+    @ScaledMetric private var textScale: CGFloat = 1
+    private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
+    #if os(macOS)
+    private enum Control {case rate, gauge, start}
+    @FocusState private var focus: Control?
+    #endif
     private var playing: Bool { session.phase == .climbing }
     private var inRun: Bool { session.failure == nil && (playing || session.phase == .paused) }
     private var cover: RunPhase { playing ? lastCover : session.phase }
@@ -116,6 +164,11 @@ struct ForestView: View {
         case .summit: return "Crown reached"
         case .climbing: return ""
         }
+    }
+    private var heading: String {
+        if cover == .ready {return "THE OLD OAK     18 M"}
+        let height = String(format:"%.1f M",coverHeight)
+        return session.best < 0.05 ? height : height+String(format:"     BEST %.1f M",session.best)
     }
     private var actionName: String {
         switch cover {
@@ -152,10 +205,7 @@ struct ForestView: View {
             ZStack {
                 #if !os(tvOS)
                 if session.acceptsDrag {
-                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                        .gesture(DragGesture(minimumDistance:4).onChanged { event in
-                            session.dragInput(Float(event.translation.width)/75)
-                        }.onEnded { _ in session.dragInput(nil) })
+                    DragSurface { session.dragInput($0) }
                 }
                 #endif
                 VStack {
@@ -192,6 +242,9 @@ struct ForestView: View {
                                     .padding(.horizontal,14).frame(minWidth:76,minHeight:44)
                                     .background(.black.opacity(0.61),in:Capsule())
                             }
+                            #if os(macOS)
+                            .focused($focus,equals:.rate)
+                            #endif
                             .accessibilityLabel("Change requested refresh rate")
                             .accessibilityValue(session.highRate ? "120 hertz" : "60 hertz")
                         }
@@ -215,7 +268,11 @@ struct ForestView: View {
                             Image(systemName:"gauge.with.needle").symbolVariant(session.telemetry ? .fill : .none)
                                 .foregroundStyle(session.telemetry ? accent : ivory).frame(width:44,height:44)
                                 .background(.black.opacity(0.58),in:Circle())
-                        }.accessibilityLabel("Toggle frame counter")
+                        }
+                        #if os(macOS)
+                        .focused($focus,equals:.gauge)
+                        #endif
+                        .accessibilityLabel("Toggle frame counter")
                         .accessibilityValue(session.telemetry ? "On" : "Off")
                         #endif
                     }.buttonStyle(.plain).font(.headline).shadow(color:.black,radius:5)
@@ -223,8 +280,9 @@ struct ForestView: View {
                     VStack(spacing:readable(10)) {
                         HStack(spacing:readable(7)) {
                             Image(systemName:"leaf.fill")
-                            Text(cover == .ready ? "THE OLD OAK     18 M" : String(format:"%.1f M     BEST %.1f M",coverHeight,session.best))
+                            Text(heading)
                                 .font(.system(size:readable(13),weight:.bold,design:.rounded)).tracking(readable(1.9))
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }.foregroundStyle(accent)
                         Text(title).font(.system(size:readable(cover == .ready ? 84 : 52),weight:.black,design:.serif))
                             .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
@@ -245,6 +303,9 @@ struct ForestView: View {
                                     .foregroundStyle(pine).frame(maxWidth:readable(320),minHeight:readable(58))
                                     .background(accent,in:Capsule())
                             }.buttonStyle(.plain).padding(.top,readable(13))
+                            #if os(macOS)
+                            .focused($focus,equals:.start)
+                            #endif
                         } else {
                             ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
                         }
@@ -262,6 +323,11 @@ struct ForestView: View {
         .foregroundStyle(ivory).preferredColorScheme(.dark)
         .onChange(of: scene) { _, value in session.setActive(value == .active) }
         .onChange(of: reduceMotion, initial:true) { _, value in session.reduceMotion = value }
+        #if os(macOS)
+        .defaultFocus($focus,.start)
+        .onChange(of: focus) { _, value in session.buttonFocused = value == .rate || value == .gauge }
+        #endif
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         #if os(iOS)
         .statusBarHidden().persistentSystemOverlays(.hidden)
         #elseif os(tvOS)

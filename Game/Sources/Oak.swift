@@ -139,7 +139,7 @@ enum OakBreeze {
 }
 
 /// The forest keeps moving on the start and result screens. Starting a
-/// new run never resets the wind. Do not catch up after a suspension.
+/// new run carries the wind on. Do not catch up after a suspension.
 struct ForestClock {
     private var previous:Double?
     private(set) var elapsed:Double = 0
@@ -149,6 +149,12 @@ struct ForestClock {
             elapsed += min(0.1,max(0,stamp-previous))
         }
         return Float(elapsed)
+    }
+    /// The shaders get a 32-bit float, which moves in 4 ms steps after twelve hours.
+    /// Start over after an hour. The view jumps back to the ground on a new run
+    /// anyway, so the change in the wind does not show.
+    mutating func beginRun() {
+        if elapsed > 3600 {elapsed = 0}
     }
 }
 

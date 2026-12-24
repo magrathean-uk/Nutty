@@ -19,6 +19,18 @@ final class HeightCounter: ObservableObject {
     }
 }
 
+#if os(macOS)
+extension NSScreen {
+    /// The Mac's own display, if it is in use. Measurements and tests open there.
+    static var builtIn: NSScreen? {
+        screens.first {
+            let id = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+            return id.map {CGDisplayIsBuiltin($0.uint32Value) != 0} ?? false
+        }
+    }
+}
+#endif
+
 @MainActor
 final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAMetalDisplayLinkDelegate {
     @Published private(set) var phase = RunPhase.ready {
@@ -41,18 +53,38 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     @Published private(set) var failure: String?
     @Published private(set) var warning: String?
     @Published private(set) var fps = 0
-    @Published var highRate = false { didSet { setCadence() } }
-    @Published var telemetry = false
+    @Published var highRate = Choice.highRate.saved { didSet { setCadence(); keep(.highRate,highRate) } }
+    @Published var telemetry = Choice.telemetry.saved { didSet { keep(.telemetry,telemetry) } }
     @Published private(set) var fastDisplay = false
     @Published private(set) var tiltAvailable = false
     @Published private(set) var controllerReady = false
-    @Published var dragOnly = false {
+    @Published var dragOnly = Choice.dragOnly.saved {
         didSet {
+            keep(.dragOnly,dragOnly)
+            startBy = nil
             warning = nil
             #if os(iOS)
             updateMotion()
             #endif
         }
+    }
+    /// The three choices on the start screen survive a relaunch. A frame audit
+    /// sets its own and must neither read nor change what the player picked.
+    private enum Choice: String {
+        case highRate, telemetry, dragOnly
+        @MainActor var saved: Bool {
+            ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil && UserDefaults.standard.bool(forKey:rawValue)
+        }
+    }
+    private func keep(_ choice: Choice, _ value: Bool) {
+        if !audited {UserDefaults.standard.set(value,forKey:choice.rawValue)}
+    }
+    /// Saved on a pause as well as at the end, so that closing the app from
+    /// the pause screen keeps a height that was reached.
+    private func keepBest() {
+        guard metres > best && !audited else {return}
+        best = metres
+        UserDefaults.standard.set(Double(best),forKey:"bestMetres")
     }
     /// On a tilt run only the calibrated sensor steers. A finger brushing
     /// the glass must not replace two physics ticks with a full turn.
@@ -169,6 +201,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var controller: ObjectIdentifier?
     private var hand = HandSteering()
     private var oldButton = false
+    /// A tilt start waits this long for the phone to settle after the tap.
+    private static let patience = 3.0
+    private var startBy: Double?
     #if os(iOS) || PANEL_CHECK
     @Published private(set) var tiltGuide = MotionSteering.Preparation.steady
     private func receiveGravity(x: Double, y: Double, measured: Double, arrived: Double) {
@@ -187,6 +222,18 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     #if os(iOS)
     private let motion = CMMotionManager()
     private var impactFeedback: UIImpactFeedbackGenerator?
+    private var primedFor: Float?
+    /// MetalKit does not promise that the view still has its old size in the callback.
+    private var drawnSize = CGSize.zero
+    /// An unprepared generator can answer late. Wake it under a second before
+    /// each row of branches. Preparing does not move the phone.
+    private func primeImpact() {
+        guard !controllerReady, !reduceMotion,
+              let next = run.boughs.lazy.map(\.height).filter({$0 > self.run.height}).min(),
+              next-run.height < 1.2, primedFor != next else {return}
+        primedFor = next
+        impactFeedback?.prepare()
+    }
     private var generation = 0
     private func updateMotion() {
         generation += 1
@@ -195,6 +242,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         steering.stop()
         guard isActive, tiltAvailable, !dragOnly, !controllerReady else {return}
         motion.deviceMotionUpdateInterval = 0.01
+        // The two displays of an iPhone Duo face opposite ways, and the inner one
+        // can turn. Read gravity along the view, not along the hardware.
+        if #available(iOS 27.0, *) {motion.deviceMotionBody = view}
         motion.startDeviceMotionUpdates(to:.main) { [weak self] sample, error in
             let arrived = CACurrentMediaTime()
             guard let self, self.generation == current else {return}
@@ -205,6 +255,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     #endif
     #if os(macOS)
     private var monitor: Any?
+    var buttonFocused = false
+    private var spaceIsForButton = false, tabbed = false
     #endif
 
     func attach(_ canvas: MTKView) {
@@ -229,7 +281,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         canvas.delegate = self
         canvas.framebufferOnly = true
         #if os(iOS)
-        fastDisplay = (canvas.window?.screen ?? UIScreen.main).maximumFramesPerSecond >= 120
         if !audited {
             if #available(iOS 17.5, *) {
                 impactFeedback = UIImpactFeedbackGenerator(style:.rigid,view:canvas)
@@ -237,10 +288,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 impactFeedback = UIImpactFeedbackGenerator(style:.rigid)
             }
         }
+        drawnSize = canvas.drawableSize
         tiltAvailable = motion.isDeviceMotionAvailable
         updateMotion()
         #elseif os(macOS)
-        fastDisplay = ((canvas.window?.screen ?? NSScreen.main)?.maximumFramesPerSecond ?? 60) >= 120
+        for change in [NSWindow.didChangeScreenNotification,NSApplication.didChangeScreenParametersNotification] {
+            NotificationCenter.default.addObserver(self,selector:#selector(screenChanged),name:change,object:nil)
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching:[.keyDown,.keyUp]) { [weak self] event in
             guard let self else {return event}
             let k = event.keyCode
@@ -250,6 +304,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             if [123,124,0,2].contains(k) {
                 if event.type == .keyDown {self.hand.key(k,down:true,at:CACurrentMediaTime())}
                 return nil
+            }
+            // With keyboard navigation on, Space presses the button that Tab has
+            // reached. macOS gives one the focus by itself when a panel appears, and
+            // then Space still starts the climb. During a climb it always pauses.
+            if k == 48 && event.type == .keyDown && self.phase != .climbing {self.tabbed = true}
+            if k == 49 {
+                if event.type == .keyDown {self.spaceIsForButton = self.tabbed && self.buttonFocused && self.phase != .climbing}
+                if self.spaceIsForButton {return event}
             }
             if [36,49,53].contains(k) {
                 if event.type == .keyDown && !event.isARepeat {
@@ -261,12 +323,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
         #endif
         #if os(macOS) && !PRESENTATION_TEST
+        // A measurement opens on the Mac's own display, not on the desk monitor.
+        if capture?.unfocusedTrial == true, let window = canvas.window, let screen = NSScreen.builtIn {
+            window.setFrameOrigin(NSPoint(x:screen.visibleFrame.minX+20,y:screen.visibleFrame.minY+20))
+        }
         if capture?.settings.phonePixels == true {
             canvas.autoResizeDrawable = false
             canvas.drawableSize = CGSize(width:1206,height:2622)
         }
         #endif
         installLink(canvas)
+        readDisplay()
         setCadence()
         DispatchQueue.global(qos:.userInitiated).async { [weak self,weak canvas] in
             let result = Result { try Renderer(device:gpu) }
@@ -294,6 +361,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     }
                     #endif
                     self.loaded = true
+                    self.readDisplay()
                     #if os(macOS) && !PRESENTATION_TEST
                     if self.capture?.unfocusedTrial == true {
                         self.isActive = true
@@ -326,6 +394,24 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
     }
 
+    /// The view may have no window yet at launch, and can move to a screen with
+    /// another refresh rate later.
+    private func readDisplay() {
+        #if os(iOS)
+        let rate = (view?.window?.screen ?? UIScreen.main).maximumFramesPerSecond
+        #elseif os(macOS)
+        let rate = (view?.window?.screen ?? NSScreen.main)?.maximumFramesPerSecond ?? 60
+        #else
+        let rate = 60
+        #endif
+        guard fastDisplay != (rate >= 120) else {return}
+        fastDisplay.toggle()
+        setCadence()
+    }
+    #if os(macOS)
+    @objc private func screenChanged() {readDisplay()}
+    #endif
+
     func setCadence() {
         let rate = paced ? (highRate && fastDisplay ? 120 : 60) : 30
         // A transition can change the HUD without changing the requested
@@ -345,18 +431,28 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if phase == .climbing {pause();return}
         #if os(iOS) || PANEL_CHECK
         if tiltAvailable && !dragOnly && !controllerReady && !steering.begin(at:CACurrentMediaTime()) {
+            // A quick retry comes while the phone is still on its way back to the
+            // middle. Keep the tap and start as soon as there is a neutral.
             tiltGuide = steering.preparation(at:CACurrentMediaTime())
-            warning = tiltGuide == .steady ? "Hold steady, then try again or tap Tilt for drag." : tiltGuide.instruction
+            startBy = tiltGuide == .steady ? CACurrentMediaTime()+Self.patience : nil
+            warning = tiltGuide == .steady ? "Hold steady" : tiltGuide.instruction
             return
         }
+        startBy = nil
         #endif
         if phase == .paused {
             run.resume()
             recording?.resume()
         } else {
             run.start()
+            forest.beginRun()
             recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime())
         }
+        #if os(iOS)
+        primedFor = nil     // it has gone back to sleep during a pause
+        #elseif os(macOS)
+        tabbed = false
+        #endif
         previous = run
         endingAt = nil
         rateEpoch += 1
@@ -377,12 +473,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if !PRESENTATION_TEST
         capture?.interrupted()
         #endif
+        startBy = nil
         hand.stop()
         guard phase == .climbing else {return}
         steering.stop()
         run.pause()
         rateEpoch += 1
         phase = run.phase
+        keepBest()
         audio.pause()
         setCadence()
     }
@@ -392,7 +490,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if capture?.unfocusedTrial == true { return }
         #endif
         isActive = active
-        if !active {pause()}
+        if active {readDisplay()} else {pause()}
         drawWhenReady()
         #if os(iOS)
         updateMotion()
@@ -405,11 +503,21 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     func pulse(_ direction: Float) { hand.pulse(direction,at:CACurrentMediaTime()) }
 
+    /// Touching the Siri Remote makes it the current controller, and it has no
+    /// sticks. Stay with the gamepad in use, or take any other that is connected.
+    private var gamepad: GCExtendedGamepad? {
+        guard let current = GCController.current else {return nil}
+        if let pad = current.extendedGamepad {return pad}
+        let connected = GCController.controllers().compactMap(\.extendedGamepad)
+        return connected.first {ObjectIdentifier($0) == controller} ?? connected.first
+    }
+
     private func pollControls(at now: Double) {
-        let pad = GCController.current?.extendedGamepad
+        let pad = gamepad
         let identity = pad.map { ObjectIdentifier($0) }
         if identity != controller {
             controller = identity
+            startBy = nil
             hand.disconnect(at:now)
             controllerReady = pad != nil
             oldButton = pad.map { $0.buttonA.isPressed || $0.buttonMenu.isPressed } ?? false
@@ -426,6 +534,16 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if phase != .climbing && tiltAvailable && !dragOnly && !controllerReady {
             let next = steering.preparation(at:now)
             if next != tiltGuide {tiltGuide = next}
+            if let startBy {
+                if next == .ready {
+                    action()
+                    return
+                }
+                if next == .upright || now > startBy {
+                    self.startBy = nil
+                    warning = next == .steady ? "Hold steady, then try again or tap Tilt for drag." : next.instruction
+                }
+            }
         }
         #endif
         if let issue = steering.problem(at:now) {
@@ -526,6 +644,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 }
             }
             counter.show(run.height)
+            #if os(iOS)
+            primeImpact()
+            #endif
             audio.move(run,forestTime:forestTime)
             if run.phase != phase {
                 let completed = recording
@@ -535,10 +656,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 steering.stop()
                 phase = run.phase
                 endingAt = now
-                if metres > best && !audited {
-                    best = metres
-                    UserDefaults.standard.set(Double(best),forKey:"bestMetres")
-                }
+                keepBest()
                 setCadence()
                 let lastEpoch = rateEpoch
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.72) { [weak self] in
@@ -663,7 +781,19 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             drawWhenReady()
         }
     }
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        #if os(iOS)
+        // Opening or closing an iPhone Duo resizes a running game while both
+        // hands are busy with the hinge.
+        guard size != drawnSize else {return}
+        drawnSize = size
+        readDisplay()
+        if phase == .climbing {
+            pause()
+            warning = "The screen changed. Resume when ready."
+        }
+        #endif
+    }
 
     isolated deinit {
         displayLink?.invalidate()
