@@ -1,29 +1,10 @@
 #pragma once
-#include "Common.h"
+#include "Fur.h"
 
 // The red squirrel, seen from behind or waiting beside the trunk. Squirrel.swift poses it: three
 // rows for each bone. Its skin is a mesh; every hair of its coat is a ribbon of its own, laid out
 // here from a root, the way to its tip and an arch. It stands in the light of the wood, as the
 // bark beside it does.
-struct SquirrelBone { float4 x, y, z; };
-inline SquirrelBone squirrelBone(uint a,uint b,float w,device const float4* rig) {
-    SquirrelBone m;
-    m.x=mix(rig[a*3],rig[b*3],w);
-    m.y=mix(rig[a*3+1],rig[b*3+1],w);
-    m.z=mix(rig[a*3+2],rig[b*3+2],w);
-    return m;
-}
-inline SquirrelBone squirrelBone(float packed,device const float4* rig) {
-    float whole=floor(packed);
-    return squirrelBone(uint(fmod(whole,32.f)),uint(whole/32.f),saturate((packed-whole)/.9f),rig);
-}
-inline float3 squirrelTurn(SquirrelBone m,float3 d) {return float3(dot(m.x.xyz,d),dot(m.y.xyz,d),dot(m.z.xyz,d));}
-inline float3 squirrelMove(SquirrelBone m,float3 p) {return float3(dot(m.x,float4(p,1)),dot(m.y,float4(p,1)),dot(m.z,float4(p,1)));}
-inline float4 squirrelClip(float3 p,constant Frame& f) {
-    float3 delta=p-f.eyeTime.xyz;
-    float depth=dot(delta,f.look.xyz);
-    return float4(dot(delta,f.rightX.xyz)/f.rightX.w,dot(delta,f.upY.xyz)/f.upY.w,depth*1.0002f-.008f,depth);
-}
 // Only the sun's pass comes this way; the eye's has a pipeline of its own.
 inline Raster squirrelPlace(Vertex v,constant Frame& f,device const float4* rig,uint i) {
     SquirrelBone m=squirrelBone(v.uv.x,rig);
@@ -60,18 +41,6 @@ struct SquirrelRaster {
     float shown [[flat]];
 };
 
-inline float3 squirrelColour(float3 s) {
-    return mix(s/12.92f,pow((s+.055f)/1.055f,float3(2.4f)),step(.04045f,s));
-}
-inline float3 squirrelColour(float packed) {
-    uint c=uint(packed);
-    return squirrelColour(float3(float(c&255),float((c>>8)&255),float(c>>16))/255.f);
-}
-inline float3 squirrelWay(float2 e) {
-    float z=1.f-abs(e.x)-abs(e.y);
-    if(z<0.f)e=(1.f-abs(e.yx))*select(float2(1),float2(-1),e<0.f);
-    return normalize(float3(e,z));
-}
 // How far the lids are down, 0 open to 1 shut: a blink every few seconds, now and then two.
 inline float squirrelBlink(float t) {
     float phase=fmod(t+3.5f,5.3f);
@@ -80,62 +49,12 @@ inline float squirrelBlink(float t) {
     shut=max(shut,saturate(1.f-abs(again-.34f)/.08f));
     return shut*shut*(3.f-2.f*shut);
 }
-inline float squirrelHash(float3 p) {
-    p=fract(p*float3(.1031f,.1030f,.0973f));
-    p+=dot(p,p.yxz+33.33f);
-    return fract((p.x+p.y)*p.z);
-}
-inline float squirrelNoise(float3 p) {
-    float3 i=floor(p), f=fract(p);
-    f=f*f*(3.f-2.f*f);
-    float a=mix(squirrelHash(i),squirrelHash(i+float3(1,0,0)),f.x);
-    float b=mix(squirrelHash(i+float3(0,1,0)),squirrelHash(i+float3(1,1,0)),f.x);
-    float c=mix(squirrelHash(i+float3(0,0,1)),squirrelHash(i+float3(1,0,1)),f.x);
-    float d=mix(squirrelHash(i+float3(0,1,1)),squirrelHash(i+float3(1,1,1)),f.x);
-    return mix(mix(a,b,f.y),mix(c,d,f.y),f.z);
-}
-inline void squirrelArrive(float4 clip,float shown) {
-    if(shown<1.f && fract(52.9829189f*fract(dot(clip.xy,float2(.00583715f,.06711056f))))>=shown)discard_fragment();
-}
 // Eye space of Tools/SquirrelBake.swift: across, up and out of the opening, for a way in head space.
 inline float3 squirrelEye(float3 d,float side) {
     float3 g=normalize(float3(side*.86f,.12f,.50f)), up=normalize(float3(0,1,0)-g*g.y);
     return float3(dot(d,cross(up,g)),dot(d,up),dot(d,g));
 }
 
-// What falls on a place: the sun through the crown, and the wood's own soft light, which is
-// pale from the sky, green from the leaves round about and dim towards the trunk.
-struct SquirrelLight { float3 sun, sky, side, ground; float wood; };
-inline SquirrelLight squirrelLamps(float3 p,float3 N,constant Frame& f,texture2d<float> sky,
-                                   depth2d<float> shadows,texture3d<float> field) {
-    SquirrelLight l;
-    float direct=underCrown(p,f,sky,field)*visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows);
-    // On the start screen a gap in the leaves lets the morning sun through to it.
-    if(f.look.w>0.f)direct=mix(direct,visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows)*(.72f+.28f*direct),f.look.w*.85f);
-    l.sun=f.sun.xyz*direct;
-    // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
-    // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
-    float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
-    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.45f*f.skylight.w)*(1.f+1.1f*f.skylight.w*f.skylight.w);
-    l.ground=f.ground.xyz;
-    l.side=mix(l.sky*mix(float3(.74f,.70f,.48f),float3(.92f,.76f,.54f),f.look.w)+f.sun.xyz*.03f,l.sky,f.skylight.w);
-    float clear=length(p.xz)-f.feedback.y;
-    l.wood=f.look.w>0.f || f.skyShift.w<.5f ? smoothstep(-.02f,.075f,clear) : 1.f;
-    return l;
-}
-// Soft light on a surface that looks towards N.
-inline float3 squirrelAmbient(float3 N,float3 p,SquirrelLight l) {
-    float3 out=normalize(float3(p.x,0,p.z));
-    float up=N.y*.5f+.5f;
-    float3 c=mix(l.ground,l.side,smoothstep(0.f,.55f,up));
-    c=mix(c,l.sky,smoothstep(.45f,1.f,up));
-    // The trunk takes its share of the sky and gives back a little brown.
-    float towards=saturate(.5f-.5f*dot(N,out));
-    return c*mix(1.f,.30f+.45f*l.wood,towards)+float3(.055f,.040f,.026f)*l.sky*towards;
-}
-
-// One hair: Strand in SquirrelRig.swift.
-struct Strand { short root[3]; ushort normal; short tip[3]; ushort width; uint bones, near, far; };
 struct StrandRaster {
     float4 clip [[position]];
     half3 colour;
@@ -145,7 +64,6 @@ struct StrandRaster {
     float shown [[flat]];
     float thick;
 };
-inline float3 strandSigned(short x,short y,short z) {return float3(x,y,z)/32767.f;}
 
 // `at.spin` is the number of steps along a hair, how many hairs to pass over for each one drawn,
 // how much wider that makes it, and the height of the picture in pixels. `at.part.y` is where the
@@ -176,7 +94,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     // other, the way out of the skin is lost; there it stands towards the eye.
     float shared=float((s.bones>>10)&127)/127.f, off_=dot(N,V);
     if(shared>.06f && shared<.94f && off_<.25f && (s.bones&31)!=((s.bones>>5)&31))N=normalize(N+V*(.35f-off_)*smoothstep(.06f,.20f,min(shared,1.f-shared)));
-    if(!lone && dot(N,V)<-.42f)return o;
+    if(!lone && dot(N,V)<-.28f)return o;
     float3 rest=strandSigned(s.tip[0],s.tip[1],s.tip[2])*.08f;
     float width=float(s.width)/65535.f*.0005f*(lone ? 1.f : at.spin.z);
     float3 tip=squirrelMove(end,place+rest)-root;
@@ -207,7 +125,6 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     // The light. A hair takes it along its length: a broad glow from the side, a pale sheen, a
     // deeper one in its own colour, and what passes through it when the sun is behind.
     SquirrelLight l=squirrelLamps(root+N*min(.006f,long_*.3f),N,f,sky,shadows,field);
-    float3 L=f.light.xyz;
     float3 near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
     float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
     float open=float(s.near>>24)/255.f;
@@ -215,25 +132,13 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     // A low sun or a violet sky must not turn russet into red.
     float grey=dot(base,float3(.25f,.62f,.13f));
     base=mix(float3(grey),base,.86f);
-    base=mix(base,grey*float3(1.62f,.92f,.44f),.60f*max(warmth(f.sun.xyz),.6f*f.weather.x)*(1.f-f.skylight.w));
+    base=mix(base,grey*float3(1.44f,.96f,.55f),.75f*reddening(f));
     // Deep in the coat it is dark; tips stand in the open.
-    float deep=lone ? 1.f : mix(.42f,1.f,smoothstep(0.f,.60f,t));
+    float deep=lone ? 1.f : mix(.32f,1.f,smoothstep(0.f,.68f,t));
     o.thick=lone ? mix(.85f,.25f,t) : mix(at.spin.y>1.5f || long_>.020f ? .97f : .80f,.45f,smoothstep(.55f,1.f,t));
-    float TL=dot(T,L), TV=dot(T,view), across=sqrt(max(0.f,1.f-TL*TL));
-    float NL=dot(N,L), facing=saturate((NL+.35f)/1.35f);
-    float3 H=normalize(L+view);
-    float TH=dot(T,H)+(own-.5f)*.10f;
-    float a=TH+.07f, b=TH-.13f;
-    float one=pow(max(0.f,1.f-a*a),90.f), two=pow(max(0.f,1.f-b*b),18.f);
-    float through=pow(saturate(dot(-view,L)*.5f+.5f),6.f)*saturate(1.f-abs(dot(N,view))*1.2f);
-    float3 c=base*l.sun*(across*mix(.35f,1.f,facing)*facing*mix(.95f,1.15f,f.look.w))*deep;
-    c+=l.sun*(one*.010f+base*two*.22f)*facing*deep;
-    c+=sqrt(base)*base*l.sun*(through*2.6f)*mix(.25f,1.f,t)*saturate(long_*60.f);
-    float3 soft=normalize(N+T*.35f*TV);
-    c+=base*squirrelAmbient(soft,p,l)*(deep*mix(open,1.f,.25f*t))*mix(1.45f,1.05f,f.look.w);
-    // A thin veil of sky along the edge of the coat.
+    FurPlace h={T,N,view,t,deep,open,own,saturate(long_*60.f)};
+    float3 c=furLight(h,base,p,l,f)*mix(1.f,1.12f,f.look.w);
     float edge=1.f-saturate(abs(dot(N,view)));
-    c+=(base*.55f+.012f)*squirrelAmbient(-view,p,l)*(edge*edge*edge*.55f)*t;
     if(f.weather.y>0.f && !lone)c*=1.f-.30f*f.weather.y;
     if(f.skylight.w>0.f) {
         // Under the moon colour goes, and the outline catches a cold light.
@@ -289,8 +194,9 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
     if(kind<21.f) {
         // Hair below hair: the coat's own colour, deep in shade.
         float fine=squirrelNoise(i.rest*float3(5200.f,900.f,5200.f))*.6f+squirrelNoise(i.rest*float3(2100.f,420.f,2100.f))*.4f;
-        float3 base=i.colour*(.66f+.62f*fine);
-        c=base*l.sun*saturate(dot(N,L)*.7f+.3f)*.55f+base*squirrelAmbient(N,p,l)*.72f*i.open;
+        // It is wool in the shade of the hair, so it is greyer and much darker than the coat.
+        float3 base=mix(i.colour,float3(dot(i.colour,float3(.25f,.62f,.13f))),.35f)*(.60f+.70f*fine);
+        c=base*l.sun*saturate(dot(N,L)*.7f+.3f)*.30f+base*squirrelAmbient(N,p,l)*.46f*i.open;
     } else if(kind<22.5f) {
         // The eye: one dark bead. What one sees is the wood mirrored in it.
         float side=i.rest.x>0.f ? -1.f : 1.f;

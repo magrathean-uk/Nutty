@@ -107,17 +107,21 @@ extension Squirrel {
         }
 
         // The tail hangs: out from the rump, down, and lifted a little at its end.
-        var point = at(spine[0])
-        let twitch = pow(max(0,sin(t*0.9+1.1)),30)
-        for i in 0..<Rig.tailBones {
+        let start = at(spine[0])
+        let shape = (0..<Rig.tailBones).map {i -> V in
             let f = Float(i)/Float(Rig.tailBones-1)
-            let gust = OakBreeze.gust(time:t-Float(i)*0.045,at:point)
-            var lean = 0.72*(1-ease(f/0.40))+0.03+0.42*f*f*f
-            lean += (0.05*sin(t*1.3-Float(i)*0.40)+0.10*gust)*f+0.16*twitch*sin(t*13-Float(i)*0.7)*f
-            let next = point+way(simd_normalize(V(sin(lean),-cos(lean),0.10-0.16*f)))*Rig.tailStep
-            all.append(Segment(a:point,b:next,up:way(V(0.35,0,0.94))))
-            point = next
+            let lean = 0.72*(1-ease(f/0.40))+0.03+0.42*f*f*f
+            return way(simd_normalize(V(sin(lean),-cos(lean),0.10-0.16*f)))
         }
+        let line = Tail.hang(from:start,rest:shape,at:t,still:pose.reduced,weight:0.6,stream:.zero,stiff:1,root:{back in
+            // Now and then the rump gives a twitch, and the tail answers late. It breathes as well.
+            let then = t-back, twitch = pow(max(0,sin(then*0.9+1.1)),30)
+            return start+way(V(0.0045*twitch*sin(then*13),0,0.0030*twitch*sin(then*13+0.8)))
+        },clear:{p in
+            let angle = atan2(p.x,p.z), off = hypotf(p.x,p.z), floor = bark.radius(angle,p.y)+0.014
+            return off < floor ? p+Course.radial(angle)*(floor-off) : p
+        })
+        for i in 0..<Rig.tailBones {all.append(Segment(a:line[i],b:line[i+1],up:way(V(0.35,0,0.94))))}
         return all
     }
 }

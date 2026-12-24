@@ -6,4 +6,5 @@ cd "$(dirname "$0")/.."
 p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library Sources/SquirrelRig.swift Tools/SquirrelBake.swift -o "$p/bake"
-"$p/bake" Assets/Squirrel.bin
+# The poses say where skin will be pulled out, so that it is sown closer there.
+"$p/bake" "${1:-Assets/Squirrel.bin}" Tools/squirrel-poses.f32

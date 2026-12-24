@@ -217,42 +217,102 @@ enum Squirrel {
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:heel,up:up),Segment(a:heel,b:toe,up:up)]
         }
 
-        // The tail hangs behind, a plume with its own delay: each joint takes the stride and the
-        // gust a little later than the one before it.
+        // The tail hangs from the rump. Its rest is a shallow S out from the body and along the bark;
+        // the rump's own way through the last moments, weight and air do the rest.
         let landed = pose.height-pose.stride*Climb.Tuning.strideLength
         // A new tree is reached low down, and a tail spread for the landing settles in a stride.
         let settling = (1-ramp(0.05,0.9,pose.stride))*ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed))
         let flare = max(settling*(1-air),air*ramp(0.6,0.95,u))
-        var point = at(Rig.tailRoot+spine[0]-Rig.spine[0])
-        for i in 0..<Rig.tailBones {
-            let t = Float(i+1)/Float(Rig.tailBones), f = Float(i)
-            let gust = OakBreeze.gust(time:pose.time-f*0.045,at:point)
-            // Out from the rump, down to the bark and along it in a shallow S.
-            var rise = 0.30-0.75*t+0.45*t*t
-            var side = 0.62*sin(.pi*t*1.1)-0.10*t+0.24*sin(2 * .pi * pose.stride-f*0.55)*t*moving
-            side += -turn*0.65*t + gust*0.35*t*simd_dot(V(0.829,0,0.559),right)
-            rise += 0.10*sin(beat-f*0.6)*t*moving+gust*0.14*t
-            side += slip*(0.75*sin(.pi*t*1.4)+0.35*sin(pose.time*15-f*0.7)*t)
-            rise += slip*0.30*t
-            // Streaming straight out in the air, spread and raised to brake before landing.
-            rise = mix(rise,0.05+0.16*sin(pose.time*17-f*0.75)*t,air)
-            side = mix(side,0.10*sin(pose.time*11-f*0.6)*t,air)
-            rise += flare*(0.12+0.40*t)
-            side += flare*0.70*sin(.pi*t*0.8)
-            var next = point+simd_normalize(-forward+up*rise+right*side)*Rig.tailStep
-            if pose.crossing == nil {
-                // The brush lies on the bark and never in it.
-                let angle = atan2(next.x,next.z), out = hypotf(next.x,next.z)
-                let floor = bark.radius(angle,next.y)+0.020
-                if out < floor {next += Course.radial(angle)*(floor-out)}
-                next = point+simd_normalize(next-point)*Rig.tailStep
-            }
-            all.append(Segment(a:point,b:next,up:up))
-            point = next
+        let shape = (0..<Rig.tailBones).map {i -> V in
+            let t = Float(i+1)/Float(Rig.tailBones)
+            var rise = mix(0.34-0.75*t+0.50*t*t,0.05,air), side = mix(0.42*sin(.pi*t*1.1)-0.10*t-turn*0.35*t,0.10*t,air)
+            rise += flare*(0.12+0.40*t)+slip*0.30*t
+            side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)
+            return simd_normalize(-forward+up*rise+right*side)
         }
+        let start = at(Rig.tailRoot+spine[0]-Rig.spine[0])
+        let axisUp = V(0,1,0), away = simd_dot(body.origin,Course.radial(pose.angle))
+        let line = Tail.hang(from:start,rest:shape,at:pose.time,still:pose.reduced,weight:1-air,
+                             stream:body.forward*(-4*air),stiff:1+1.6*air,
+            root:{back in
+                // Where the rump was `back` seconds ago, by the stride that led here.
+                guard air == 0, pose.liftFactor > 0 else {return start}
+                let gone = min(pose.stride,back*Climb.Tuning.climbSpeed/Climb.Tuning.strideLength), then = pose.stride-gone
+                let way = gone*Climb.Tuning.strideLength, alive = min(1,2.5*then)
+                let beat = 4 * .pi * then, sway = sin(2 * .pi * then)
+                let hip = V(-0.006*sway*alive-0.006*turn,0.008*cos(beat)*alive,-0.003*sin(beat)*alive+0.004*slip)
+                let angle = pose.angle-turn*way/Climb.Tuning.climbSpeed
+                let radial = Course.radial(angle), beside = Course.tangent(angle)
+                let p = Rig.tailRoot+hip
+                let ahead = axisUp*cos(heading)+beside*sin(heading), across = beside*cos(heading)-axisUp*sin(heading)
+                var old = radial*(away+p.z)
+                old += axisUp*(pose.height-way)
+                old += ahead*p.y
+                old += across*p.x
+                return old
+            },clear:{p in
+                guard pose.crossing == nil else {return p}
+                // The brush lies on the bark and never in it.
+                let angle = atan2(p.x,p.z), out = hypotf(p.x,p.z), floor = bark.radius(angle,p.y)+0.020
+                return out < floor ? p+Course.radial(angle)*(floor-out) : p
+            })
+        for i in 0..<Rig.tailBones {all.append(Segment(a:line[i],b:line[i+1],up:up))}
         return all
     }
 
+}
+
+/// A chain with weight that hangs from the rump and springs back to its rest. It keeps no memory:
+/// each picture runs the last moments again, from the rest up to its own time, so that a still, a
+/// replay and a dropped frame all show the same tail. The run is long enough for the start of it to
+/// have died away.
+enum Tail {
+    typealias V = SIMD3<Float>
+    private static let steps = 40, tick: Float = 1/64
+
+    /// `rest` holds the way of each piece when nothing pulls at it. `root` tells where the first joint
+    /// was so many seconds ago, and `clear` moves a place out of the wood. `stream` is air that comes
+    /// on top of the wood's own wind.
+    static func hang(from start: V, rest: [V], at time: Float, still: Bool, weight: Float, stream: V, stiff: Float,
+                     root: (Float) -> V, clear: (V) -> V) -> [V] {
+        let long = SquirrelRig.tailStep, count = rest.count
+        func laid(_ from: V) -> [V] {rest.reduce(into:[from]) {$0.append($0.last!+$1*long)}}
+        var now = laid(root(Float(steps)*tick)), before = now
+        let first = root(Float(steps+1)*tick)-now[0]
+        for i in before.indices {before[i] += first}
+        for step in stride(from:steps-1,through:0,by:-1) {
+            let back = Float(step)*tick, moment = time-back
+            let base = step == 0 ? start : root(back)
+            let old = now
+            now[0] = base
+            for i in 1...count {
+                let t = Float(i)/Float(count), p = old[i]
+                let speed = (p-before[i])/tick
+                // The brush catches the air more the longer its hair is, and flutters a little.
+                let gust = OakBreeze.gust(time:moment-Float(i)*0.03,at:p)
+                let flutter = 0.35*sin(moment*13.7-Float(i)*0.9)+0.22*sin(moment*21.3-Float(i)*1.4+1.7)
+                var air = stream*(1+0.12*flutter)
+                air += V(0.829,0.10*flutter,0.559)*(still ? 0 : gust*(1.9+flutter))
+                let drag = (3.2+5.0*t)*(1-0.45*max(0,1-t*3))
+                let push = V(0,-3.4*weight,0)+(air-speed)*drag
+                var next = p+(p-before[i])*0.985+push*(tick*tick)
+                // It springs back towards its rest, seen from the piece before: firm at the rump, loose
+                // at the end.
+                var want = now[i-1]+rest[i-1]*long
+                if i > 1 {
+                    let bent: V = now[i-1]-now[i-2]-rest[i-2]*long
+                    want += bent*0.72
+                }
+                let loose = 1-t, spring = min(0.9,(0.34*loose*loose+0.045)*stiff)
+                next += (want-next)*spring
+                next = clear(next)
+                next = now[i-1]+simd_normalize(next-now[i-1])*long
+                now[i] = next
+            }
+            before = old
+        }
+        return now
+    }
 }
 
 /// The squirrel's buffers. The mesh and the hairs never change. Each new pose writes its bones
@@ -363,7 +423,7 @@ final class SquirrelModel {
         // Hairs are to be about a pixel wide. Where they would be finer, as in play or in a small
         // window, fewer and wider ones cover the same.
         let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
-        let pass = max(thin,Int((0.52/(0.000098*scale)).rounded(.up))), near = scale > 5000
+        let pass = max(thin,Int((0.52/(0.000080*scale)).rounded(.up))), near = scale > 5000
         let wider = pow(Float(pass),0.95)
         e.pipeline(hair)
         let order = Rig.Tuft.allCases.sorted {
