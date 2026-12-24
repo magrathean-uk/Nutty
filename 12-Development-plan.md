@@ -9,9 +9,19 @@
 | No holding the phone still before a start | Built. A tap starts at once, and neutral is the usual hold of the last second. |
 | Only Start and Options on the start screen | Built. The practice oak is left to the tests. |
 | A run that speeds up fast | Next. The ramp, the spacing of the branches and the height of the trees are being worked out together, so that it stays fair. Squirrels at speed bound with both hands together, so the gait has to change as well. |
-| Arms, claws and fur that look like a real animal | After that. New arms with jointed fingers, better light on the fur, a tail with real weight. |
-| The gathered branches and leaves in the game | After that. |
+| The best picture we can make, like real life | In work, in four parts at once. See the table below. |
 | Apple TV | Waits, on the owner's word. |
+
+**The picture, in four parts.** Each part has shader and Swift files of its own, so they can be worked on side by side. All of it is built and judged on the Mac. The phone gets one build when the parts are joined, and has the last word on heat and frame rate.
+
+| Part | What is wrong now | What it becomes |
+| --- | --- | --- |
+| The squirrel | Arms are smooth orange tubes, claws hardly show, the coat has bald places and no light inside it. | Arms with elbow, wrist, jointed fingers and hooked claws, hair in real colours, light that shines through at the rim, a tail with weight. |
+| Other trees and sky | One soft photograph, 36 m away, with 14 grey poles in front of it. | Neighbour oaks with real trunks and crowns, paler with each step of distance, and a crown that opens to the sky. |
+| Bark and branches | Half of every picture, but blurred near the paws. Branches are smooth hoses. | Plates and furrows with depth, down to half a millimetre, and branches that taper, fork and carry knots. |
+| Leaves | Flat cards in one bright green. | 48 leaves with fold, veins and shine, lit from behind, that age one by one. |
+
+Edges, tone and shadows are settled last, when the parts stand together.
 
 ## What you can play today
 
