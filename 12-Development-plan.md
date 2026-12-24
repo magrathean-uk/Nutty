@@ -2,15 +2,19 @@
 
 **24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next.** Let the climb go past 18 m. [The first piece](#the-first-piece) is small, changes nothing on the practice oak and can start at once. New game work starts when the owner says so.
+**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day and has only been played by scripts on a Mac.
 
 ## What you can play today
 
-One dry oak in daylight, 18 m high, with four forks on the front route and twelve solid limbs in all. The squirrel climbs by itself. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. A square hit ends the run. A clean run takes 12.5 s and stops at the crown. One best height is kept. Wind moves the outer wood, the leaves, the shade and the sound, and never the collision.
+**The endless climb.** Tree after tree, each grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
 
-It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1). The current build has it and has not been on a phone yet.
+**The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown.
 
-**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together.
+Both keep their own best. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. Wind moves the outer wood, the leaves, the hair, the shade and the sound, and never the collision.
+
+It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
+
+**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
 ## What the evidence says
 
@@ -32,47 +36,43 @@ The [CPU study](Materials/AIRR-05/CPU-2026-12-24/README.md) finished on 24 Decem
 
 ## The order
 
-Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play. A step is done when the row says so and the existing checks still pass.
+Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play.
 
-| Step | What the player gets | Done when |
+| Step | What the player gets | State |
 | --- | --- | --- |
-| **A1 · Past the finish** | A longer oak beside the practice oak. The run no longer stops at 18 m. | [See below](#the-first-piece). |
-| **A2 · Hearts and acorns** | Three hearts, a catch and recovery after a hit, curved acorn trails, the previous best as a mark beside the height. | A hit costs exactly one heart. There is always a way on. Skipping a trail is a real choice. |
-| **A3 · The next tree** | A second oak, one broad bough across to it and one short automatic leap with a lower branch to catch. | The landing is visible before the choice. Steering works at once after it. No loading, no cut, no lost metres. |
-| **A4 · No end** | Linked trees made from tested layouts, with Speed and Fireball. | [A minute without pickups, 10,000 joins, 1,000 crossings](#how-to-reject-a-bad-endless-run). |
-| **B1 · One real fork** | The first fork gets a shaped trunk, raised bark edges, a split grain, a clean underside and a shadow under each paw. | It reads in plain grey, and the opening is easier to see than today, measured at the same poses. |
-| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs press down and spring back. | Three neighbouring leaves peak at different times over 20 s. No loop shows at the old 5.56 s. |
-| **B3 · All forks** | The accepted fork on every tree in the run. | No repeated outline in one climb, no hitch at a crossing. |
-| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | [The phone list](#what-only-a-phone-can-show). |
-| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Each tree changes the line you take. |
-| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | [Weather pairs](09-Weather-and-seasons.md) and [wildlife checks](10-Wildlife.md) with the same outcomes for the same steering. |
-| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Hardware checks pass. Nothing goes to Apple without the owner's word. |
+| **A1 · Past the finish** | A second climb beside the practice oak that does not stop at 18 m. | Built. The practice oak still gives the same 6,157 contact and 1,039 course results. |
+| **A2 · Hearts and acorns** | Three hearts, recovery after a hit, curved acorn trails, the best mark beside the height, a count-in after a pause. | Built. A hit costs exactly one heart. |
+| **A3 · The next tree** | One short automatic leap to another oak. | Built, straight off the broken top instead of along a bough. No loading and no cut. |
+| **A4 · No end** | Linked trees made from tested layouts, with a boost and a charge. | Built. [What was tested](#what-was-tested). |
+| **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
+| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
+| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order. Trees do not yet look very different at a glance. |
+| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Every oak has its own colour and shape, but all are oaks and all stand straight. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only. Grip, snow and [wildlife](10-Wildlife.md) are open. [Weather pairs](09-Weather-and-seasons.md) still apply. |
+| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Open. Nothing goes to Apple without the owner's word. |
 
-**Order.** A1 first, then A2 and B1 together, then A3. C follows every step. D to F wait until the endless climb is worth a second go.
+**Order.** C first. What the owner finds on the phone comes before D, E and F.
 
-### The first piece
+### What was tested
 
-**A1a · Make the course a value.** `Climb` reads its length, radius and limbs from the global `Course`. Give it a course to climb instead, and keep the practice oak as the only one. Give every limb a stable number. Nothing changes on screen. *Done when all 1,039 course checks, 6,157 contact checks and 7,920 replays print the same figures as before.*
-
-**A1b · Climb on.** Add a second course: the practice oak, then new wood above it with four more rows of limbs from the tested layout rule. Offer it on the start screen next to the practice oak, with system buttons, and keep its best apart. The bark map, the trunk grid and the sky are built for 18 m, so this step runs the nine sections already in the game a second time, turned round the trunk, with the bark blended over the new join. *Done when a scripted run and a tilt run pass 18 m without a stop, a stall or a visible seam on Mac and in the iPhone simulator, and the practice oak still gives the same pictures.*
-
-Code that takes 18 m or the one course for granted, besides `Climb`: the list of boughs at the top of `Oak.swift`, its bark map, trunk grid, texture coordinates and moss rows; `upperEye` in `Renderer.swift`; the near-branch heights in `FrameCapture.swift`; and the words on the start screen. Ten of the test programs read `Course` too.
-
-These come from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11). Its other points belong to later steps:
-
-| Found in the code | Step |
+| Question | Answer on this Mac, 24 December |
 | --- | --- |
-| The run ends at `Course.length`, and every move is clamped to it. | A1a |
-| `Course.radius` is one number for physics, camera, drawing and sound. | A1a, then a changing radius in A3 |
-| Every tick tests every limb. `passed` and `scraped` are places in that list. | A1a for the numbers, A4 for a moving window |
-| Height is a 32-bit float from the ground. After 1,000 trees it could only move in 2 mm steps. | A3: height within each tree, the total in a `Double` |
-| One bark map and one trunk grid for 0 to 18 m. The sky is a 36 m sphere round the base. | A1b for the wood, A3 for the sky |
-| One best height. Recordings stop at 20 s. | A1b |
+| Can every tree be climbed? | Yes. 10,000 grown trees were each finished by a simple driver from the angle at which it left the tree before. Neutral steering or a full turn held all the way never got to the top. |
+| Is there time to react? | From the moment a row comes into view until the last useful turn there are at least 1.108 s, and 1.375 s in the middle of the range. A boost only starts well below a row and ends before the row after next comes into view. |
+| Does a long run drift? | 1,000 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
+| Does the same seed give the same run? | Yes, tick for tick, and a recording of an endless run can be replayed and is checked against the rules. |
+| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 8.5 cm to wood, and passes 40 cm over the broken top. |
+| Does a new tree cost a frame? | A tree is grown and built in the background in about 50 ms, long before it is needed. In a live run over four trees one frame in 5,448 took longer than 25 ms, with other work running on the Mac. |
+
+What the code took for granted before is settled too: a limb has a number, the bark map turns with each tree, two trees can stand in one scene, and the sky glides on during a leap. These came from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11).
 
 ## What only a phone can show
 
 The code is in place for all of these. Each needs a minute with the real thing.
 
+- The endless climb: is it fun for five minutes, is the first heart lost for a fair reason, and does the leap feel good or make you queasy?
+- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 the new wood and leaves take the Mac's GPU a quarter longer per frame than before, 1.82 ms instead of 1.44 ms at p95.
 - Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
 - The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
 - Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
@@ -82,45 +82,45 @@ The code is in place for all of these. Each needs a minute with the real thing.
 
 ## Every other idea on record
 
-Nothing here is lost. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
+Nothing here is lost. **Built** means it is in the game. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
 
 | Idea | Verdict | Why |
 | --- | --- | --- |
-| [Three hearts, recovery, acorn trails, best mark](04-Nutty.md) | Keep · A2 | They make a longer climb worth it. |
-| [Speed and Fireball](04-Nutty.md) | Keep · A4 | They need hearts, warning times and a branch that can split. |
+| [Three hearts, recovery, acorn trails, best mark](04-Nutty.md) | Built · A2 | They make a longer climb worth it. |
+| [Speed and Fireball](04-Nutty.md) | Built · A4 | Winged seeds give two seconds of speed. An ember breaks the next branch you would have hit. |
 | [Shield](04-Nutty.md) | Drop | Hearts and Fireball already do this. |
 | [Three paces](04-Nutty.md) | Later · D | One pace has to be fun first. |
-| [Practise the fork you missed](04-Nutty.md#practise-the-fork-you-missed) | Later · A4 | Useful once a run is long. Instant retry covers 18 m. |
-| System buttons on the start, pause and result screens | Keep · A1b | The owner wants native controls. Today they are drawn by hand. The start screen gets a second choice in that step anyway. |
-| [Count-in after a pause](04-Nutty.md) | Keep · A2 | Small, and a paused long run is worth protecting. |
+| [Practise the fork you missed](04-Nutty.md#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
+| System buttons on the start, pause and result screens | Built | The owner wants native controls. |
+| [Count-in after a pause](04-Nutty.md) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](04-Nutty.md) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](04-Nutty.md) | Drop | No use for them in this game. |
-| [Result screen with cause, trees and acorns](04-Nutty.md) | Later · A3 | It follows the things it reports. |
-| [A mirrored route](04-Nutty.md) | Keep · A1b | A cheap way to see whether people favour one side. |
+| [Result screen with trees and acorns](04-Nutty.md) | Built · A3 | It does not name the cause yet. |
+| [A mirrored route](04-Nutty.md) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](14-Research-notes.md) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](05-iOS-Metal.md) | Later · D | A whole animated squirrel. First person comes first. |
-| [Changing trunk shape, flexible limbs, physical leap](07-Physics.md) | Keep · A3 | Only what one crossing needs. |
+| [View from behind, full animal and tail](05-iOS-Metal.md) | Built · D | 21 cm of squirrel with a tail that lags behind the turns. Through its eyes stays the default. |
+| [Changing trunk shape, flexible limbs, physical leap](07-Physics.md) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](07-Physics.md) | Later · E | The simple model plays well on dry wood. |
-| [Branch breaks](07-Physics.md) | Later · A4 | Arrives with Fireball, on prepared wood only. |
+| [Branch breaks](07-Physics.md) | Built · A4 | The limb goes and ten pieces fly. |
 | [Wind that pushes the squirrel](09-Weather-and-seasons.md) | Later · E | Until then wind stays decoration. |
-| [Seasons, rain, snow, night](09-Weather-and-seasons.md) | Later · E | One surface record drives them all. The order of its steps is worked out. |
+| [Seasons, rain, snow, night](09-Weather-and-seasons.md) | Partly built · E | Night, showers and autumn trees are in and change nothing about the grip. Snow is open. |
 | [Robin, bee, second squirrel, marten](10-Wildlife.md) | Later · E | Start with the robin, away from the line. |
 | Hawk as a threat | Drop | It belongs to [the film](02-Squirrel-View.md). |
-| [Shaped fork, relief, contact shadows](06-Photorealism.md) | Keep · B1 | The owner found the wood flat. |
-| [Leaves that move apart, one gust](06-Photorealism.md) | Keep · B2 | The owner saw the leaves move together. |
-| [Hair that parts in the wind](16-Fur-and-forest.md) | Keep · B2 | By bending the hairs already drawn. |
+| [Shaped fork, relief, contact shadows](06-Photorealism.md) | Built · B1 | The owner found the wood flat. |
+| [Leaves that move apart, one gust](06-Photorealism.md) | Built · B2 | The owner saw the leaves move together. |
+| [Hair that parts in the wind](16-Fur-and-forest.md) | Built · B2 | By bending the hairs already drawn. |
 | Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
-| [Near twigs, separate crowns and haze behind them](06-Photorealism.md) | Keep · A3 | The next tree has to read at a distance. |
-| [The sky opening at a crossing](15-Effects-and-immersion.md) | Later · A4 | With several crossings to compare. |
+| [Near twigs, separate crowns and haze behind them](06-Photorealism.md) | Later · D | The next tree comes out of the haze without them. |
+| [The sky opening at a crossing](15-Effects-and-immersion.md) | Later · D | With several crossings to compare. |
 | [Close-up of the hollow with an acorn](06-Photorealism.md) | Drop | It is off the climb. |
-| [Wet fur](16-Fur-and-forest.md) | Later · E | Needs rain. |
+| [Wet fur](16-Fur-and-forest.md) | Built · E | Darker streaks and beads of water in the coat. |
 | [Bark shadow table](14-Research-notes.md) | Later · after B1 | 16 directions, one patch, on the phone. |
-| [Woodland library: 72 branches, 96 leaves, 48 coats](Materials/Woodland-04/README.md) | Keep · B1 to B3 | Shapes to model from. None is ready to drop in. |
+| [Woodland library: 72 branches, 96 leaves, 48 coats](Materials/Woodland-04/README.md) | Keep · D | Shapes to model from. None is ready to drop in. |
 | [Own scans of a real fork and own recordings](13-Asset-register.md) | Later · after B1 | Only if the modelled fork falls short. |
 | [Alternative wood and claw mix](Materials/Wind-Foley/README.md) | Keep · C | Ready. Needs one listen on the phone. |
-| [Sounds for catch, pickup, break and flight](08-Woodland-sound.md) | Keep · A2 to A4 | Each arrives with its feature. |
-| [Night and dawn sound, sound placed in space](08-Woodland-sound.md) | Later · E | Stereo from the side of the branch works now. |
-| [Taps for a catch and a landing](15-Effects-and-immersion.md) | Later · A3 | Never during a turn, where they could disturb the tilt. |
+| [Sounds for catch, pickup, break and flight](08-Woodland-sound.md) | Built · A2 to A4 | Each arrived with its feature. |
+| [Night and dawn sound, sound placed in space](08-Woodland-sound.md) | Partly built · E | The birds stop at night and rain is heard. Stereo from the side of the branch stays as it is. |
+| [Taps for a hit, a landing and a break](15-Effects-and-immersion.md) | Built · A3 | Never for a graze, where they could disturb the tilt. |
 | Music | Later · after D | Nobody has asked for it, and it would cover the wood. |
 | [Steady 60, then 80, 120 optional](05-iOS-Metal.md) | Keep · C | 80 comes before 120 because it costs less heat. |
 | [MetalFX Temporal](15-Effects-and-immersion.md) | Later · C | Only if the phone cannot hold native resolution. |
@@ -138,8 +138,9 @@ Nothing here is lost. **Keep** means it has a step above. **Later** means it wai
 
 | Question | Recommendation |
 | --- | --- |
-| Start with the longer climb, or with the look of the wood? | The longer climb. The first piece is ready, and B1 follows as soon as A1 plays. |
-| Put the new build on the iPhone? | Yes, as soon as the phone is on its cable or on the same network as the Mac. It is a direct install and nothing goes to Apple. |
+| Through its eyes or from behind, which should be the first thing a new player sees? | Its eyes, until you have tried both on the phone. |
+| Is the endless climb fun? | Play it for five minutes on the phone. Say what annoys you first. That decides what comes next. |
+| Which comes after the phone test, new kinds of trees or weather that changes the grip? | New trees. They change the line you take. |
 | Test with ten strangers, as this chapter used to ask? | No. The owner plays each step, and a few friends try the first fork without help. |
 | Close the AIRR day? | Yes. Keep the inputs, drop the job. |
 | Swap in the alternative wood and claw sounds? | Decide by ear on the phone. |

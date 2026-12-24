@@ -17,7 +17,7 @@ Lead Nutty, an original first-person woodland climbing game for iPhone, Mac and 
 
 ## What each part has to achieve
 
-The [development plan](12-Development-plan.md#the-order) sets the order: the climb past 18 m first, the first fork beside it, then the crossing. The parts below say what a good result looks like.
+The [development plan](12-Development-plan.md#the-order) sets the order. The endless climb was built on 24 December 2026, and the phone comes next. The parts below say what a good result looks like.
 
 **One fork.** Freeze camera, timing, exposure, scale, wind, lighting, geometry, seeds and asset hashes. Compare a clean pass, a brush, a hit and the two pairs of late-turn regressions. Test the fork in grey first. Align collision, visible silhouette, claw support and contact shadows. Keep bark raised at the silhouette, split the grain around the collar, retain fine surface roughness and remove repeated moss. Check the underside and the wrap. Reject a beautiful shot if the opening becomes harder to read.
 

@@ -1,10 +1,24 @@
-# Nutty · the old oak
+# Nutty · how to play, build and check it
 
-Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release to stay on that side. A graze slows you down. A square hit ends the attempt. Best height stays on the device.
+The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen offers two climbs, and each keeps its own best on the device.
+
+- **Climb on.** The endless climb. Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
+- **The old oak.** The practice climb. The same 18 metres every time. A square hit ends the attempt.
+
+| On the bark in the endless climb | What it does |
+| --- | --- |
+| Acorn | Counts one. The last acorn of a full trail counts two. A trail runs along the bark beside the easy line. |
+| Heart | Gives back one lost heart. With all three it counts as an acorn. |
+| Winged seeds | A quarter faster for two seconds. |
+| Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
+
+The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer until the twelfth tree. The day moves on as you climb: morning on the first tree, dusk on the seventh, night on the ninth and dawn on the twelfth. From the third tree on a shower can pass over, and about one tree in five is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
+
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. Steering and rules are the same in both.
 
 [Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
-[Watch the breeze and climb](../Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Previews/Turn-Left.mp4) · [Circle right](../Captures/Previews/Turn-Right.mp4)
+[Watch the endless climb](../Captures/Previews/Endless.mp4) · [Watch the breeze and climb](../Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Previews/Turn-Left.mp4) · [Circle right](../Captures/Previews/Turn-Right.mp4)
 
 Leave the squirrel still at Start to see the wood and foliage move. Pause holds the wind. Reduce Motion stops the wind and collision impulse. Steering still turns the view and changes which parts of the crown are visible.
 
@@ -16,7 +30,9 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 | Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to the buttons at the top and Space presses them. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
-**First route.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
+After a pause the endless climb counts 3, 2, 1 before it goes on.
+
+**First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
 **Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](../Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](../Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
@@ -47,7 +63,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | Command | Result |
 | --- | --- |
 | `GRAPHICS_FRAMES=300 Tools/graphics-check.sh /tmp/nutty-graphics` | Compare GPU and CPU times for identical poses, check concurrent draws and resizing, and save three PNGs. Requires macOS 27, Metal 4 and MetalFX Spatial support. |
-| `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
+| `Tools/test.sh` | Rules of the endless climb, 10,000 grown trees, the path of the leap, motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
 | `Tools/inspect.sh /tmp/nutty-sky --forest` | Test the world-space sky in both turn directions, after a full turn, 10 m higher and with the camera still. For landscape set `FRAME_WIDTH=1024 FRAME_HEIGHT=576`. |
 | `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure serial offscreen rendering at 1,206 × 2,622. Set `NUTTY_METAL=4` or `NUTTY_METAL=legacy` to compare queues. Keep MetalFX off. The log names the actual renderer and shader library. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
 | `FOREST_PACKAGE="/path/to/current/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
@@ -67,6 +83,9 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](../Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
+| `TREES=3 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, over three leaps and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
+| `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_BOTH=1` to see every second tree from behind. |
+| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` one still from each of twelve trees, from morning through a night to dawn. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
@@ -85,7 +104,7 @@ gzip -cd ../Captures/Measurements/Wind/Pace60/pace.csv.gz | "$out/passes" > "$ou
 
 Recording is off by default. To collect one play session locally, set `NUTTY_RECORD=1` in the launch environment. Each finished or failed run writes a separate CSV in `Nutty-Steering` under the app's Documents folder on iOS or its Caches folder on Mac and tvOS. On Mac, `NUTTY_RECORD_DIR` selects a different absolute output folder. Remove the launch setting to end collection.
 
-Rows contain relative times, the selected input, sample and delivery times when using tilt, the demand consumed at each tick, the resulting path and contact events. Pauses separate segments. Raw sensor axes and device identifiers stay out of the file. The exporter validates every tick against the current simulation before making a film. It omits pauses. Recordings from an older layout can fail validation.
+Rows contain relative times, the selected input, sample and delivery times when using tilt, the demand consumed at each tick, the resulting path and contact events. Pauses separate segments. Raw sensor axes and device identifiers stay out of the file. The exporter validates every tick against the current simulation before making a film. It omits pauses. Recordings from an older layout can fail validation. A recording of the endless climb begins with its seed. The seed and the demands are enough to repeat the whole run, and the exporter checks every tick of it in the same way.
 
 ```sh
 out=$(mktemp -d)
@@ -103,6 +122,8 @@ python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv
 ```
 
 Pass the path to a build made with `CODE_SIGNING_ALLOWED=NO`. A signed one runs in the App Sandbox and cannot write to your folder. `NUTTY_RECORD_DIR` has the same limit. The Mac tool opens one visible copy on the Mac's own display without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
+
+Set `AUDIT_SCENARIO=endless` to measure the endless climb. A driver steers from the state of the run, so each seed gives the same run again. It leaves about one branch in nine to a hit, so that slips and lost hearts are measured too. The report lists when each new tree was built and ready.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -122,6 +143,8 @@ For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200`
 ## Where the picture and sound come from
 
 The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. [Only visible strips of the oak](../Captures/Measurements/Strips/README.md) need colour draws. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies the distant canopy. Projecting it onto a 36 m sphere gives the player a changing view on the way up. Clouds drift separately. The sun keeps a fixed world direction. Twelve branch profiles support 23,907 leaves drawn from 14 scans. A travelling bend moves twigs together and each blade flutters on its own stem. Sixteen phases of shade follow the geometry across the trunk and paws. The close shadow projection follows the climb in whole pixels. [See the light and grip checks](../Captures/Measurements/Grips/README.md). Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
+
+In the endless climb the mixer adds the finds, the slip, the breaking branch and the rush of the leap, all made from the same recordings. Rain is built from single drops, so that a heavier shower has more of them before it gets louder. Towards night the birds are filtered out of the forest and a quiet bed of wind, far twigs and crickets takes their place. These come from [WoodlandAudio.swift](Sources/WoodlandAudio.swift) and nobody has listened to them on a phone.
 
 The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](../Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
 

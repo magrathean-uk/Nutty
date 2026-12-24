@@ -2,9 +2,9 @@
 
 **Run straight up a tree. Dodge the branches. See how high you get.**
 
-First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
+First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
-![Four forks on the practice oak](Captures/Four-branches.jpg)
+![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](Captures/Endless-day.jpg)
 
 **Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 17 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
 
@@ -12,7 +12,7 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](Materials/Inventory/README.md). See [rights and credits](CREDITS.md).
 
-**See the climb.** [Watch the breeze and the first run](Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](Captures/Previews/README.md) · [First fork](Captures/First-branch.jpg) · [Compare the wrist](Captures/Measurements/Grips/README.md) · [Inspect the approach](Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](Concepts/README.md) shows a separate visual target.
+**See the climb.** [Watch the endless climb](Captures/Previews/Endless.mp4) · [Watch the breeze and the first run](Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](Captures/Previews/README.md) · [First fork](Captures/First-branch.jpg) · [Compare the wrist](Captures/Measurements/Grips/README.md) · [Inspect the approach](Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](Concepts/README.md) shows a separate visual target.
 
 **8K source library.** The [second AIRR study](Materials/Climb-8K/README.md) supplies nine different 2 m sections with varying patches of moss and lichen. The app bundles smaller maps for the 18 m trunk. Keep the [first A/B test](Materials/Oak-8K/README.md) and the [publisher originals](13-Asset-register.md) as references.
 
@@ -22,23 +22,25 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **[Watch the clear climb, scrape and impact](Materials/AIRR-05/CPU-2026-12-24/README.md#watch-the-approach).** The [24 December CPU study](Materials/AIRR-05/CPU-2026-12-24/README.md) also includes two views rendered at 4,020 × 8,740, wrist comparisons and steering results for a second set of 4,096 layouts. These offline studies leave the playable build unchanged.
 
-**What comes next.** The [development plan](12-Development-plan.md) has the order, the first piece of work, a verdict on every idea and the open decisions. The [master prompt](MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
+**What comes next.** The [development plan](12-Development-plan.md) has the order, what was tested, a verdict on every idea and the open decisions. The [master prompt](MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
 
 ## What works today
 
 The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](Captures/Measurements/Metal4/README.md).
 
-One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second clean climb. Wind bends the outer branches and leaves, moving their shadows and changing the rustle. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the new tree and sky checks](Captures/Measurements/Wind/README.md) · [Earlier interface tests](Captures/Measurements/Glide/README.md) · [When a turn takes effect](Captures/Measurements/Hand/README.md) · [How the tilt check works](Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](Captures/Measurements/Relief/README.md) · [What the sound engine plays](Captures/Measurements/Audio/README.md). Physical iPhone and Apple TV performance still need measuring. The features below remain in the plan.
+**Two climbs.** The endless climb goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for learning and for repeatable tests. [Rules and controls](Game/Gameplay.md).
 
-## After the first phone playtest
+**The hour, the weather and the view.** The endless climb starts in the morning, goes through a night and comes out at dawn. Showers pass over, and some oaks are in autumn leaf. Look through the squirrel's eyes, or watch it from behind.
 
-**Plan only.** The phone still has the first 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](04-Nutty.md), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
+**The wood.** Wind bends the outer branches, the leaves swing on their own stalks and the fur moves with them. The shadows and the rustle follow. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the tree and sky checks](Captures/Measurements/Wind/README.md) · [Earlier interface tests](Captures/Measurements/Glide/README.md) · [When a turn takes effect](Captures/Measurements/Hand/README.md) · [How the tilt check works](Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](Captures/Measurements/Relief/README.md) · [What the sound engine plays](Captures/Measurements/Audio/README.md).
 
-- **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](01-Nuts-history.md).
-- **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](16-Fur-and-forest.md) before expanding the forest.
-- **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](06-Photorealism.md).
-- **Match the screen.** Draw at native resolution first. Try [MetalFX Temporal](15-Effects-and-immersion.md) if the phone cannot hold it. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](05-iOS-Metal.md) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
-- **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](12-Development-plan.md).
+**What nobody knows yet.** Whether it is fun, and how it runs on a phone. Physical iPhone and Apple TV performance still need measuring.
+
+## What comes after the phone test
+
+- **Different trees.** [Three very different oaks](16-Fur-and-forest.md), then pine and birch, each asking for another line.
+- **Weather and wildlife.** [Rain that changes the grip, frost and snow](09-Weather-and-seasons.md). [Quiet encounters](10-Wildlife.md) off the racing line.
+- **Match the screen.** Native resolution first, a steady 60, then [80 as the first faster iPhone trial](05-iOS-Metal.md). [MetalFX Temporal](15-Effects-and-immersion.md) only if the phone cannot hold it.
 
 ## Read in any order
 
