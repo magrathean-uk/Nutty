@@ -499,7 +499,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// Touching the Siri Remote makes it the current controller, and it has no
     /// sticks. Stay with the gamepad in use, or take any other that is connected.
     private var gamepad: GCExtendedGamepad? {
-        if let pad = GCController.current?.extendedGamepad {return pad}
+        guard let current = GCController.current else {return nil}
+        if let pad = current.extendedGamepad {return pad}
         let connected = GCController.controllers().compactMap(\.extendedGamepad)
         return connected.first {ObjectIdentifier($0) == controller} ?? connected.first
     }
