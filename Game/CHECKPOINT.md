@@ -35,9 +35,9 @@ Press Space. Go left of the first fork, turn right, hold that line past the thir
 
 ## Evidence to watch
 
-[Wind before the climb](../Captures/Previews/Breeze-and-climb.mp4) · [Climb](../Captures/Previews/Full-climb.mp4) · [Glancing hit and recovery](../Captures/Previews/Close-pass.mp4) · [Straight into the fork](../Captures/Previews/First-impact.mp4) · [8K first branch](../Materials/Inventory/README.md) · [8K crown](../Materials/Inventory/README.md) · [File hashes](../Captures/checksums.sha256)
+[Wind before the climb](../Captures/Previews/Breeze-and-climb.mp4) · [Climb](../Captures/Previews/Full-climb.mp4) · [Glancing hit and recovery](../Captures/Previews/Close-pass.mp4) · [Straight into the fork](../Captures/Previews/First-impact.mp4) · [8K first branch](../Materials/Inventory/README.md) · [8K crown](../Materials/Inventory/README.md) · [Clip hashes](../Captures/Previews/checksums.sha256) · [Hashes of the full-size files](../Captures/checksums.sha256)
 
-These four 1,080 × 1,920 movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](../Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](../Materials/Inventory/README.md). Earlier simulator pictures predate these materials and paws.
+The links open 540 × 960 copies of four 1,080 × 1,920 movies. The movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](../Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](../Materials/Inventory/README.md). Earlier simulator pictures predate these materials and paws.
 
 Two synthetic tilt routes turn a full circle [left](../Captures/Previews/Turn-Left.mp4) or [right](../Captures/Previews/Turn-Right.mp4) and pass all four gaps. They use the normal camera and steering. Both films decoded all 792 frames. [Timing and headings](../Captures/Measurements/Wind/Turns/check.txt).
 
