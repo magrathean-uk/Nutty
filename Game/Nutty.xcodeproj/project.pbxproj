@@ -66,6 +66,7 @@
 		7BC333021910CD354F62EE48 /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
 		7E2C72B35EB8926039943BB2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
 		7F8632A5484BC577FF932C16 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
+		83D138FE3A18368E24BA55B2 /* RemoteUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15929D5285A846298F75159 /* RemoteUI.swift */; };
 		89E0C188EEC65B67C4813A50 /* Dapple.bin in Resources */ = {isa = PBXBuildFile; fileRef = 71EC635B68185117E1CAF54A /* Dapple.bin */; };
 		8ABE144979D14BC2F51B48AE /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
@@ -125,6 +126,13 @@
 			remoteGlobalIDString = A09351175107F47976C52259;
 			remoteInfo = Nutty;
 		};
+		FD7C1D424A8C02407D805250 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87ED958C0CECEC598A883DEE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0FA849234E2863068C7261B6;
+			remoteInfo = NuttyTV;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -149,6 +157,7 @@
 		8DA380F353CA75424070BBCD /* crack.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = crack.wav; sourceTree = "<group>"; };
 		8EBAEE9885A179AC07AEA58F /* Bark.ktx */ = {isa = PBXFileReference; path = Bark.ktx; sourceTree = "<group>"; };
 		8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tilt.swift; sourceTree = "<group>"; };
+		981C0C5CC3B09F5844AA7D38 /* NuttyTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuttyTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9A0F787CA91EAD6D91CB5A04 /* NuttyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuttyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A88C025BEC553C654B4498CD /* Canopy.ktx */ = {isa = PBXFileReference; path = Canopy.ktx; sourceTree = "<group>"; };
 		AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */ = {isa = PBXFileReference; path = Sprigs.ktx; sourceTree = "<group>"; };
@@ -165,6 +174,7 @@
 		D4F832E0507D7FDBF835D957 /* Nutty.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Nutty.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D7F761F189CF6D3B992D16A0 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		DFEA24947CB87181B6236BC6 /* Icons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icons.xcassets; sourceTree = "<group>"; };
+		E15929D5285A846298F75159 /* RemoteUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteUI.swift; sourceTree = "<group>"; };
 		E2F56D5E7FE9FBD6726E8C02 /* friction.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = friction.wav; sourceTree = "<group>"; };
 		E4DD2269FEB64B6DB16DE233 /* Coat.ktx */ = {isa = PBXFileReference; path = Coat.ktx; sourceTree = "<group>"; };
 		EDCF4FBD42F608B8CA60B423 /* Forest.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Forest.metal; sourceTree = "<group>"; };
@@ -172,12 +182,21 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		77F5B5CEC697D7FD5867BE84 /* TVUITests */ = {
+			isa = PBXGroup;
+			children = (
+				E15929D5285A846298F75159 /* RemoteUI.swift */,
+			);
+			path = TVUITests;
+			sourceTree = "<group>";
+		};
 		7BDD7068424CA80D9A234ADE = {
 			isa = PBXGroup;
 			children = (
 				DFEA24947CB87181B6236BC6 /* Icons.xcassets */,
 				C5AAB2C01F837CE83B2E826C /* Assets */,
 				D0C642520D973DA13A72479B /* Sources */,
+				77F5B5CEC697D7FD5867BE84 /* TVUITests */,
 				EEAF2E526F3522B6FA6FED26 /* UITests */,
 				F17DF54E35DD6214D8BF7C03 /* Products */,
 			);
@@ -246,6 +265,7 @@
 				D4F832E0507D7FDBF835D957 /* Nutty.app */,
 				23775AE7CA9ED803BB355247 /* NuttyMac.app */,
 				B45EFCEAC9A47B503F9F9B2C /* NuttyTV.app */,
+				981C0C5CC3B09F5844AA7D38 /* NuttyTVUITests.xctest */,
 				9A0F787CA91EAD6D91CB5A04 /* NuttyUITests.xctest */,
 			);
 			name = Products;
@@ -291,6 +311,24 @@
 			productName = NuttyMac;
 			productReference = 23775AE7CA9ED803BB355247 /* NuttyMac.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9BF52E7E7A6DBA3E11D45CDA /* NuttyTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E0A48347D2B0BE0303C6FB8 /* Build configuration list for PBXNativeTarget "NuttyTVUITests" */;
+			buildPhases = (
+				15BA368E8EA995523F30307D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D95B7517BA70A3370F5E6BE0 /* PBXTargetDependency */,
+			);
+			name = NuttyTVUITests;
+			packageProductDependencies = (
+			);
+			productName = NuttyTVUITests;
+			productReference = 981C0C5CC3B09F5844AA7D38 /* NuttyTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 		A09351175107F47976C52259 /* Nutty */ = {
 			isa = PBXNativeTarget;
@@ -338,6 +376,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					9BF52E7E7A6DBA3E11D45CDA = {
+						TestTargetID = 0FA849234E2863068C7261B6;
+					};
 					FBEBDECC66A09EC1E98CE98B = {
 						TestTargetID = A09351175107F47976C52259;
 					};
@@ -360,6 +401,7 @@
 				A09351175107F47976C52259 /* Nutty */,
 				2FD77C12D67FCF9AB2327EAF /* NuttyMac */,
 				FBEBDECC66A09EC1E98CE98B /* NuttyUITests */,
+				9BF52E7E7A6DBA3E11D45CDA /* NuttyTVUITests */,
 				0FA849234E2863068C7261B6 /* NuttyTV */,
 			);
 		};
@@ -512,6 +554,14 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		15BA368E8EA995523F30307D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				83D138FE3A18368E24BA55B2 /* RemoteUI.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4E4261605FFD888C9C9CFC2E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -602,6 +652,11 @@
 			isa = PBXTargetDependency;
 			target = A09351175107F47976C52259 /* Nutty */;
 			targetProxy = D9C354C845EFD934E1D9C851 /* PBXContainerItemProxy */;
+		};
+		D95B7517BA70A3370F5E6BE0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0FA849234E2863068C7261B6 /* NuttyTV */;
+			targetProxy = FD7C1D424A8C02407D805250 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -821,6 +876,40 @@
 			};
 			name = Debug;
 		};
+		E3BEC87C64FB0070C00C2501 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak.tvuitests;
+				PRODUCT_NAME = NuttyTVUITests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = NuttyTV;
+			};
+			name = Debug;
+		};
+		EB827372A3779FC5A8C265FB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nutty.oak.tvuitests;
+				PRODUCT_NAME = NuttyTVUITests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = NuttyTV;
+			};
+			name = Release;
+		};
 		F073921FC616F48F79381EBA /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -893,6 +982,15 @@
 			buildConfigurations = (
 				D6A9EAF9DA2BF52260DC365B /* Debug */,
 				F073921FC616F48F79381EBA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7E0A48347D2B0BE0303C6FB8 /* Build configuration list for PBXNativeTarget "NuttyTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3BEC87C64FB0070C00C2501 /* Debug */,
+				EB827372A3779FC5A8C265FB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -92,6 +92,7 @@ struct ForestView: View {
     @State private var lastCover = RunPhase.ready
     @State private var lastHeight: Float = 0
     private var playing: Bool { session.phase == .climbing }
+    private var inRun: Bool { session.failure == nil && (playing || session.phase == .paused) }
     private var cover: RunPhase { playing ? lastCover : session.phase }
     private var coverHeight: Float { playing ? lastHeight : session.metres }
     private let ivory = Color(red:1,green:0.98,blue:0.89)
@@ -255,7 +256,9 @@ struct ForestView: View {
         .statusBarHidden().persistentSystemOverlays(.hidden)
         #elseif os(tvOS)
         .onPlayPauseCommand {session.action()}
-        .onExitCommand {session.pause()}
+        // Back pauses and resumes a run. The start and result screens are the
+        // top level, so there the system takes the press and leaves the app.
+        .onExitCommand(perform:inRun ? {session.action()} : nil)
         .onMoveCommand { d in
             if d == .left {session.pulse(-1)}
             if d == .right {session.pulse(1)}
