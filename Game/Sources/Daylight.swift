@@ -48,20 +48,19 @@ struct Daylight: Equatable, Sendable {
         self.init(a.sun+(b.sun-a.sun)*t, a.skylight+(b.skylight-a.skylight)*t, a.ground+(b.ground-a.ground)*t)
     }
 
-    /// Trees climbed against the hour, over one round of twelve trees. Hours past 24 are the
-    /// next day.
-    private static let round: [(tree: Float, hour: Float)] = [
-        (0,9.5), (2,12), (5,18), (7,20), (8,21.5), (11,28), (11.5,29.5), (12,33.5)
+    /// Metres climbed in a run against the hour, over one whole day. Hours past 24 are the next
+    /// day. Nothing is climbed in a leap, so the light stands still through it.
+    private static let day: Float = 240
+    private static let round: [(metres: Float, hour: Float)] = [
+        (0,9.5), (40,12), (100,18), (140,20), (160,21.5), (220,28), (230,29.5), (240,33.5)
     ]
 
-    /// The clock at a height on a tree of the endless wood. The foot of a tree is taken where the
-    /// leap lands, and its top is where the next leap starts, so both ends of a leap agree.
-    static func hour(tree: Int, height: Float, length: Float) -> Float {
-        let climbed = max(0,min(1,(height-Crossing.landingHeight)/(length-Crossing.landingHeight)))
-        let at = Float(((tree % 12)+12) % 12)+climbed
-        let next = round.firstIndex {$0.tree > at} ?? round.count-1
+    /// The clock in the endless wood.
+    static func hour(metres: Float) -> Float {
+        let at = max(0,metres).truncatingRemainder(dividingBy:day)
+        let next = round.firstIndex {$0.metres > at} ?? round.count-1
         let a = round[next-1], b = round[next]
-        let hour = a.hour+(b.hour-a.hour)*(at-a.tree)/(b.tree-a.tree)
+        let hour = a.hour+(b.hour-a.hour)*(at-a.metres)/(b.metres-a.metres)
         return hour.truncatingRemainder(dividingBy: 24)
     }
 }

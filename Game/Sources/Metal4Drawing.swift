@@ -39,10 +39,10 @@ private struct BoundDrawing: ForestDrawing {
         table.setAddress(places.add(place), index: 2)
         table.setAddress(wind?.gpuAddress ?? still, index: 4)
     }
-    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int) {
+    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
         encoder.drawIndexedPrimitives(primitiveType: .triangle, indexCount: count, indexType: type,
                                       indexBuffer: buffer.gpuAddress + UInt64(offset),
-                                      indexBufferLength: buffer.length - offset, instanceCount: 1,
+                                      indexBufferLength: buffer.length - offset, instanceCount: instances,
                                       baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
@@ -193,8 +193,8 @@ final class Metal4Drawing: ModernDrawing {
             shadow.depthAttachment.clearDepth = 1
             let sun = try drawing(slot, shadow, "Contact and limb shadow")
             // Finish sampling last frame's shadow before overwriting it.
-            // Vertex work can overlap. The three CPU-written frames stay separate.
-            sun.encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment,
+            // The squirrel's fur reads it in the vertex stage. The CPU-written frames stay separate.
+            sun.encoder.barrier(afterQueueStages: [.vertex, .fragment], beforeStages: .fragment,
                                 visibilityOptions: .device)
             sun.pipeline(scene.shade)
             sun.encoder.setDepthBias(0.0001, slopeScale: 1.2, clamp: 0.002)
@@ -211,11 +211,11 @@ final class Metal4Drawing: ModernDrawing {
             view.depthAttachment.loadAction = .clear
             view.depthAttachment.storeAction = .dontCare
             let oak = try drawing(slot, view, "Up the oak")
-            // Fragment shading samples the depth written by the sun pass.
+            // Fragment shading, and the fur at its vertices, sample the depth written by the sun pass.
             // With MetalFX, also wait for the previous scaler to finish
             // reading the shared colour input before it is rendered again.
             oak.encoder.barrier(afterQueueStages: image == nil ? .fragment : .all,
-                                beforeStages: .fragment, visibilityOptions: .device)
+                                beforeStages: [.vertex, .fragment], visibilityOptions: .device)
             scene.drawColour(oak, pose: pose, frame: frame)
             if let image { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
             oak.encoder.endEncoding()

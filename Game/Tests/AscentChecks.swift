@@ -275,7 +275,7 @@ struct AscentChecks {
         var run = started(.endless, seed: 9)
         var sum = 0.0, high: Float = 0, entry: Float = 0, promised: Course?, angle: Float?
         var crossed = 0, ticks = 0, sound = true, drift = 0.0, airborne = 0, paused = false
-        while crossed < 1000 && run.phase == .climbing && ticks < 4_000_000 {
+        while crossed < 250 && run.phase == .climbing && ticks < 4_000_000 {
             let flying = run.crossing != nil, boosted = run.boostLeft
             if flying && airborne == 50 && !paused {
                 run.pause()
@@ -316,7 +316,7 @@ struct AscentChecks {
             drift = max(drift, abs(run.metres - (sum + Double(high) - Double(entry))))
         }
         print("crossings: \(crossed) in \(ticks) ticks, \(run.metres) m, drift \(drift) m, hearts \(run.hearts)")
-        expect(crossed == 1000, "a thousand trees can be crossed")
+        expect(crossed == 250, "two hundred and fifty tall trees can be crossed")
         expect(sound, "every crossing promises a tree, lands on it and costs no boost or pause")
         expect(drift < 0.001, "no drift in the score")
     }

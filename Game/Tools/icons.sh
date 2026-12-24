@@ -1,18 +1,29 @@
 #!/bin/bash
-# Rebuild the Apple TV icon and top shelf images from the app icon and the game's own renderer.
-# Needs ImageMagick. The cut-out uses Apple's Vision framework.
+# Rebuild every app icon from the owner's picture, which is only resized and never repainted, and
+# the top shelf images of the Apple TV from the start screen as the game draws it.
+# `icons.sh --icons` leaves the shelf images alone. Needs ImageMagick. The front layer of the
+# Apple TV icon is the squirrel lifted out of the same picture by Apple's Vision framework.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-tv.XXXXXXXX")
+p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-icons.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
+picture=../Concepts/Squirrel.png
+set_=Icons.xcassets/AppIcon.appiconset
+for s in 16 32 64 128 256 512 1024; do
+  magick "$picture" -resize "${s}x${s}" -alpha off -strip "$set_/mac-$s.png"
+done
+cp "$set_/mac-1024.png" "$set_/phone.png"
+
 out=TVIcons.xcassets/AppIcon.brandassets
 xcrun swiftc -O -swift-version 6 Tools/CutOut.swift -o "$p/cut"
-"$p/cut" ../Concepts/Acorn.png "$p/acorn.png"
-magick -size 2560x1536 xc:none \( "$p/acorn.png" -trim -resize x1290 \) -gravity center -composite "$p/front.png"
-FRAME_WIDTH=4640 FRAME_HEIGHT=1440 SAMPLE_COUNT=6 Tools/inspect.sh "$p/shelf"
-shelf="$p/shelf/pose-${POSE:-2}.png"
-# Behind the acorn: the crown from the same picture, out of focus and darker.
-magick "$shelf" -gravity north -crop 2400x1440+1100+0 +repage -resize 2560x1536! -blur 0x40 -modulate 55 "$p/back.png"
+"$p/cut" "$picture" "$p/squirrel.png"
+# The television wants five by three: the full width of the picture, from the ears to the chin.
+magick "$picture" -crop 1254x752+0+120 +repage "$p/back.png"
+magick "$p/squirrel.png" -background none -crop 1254x752+0+120 +repage "$p/front.png"
+shelf="$p/shelf/pose-0.png"
+if [[ ${1:-} != --icons ]]; then
+  MENU_VIEWS=1 SAMPLE_COUNT=1 FRAME_WIDTH=4640 FRAME_HEIGHT=1440 Tools/inspect.sh "$p/shelf"
+fi
 
 info='"info" : { "author" : "xcode", "version" : 1 }'
 image() { # folder source size [scales] [type]
@@ -42,8 +53,10 @@ mkdir -p "$out"
 printf '{ %s }\n' "$info" >TVIcons.xcassets/Contents.json
 stack Small 400x240 '1 2'
 stack Store 1280x768 1
-image "$out/Shelf.imageset" "$shelf" 1920x720 '1 2' jpg
-image "$out/ShelfWide.imageset" "$shelf" 2320x720 '1 2' jpg
+if [[ ${1:-} != --icons ]]; then
+  image "$out/Shelf.imageset" "$shelf" 1920x720 '1 2' jpg
+  image "$out/ShelfWide.imageset" "$shelf" 2320x720 '1 2' jpg
+fi
 cat >"$out/Contents.json" <<E2
 { "assets" : [
   { "filename" : "Small.imagestack", "idiom" : "tv", "role" : "primary-app-icon", "size" : "400x240" },

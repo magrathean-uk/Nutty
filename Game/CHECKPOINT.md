@@ -1,8 +1,31 @@
 # Development checkpoint
 
+## 24 December 2026, afternoon · tall trees, a floor and the squirrel
+
+The owner played the endless climb on his iPhone. He found the trees too short and the leaps too many, and saw that the trees around had no ground in a leap. He also gave the app its icon and asked for that squirrel on the start screen.
+
+| What changed | Where |
+| --- | --- |
+| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. | [Forest.swift](Sources/Forest.swift), `TrunkGrid` in [Oak.swift](Sources/Oak.swift) |
+| A real forest floor. Every trunk stands on it, with roots at the first tree. In a leap the floor of the next tree takes over. | `crownRay` in [Forest.metal](Sources/Forest.metal), `ForestFrame.floor` in [Renderer.swift](Sources/Renderer.swift) |
+| The arm that lost its paw in the middle of a leap is whole. | `grid` in [Renderer.swift](Sources/Renderer.swift) |
+| Hour and weather follow the metres climbed, one day in 240 m. | [Daylight.swift](Sources/Daylight.swift), [Weather.swift](Sources/Weather.swift) |
+| The squirrel of the icon as a real-time character. It waits on the start screen, blinks, looks about, and climbs in the view from behind. | [Squirrel.swift](Sources/Squirrel.swift), [SquirrelRig.swift](Sources/SquirrelRig.swift), [SquirrelWaiting.swift](Sources/SquirrelWaiting.swift), baked by [SquirrelBake.swift](Tools/SquirrelBake.swift) |
+| Start swings the camera in behind it and into its head. A change of view waits for open bark. | [MenuView.swift](Sources/MenuView.swift), `look` in [Session.swift](Sources/Session.swift) |
+| The owner's picture as the icon of all three apps, and the start screen on the top shelf of the Apple TV. | [icons.sh](Tools/icons.sh) |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro | Passed. One check of the sound engine against the wall clock came late while other work loaded the Mac, and passed when it was run again. |
+| Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
+| Mac interface by script | Start screen, way into the climb, one leap, last heart and retry: 6,365 frames, none above 25 ms. The practice oak with three replays. |
+| iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. |
+
+**Known weak spots.** The squirrel's eyes show more white than on the icon, one forearm lies across its ear, and its fur is a flat orange from behind. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face.
+
 ## 24 December 2026 · the endless climb
 
-Everything in the [development plan](../12-Development-plan.md#the-order) from A1 to B3 is built. It was made in one day by several Claude sessions and has been played by scripts on a Mac and in the iPhone simulator. **No person has played it, and it has not run on a phone.** [Rules and controls](Gameplay.md).
+Everything in the [development plan](../12-Development-plan.md#the-order) from A1 to B3 is built. It was made in one day by several Claude sessions, played by scripts on a Mac and in the iPhone simulator, and installed on the owner's iPhone. [Rules and controls](Gameplay.md).
 
 | Part | Where it lives |
 | --- | --- |

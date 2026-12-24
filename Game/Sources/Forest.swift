@@ -2,19 +2,52 @@ import Foundation
 
 /// The endless wood. The same seed always grows the same trees.
 ///
-/// Each tree is drawn row by row so that it is likely to be fair, then proved on the real `Climb`:
-/// a plain driver must finish it with time to spare, and neither holding still nor holding a full
-/// turn may. A tree that fails is thrown away and the next one is drawn from the same stream.
+/// A tree is a few stretches of four rows, one on top of the other. Each stretch is drawn row by
+/// row so that it is likely to be fair, then proved on the real `Climb`: a plain driver must finish
+/// it with time to spare, and neither holding still nor holding a full turn may. A stretch that
+/// fails is thrown away and the next one is drawn from the same stream.
 struct Forest: Equatable, Sendable {
     let seed: UInt32
     init(seed: UInt32) {self.seed = seed}
 
     /// Every run starts on the same oak, so that a new player learns it and a retry never waits.
-    static let opening = Forest(seed:2026).grow(0).course
+    static let opening = Forest(seed:2026).raise(0)
+    /// About sixty metres to a tree, and a leap every forty seconds.
+    static let stretches = 4
 
-    func tree(_ number: Int) -> Course {number == 0 ? Self.opening : grow(number).course}
+    func tree(_ number: Int) -> Course {number == 0 ? Self.opening : raise(number)}
 
-    /// As `tree`, also saying how many drawings were thrown away, for the checks.
+    /// Puts the stretches of one tree on top of each other. Each was proved from the height at
+    /// which a leap lands and from any angle, so the climb may as well come up from the one below.
+    private func raise(_ number: Int) -> Course {
+        let parts = (0..<Self.stretches).map {grow(number*Self.stretches+$0).course}
+        var limbs: [Limb] = [], sides: [Limb] = [], finds: [Find] = []
+        var foot: Float = 0, top: Float = 0, trails = 0
+        for part in parts {
+            func up(_ limb: Limb) -> Limb {
+                Limb(height:limb.height+foot,angle:limb.angle,halfWidth:limb.halfWidth,radius:limb.radius)
+            }
+            limbs += part.limbs.map(up)
+            sides += part.sideLimbs.map(up)
+            finds += part.finds.map {
+                Find(id:0,kind:$0.kind,height:$0.height+foot,angle:$0.angle,trail:$0.trail < 0 ? -1 : $0.trail+trails)
+            }
+            trails += (part.finds.map(\.trail).max() ?? -1)+1
+            top = foot+part.length
+            foot = top-Crossing.landingHeight
+        }
+        var course = Course(length:top,limbs:limbs,sideLimbs:sides)
+        course.finds = finds.sorted {$0.height < $1.height}.enumerated().map {
+            Find(id:$0.offset,kind:$0.element.kind,height:$0.element.height,angle:$0.element.angle,trail:$0.element.trail)
+        }
+        course.top = .broken
+        course.seed = parts[0].seed
+        course.barkTurn = parts[0].barkTurn
+        course.ground = number == 0 ? 0.5 : 6
+        return course
+    }
+
+    /// One stretch, counted through the whole wood, and how many drawings were thrown away.
     func grow(_ number: Int) -> (course: Course, redraws: Int) {
         var random = Random(seed:seed,number:number)
         var redraws = 0

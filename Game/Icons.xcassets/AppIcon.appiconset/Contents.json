@@ -7,61 +7,61 @@
       "size": "1024x1024"
     },
     {
-      "filename": "acorn-16.png",
+      "filename": "mac-16.png",
       "idiom": "mac",
       "size": "16x16",
       "scale": "1x"
     },
     {
-      "filename": "acorn-32.png",
+      "filename": "mac-32.png",
       "idiom": "mac",
       "size": "16x16",
       "scale": "2x"
     },
     {
-      "filename": "acorn-32.png",
+      "filename": "mac-32.png",
       "idiom": "mac",
       "size": "32x32",
       "scale": "1x"
     },
     {
-      "filename": "acorn-64.png",
+      "filename": "mac-64.png",
       "idiom": "mac",
       "size": "32x32",
       "scale": "2x"
     },
     {
-      "filename": "acorn-128.png",
+      "filename": "mac-128.png",
       "idiom": "mac",
       "size": "128x128",
       "scale": "1x"
     },
     {
-      "filename": "acorn-256.png",
+      "filename": "mac-256.png",
       "idiom": "mac",
       "size": "128x128",
       "scale": "2x"
     },
     {
-      "filename": "acorn-256.png",
+      "filename": "mac-256.png",
       "idiom": "mac",
       "size": "256x256",
       "scale": "1x"
     },
     {
-      "filename": "acorn-512.png",
+      "filename": "mac-512.png",
       "idiom": "mac",
       "size": "256x256",
       "scale": "2x"
     },
     {
-      "filename": "acorn-512.png",
+      "filename": "mac-512.png",
       "idiom": "mac",
       "size": "512x512",
       "scale": "1x"
     },
     {
-      "filename": "acorn-1024.png",
+      "filename": "mac-1024.png",
       "idiom": "mac",
       "size": "512x512",
       "scale": "2x"

@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 final class EndlessChecks: NSObject, NSApplicationDelegate {
     let session = Session()
     let output = URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
-    let goal = Int(ProcessInfo.processInfo.environment["TREES"] ?? "") ?? 3
+    let goal = Int(ProcessInfo.processInfo.environment["TREES"] ?? "") ?? 1
     let w = 480, h = 830
     var panel: NSPanel!
     var began = 0.0, last = 0.0, worst = 0.0, frames = 0, late = 0
@@ -112,7 +112,7 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
             stage = 2
             return
         }
-        if now-began > 40+Double(goal)*20 {fail("Too slow")}
+        if now-began > 60+Double(goal)*50 {fail("Too slow")}
         session.dragInput(letGo ? 0 : AuditDriver.steer(run))
     }
 

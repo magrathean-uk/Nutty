@@ -4,9 +4,11 @@
 
 First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
+![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](Captures/Start-screen.jpg)
+
 ![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](Captures/Endless-day.jpg)
 
-**Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 17 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
+**Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
 
 **To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](Game/Gameplay.md) · [Development status](Game/CHECKPOINT.md) · [Full plan](12-Development-plan.md).
 
@@ -34,7 +36,7 @@ The project uses Swift 6 with strict concurrency checks. The renderer selects Me
 
 **The wood.** Wind bends the outer branches, the leaves swing on their own stalks and the fur moves with them. The shadows and the rustle follow. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the tree and sky checks](Captures/Measurements/Wind/README.md) · [Earlier interface tests](Captures/Measurements/Glide/README.md) · [When a turn takes effect](Captures/Measurements/Hand/README.md) · [How the tilt check works](Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](Captures/Measurements/Relief/README.md) · [What the sound engine plays](Captures/Measurements/Audio/README.md).
 
-**What nobody knows yet.** Whether it is fun, and how it runs on a phone. Physical iPhone and Apple TV performance still need measuring.
+**What nobody knows yet.** How long it stays fun, and how fast and how warm it runs. Physical iPhone and Apple TV performance still need measuring.
 
 ## What comes after the phone test
 

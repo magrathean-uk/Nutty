@@ -171,11 +171,14 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             if dt>0.89 {
                 snapshot("Crown")
                 startMotion()
-                press(240,101)
+                // From the start screen, so that the readings also outlast the way into the climb.
+                session.toStart()
+                guard session.phase == .ready else {fail("No way back to the start screen")}
+                session.action()
                 advance()
             }
         case 10:
-            if session.phase != .summit {fail("Started with no neutral")}
+            if session.phase != .ready {fail("Started with no neutral")}
             if session.warning != nil {
                 sending = true
                 advance()

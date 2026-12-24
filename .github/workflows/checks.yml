@@ -102,5 +102,5 @@ jobs:
           # Keyboard navigation, as in System Settings.
           defaults write -g AppleKeyboardUIMode -int 2
           Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys
-      - name: Play an endless run over two trees
-        run: TREES=2 Game/Tools/panel.sh "$RUNNER_TEMP/endless" --endless
+      - name: Play an endless run over a leap
+        run: TREES=1 Game/Tools/panel.sh "$RUNNER_TEMP/endless" --endless

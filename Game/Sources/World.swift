@@ -41,6 +41,9 @@ struct Course: Equatable, Sendable {
     var barkTurn: Float = 0
     /// Picks the shapes of the outer boughs, the twigs and the trees around.
     var seed: UInt32 = 0
+    /// How far the forest floor lies below the foot. A run starts just above it, and a leap ends
+    /// a few metres up the next trunk, so that the trees around can be seen to stand on something.
+    var ground: Float = 0.5
     /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.
     var tone: SIMD4<Float> {
         let tones: [SIMD4<Float>] = [[1.16,0.99,0.80,0],[0.90,0.98,1.10,0],[1,1,1,0],[1.32,1.29,1.22,0],
