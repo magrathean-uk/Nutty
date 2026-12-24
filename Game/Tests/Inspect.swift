@@ -182,7 +182,8 @@ struct Inspect {
             (base.menu,base.perch,base.chase) = (1,1,1)
             let model = try OakModel(gpu,bark:Bark(renderer.bark,course:Forest.opening))
             renderer.keep([Forest.opening],adding:model)
-            let unit = SquirrelRig.unit
+            // The pictures are framed in eye distances.
+            let unit: Float = 0.027
             let out = Course.radial(0), axis = SIMD3<Float>(0,1,0), along = Course.tangent(0)
             let head = MenuView.head(base,bark:model.bark)
             /// A camera `azimuth` round from the menu's and a little below, on a long lens.

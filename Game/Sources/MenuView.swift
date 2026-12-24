@@ -13,11 +13,11 @@ struct MenuView {
     /// Seconds from the press to the first step of the climb.
     static let glide: Float = 1.0
 
-    /// The middle of the waiting squirrel's head: beside the wood, a hand's width up.
+    /// The middle of the waiting squirrel's head, beside the wood.
     static func head(_ pose: ViewPose, bark: Bark) -> V {
-        let out = Course.radial(pose.angle)*(bark.stance(pose.angle,pose.height)+0.040)
-        let near = Course.tangent(pose.angle) * -0.030
-        return out+near+V(0,pose.height+0.105,0)
+        let place = Squirrel.waitingHead
+        let out = Course.radial(pose.angle)*(bark.stance(pose.angle,pose.height)+place.x)
+        return out-Course.tangent(pose.angle)*place.z+V(0,pose.height+place.y,0)
     }
 
     /// Any camera at all, for close-ups of the waiting squirrel in tests.
@@ -35,7 +35,7 @@ struct MenuView {
         let distance: Float = 0.47
         // The words and the button take the lower half of a tall screen and the middle of a wide one.
         let tall = aspect < 0.8
-        let across: Float = tall ? 0.07 : -0.52, above: Float = tall ? 0.33 : 0.06
+        let across: Float = tall ? 0.17 : -0.52, above: Float = tall ? 0.33 : 0.06
         right = simd_normalize(simd_cross(ahead,axis))
         up = axis
         forward = ahead

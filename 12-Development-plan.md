@@ -14,7 +14,7 @@ Both keep their own best. The player steers round the full trunk by tilt, drag, 
 
 It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
 
-**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen.
+**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen. The first one looked like a toy to him, so it is now a real red squirrel with every hair of its own.
 
 **What the owner said after the first try on 23 December.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
@@ -94,14 +94,14 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Three paces](04-Nutty.md) | Later · D | One pace has to be fun first. |
 | [Practise the fork you missed](04-Nutty.md#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
 | System buttons on the start, pause and result screens | Built | The owner wants native controls. |
-| The squirrel on the start screen | Built | The owner asked for it. It waits beside the trunk as on the app icon, and the camera moves into its head on Start. |
+| The squirrel on the start screen | Built | The owner asked for it. A lifelike red squirrel waits beside the trunk in the pose of the app icon, and the camera moves into its head on Start. |
 | [Count-in after a pause](04-Nutty.md) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](04-Nutty.md) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](04-Nutty.md) | Drop | No use for them in this game. |
 | [Result screen with trees and acorns](04-Nutty.md) | Built · A3 | It does not name the cause yet. |
 | [A mirrored route](04-Nutty.md) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](14-Research-notes.md) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](05-iOS-Metal.md) | Built · D | The squirrel of the app icon. Through its eyes stays the default. |
+| [View from behind, full animal and tail](05-iOS-Metal.md) | Built · D | The same lifelike squirrel. Through its eyes stays the default. |
 | [Changing trunk shape, flexible limbs, physical leap](07-Physics.md) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](07-Physics.md) | Later · E | The simple model plays well on dry wood. |
 | [Branch breaks](07-Physics.md) | Built · A4 | The limb goes and ten pieces fly. |

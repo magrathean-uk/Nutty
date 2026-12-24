@@ -4,7 +4,7 @@
 
 First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
-![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](Captures/Start-screen.jpg)
+![The start screen: a red squirrel clings to the side of a mossy oak, one hand high, and looks at the player.](Captures/Start-screen.jpg)
 
 ![Six moments of one endless climb: morning, noon, an autumn oak in a shower, evening, dusk and night. Three are seen through the squirrel's eyes and three from behind it.](Captures/Endless-day.jpg)
 

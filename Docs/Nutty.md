@@ -4,7 +4,7 @@
 
 First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
-![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Start-screen.jpg)
+![The start screen: a red squirrel clings to the side of a mossy oak, one hand high, and looks at the player.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Start-screen.jpg)
 
 ![Six moments of one endless climb: morning, noon, an autumn oak in a shower, evening, dusk and night. Three are seen through the squirrel's eyes and three from behind it.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Endless-day.jpg)
 
@@ -1389,7 +1389,7 @@ Both keep their own best. The player steers round the full trunk by tilt, drag, 
 
 It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
 
-**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen.
+**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen. The first one looked like a toy to him, so it is now a real red squirrel with every hair of its own.
 
 **What the owner said after the first try on 23 December.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
@@ -1469,14 +1469,14 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Three paces](#04-nutty) | Later · D | One pace has to be fun first. |
 | [Practise the fork you missed](#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
 | System buttons on the start, pause and result screens | Built | The owner wants native controls. |
-| The squirrel on the start screen | Built | The owner asked for it. It waits beside the trunk as on the app icon, and the camera moves into its head on Start. |
+| The squirrel on the start screen | Built | The owner asked for it. A lifelike red squirrel waits beside the trunk in the pose of the app icon, and the camera moves into its head on Start. |
 | [Count-in after a pause](#04-nutty) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](#04-nutty) | Drop | No use for them in this game. |
 | [Result screen with trees and acorns](#04-nutty) | Built · A3 | It does not name the cause yet. |
 | [A mirrored route](#04-nutty) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](#14-research-notes-for-the-oak) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | The squirrel of the app icon. Through its eyes stays the default. |
+| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | The same lifelike squirrel. Through its eyes stays the default. |
 | [Changing trunk shape, flexible limbs, physical leap](#07-weight-grip-and-flight) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](#07-weight-grip-and-flight) | Later · E | The simple model plays well on dry wood. |
 | [Branch breaks](#07-weight-grip-and-flight) | Built · A4 | The limb goes and ten pieces fly. |
@@ -2326,7 +2326,7 @@ The squirrel runs up the trunk for you. Turn towards clear bark and release to s
 
 Every tree is about sixty metres tall, so a leap comes every forty seconds or so. The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer over the first 170 metres. The day moves on with the metres you climb: morning at the start, noon at 40 m, evening at 100 m, dusk at 140 m, night from 160 m and dawn at 230 m, then the next day. After 40 m a shower can pass over, and about one tree in three is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
 
-**The start screen.** The squirrel of the app icon waits beside the trunk and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
+**The start screen.** A red squirrel waits beside the trunk, in the pose of the app icon, and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
 
 **Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
@@ -2400,6 +2400,8 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `TREES=1 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, from the start screen over a leap and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
 | `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_START=1` to begin on the start screen and `REPLAY_BOTH=1` to see every second tree from behind. |
 | `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` twelve stills from four trees, from morning through a night to dawn. `MENU_VIEWS=1` shows the start screen and the way into the climb. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
+| `Tools/squirrel-bake.sh` | Sculpt the squirrel and grow its hair into `Assets/Squirrel.bin`. |
+| `SQUIRREL_VIEWS=idle Tools/inspect.sh OUT` | Close-ups of the waiting squirrel. `turn` goes round it, `play` shows it from behind. |
 | `Tools/icons.sh --icons` | Resize the [owner's picture](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/Squirrel.png) into the icons of all three apps. Without the option it also renders the top shelf of the Apple TV. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
@@ -2473,6 +2475,29 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 
 ## Development checkpoint
 
+### 24 December 2026, evening · a real squirrel
+
+"This squirrels doesn't look like proper onez the game is so much more realistic. It must look proper real." The owner said so of the squirrel that was modelled after the icon. It is replaced on the start screen, in the view from behind and in the colours of the forepaws. The icon stays as it is.
+
+| What changed | Where |
+| --- | --- |
+| Proportions of a grown red squirrel from [measurements and photographs](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md#the-living-squirrel). Trunk, arms and legs are one skin. | [SquirrelBake.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/SquirrelBake.swift), [SquirrelRig.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/SquirrelRig.swift) |
+| 455,000 hairs, each with its own place, length, direction, width and two colours. They take the place of the fur in layers. | `Strand` in SquirrelRig.swift, `strandVertex` in [Forest.metal](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.metal) |
+| It stands in the light of the wood: sun through the leaves, soft light from above, shade against the trunk. The lamps of the first one are gone. | `squirrelLamps` in Forest.metal |
+| Hairs stay about a pixel wide. In play and in small windows fewer and wider ones cover the same. | `draw` in [Squirrel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.swift) |
+| A dark eye that mirrors sky and trees, a leather nose, whiskers, ear tufts and hooked claws. | `squirrelSkin` in Forest.metal |
+| It clings as the photographs show: one hand high, haunch folded, tail hanging. In a climb the hind feet stay under the body. | [SquirrelWaiting.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/SquirrelWaiting.swift), `climbing` in Squirrel.swift |
+| The trees behind it on the start screen are lost in the blur of the lens. | `scenePixel` in Forest.metal |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro | Passed. The sound engine's check against the wall clock was left to the hosted Mac. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 5.69 ms, the climb 2.79 ms and the view from behind 3.67 ms. The start screen runs at 30 Hz. |
+| Compared with photographs | Two critics found the first version of the new squirrel still a toy, mainly for its legs, its straw-like coat and its large eyes. All of that was redone, and compared again by the lead alone. |
+| On the owner's iPhone | Not seen yet. |
+
+**Known weak spots.** The skin stretches in long strides, and a dark fold can show for a moment at the hip from behind. The hair does not lie down where a branch or the bark presses on it. Chips before the A17 Pro and M3 draw every second hair or fewer.
+
 ### 24 December 2026, afternoon · tall trees, a floor and the squirrel
 
 The owner played the endless climb on his iPhone. He found the trees too short and the leaps too many, and saw that the trees around had no ground in a leap. He also gave the app its icon and asked for that squirrel on the start screen.
@@ -2496,7 +2521,7 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 | Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 3.27 ms, the climb 1.94 ms and the view from behind 2.24 ms. |
 | Independent review | Five findings, all fixed. The worst one would have paused most climbs started by tilt from the new start screen. |
 
-**Known weak spots.** The squirrel's fur is grainier than on the icon, its nose is less broad, and from the side and in landscape the raised arm looks long. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
+**Known weak spots.** A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
 
 ### 24 December 2026 · the endless climb
 

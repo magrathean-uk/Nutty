@@ -14,7 +14,21 @@ The main obstacle is a single thick low bough erupting out of the right-hand fac
 
 ## App icon
 
-[The squirrel](Squirrel.png) is the icon of the iPhone, Mac and Apple TV apps since 24 December 2026. The owner supplied the picture. `Game/Tools/icons.sh` only resizes it, and crops it to five by three for the television. The squirrel on the start screen is modelled after it.
+[The squirrel](Squirrel.png) is the icon of the iPhone, Mac and Apple TV apps since 24 December 2026. The owner supplied the picture. `Game/Tools/icons.sh` only resizes it, and crops it to five by three for the television. The squirrel on the start screen takes its pose, but is a real animal.
+
+## The living squirrel
+
+The owner found the first squirrel, modelled after the icon, too much of a toy for this wood: "It must look proper real." The one in the game since then follows measurements and photographs of living animals.
+
+| What | Measure used | Source |
+| --- | --- | --- |
+| Head and body, tail bone, hind foot | About 215, 180 and 51 to 63 mm | [Danish red squirrels](https://dce2.au.dk/pub/vbs/DRGB8_2.pdf), [Mammalian Species 769](https://bioone.org/journals/mammalian-species/volume-2005/issue-769) |
+| Skull | 48 mm long, 32 mm across the cheeks, 18 mm between the eyes | [Sidorowicz, Poland](https://rcin.org.pl/Content/7887/PDF/BI002_2613_Cz-40-2_Acta-T2-nr7-141-157_o.pdf) |
+| Ear | 25 to 36 mm, and a tuft that is long from autumn to spring | Mammalian Species 769 |
+| Whiskers | Five rows a side, more over the eyes and on the cheeks | [Wildlife Online](https://www.wildlifeonline.me.uk/animals/article/squirrel-senses) |
+| Pose, colours, how the coat lies | Compared by eye | Photographs on Wikimedia Commons: [looking from a trunk](https://commons.wikimedia.org/wiki/File:Looking_from_a_trunk_(30745421681).jpg), [on a trunk](https://commons.wikimedia.org/wiki/File:On_a_trunk_(36889364442).jpg), [from behind](https://commons.wikimedia.org/wiki/File:Eichhörnchen_am_Baumstamm.jpg) |
+
+No photograph is part of the game. Eye size, girth and limb lengths are estimates.
 
 ## First app icon
 
