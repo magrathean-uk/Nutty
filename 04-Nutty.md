@@ -33,7 +33,7 @@ Fireball is a deliberate moment of fantasy. The woodland still responds physical
 
 | Candidate | Behaviour | Watch for |
 | --- | --- | --- |
-| **Tilt, default** | Hold steady to calibrate, then tap Start climb. Use a 2° dead zone and full turn near 15°. Steer by rate. Offer recentering while paused. | Check drift, direction reversal, reclined play and both hands. Pause on motion loss. |
+| **Tilt, default** | Tap Start climb. The usual hold of the last second is neutral, with no holding still. Use a 2° dead zone and full turn near 15°. Steer by rate. Offer recentering while paused. | Check drift, direction reversal, reclined play and both hands. Pause on motion loss. |
 | Thumb drag, available now | Drag left or right across the bark. Release to brake. Test small thumb movements near the edge. | Keep system gestures clear. Check that a player can complete every crossing without motion sensors. |
 
 Both feed the same turn demand. Holding right always moves towards screen right while attached. Do not reverse the input when the camera crosses a seam. During a committed jump keep the receiving limb in view. Preserve the steering sign and tilt calibration on landing. Let the feet take the load before steering builds back up on clear bark.

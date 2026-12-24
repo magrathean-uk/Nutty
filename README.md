@@ -10,7 +10,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 **Playable prototype.** Open [Nutty.xcodeproj](Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](Builds/README.md).
 
-**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](Game/Gameplay.md) · [Development status](Game/CHECKPOINT.md) · [Full plan](12-Development-plan.md).
+**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, tap Start climb and tilt towards open bark. [Controls and checks](Game/Gameplay.md) · [Development status](Game/CHECKPOINT.md) · [Full plan](12-Development-plan.md).
 
 **Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](Materials/Inventory/README.md). See [rights and credits](CREDITS.md).
 
@@ -30,7 +30,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](Captures/Measurements/Metal4/README.md).
 
-**Two climbs.** The endless climb goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for learning and for repeatable tests. [Rules and controls](Game/Gameplay.md).
+**The climb.** It goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The old practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for repeatable tests. The start screen no longer offers it. [Rules and controls](Game/Gameplay.md).
 
 **The hour, the weather and the view.** The endless climb starts in the morning, goes through a night and comes out at dawn. Showers pass over, and some oaks are in autumn leaf. Look through the squirrel's eyes, or watch it from behind.
 

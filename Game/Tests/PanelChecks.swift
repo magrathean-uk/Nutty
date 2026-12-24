@@ -62,7 +62,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
               eventNumber:eventNumber,clickCount:1,pressure:type == .leftMouseUp ? 0 : 1) else {fail("event")}
         NSApp.postEvent(e,atStart:false)
     }
-    func press(_ x:CGFloat=240,_ y:CGFloat=60) {
+    func press(_ x:CGFloat=240,_ y:CGFloat=101) {
         mouse(.leftMouseDown,x,y)
         mouse(.leftMouseUp,x,y)
     }
@@ -112,7 +112,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         guard error<=0.05001 else {fail("Height display fell behind the climb")}
         measurements += 1
         let now = CACurrentMediaTime(), dt = now-changed
-        if now-started > 64 {fail("Panel check timed out")}
+        if now-started > 72 {fail("Panel check timed out")}
         if let problem = session.failure {fail(problem)}
         if stage != 0 && stage != 5 && stage != 8 && stage != 15 && dt>4 {fail("Control did not respond")}
         switch stage {
@@ -157,7 +157,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         case 7:
             if dt>0.82 {
                 snapshot("Impact")
-                press(240,101)
+                press()
                 advance()
             }
         case 8:
@@ -178,18 +178,15 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 10:
-            if session.phase != .ready {fail("Started with no neutral")}
-            if session.warning != nil {
+            if session.phase != .ready {fail("Started with no reading")}
+            if dt>0.3 {
                 sending = true
                 advance()
             }
         case 11:
-            // The tap was too early for a neutral. It starts the climb by itself.
-            if dt>1.5 {fail("The early tap was forgotten")}
-            if session.phase == .climbing {
-                if dt<0.35 {fail("Started with no neutral")}
-                advance()
-            }
+            // The sensor was still asleep at the tap. Its first readings start the climb.
+            if dt>0.4 {fail("The early tap was forgotten")}
+            if session.phase == .climbing {advance()}
         case 12:
             if session.phase == .climbing && session.metres>0.08 {
                 if session.acceptsDrag {fail("Drag overrode tilt")}
@@ -209,13 +206,13 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             guard session.phase == .paused && session.metres == stoppedHeight else {fail("Moved on interruption")}
             if dt>0.65 && session.warning == nil && session.tiltGuide == .ready {
                 if let savedSteady {
-                    if now-savedSteady>0.55 {
+                    if now-savedSteady>1.05 {
                         press()
                         advance()
                     }
                 } else {
                     // Synchronous image encoding can interrupt callbacks.
-                    // Require a fresh neutral after writing the proof.
+                    // Give the new grip a second of rest after writing the proof.
                     snapshot("Steady")
                     savedSteady = CACurrentMediaTime()
                     print("Steady panel export ms",(savedSteady!-now)*1000)

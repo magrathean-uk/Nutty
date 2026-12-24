@@ -255,7 +255,7 @@ struct ForestView: View {
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
     #if os(macOS) || os(tvOS)
-    private enum Control {case menu, kind, back, start}
+    private enum Control {case menu, start}
     @FocusState private var focus: Control?
     #endif
     private var playing: Bool { session.phase == .climbing }
@@ -277,7 +277,7 @@ struct ForestView: View {
     private var endless: Bool { session.kind == .endless }
     private var endlessResult: Bool { endless && cover == .impact }
     private var heading: String {
-        if cover == .ready || endlessResult {return endless ? "ONE OAK AFTER ANOTHER" : "THE OLD OAK     18 M"}
+        if cover == .ready || endlessResult {return "ONE OAK AFTER ANOTHER"}
         let height = String(format:"%.1f M",coverHeight)
         return session.bestShown < 0.05 ? height : height+String(format:"     BEST %.1f M",session.bestShown)
     }
@@ -310,7 +310,7 @@ struct ForestView: View {
         #endif
     }
     #if !os(tvOS)
-    /// The settings that are rarely changed, kept out of the way of the climb.
+    /// Everything that can be set, behind one button.
     private var options: some View {
         Menu {
             Picker("View",selection:$session.behind) {
@@ -334,28 +334,16 @@ struct ForestView: View {
             Toggle("Frame counter",isOn:$session.telemetry)
             #endif
         } label: {
-            Image(systemName:"ellipsis").font(.headline).frame(width:22,height:22)
+            Text("Options").font(.system(size:readable(16),weight:.semibold,design:.rounded))
         }
         .menuStyle(.button).menuIndicator(.hidden)
-        .quietStyle(tint:ivory).buttonBorderShape(.circle).controlSize(.large)
+        .quietStyle(tint:ivory).controlSize(.large)
         .fixedSize()
         #if os(macOS)
         .focused($focus,equals:.menu)
         #endif
-        .accessibilityLabel("Options")
     }
     #endif
-    private var kindChoice: some View {
-        Picker("Climb",selection:$session.kind) {
-            Text("Climb on").tag(Ascent.Kind.endless)
-            Text("The old oak").tag(Ascent.Kind.practice)
-        }
-        .pickerStyle(.segmented).labelsHidden()
-        .frame(maxWidth:readable(320))
-        #if os(macOS) || os(tvOS)
-        .focused($focus,equals:.kind)
-        #endif
-    }
     private var bestLine: String {
         let height = String(format:"Best climb  %.1f m",session.bestShown)
         guard endless && session.bestAcorns > 0 else {return height}
@@ -448,12 +436,6 @@ struct ForestView: View {
                 LinearGradient(colors:[.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
                                startPoint:.top,endPoint:.bottom).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing:12) {
-                    #if !os(tvOS)
-                    HStack {
-                        Spacer()
-                        options
-                    }
-                    #endif
                     Spacer()
                     VStack(spacing:readable(10)) {
                         HStack(spacing:readable(7)) {
@@ -469,7 +451,6 @@ struct ForestView: View {
                             Text(issue).font(.body).multilineTextAlignment(.center).foregroundStyle(ivory)
                         } else if session.loaded {
                             if cover == .ready {
-                                kindChoice
                                 if session.bestShown>0 {
                                     Text(bestLine).font(.headline).foregroundStyle(ivory)
                                         .lineLimit(1).minimumScaleFactor(0.6)
@@ -502,21 +483,9 @@ struct ForestView: View {
                                 }
                                 .quietStyle(tint:ivory).focused($focus,equals:.menu)
                             }
+                            #else
+                            options
                             #endif
-                            if cover == .impact || cover == .summit {
-                                Button {
-                                    session.toStart()
-                                    #if os(macOS) || os(tvOS)
-                                    focus = .start
-                                    #endif
-                                } label: {
-                                    Text("Choose climb").font(.system(size:readable(16),weight:.semibold,design:.rounded))
-                                }
-                                .quietStyle(tint:ivory).controlSize(.large)
-                                #if os(macOS) || os(tvOS)
-                                .focused($focus,equals:.back)
-                                #endif
-                            }
                         } else {
                             ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
                         }
@@ -540,7 +509,6 @@ struct ForestView: View {
         .onChange(of: scene) { _, value in session.setActive(value == .active) }
         .onChange(of: reduceMotion, initial:true) { _, value in session.reduceMotion = value }
         #if os(macOS) || os(tvOS)
-        // The choice of climb comes first on the screen, but the main button takes the press.
         .defaultFocus($focus,.start)
         .onChange(of: session.loaded) { _, loaded in if loaded {focus = .start} }
         #endif
@@ -556,7 +524,7 @@ struct ForestView: View {
         // Back pauses and resumes a run. The start and result screens are the
         // top level, so there the system takes the press and leaves the app.
         .onExitCommand(perform:inRun ? {session.action()} : nil)
-        // Off a run the remote's moves belong to the focus, or the choice could not be reached.
+        // Off a run the remote's moves belong to the focus, or the second button could not be reached.
         .onMoveCommand(perform:playing ? { d in
             if d == .left {session.pulse(-1)}
             if d == .right {session.pulse(1)}

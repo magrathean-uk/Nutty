@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## 24 December 2026, night · start at once, and two buttons
+
+The owner played the build on the phone. Everything worked. Two of the points raised are settled here: nobody should have to hold the phone still before a start, and the start screen should have nothing but Start and Options.
+
+| What changed | Where |
+| --- | --- |
+| A tap on Start always starts. Neutral is the middle of how the phone was held over the last second, so a jolt of the thumb or a lean that has just begun does not move it. | `usual` in [Tilt.swift](Sources/Tilt.swift) |
+| On the way into the climb and during the count-in it goes on looking for the usual hold and steers nothing. | `settling` in Tilt.swift, `pauseBeforeClimb` in [Session.swift](Sources/Session.swift) |
+| A quick retry keeps the last neutral. A phone that has rested in another position for most of a second gets a new one. | `calibrate` in Tilt.swift |
+| Start climb and Options are the only buttons before a climb. The view, tilt or drag, 120 Hz and the frame counter are in Options. The practice oak is left to tests. | [Nutty.swift](Sources/Nutty.swift) |
+
+| Check | Result |
+| --- | --- |
+| Starts by tilt with a restless hand | 280 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. |
+| Project suite on an M3 Pro | Passed. Three sound checks that run against the wall clock were late while other work held the Mac at a load above 100, and all 31,230 passed by themselves afterwards. |
+| Mac interface by script | Start, pause, retry and drag, a tap before the sensor had woken, a broken motion stream, a new grip after a pause and three exact replays. |
+| iPhone 17e simulator, iOS 27.2 | Start with two buttons, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
+| Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
+
+**Not known yet.** How it feels in a hand. The checks use made-up movements of a phone.
+
 ## 24 December 2026, evening · a real squirrel
 
 "This squirrels doesn't look like proper onez the game is so much more realistic. It must look proper real." The owner said so of the squirrel that was modelled after the icon. It is replaced on the start screen, in the view from behind and in the colours of the forepaws. The icon stays as it is.

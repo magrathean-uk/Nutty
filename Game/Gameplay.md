@@ -1,9 +1,9 @@
 # Nutty · how to play, build and check it
 
-The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen offers two climbs, and each keeps its own best on the device.
+The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen has two buttons, Start climb and Options. Your best is kept on the device.
 
-- **Climb on.** The endless climb. Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
-- **The old oak.** The practice climb. The same 18 metres every time. A square hit ends the attempt.
+**The climb.** Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
+The old 18 m practice oak is no longer offered to players. It stays in the app for the tests and measurements, which open it with `NUTTY_KIND=practice` in the launch environment.
 
 | On the bark in the endless climb | What it does |
 | --- | --- |
@@ -16,7 +16,7 @@ Every tree is about sixty metres tall, so a leap comes every forty seconds or so
 
 **The start screen.** A red squirrel waits beside the trunk, in the pose of the app icon, and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
 
-**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in Options or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
@@ -28,21 +28,21 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
-| iPhone | Hold portrait and steady for half a second. Tap Start climb. A tap that comes too early is kept for three seconds and starts the climb once the phone is steady. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
-| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to the buttons at the top and Space presses them. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
+| iPhone | Tap Start climb, however you hold the phone. If it lies flat, raise it and the climb starts. Pause and resume to set a fresh neutral. | Tilt towards the gap. Choose Drag in Options for touch only. Drag is automatic without motion hardware. |
+| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to Options and Space opens it. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
 After a pause the endless climb counts 3, 2, 1 before it goes on.
 
 **First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
-**Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](../Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](../Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
+**Tilt.** Keep the phone in portrait. There is nothing to hold still for. Straight ahead is the way you held the phone for most of the last second, so the jolt of your thumb does not count. While the camera moves in from the start screen, and during the 3, 2, 1 after a pause, the game goes on looking and takes the hold it finds at the end. A quick retry keeps the last one, because your hands are often still in a lean. Return to that hold after a turn to brake. The dead zone is 2° and full steering is 15°. Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](../Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
 **Control timing.** Each turn, release or remote pulse first applies at a physics step that can see it. If two steps are due in one draw, a late key press only affects the second. An analogue stick enters the queue at the time it is read. A held stick overrides a remote pulse on Apple TV. [Compare the same turns across draw rates](../Captures/Measurements/Hand/README.md).
 
 **How the view moves.** On Mac, the [pose clock](Sources/PoseTiming.swift) uses the display link’s predicted presentation time to reduce changes in apparent speed when a draw starts early or late. It can move the picture by at most 1.875 ms. It stays between the two most recent physics states and leaves steering, contacts and sounds on the same ticks. It cannot fill a missed display slot. The iPhone and Apple TV use the unadjusted fraction.
 
-**Frame counter.** Tap the gauge on the start or pause screen to show the recent presentation rate on hardware. The distance counter updates when a new tenth of a metre is visible. The rate button appears on supported displays. The default request is 60 Hz. A 120 Hz request needs a fast display and enough rendering time.
+**Frame counter.** Switch it on in Options to see the recent presentation rate on hardware. The distance counter updates when a new tenth of a metre is visible. The 120 Hz switch appears there on supported displays. The default request is 60 Hz. A 120 Hz request needs a fast display and enough rendering time.
 
 ## Build and runtime
 

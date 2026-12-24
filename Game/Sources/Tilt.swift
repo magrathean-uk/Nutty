@@ -1,36 +1,48 @@
 import Foundation
 
-/// Attitude about gravity, independent of compass heading. A calibration reading
-/// spans 0.4 seconds regardless of presentation rate.
+/// Attitude about gravity, independent of compass heading. The way the phone was held over the
+/// last second is its neutral. Nobody has to hold it still first.
 struct Tilt {
     private var recent: [(time: Double, angle: Double)] = []
     private var zero = 0.0
     private var filtered = 0.0
     private var last: Double?
+    /// Until this moment the phone may still be on its way to where it will be held.
+    private var settled: Double?
     private(set) var isUpright = false
     static let deadZone = 2.0   // degrees
-    var ready: Bool {neutral != nil}
+    /// How far back the usual hold is looked for.
+    static let memory = 1.0
+    /// After less than this it is too early to say that the phone is held in a new way.
+    static let doubt = 0.8
+    /// And this near to the last neutral, in degrees, it is taken to be held as before.
+    static let sameHold = 20.0
+    var ready: Bool {isUpright && !recent.isEmpty}
 
-    /// Make the phone's current position a true neutral. Five degrees
-    /// of drift during calibration could previously start a turn even
-    /// if the hand stayed perfectly still after tapping the button.
-    private var neutral: Double? {
-        guard isUpright, let first = recent.first, let last = recent.last,
-              last.time-first.time >= 0.38 else {return nil}
-        // Integrate over sensor time. Short gaps and bursts of samples
-        // should not bias the centre. Unwrap around the last attitude.
-        var integral = 0.0, previous = first.time
-        var value = Self.wrap(first.angle-last.angle)
-        for item in recent.dropFirst() {
-            let next = Self.wrap(item.angle-last.angle)
-            integral += (value+next)*0.5*(item.time-previous)
-            previous = item.time
-            value = next
+    /// The middle of the last second, by time. The jolt of the thumb and a lean that has only just
+    /// begun are short, so they do not move it, however far they go.
+    private var usual: Double? {
+        guard isUpright, let latest = recent.last else {return nil}
+        // Unwrap around the last attitude. A gap in the readings counts as one ordinary sample.
+        var previous = recent[0].time-0.01
+        var held = recent.map {item -> (angle: Double, weight: Double) in
+            defer {previous = item.time}
+            return (Self.wrap(item.angle-latest.angle),min(0.04,max(0.001,item.time-previous)))
         }
-        let centre = last.angle + integral/(last.time-first.time)
-        let limit = (Self.deadZone-0.5)*Double.pi/180
-        guard recent.allSatisfy({abs(Self.wrap($0.angle-centre))<=limit}) else {return nil}
-        return centre
+        held.sort {$0.angle < $1.angle}
+        let half = held.reduce(0) {$0+$1.weight}/2
+        var sum = 0.0
+        for item in held {
+            sum += item.weight
+            if sum >= half {return Self.wrap(latest.angle+item.angle)}
+        }
+        return latest.angle
+    }
+    /// The phone has rested within three degrees of `angle` for most of the last second.
+    private func rested(at angle: Double) -> Bool {
+        guard let first = recent.first, let latest = recent.last, latest.time-first.time >= Self.doubt else {return false}
+        let near = recent.count {abs(Self.wrap($0.angle-angle))*180/Double.pi <= 3}
+        return near*5 >= recent.count*4
     }
     /// Motion timestamps and CACurrentMediaTime share the boot clock. Allow a
     /// small query race but never keep steering with an old gravity sample.
@@ -41,7 +53,8 @@ struct Tilt {
     private static func wrap(_ x: Double) -> Double { atan2(sin(x),cos(x)) }
     mutating func read(x: Double, y: Double, at time: Double, idle: Bool) -> Float {
         guard time.isFinite, x.isFinite, y.isFinite, hypot(x,y)>0.28 else {
-            self = Tilt()
+            // Which way is down is lost for now, but not how the phone was held.
+            rest()
             return 0
         }
         let dt = last.map {time-$0} ?? 0.01
@@ -49,9 +62,12 @@ struct Tilt {
         last = time
         isUpright = true
         let a = atan2(x,-y)
-        if idle {
-            recent.removeAll {time-$0.time > 0.44}
+        if idle || settled != nil {
+            recent.removeAll {time-$0.time > Self.memory}
             recent.append((time,a))
+            guard !idle, let end = settled, time >= end else {return 0}
+            settled = nil
+            take(usual ?? a)
             return 0
         }
         let delta = Self.wrap(a-zero)*180/Double.pi
@@ -60,12 +76,35 @@ struct Tilt {
         let t = max(0,min(1,(abs(filtered)-Self.deadZone)/(15-Self.deadZone)))
         return Float(filtered < 0 ? -t : t)
     }
-    @discardableResult mutating func calibrate() -> Bool {
-        guard let centre = neutral else {return false}
-        zero = centre
+    /// Whether there has been a neutral before.
+    private var calibrated = false
+    private mutating func take(_ angle: Double) {
+        zero = angle
+        calibrated = true
         filtered = 0
         recent.removeAll(keepingCapacity:true)
+    }
+    /// Makes the usual hold neutral, at once. With time to spare before the climb it goes on looking
+    /// for `settling` seconds and steers nothing meanwhile. Without, a quick retry keeps the last
+    /// neutral, because it often comes in the middle of a lean. A phone at rest gets a new one.
+    @discardableResult mutating func calibrate(settling: Double = 0) -> Bool {
+        guard let usual, let last else {return false}
+        settled = nil
+        if settling > 0 {
+            settled = last+settling
+            filtered = 0
+        } else if calibrated && !rested(at:usual) && abs(Self.wrap(usual-zero))*180/Double.pi <= Self.sameHold {
+            take(zero)
+        } else {
+            take(usual)
+        }
         return true
+    }
+    /// Forgets the readings, but not how the phone was held.
+    mutating func rest() {
+        let kept = zero, known = calibrated
+        self = Tilt()
+        (zero,calibrated) = (kept,known)
     }
 }
 
@@ -82,20 +121,21 @@ struct MotionSteering {
         case interrupted, flat
         var message: String {
             switch self {
-            case .interrupted: return "Motion stopped. Hold still or switch to drag."
+            case .interrupted: return "Motion stopped. Resume, or steer by drag in Options."
             case .flat: return "Hold the phone upright to resume."
             }
         }
     }
     enum Preparation {
-        case steady, upright, missing, ready
+        /// The sensor has only just been switched on.
+        case waking
+        case upright, missing, ready
 
         var instruction: String {
             switch self {
-            case .steady: return "Hold steady for half a second"
+            case .waking, .ready: return "Tilt left or right to dodge branches"
             case .upright: return "Raise the phone to steer by tilt"
-            case .missing: return "No motion reading. Tap Tilt to use drag."
-            case .ready: return "Tilt left or right to dodge branches"
+            case .missing: return "No motion reading. Steer by drag in Options."
             }
         }
     }
@@ -111,20 +151,28 @@ struct MotionSteering {
     func preparation(at now:Double) -> Preparation {
         if idleIssue == .flat {return .upright}
         if idleIssue != nil {return .missing}
-        guard let previous else {return .steady}
+        guard let previous else {return .waking}
         guard sensor.fresh(at:now) else {return .missing}
-        return previous.available<=now && ready ? .ready : .steady
+        return previous.available<=now && ready ? .ready : .waking
     }
 
-    mutating func begin(at time: Double) -> Bool {
+    /// Starts to steer at once. `settling` is how long nothing climbs yet, on the way into a climb
+    /// or during a count-in: until then the phone may still find its place in the hand.
+    mutating func begin(at time: Double, settling: Double = 0) -> Bool {
         guard !active, let previous, previous.available <= time,
-              sensor.fresh(at:time), sensor.calibrate() else {return false}
+              sensor.fresh(at:time), sensor.calibrate(settling:settling) else {return false}
         active = true
         current = Reading(measured:previous.measured,received:previous.received,demand:0)
         return true
     }
 
-    mutating func stop() { self = MotionSteering() }
+    /// Keeps only how the phone was held, for the next start.
+    mutating func stop() {
+        var kept = sensor
+        kept.rest()
+        self = MotionSteering()
+        sensor = kept
+    }
 
     mutating func receive(x: Double, y: Double, measured: Double, received: Double) {
         guard fault == nil else {return}

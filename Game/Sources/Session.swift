@@ -47,11 +47,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
     }
     let counter = HeightCounter()
-    /// Which run the start button begins. Practice is the old 18 m oak.
-    @Published var kind = Session.firstKind {
+    /// Which run the start button begins. Players always get the endless climb. The old 18 m oak
+    /// stays for measurements and tests, which ask for it.
+    var kind = Session.firstKind {
         didSet {
             guard kind != oldValue, phase != .climbing else {return}
-            if !audited {UserDefaults.standard.set(kind.rawValue,forKey:"kind")}
             recording?.finish()
             recording = nil
             forgetStart()
@@ -59,14 +59,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             reset()
         }
     }
-    /// Measurements and the older checks replay the practice oak.
     private static var firstKind: Ascent.Kind {
         #if PRESENTATION_TEST
         return .practice
         #else
         let env = ProcessInfo.processInfo.environment
         if env["AUDIT_SECONDS"] != nil {return env["AUDIT_SCENARIO"] == "endless" ? .endless : .practice}
-        return Ascent.Kind(rawValue:env["NUTTY_KIND"] ?? UserDefaults.standard.string(forKey:"kind") ?? "") ?? .endless
+        return env["NUTTY_KIND"].flatMap(Ascent.Kind.init) ?? .endless
         #endif
     }
     /// What an endless run carries. Published only when they change.
@@ -269,11 +268,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var controller: ObjectIdentifier?
     private var hand = HandSteering()
     private var oldButton = false
-    /// A tilt start waits this long for the phone to settle after the tap.
+    /// A start waits this long for the sensor to wake up, or for a phone that lies flat to be raised.
     private static let patience = 3.0
     private var startBy: Double?
     #if os(iOS) || PANEL_CHECK
-    @Published private(set) var tiltGuide = MotionSteering.Preparation.steady
+    @Published private(set) var tiltGuide = MotionSteering.Preparation.waking
     private func receiveGravity(x: Double, y: Double, measured: Double, arrived: Double) {
         steering.receive(x:x,y:y,measured:measured,received:arrived)
         if warning != nil && steering.preparation(at:arrived) == .ready && !audited {
@@ -507,16 +506,24 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
     }
 
+    /// How long after the press nothing climbs yet: from the start screen until the camera has come
+    /// round behind the squirrel, and after a pause while the count-in runs.
+    private var pauseBeforeClimb: Double {
+        if phase == .paused {return kind == .endless && !audited ? 3*Self.countStep : 0}
+        guard phase == .ready && hasMenu && !reduceMotion else {return 0}
+        return Double(MenuView.glide)+(behind ? 0 : 0.2)
+    }
+
     func action() {
         guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
         #if os(iOS) || PANEL_CHECK
-        if tiltAvailable && !dragOnly && !controllerReady && !steering.begin(at:CACurrentMediaTime()) {
-            // A quick retry comes while the phone is still on its way back to the
-            // middle. Keep the tap and start as soon as there is a neutral.
+        if tiltAvailable && !dragOnly && !controllerReady
+            && !steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb) {
+            // Keep the tap and start with the first reading of an upright phone.
             tiltGuide = steering.preparation(at:CACurrentMediaTime())
-            startBy = tiltGuide == .steady ? CACurrentMediaTime()+Self.patience : nil
-            warning = tiltGuide == .steady ? "Hold steady" : tiltGuide.instruction
+            startBy = tiltGuide == .missing ? nil : startBy ?? CACurrentMediaTime()+Self.patience
+            warning = tiltGuide == .waking ? nil : tiltGuide.instruction
             return
         }
         startBy = nil
@@ -525,8 +532,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if phase == .paused {
             run.resume()
             recording?.resume()
-            if kind == .endless && !audited {
-                goesOnAt = CACurrentMediaTime()+3*Self.countStep
+            if pauseBeforeClimb > 0 {
+                goesOnAt = CACurrentMediaTime()+pauseBeforeClimb
                 countIn = 3
             }
         } else {
@@ -535,10 +542,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             if let capture, capture.running {seed = capture.nextSeed}
             #endif
             glideFrom = nil
-            if phase == .ready && hasMenu && !reduceMotion {
-                // The climb waits until the camera has come round behind the squirrel.
+            if pauseBeforeClimb > 0 {
                 glideFrom = CACurrentMediaTime()
-                goesOnAt = glideFrom!+Double(MenuView.glide)+(behind ? 0 : 0.2)
+                goesOnAt = glideFrom!+pauseBeforeClimb
             }
             run = Ascent(kind,seed:seed)
             run.start()
@@ -584,7 +590,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         counter.show(0)
         showState()
     }
-    /// Back to the squirrel on the start screen, from the result of a run.
+    #if PANEL_CHECK
+    /// Back to the squirrel on the start screen, as after a launch.
     func toStart() {
         guard phase == .impact || phase == .summit else {return}
         forgetStart()
@@ -593,6 +600,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         setCadence()
         drawWhenReady()
     }
+    #endif
     /// The parts of a run that the screens show. Set only when they change, so that the
     /// climb does not rebuild them.
     private func showState() {
@@ -676,8 +684,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             && !run.climb.boughs.contains {$0.height > height-0.5 && $0.height < height+1.3}
     }
 
-    /// A tilt start that waits for a steady phone must not begin some other climb.
-    func forgetStart() {
+    /// A start that still waits for the sensor must not begin some other climb.
+    private func forgetStart() {
         startBy = nil
         warning = nil
     }
@@ -793,9 +801,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     action()
                     return
                 }
-                if next == .upright || now > startBy {
+                if next == .upright {warning = next.instruction}
+                if next == .missing || now > startBy {
                     self.startBy = nil
-                    warning = next == .steady ? "Hold steady, then try again or tap Tilt for drag." : next.instruction
+                    warning = next == .upright ? next.instruction : MotionSteering.Preparation.missing.instruction
                 }
             }
         }
