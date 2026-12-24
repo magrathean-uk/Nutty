@@ -8,14 +8,14 @@ struct CollarChecks {
     /// Use an enclosing half-space per triangle, including the space
     /// between vertices. The result holds between sampled poses, even if
     /// the travelling waves and the individual blade all peak together.
-    static func windEnvelope(_ mesh:OakMesh, _ wind:[OakBreeze.Weight], leaves:Bool) {
+    static func windEnvelope(_ mesh:OakMesh, _ wind:[OakBreeze.Weight], leaves:Bool, flutter:[SIMD3<Float>] = []) {
         typealias Vec = SIMD3<Float>
         typealias Axis = SIMD2<Float>
         precondition(mesh.vertices.count == wind.count && mesh.indices.count%3 == 0)
         var maximum = Vec.zero, bounds = [Vec]()
         for i in mesh.vertices.indices {
             var offset = OakBreeze.reach(wind[i])
-            if leaves {offset += OakBreeze.flutterReach(mesh.vertices[i],weight:wind[i])}
+            if leaves {offset += flutter[i]}
             maximum = simd_max(maximum,offset)
             bounds.append(offset)
         }
@@ -48,7 +48,8 @@ struct CollarChecks {
 
     static func checkWind(_ grove:Grove) {
         windEnvelope(grove.wood,grove.woodWind,leaves:false)
-        windEnvelope(grove.leaves,grove.leafWind,leaves:true)
+        let leaves = unfolded(grove)
+        windEnvelope(leaves.mesh,leaves.wind,leaves:true,flutter:leaves.reach)
         var clock = ForestClock()
         precondition(clock.sample(at:0,running:true)==0)
         let at = clock.sample(at:0.063,running:true)

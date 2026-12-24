@@ -2,7 +2,7 @@ import Foundation
 import MetalKit
 import simd
 
-/// Bake only the light intercepted by real leaf cards in front of the
+/// Bake only the light intercepted by real leaves in front of the
 /// playing cylinder. Wood and paws stay in the live near shadow pass.
 @main
 struct Dapple {
@@ -22,19 +22,30 @@ struct Dapple {
         var pixels: [UInt8]
 
         init(_ file:URL) throws {
-            let loader = MTKTextureLoader(device:MTLCreateSystemDefaultDevice()!)
-            let options:[MTKTextureLoader.Option:Any] = [.SRGB:true,.origin:MTKTextureLoader.Origin.topLeft,
-                                                          .textureStorageMode:MTLStorageMode.shared.rawValue]
-            let image = try loader.newTexture(URL:file,options:options)
-            precondition([MTLPixelFormat.rgba8Unorm_srgb,.bgra8Unorm_srgb].contains(image.pixelFormat))
-            width = image.width
-            height = image.height
-            var data = [UInt8](repeating:0,count:width*height*4)
-            data.withUnsafeMutableBytes { bytes in
-                image.getBytes(bytes.baseAddress!,bytesPerRow:image.width*4,
-                               from:MTLRegionMake2D(0,0,image.width,image.height),mipmapLevel:0)
+            // The leaves are packed in blocks that only the graphics card reads.
+            let device = MTLCreateSystemDefaultDevice()!
+            let image = try MTKTextureLoader(device:device).newTexture(URL:file,options:[.textureUsage:MTLTextureUsage.shaderRead.rawValue])
+            let code = """
+            #include <metal_stdlib>
+            using namespace metal;
+            kernel void cover(texture2d<float> scan [[texture(0)]],device uchar* out [[buffer(0)]],uint2 at [[thread_position_in_grid]]) {
+                out[at.y*scan.get_width()+at.x]=uchar(scan.read(at).a*255.f+.5f);
             }
-            pixels = stride(from:3,to:data.count,by:4).map {data[$0]}
+            """
+            let library = try device.makeLibrary(source:code,options:nil)
+            let state = try device.makeComputePipelineState(function:library.makeFunction(name:"cover")!)
+            (width,height) = (image.width,image.height)
+            let out = device.makeBuffer(length:width*height,options:.storageModeShared)!
+            let command = device.makeCommandQueue()!.makeCommandBuffer()!, encoder = command.makeComputeCommandEncoder()!
+            encoder.setComputePipelineState(state)
+            encoder.setTexture(image,index:0)
+            encoder.setBuffer(out,offset:0,index:0)
+            encoder.dispatchThreads(MTLSize(width:width,height:height,depth:1),threadsPerThreadgroup:MTLSize(width:32,height:32,depth:1))
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            if let error = command.error {throw error}
+            pixels = Array(UnsafeBufferPointer(start:out.contents().bindMemory(to:UInt8.self,capacity:width*height),count:width*height))
         }
 
         @inline(__always) func inside(_ uv:V) -> Float {
@@ -42,6 +53,13 @@ struct Dapple {
             let y = min(height-1,max(0,Int(uv.y*Float(height))))
             return pixels[y*width+x]>117 ? 1 : 0
         }
+    }
+
+    /// The slices come in from all cores in any order.
+    final class Parts: @unchecked Sendable {
+        private let lock = NSLock()
+        private(set) var list = [[UInt8]?](repeating:nil,count:OakSun.slices)
+        func keep(_ part: [UInt8], at i: Int) {lock.withLock {list[i] = part}}
     }
 
     static func project(_ p:P) -> V {
@@ -85,46 +103,49 @@ struct Dapple {
         var layers = Array(repeating:[Float](repeating:0,count:w*h),count:bands.count-1)
         var cards = [Int](repeating:0,count:layers.count)
         let offsets = [V(0.25,0.25),V(0.75,0.25),V(0.25,0.75),V(0.75,0.75)]
-        for i in stride(from:0,to:leaves.count,by:6) {
-            let v = leaves[i]
-            let move = OakBreeze.offset(weights[i],time)
-            // The four outer corners of a folded blade. The other two lie on its midrib.
-            func point(_ corner:Int) -> P {
-                let k = i+[0,2,3,5][corner], l = leaves[k]
-                return P(l.position.x,l.position.y,l.position.z)+move+OakBreeze.tip(l,weight:weights[k],phase:phase)
-            }
-            let start = point(0)
-            let range = distance((start+point(3))*0.5)
+        for (record,weight) in zip(leaves,weights) {
+            let leaf = LeafRecord(record)
+            guard leaf.cell<LeafRecord.shoot else {continue}
+            let twig = leaf.anchor+OakBreeze.offset(weight,time)
+            let range = distance(twig+leaf.pose.act([0,leaf.length*0.5,0]))
             guard range>=bands[0],let next = bands.firstIndex(where: {$0>range}) else {continue}
-            let o = project(start)
-            let u = project(point(1))-o, t = project(point(2))-o
-            let lo = o+simd_min(u,V.zero)+simd_min(t,V.zero)
-            let hi = o+simd_max(u,V.zero)+simd_max(t,V.zero)
-            let x0 = max(0,Int(floor(lo.x))), x1 = min(w,Int(ceil(hi.x)))
-            let y0 = max(0,Int(floor(lo.y))), y1 = min(h,Int(ceil(hi.y)))
-            let det = u.x*t.y-u.y*t.x
-            if x0>=x1 || y0>=y1 || abs(det)<0.025 {continue}
-            let du = V(t.y,-u.y)/det, dv = V(-t.x,u.x)/det
-            let origin = V(v.uvAux.x,v.uvAux.y)
-            let right = leaves[i+2].uvAux, down = leaves[i+3].uvAux
-            let across = V(right.x,right.y)-origin
-            let along = V(down.x,down.y)-origin
+            // The leaf as it is drawn close by: the same strip, folded and curled.
+            let corners = (0..<LeafShape.corners).map { i -> (at: V, uv: V) in
+                let (at,uv,lever) = LeafShape.corner(leaf,i)
+                let p = twig+leaf.pose.act([at.x,at.y,at.z])+OakBreeze.tip(leaf,along:at.w,lever:lever,weight:weight,phase:phase)
+                return (project(p),uv)
+            }
+            guard corners.contains(where:{$0.at.x>=0 && $0.at.x<Float(w) && $0.at.y>=0 && $0.at.y<Float(h)}) else {continue}
             cards[next-1] += 1
-            for y in y0..<y1 {
-                for x in x0..<x1 {
-                    let d = V(Float(x),Float(y))-o
-                    var cover:Float = 0
-                    for offset in offsets {
-                        let q = d+offset
-                        let uv = du*q.x+dv*q.y
-                        if uv.x>=0 && uv.y>=0 && uv.x<1 && uv.y<1 {
-                            cover += alpha.inside(origin+across*uv.x+along*uv.y)
+            for row in 0..<4 {
+                let a = row*3
+                for (i,j,k) in [(a,a+1,a+3),(a+3,a+1,a+4),(a+1,a+2,a+4),(a+4,a+2,a+5)] {
+                    let o = corners[i].at, u = corners[j].at-o, t = corners[k].at-o
+                    let det = u.x*t.y-u.y*t.x
+                    if abs(det)<0.004 {continue}
+                    let lo = o+simd_min(simd_min(u,t),V.zero), hi = o+simd_max(simd_max(u,t),V.zero)
+                    let x0 = max(0,Int(floor(lo.x))), x1 = min(w,Int(ceil(hi.x)))
+                    let y0 = max(0,Int(floor(lo.y))), y1 = min(h,Int(ceil(hi.y)))
+                    if x0>=x1 || y0>=y1 {continue}
+                    let du = V(t.y,-t.x)/det, dv = V(-u.y,u.x)/det
+                    let across = corners[j].uv-corners[i].uv, along = corners[k].uv-corners[i].uv
+                    for y in y0..<y1 {
+                        for x in x0..<x1 {
+                            let d = V(Float(x),Float(y))-o
+                            var cover:Float = 0
+                            for offset in offsets {
+                                let q = d+offset
+                                let uv = V(simd_dot(du,q),simd_dot(dv,q))
+                                if uv.x>=0 && uv.y>=0 && uv.x+uv.y<1 {
+                                    cover += alpha.inside(corners[i].uv+across*uv.x+along*uv.y)
+                                }
+                            }
+                            if cover>0 {
+                                let k = y*w+x
+                                let old = layers[next-1][k]
+                                layers[next-1][k] = old+(1-old)*cover*0.25*0.60
+                            }
                         }
-                    }
-                    if cover>0 {
-                        let k = y*w+x
-                        let old = layers[next-1][k]
-                        layers[next-1][k] = old+(1-old)*cover*0.25*0.78
                     }
                 }
             }
@@ -134,12 +155,13 @@ struct Dapple {
             // A circular source of angular diameter 0.0093 rad has a
             // projected standard deviation of diameter * range / 4.
             let depth = (bands[z]+bands[z+1])*0.5
-            let sigma = depth*step*0.0093*0.25
+            // The edges of the leaves scatter as well, so the spots are a little softer than that.
+            let sigma = depth*step*0.0093*0.42
             let r = Int((sqrt(sigma*sigma+0.25)-0.5).rounded())
             let soft = blur(layers[z],r)
             for j in result.indices {result[j] *= 1-soft[j]}
         }
-        if index==0 {print("Projected leaf cards by depth",cards)}
+        if index==0 {print("Projected leaves by depth",cards)}
         return result.map {UInt8(clamping:Int(($0*255).rounded()))}
     }
 
@@ -185,17 +207,22 @@ struct Dapple {
         precondition(bark.complete)
         let grove = Grove(bark:bark)
         let leaves = grove.leaves.vertices
-        print("Cards",leaves.count/6,"motion samples",OakSun.slices)
-        let alpha = try Alpha(folder.appendingPathComponent("Leaf.png"))
-        precondition(leaves.count==grove.leafWind.count && leaves.count>=14000*6 && 0.50/b.y < bands[0])
+        print("Leaves and shoots",leaves.count,"motion samples",OakSun.slices)
+        let alpha = try Alpha(folder.appendingPathComponent("LeafColour.ktx"))
+        precondition(leaves.count==grove.leafWind.count && leaves.count>=14000 && 0.50/b.y < bands[0])
         let p = P(0.26,8.3,-0.14)
         for d:Float in [-8,1,5,18] {
             precondition(simd_distance(project(p),project(p+d*sun))<0.001)
             precondition(abs(distance(p+d*sun)-distance(p)-d)<0.0001)
         }
+        let motion = grove.leafWind
+        let parts = Parts()
+        DispatchQueue.concurrentPerform(iterations:OakSun.slices) { i in
+            parts.keep(slice(i,leaves:leaves,weights:motion,alpha:alpha),at:i)
+        }
         var bytes = Data()
         for i in 0..<OakSun.slices {
-            let part = slice(i,leaves:leaves,weights:grove.leafWind,alpha:alpha)
+            let part = parts.list[i]!
             let obstructed = part.reduce(0) {$0+Int(255-$1)}
             print("Phase",i,"interception",Double(obstructed)/Double(w*h*255),
                   "pixels below 90%",part.filter {$0<230}.count,"minimum",part.min()!)

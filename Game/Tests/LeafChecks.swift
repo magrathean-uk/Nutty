@@ -1,62 +1,102 @@
 import Foundation
 import simd
 
-/// Every leaf hangs on its twig, at rest and in the wind, and no two move as one.
+/// Every leaf hangs on its shoot and every shoot on its twig, at rest and in the wind, and no two
+/// leaves move as one.
 extension CollarChecks {
-    static func checkLeaves(_ grove: Grove) {
-        let mesh = grove.leaves
-        precondition(mesh.vertices.count == 6*grove.leafAnchors.count && !grove.leafAnchors.isEmpty)
-        var worst: Float = 0, furthest: Float = 0
-        var cells = Set<Int>()
-        for (i,anchor) in grove.leafAnchors.enumerated() {
-            let v = mesh.vertices[i*6]
-            let cell = grove.leafCells[i]
-            precondition(Grove.atlas(cell,.zero)==SIMD2(v.uvAux.x,v.uvAux.y))
-            cells.insert(cell)
-            // The stalk lies on the midrib, between its two ends.
-            let root = Grove.petioles[cell]
-            let ends = [(mesh.vertices[i*6+1],1-root.y),(mesh.vertices[i*6+4],root.y)]
-            var rest = SIMD3<Float>.zero
-            var movement: Float = 0
-            for (p,weight) in ends {
-                rest += SIMD3(p.position.x,p.position.y,p.position.z)*weight
-                movement += p.uvAux.w*weight
-            }
-            precondition(ends[0].0.normal == ends[1].0.normal && ends[0].0.normal.w == 0.5)
-            for j in 0..<6 {
-                let p = mesh.vertices[i*6+j]
-                precondition((6..<6.501).contains(p.position.w) && p.position.w == v.position.w)
-                furthest = max(furthest,simd_distance(SIMD3(p.position.x,p.position.y,p.position.z),anchor))
-            }
-            worst = max(worst,simd_distance(rest,anchor) + abs(movement)*0.04)
+    /// The leaves with every triangle the graphics card makes of them close by, for the checks that
+    /// follow triangles. `reach` is how far each corner can go on top of its twig. A shoot counts
+    /// as the line it is drawn along.
+    static func unfolded(_ grove: Grove) -> (mesh: OakMesh, wind: [OakBreeze.Weight], reach: [SIMD3<Float>]) {
+        var mesh = OakMesh(), wind = [OakBreeze.Weight](), reach = [SIMD3<Float>]()
+        func add(_ p: SIMD3<Float>, _ weight: OakBreeze.Weight, _ more: SIMD3<Float>) {
+            mesh.vertices.append(OakVertex(p,.zero,.zero,material:6))
+            wind.append(weight)
+            reach.append(more)
         }
-        print("Attached leaves",grove.leafAnchors.count,"cells",cells.count,
-              "worst stem error mm",worst*1000,"longest corner mm",furthest*1000)
-        precondition(cells.count==14 && worst<0.00001 && furthest<0.18)
+        for (v,weight) in zip(grove.leaves.vertices,grove.leafWind) {
+            let leaf = LeafRecord(v), first = UInt32(mesh.vertices.count)
+            if leaf.cell == LeafRecord.shoot {
+                add(leaf.anchor,weight,.zero)
+                add(leaf.anchor+leaf.pose.act([0,leaf.length,0]),weight,.zero)
+                mesh.indices += [first,first+1,first+1]
+                continue
+            }
+            for i in 0..<LeafShape.corners {
+                let (at,_,lever) = LeafShape.corner(leaf,i)
+                add(leaf.anchor+leaf.pose.act([at.x,at.y,at.z]),weight,
+                    OakBreeze.flutterReach(leaf,along:at.w,lever:lever,weight:weight))
+            }
+            for row in 0..<4 {
+                let a = first+UInt32(row*3)
+                mesh.indices += [a,a+1,a+3,a+3,a+1,a+4,a+1,a+2,a+4,a+4,a+2,a+5]
+            }
+        }
+        return (mesh,wind,reach)
+    }
+
+    static func checkLeaves(_ grove: Grove) {
+        let records = grove.leaves.vertices
+        precondition(records.count == grove.leafAnchors.count && records.count == grove.leafWind.count && !records.isEmpty)
+        // One record to a leaf, in order, so that a limb that breaks takes its own leaves along.
+        precondition(grove.leaves.indices == (0..<UInt32(records.count)).map {$0})
+        var worst: Float = 0, furthest: Float = 0, off: Float = 0, leaves = 0
+        var cells = Set<Int>()
+        var shoot = LeafRecord(), twig = OakBreeze.Weight.zero
+        for (i,anchor) in grove.leafAnchors.enumerated() {
+            let leaf = LeafRecord(records[i])
+            precondition(leaf.cell == grove.leafCells[i] && leaf.anchor == anchor)
+            precondition(leaf.length>0 && leaf.length.isFinite && abs(leaf.pose.length-1)<0.0001)
+            if leaf.cell == LeafRecord.shoot {
+                (shoot,twig) = (leaf,grove.leafWind[i])
+                continue
+            }
+            leaves += 1
+            cells.insert(leaf.cell)
+            // The stalk sits on the shoot before it, and both go with the same piece of twig.
+            let aim = shoot.pose.act([0,1,0]), up = simd_dot(anchor-shoot.anchor,aim)
+            off = max(off,simd_distance(anchor,shoot.anchor+aim*up))
+            precondition(up>0 && up<=shoot.length+0.0001 && grove.leafWind[i] == twig)
+            // The middle of the last crosspiece is the end of the stalk.
+            let (root,_,lever) = LeafShape.corner(leaf,13)
+            worst = max(worst,simd_length(root),abs(lever))
+            for j in 0..<LeafShape.corners {
+                let at = LeafShape.corner(leaf,j).at
+                furthest = max(furthest,simd_length(SIMD3(at.x,at.y,at.z)))
+            }
+        }
+        print("Attached leaves",leaves,"shoots",records.count-leaves,"cells",cells.count,"worst stem error mm",worst*1000,
+              "off the shoot mm",off*1000,"longest corner mm",furthest*1000)
+        precondition(leaves>14000 && cells.count==LeafRecord.cells && worst<0.00001 && off<0.00002 && furthest<0.18)
     }
 
     static func checkSwing(_ grove:Grove, _ gust:[OakBreeze.Weight]) {
         var maxTip:Float = 0, minLeaf:Float = .infinity, worst:Float = 0
-        for (i,anchor) in grove.leafAnchors.enumerated() {
-            let id = 6*i, stem = Grove.petioles[grove.leafCells[i]]
-            let w = grove.leafWind[id]
-            for j in 1..<6 {precondition(w==grove.leafWind[id+j])}
+        for (i,v) in grove.leaves.vertices.enumerated() {
+            let leaf = LeafRecord(v), w = grove.leafWind[i]
+            guard leaf.cell<LeafRecord.shoot else {
+                precondition(OakBreeze.tip(leaf,along:1,lever:0,weight:w,phase:3) == .zero)
+                continue
+            }
+            let shape = (0..<LeafShape.corners).map {LeafShape.corner(leaf,$0)}
             for t in 0..<16 {
                 let clock = gust[t*2], phase = clock.x
                 let branch = OakBreeze.offset(w,clock)
-                var root = SIMD3<Float>.zero
-                for j in 0..<6 {
-                    let v = grove.leaves.vertices[id+j]
-                    let blade = OakBreeze.tip(v,weight:w,phase:phase)
-                    precondition(all(abs(blade) .<= OakBreeze.flutterReach(v,weight:w)+1e-6))
+                let (tip,twist) = OakBreeze.swing(leaf,weight:w,phase:phase), n = leaf.pose.act([0,0,1])
+                for (j,corner) in shape.enumerated() {
+                    // As OakBreeze.tip has it, with the sums of the whole leaf done once.
+                    let blade = tip*corner.at.w+n*(corner.lever*twist*min(1,4*corner.at.w))
+                    if i%64 == 0 {
+                        let same = OakBreeze.tip(leaf,along:corner.at.w,lever:corner.lever,weight:w,phase:phase)
+                        precondition(simd_distance(same,blade)<1e-6)
+                    }
+                    precondition(all(abs(blade) .<= OakBreeze.flutterReach(leaf,along:corner.at.w,lever:corner.lever,weight:w)+1e-6))
                     let move = branch+blade
-                    let point = SIMD3(v.position.x,v.position.y,v.position.z)+move
-                    if j==1 {root += point*(1-stem.y)}
-                    if j==4 {root += point*stem.y}
+                    let point = leaf.anchor+leaf.pose.act([corner.at.x,corner.at.y,corner.at.z])+move
+                    if j==13 {worst = max(worst,simd_distance(point,leaf.anchor+branch))}
                     maxTip = max(maxTip,simd_length(move))
                     if point.y < Course.length+0.4 {minLeaf = min(minLeaf,hypotf(point.x,point.z))}
                 }
-                worst = max(worst,simd_distance(root,anchor+branch))
             }
         }
         print("Wind times",16,"max leaf swing mm",maxTip*1000,
@@ -68,12 +108,15 @@ extension CollarChecks {
     /// What a player would notice: leaves moving as one, the same pattern
     /// coming round again, no lull, or a stalk coming off its twig.
     static func checkGust(_ grove:Grove) {
+        let blades = grove.leaves.vertices.indices.filter {grove.leafCells[$0]<LeafRecord.shoot}
         func blade(_ i:Int,_ time:Float) -> SIMD3<Float> {
-            OakBreeze.tip(grove.leaves.vertices[6*i],weight:grove.leafWind[6*i],phase:time*OakSun.wind)
+            // The corner the flat cards were judged by: the left one at the tip.
+            let k = blades[i], leaf = LeafRecord(grove.leaves.vertices[k]), corner = LeafShape.corner(leaf,0)
+            return OakBreeze.tip(leaf,along:corner.at.w,lever:corner.lever,weight:grove.leafWind[k],phase:time*OakSun.wind)
         }
         // The old pattern came round every 5.56 s. Neighbours on a twig share a place.
         var repeats = 0, together = 0, leaves = 0
-        for i in stride(from:0,to:grove.leafAnchors.count-1,by:37) {
+        for i in stride(from:0,to:blades.count-1,by:37) {
             var again:Float = 0, apart:Float = 0, swing:Float = 0
             for k in 0..<24 {
                 let t = Float(k)*0.37
