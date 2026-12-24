@@ -1449,7 +1449,7 @@ What the code took for granted before is settled too: a limb has a number, the b
 The code is in place for all of these. Each needs a minute with the real thing.
 
 - The endless climb: is it fun for five minutes, is the first heart lost for a fair reason, and does the leap feel good or make you queasy?
-- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 the new picture takes the Mac's GPU a third longer per frame than before, 1.86 ms instead of 1.40 ms at p95, and 2.11 ms from behind.
+- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 a frame of the climb takes the Mac's GPU 1.94 ms at p95 and one from behind 2.24 ms. On 23 December it was 1.40 ms.
 - Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
 - The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
 - Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
@@ -2493,8 +2493,10 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 | Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
 | Mac interface by script | Start screen, way into the climb, one leap, last heart and retry: 6,365 frames, none above 25 ms. The practice oak with three replays. |
 | iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 3.27 ms, the climb 1.94 ms and the view from behind 2.24 ms. |
+| Independent review | Five findings, all fixed. The worst one would have paused most climbs started by tilt from the new start screen. |
 
-**Known weak spots.** The squirrel's eyes show more white than on the icon, one forearm lies across its ear, and its fur is a flat orange from behind. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face.
+**Known weak spots.** The squirrel's fur is grainier than on the icon, its nose is less broad, and from the side and in landscape the raised arm looks long. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
 
 ### 24 December 2026 · the endless climb
 

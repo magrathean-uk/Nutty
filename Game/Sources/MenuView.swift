@@ -31,11 +31,11 @@ struct MenuView {
         // A little outside the line along the wood, so that the bark shows its face as well.
         let turn: Float = 0.16
         let ahead = along*cos(turn)-out*sin(turn)
-        fov = 0.40
+        fov = 0.322
         let distance: Float = 0.47
         // The words and the button take the lower half of a tall screen and the middle of a wide one.
         let tall = aspect < 0.8
-        let across: Float = tall ? 0.04 : -0.52, above: Float = tall ? 0.38 : 0.06
+        let across: Float = tall ? 0.07 : -0.52, above: Float = tall ? 0.33 : 0.06
         right = simd_normalize(simd_cross(ahead,axis))
         up = axis
         forward = ahead

@@ -104,8 +104,17 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
                         texture2d<float> sky [[texture(3)]],texture2d<float> pattern [[texture(9)]]) {
     float ground;
     float3 d=skyRay(i.uv,f), dir=crownRay(d,f,ground);
-    // Behind the squirrel on the start screen the wood is out of focus.
-    float3 env=sky.sample(soft,panorama(dir),level(.12f+2.5f*f.look.w)).rgb;
+    float3 env=sky.sample(soft,panorama(dir),level(.12f+1.6f*f.look.w)).rgb;
+    if(f.look.w>0.f) {
+        // Behind the squirrel on the start screen the wood is out of focus: two rings of taps
+        // on the disc of a wide lens.
+        float3 a=normalize(cross(dir,float3(.13f,.98f,.15f))), b=cross(dir,a);
+        for(uint k=0;k<12;k++) {
+            float turn=2.3999632f*float(k)+.4f, reach=(k<4 ? .011f : .021f)*f.look.w;
+            env+=sky.sample(soft,panorama(normalize(dir+(a*cos(turn)+b*sin(turn))*reach)),level(1.6f)).rgb;
+        }
+        env/=13.f;
+    }
     if(ground>0.f && f.floor.x>1.5f) {
         // From above, the photograph only has a grazing view of the floor further out. Lay the
         // well seen patch in front of the camera there instead, mirrored from tile to tile.
@@ -586,7 +595,7 @@ inline Raster squirrelPlace(Vertex v,constant Frame& f,device const float4* rig,
 // 26 mouth, 27 claw, 28 loose hair, 29 whisker. Its head space and the eye's opening are those
 // of SquirrelRig.swift and Tools/SquirrelBake.swift.
 constant float squirrelEyeRadius=.315f*.042f;
-constant float2 squirrelOpening=float2(.252f,.288f);
+constant float2 squirrelOpening=float2(.274f,.262f);
 struct SquirrelRaster {
     float4 clip [[position]];
     float3 world;
@@ -646,7 +655,7 @@ inline float squirrelEgg(float2 d,float side) {
 // The height, in head units, of the lower edge of the upper lid at this place across the eye.
 inline float squirrelLid(float x,float blink) {
     float across=saturate(1.f-x*x/(.29f*.29f));
-    float open=.178f+.070f*sqrt(across);
+    float open=.112f+.062f*sqrt(across);
     float shut=-.035f-.055f*across;
     return mix(open,shut,blink);
 }
@@ -681,7 +690,7 @@ inline float3 squirrelSkylight(float3 N,constant Frame& f,SquirrelLight l,float 
     float facing=saturate((dot(N,l.key)+wrap)/(1.f+wrap));
     float3 lamp=float3(1.12f,1.04f,.95f)*sunNow*facing*(.42f+.58f*l.shade);
     lamp+=float3(.30f,.23f,.14f)*sunNow*saturate(dot(N,f.light.xyz))*l.sun;
-    float3 ambient=mix(float3(.34f,.22f,.18f),float3(.34f,.31f,.35f),saturate(.5f+.6f*N.y))*skyNow;
+    float3 ambient=mix(float3(.30f,.17f,.13f),float3(.37f,.31f,.28f),saturate(.5f+.6f*N.y))*skyNow;
     float3 under=float3(.16f,.075f,.035f)*sunNow*saturate(-N.y);
     return (lamp*.90f+ambient+under)*l.wood;
 }
@@ -695,7 +704,7 @@ inline float3 squirrelShow(float3 c,constant Frame& f,float exposure) {
 inline float3 squirrelRim(float3 N,float3 V,constant Frame& f,SquirrelLight l) {
     float edge=1.f-saturate(dot(N,V));
     float back=saturate(dot(N,l.rim)*.75f+.45f);
-    return float3(1.f,.36f,.07f)*(edge*edge*sqrt(edge))*back*(f.sun.xyz/noonSun)*(.75f+.45f*l.shade);
+    return float3(1.15f,.58f,.17f)*(edge*edge*sqrt(edge))*back*(f.sun.xyz/noonSun)*(.75f+.45f*l.shade);
 }
 // Light along a hair: a narrow pale sheen and a broader one in the colour of the coat.
 inline float3 squirrelSheen(float3 T,float3 V,SquirrelLight l,float3 albedo,float shift,constant Frame& f) {
@@ -732,19 +741,39 @@ inline float squirrelLash(float3 rest) {
     if(dot(d,d)>.20f || h.z<.05f)return 0.f;
     float egg=squirrelEgg(d,side);
     float above=smoothstep(-.08f,.20f,d.y), outer=saturate(d.x*side*4.f);
-    float wide=mix(1.10f,1.20f+.09f*outer*above,above);
-    return (1.f-smoothstep(wide-.04f,wide+.025f,egg))*mix(.65f,1.f,above);
+    float wide=mix(1.075f,1.195f+.10f*outer*above,above);
+    return (1.f-smoothstep(wide-.04f,wide+.025f,egg))*mix(.45f,1.f,above);
 }
 // Fur and its sheen, for the skin and for every layer above it.
 inline float3 squirrelCoat(thread const SquirrelRaster& i,constant Frame& f,SquirrelLight l,float3 N,float3 V,float tone,float open) {
     // In play it sits in the wood's own light, a deeper russet.
-    float3 base=i.colour*tone*mix(float3(.60f,.70f,.86f),float3(1),f.look.w);
-    float lash=squirrelLash(i.rest);
+    float3 base=i.colour*tone*mix(float3(.88f,.82f,.76f),float3(1.20f,1.08f,.96f),f.look.w);
+    float lash=squirrelLash(i.rest)*(1.f-.65f*squirrelBlink(f.eyeTime.w));
     base=mix(base,float3(.022f,.007f,.003f),lash);
+    // Seen from behind it is small in the picture: the markings that model it are laid on
+    // more strongly, a dark saddle and crown, lighter flanks, a tail dark along the bone.
+    float play=1.f-f.look.w, pale=0.f;
+    if(play>0.f) {
+        float middle=1.f-smoothstep(.004f,.020f,abs(i.rest.x)), back=smoothstep(.15f,.85f,i.restNormal.z);
+        float edge=1.f-saturate(abs(dot(N,V)));
+        if(i.kind==21.f) {
+            base*=mix(float3(1),mix(float3(1.25f,1.45f,1.5f),float3(.34f,.30f,.34f),middle*back),play);
+            pale=smoothstep(.35f,.90f,edge)*play;
+        } else {
+            base*=mix(float3(1),mix(float3(1.18f,1.36f,1.45f),float3(.42f,.36f,.40f),middle),back*play);
+            pale=smoothstep(.55f,.95f,edge)*(1.f-back)*play*.8f;
+        }
+        base=mix(base,float3(.60f,.30f,.09f),pale*.55f);
+    }
     float3 T=normalize(i.flow+N*.42f);
     float3 c=base*squirrelSkylight(N,f,l,.40f)*open;
     c+=squirrelSheen(T,V,l,base,(tone-1.f)*.55f,f)*open*(1.f-lash);
     c+=squirrelRim(N,V,f,l)*mix(.35f,1.f,i.coat.x)*mix(float3(1),base*3.f,.35f)*(1.f-lash);
+    // At night the moon catches its outline, so that it still parts from the dark wood.
+    if(f.skylight.w>0.f) {
+        float edge=1.f-saturate(dot(N,V));
+        c+=(float3(.014f,.028f,.060f)*edge*edge*mix(.4f,1.f,i.coat.x)+base*float3(.035f,.050f,.080f))*f.skylight.w;
+    }
     return c;
 }
 
@@ -788,7 +817,7 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
         float3 way=squirrelWay(v.uv.z);
         float3 flow=squirrelTurn(m,way);
         flow=normalize(flow-n*dot(flow,n)+float3(1e-6f,0,0));
-        float len=kind<20.5f ? fract(v.p.w)/.99f*.99f*.03f : 0.f;
+        float len=kind<21.5f ? fract(v.p.w)/.99f*.99f*.03f : 0.f;
         float h=at.spin.x>0.f ? 1.f-float(instance)/at.spin.x : 0.f;
         o.coat=float4(h,v.n.w,len,v.uv.w*.001f);
         if(kind==22.f) {
@@ -803,13 +832,13 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
             if(far>.50f)turned*=.50f/far;
             head=float3(turned,sqrt(1.f-dot(turned,turned)));
             float2 aside=squirrelSaccade(t)+float2(0,.34f*squirrelGlance(t));
-            head=normalize(head+float3(aside.x-side*.050f,aside.y-.012f,0));
+            head=normalize(head+float3(aside.x-side*.125f,aside.y-.055f,0));
             float blink=squirrelBlink(t);
             o.gaze=float4(head,blink);
             // The lid has a thickness: what lies under it stands a little proud.
             float3 e=float3(-v.n.x,v.n.z,v.n.y);
             float over=smoothstep(-.014f,.006f,e.y*.315f-squirrelLid(e.x*.315f,blink));
-            p+=n*squirrelEyeRadius*.052f*over*step(0.f,e.z);
+            p+=n*squirrelEyeRadius*.050f*over*smoothstep(.30f,.55f,e.z);
         }
         if(kind==23.f)p+=f.upY.xyz*twitch*.0009f;
         p+=(n*(.80f*h)+flow*(.75f*h*h))*len;
@@ -820,11 +849,14 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     }
     o.world=p;
     o.clip=squirrelClip(p,f);
-    if(at.spin.x>0.f && kind<20.5f && o.coat.z>=.00045f) {
+    if(at.spin.x>0.f && kind<21.5f && o.coat.z>=.00045f) {
         float3 N=o.normal, V=normalize(f.eyeTime.xyz-p);
         SquirrelLight l=squirrelLamps(p,f,sky,shadows,field,N);
         float h=o.coat.x, brush=saturate((o.coat.z-.007f)/.008f);
         float3 c=squirrelCoat(o,f,l,N,V,1.f,o.coat.y*mix(.74f,1.06f,sqrt(h)));
+        // Tips are paler than roots; on the tail they let the light through.
+        c*=mix(float3(1),float3(1.10f,1.28f,1.25f),h*h);
+        if(kind==21.f)c=mix(c*(.80f+.20f*h),c*float3(1.30f,1.75f,2.0f)+float3(.030f,.014f,.004f)*l.shade,h*h*h*(.5f+.5f*f.look.w));
         c+=float3(.10f,.055f,.012f)*brush*h*h*l.shade*(f.sun.xyz/noonSun);
         o.colour=squirrelShow(c,f,l.open);
     }
@@ -845,13 +877,15 @@ fragment half4 squirrelFur(SquirrelRaster i [[stage_in]]) {
     float one=squirrelHash(id), two=squirrelHash(id+17.3f);
     float3 d=fract(q)-.5f-(float3(one,two,squirrelHash(id+41.7f))-.5f)*.42f;
     d-=rn*dot(d,rn);
-    float tall=.50f+.50f*two;
+    // Where hairs are finer than the pixels, they close up and end lower rather than sparkle.
+    float far=saturate(length(fwidth(q))*.9f-.30f);
+    float tall=(.50f+.50f*two)*(1.f-.30f*far);
     if(h>tall+.02f)discard_fragment();
-    float thick=mix(.72f,.20f,h/tall);
+    float thick=mix(.72f,.20f,h/tall)+.22f*far;
     if(dot(d,d)>thick*thick)discard_fragment();
     squirrelArrive(i.clip,i.shown);
     // The light was worked out at the corners. Roots lie in their own shade and tips catch it.
-    float tone=(.78f+.44f*one)*mix(mix(.90f,.66f,brush),mix(1.14f,1.36f,brush),h);
+    float tone=mix(.78f+.44f*one,1.f,far*.8f)*mix(mix(.90f,.66f,brush),mix(1.14f,1.36f,brush),h*(1.f-.5f*far));
     float3 c=mix(i.colour*tone,float3(.016f,.005f,.002f),squirrelLash(i.rest));
     return half4(half3(c),1);
 }
@@ -866,7 +900,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
     float3 sunNow=f.sun.xyz/noonSun;
     float3 H=normalize(l.key+V);
     float3 c;
-    if(kind<20.5f) {
+    if(kind<21.5f) {
         // Under the hairs: the same coat, streaked along the way it lies.
         float cell=max(i.coat.w,.0003f);
         float3 rf=normalize(i.restFlow);
@@ -901,16 +935,16 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
         float edge=max(fwidth(rho),.004f);
         float around=atan2(q.y,q.x);
         // White, greyer and warmer round the back of the ball.
-        float3 white=mix(float3(.80f,.77f,.75f),float3(.54f,.42f,.38f),smoothstep(.55f,1.15f,rho));
-        // The iris: gold by the pupil, bright below, brown above, with fibres and a dark rim.
-        const float wide=.745f, pupil=.405f;
+        float3 white=mix(float3(.82f,.79f,.76f),float3(.52f,.40f,.36f),smoothstep(.55f,1.15f,rho));
+        // The iris: rich amber, bright below and dark towards the lid, fibres and a dark rim.
+        const float wide=.735f, pupil=.385f;
         float x=saturate((rho-pupil)/(wide-pupil));
-        float fibres=squirrelNoise(float3(around*11.f,rho*9.f,side*3.f))*.65f+squirrelNoise(float3(around*27.f,rho*22.f,7.f))*.35f;
-        float low=saturate(.5f-q.y/(sin(wide)*1.35f));
-        float3 amber=mix(float3(.040f,.011f,.0015f),float3(.44f,.17f,.006f),smoothstep(.22f,.98f,low));
-        amber=mix(amber*1.3f+float3(.05f,.018f,0),amber*.60f,smoothstep(.1f,.8f,x));
-        amber*=.45f+1.10f*fibres;
-        amber=mix(amber,float3(.028f,.010f,.003f),smoothstep(.70f,.98f,x));
+        float fibres=squirrelNoise(float3(around*11.f,rho*7.f,side*3.f))*.60f+squirrelNoise(float3(around*29.f,rho*19.f,7.f))*.40f;
+        float low=saturate(.5f-q.y/(sin(wide)*1.45f));
+        float3 amber=mix(float3(.045f,.012f,.0012f),float3(.58f,.235f,.006f),smoothstep(.18f,.95f,low));
+        amber=mix(amber*1.25f+float3(.06f,.022f,0),amber*.62f,smoothstep(.15f,.8f,x));
+        amber*=.30f+1.40f*fibres;
+        amber=mix(amber,float3(.026f,.008f,.002f),smoothstep(.72f,.97f,x));
         float3 ball=mix(amber,white,smoothstep(wide-edge,wide+edge*1.5f,rho));
         ball=mix(float3(.0035f,.0020f,.0016f),ball,smoothstep(pupil-edge,pupil+edge*2.f+.012f,rho));
         // Shade cast by the upper lid and the rim round about.
@@ -929,22 +963,32 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
         float3 skyLight=f.skylight.xyz/noonSky;
         c+=float3(.12f,.15f,.23f)*dome*cloud*skyLight*below;
         c+=(sharp*1.25f+small*.38f)*(sunNow*.5f+.5f)*saturate(1.2f-i.gaze.w*2.f);
-        // Lids: skin of the same coat, a dark lash at the edge.
+        // Lids: a dome of short fur, warm cream at the margin, with a lash along the edge.
         float up=at.y-lid;
         float floorLid=mix(-.33f,lid+.006f,i.gaze.w*i.gaze.w);
         float covered=max(smoothstep(-.003f,.003f,up),smoothstep(-.003f,.003f,floorLid-at.y));
+        // Seen from the side, all of the ball past the opening is lid as well.
+        covered=max(covered,max(smoothstep(1.02f,1.12f,egg),1.f-smoothstep(.05f,.25f,e.z)));
         if(covered>0.f) {
-            float3 skin=mix(float3(.50f,.105f,.012f),float3(.62f,.30f,.11f),saturate(.35f-at.y*4.f));
-            float streak=squirrelNoise(float3(at.x*230.f,at.y*90.f,side));
-            float3 flesh=skin*(.80f+.40f*streak)*squirrelSkylight(N,f,l,.7f);
-            // A soft crease above the lash keeps a shut eye round.
-            flesh*=1.f-.22f*(1.f-smoothstep(.01f,.09f,abs(up)))*i.gaze.w;
-            float lash=1.f-smoothstep(.012f,.026f,abs(up));
+            float3 skin=mix(float3(.56f,.24f,.065f),float3(.36f,.075f,.009f),smoothstep(-.6f,.9f,at.y/.22f));
+            float streak=squirrelNoise(float3((at.x+.25f*up*at.x*8.f)*150.f,at.y*34.f,side));
+            float dome=saturate(1.f-egg*egg*.62f);
+            float3 flesh=skin*(.78f+.44f*streak)*(.70f+.48f*sqrt(dome))*squirrelSkylight(N,f,l,.55f);
+            flesh+=float3(.10f,.06f,.03f)*smoothstep(.55f,1.f,dome)*sunNow*i.gaze.w;
+            flesh+=squirrelRim(N,V,f,l)*.5f;
+            // The crease above, and the lashes: a line with short points hanging from it.
+            flesh*=1.f-.22f*(1.f-smoothstep(.006f,.050f,abs(up-.125f)))*i.gaze.w;
+            float points=abs(fract(at.x*34.f+side*.3f)-.5f)*2.f;
+            float below=i.gaze.w*step(up,0.f)*.010f*points;
+            float lash=(1.f-smoothstep(.014f+below,.024f+below,abs(up)))*(1.f-smoothstep(1.08f,1.20f,egg))*smoothstep(.20f,.45f,e.z);
+            // Open, only a dark brown edge shows at the front; the rest of the ball is coat.
+            float edgeDark=(1.f-smoothstep(.05f,.55f,i.gaze.w))*(1.f-smoothstep(1.10f,1.22f,egg))*smoothstep(.20f,.45f,e.z)*step(0.f,up);
+            flesh=mix(flesh,float3(.040f,.012f,.005f)*(.6f+.8f*streak),edgeDark);
             c=mix(c,mix(flesh,float3(.020f,.007f,.004f),lash),covered);
         }
         // The dark line where ball meets lid.
         float above=smoothstep(-.1f,.17f,at.y);
-        c=mix(c,float3(.012f,.004f,.002f),smoothstep(mix(.95f,.84f,above),mix(1.05f,.93f,above),egg)*mix(.60f,1.f,above)*(1.f-.65f*i.gaze.w));
+        c=mix(c,float3(.012f,.004f,.002f),smoothstep(mix(.97f,.86f,above),mix(1.05f,.95f,above),egg)*(1.f-smoothstep(1.10f,1.22f,egg))*mix(.55f,1.f,above)*(1.f-i.gaze.w));
     } else if(kind<23.5f) {
         // The nose: fine leather with a soft wet shine.
         float3 q=i.rest*2100.f;
@@ -1242,7 +1286,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         // longer fibres. Use the same coordinates along the shaft and tuft.
         float distal=smoothstep(-.006f,.025f,i.rim);
         float variation=saturate((hairs.r-.46f)*1.35f+.70f*i.uv.z+.18f*hairs.b+.04f+pale*.13f);
-        base=mix(float3(.18,.028,.005),float3(.52,.095,.012),variation);
+        base=mix(float3(.14,.021,.004),float3(.45,.088,.012),variation);
         base*=1.f+clamp((hairs.r-.48f)*2.35f,-.6f,.82f);
         float paleBand=.28f*pale+.29f*smoothstep(.66f,.94f,hairs.b);
         base=mix(base,float3(.66,.29,.075),paleBand*(.73f+.4f*variation));
