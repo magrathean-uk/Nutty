@@ -11,8 +11,10 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the run of the same pull request. Every commit on main
+# gets its own result.
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -55,5 +57,5 @@ jobs:
       - name: Run the suite
         run: Game/Tools/test.sh
         env:
-          # The engine check follows the wall clock and a hosted Mac cannot keep up.
+          # One engine check follows the wall clock and a hosted Mac cannot keep up.
           AUDIO_PROOF_PACED: skip
