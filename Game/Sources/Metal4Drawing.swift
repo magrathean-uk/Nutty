@@ -4,7 +4,7 @@ import MetalFX
 
 /// One line for every mesh a frame draws, written once and read by both stages.
 private final class PlaceList {
-    static let limit = 96
+    static let limit = 160
     let buffer: MTLBuffer
     var count = 0
     init(_ device: MTLDevice) throws {
@@ -180,6 +180,7 @@ final class Metal4Drawing: ModernDrawing {
         slot.attachments.commit()
         command.useResidencySet(slot.attachments)
 
+        scene.pixels = colourTarget.height
         let frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
         slot.frame.contents().storeBytes(of: frame, as: ForestFrame.self)
         try attend(to: scene.trees)

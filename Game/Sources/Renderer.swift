@@ -580,6 +580,8 @@ final class Renderer {
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
+    /// The height of the picture being drawn, in pixels: hairs are finer than one.
+    var pixels = 2622
     private let finds: [GpuMesh]
     private let showers: Showers
     private let textures: [MTLTexture]
@@ -632,7 +634,7 @@ final class Renderer {
             libraryName = "default"
         }
         self.library = library
-        func pipeline(_ vertex: String, _ pixel: String? = nil) throws -> MTLRenderPipelineState {
+        func pipeline(_ vertex: String, _ pixel: String? = nil, blended: Bool = false) throws -> MTLRenderPipelineState {
             let desc = MTLRenderPipelineDescriptor()
             desc.label = vertex
             guard let v = library.makeFunction(name: vertex) else { throw Failure.noShader }
@@ -644,6 +646,14 @@ final class Renderer {
                 desc.isAlphaToCoverageEnabled = sampleCount > 1 && name != "skyPixel"
                 desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
                 desc.colorAttachments[0].pixelFormat = Self.colourFormat
+                if blended {
+                    // Hairs finer than a pixel cover only their share of it.
+                    (desc.isAlphaToCoverageEnabled,desc.isAlphaToOneEnabled) = (false,false)
+                    let a = desc.colorAttachments[0]!
+                    a.isBlendingEnabled = true
+                    (a.sourceRGBBlendFactor,a.destinationRGBBlendFactor) = (.sourceAlpha,.oneMinusSourceAlpha)
+                    (a.sourceAlphaBlendFactor,a.destinationAlphaBlendFactor) = (.zero,.one)
+                }
             }
             desc.depthAttachmentPixelFormat = .depth32Float
             return try device.makeRenderPipelineState(descriptor: desc)
@@ -709,7 +719,7 @@ final class Renderer {
         chips = try GpuMesh(device,FindModels.chips(),label:"Torn wood")
         left = try GpuMesh(device,Paws.make(side: -1), label: "Left paw")
         right = try GpuMesh(device,Paws.make(side: 1), label: "Right paw")
-        let coat = (skin:try pipeline("squirrelVertex","squirrelSkin"),fur:try pipeline("squirrelVertex","squirrelFur"))
+        let coat = (skin:try pipeline("squirrelVertex","squirrelSkin"),hair:try pipeline("strandVertex","strandPixel",blended:true))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
 
@@ -783,9 +793,18 @@ final class Renderer {
             let new = ForestFrame.floor(eye.y-(flight.arrived ? 0 : foot)+next.course.ground)
             floor = old+(new-old)*flight.glide
         }
-        let grips = pose.grips()
+        // The body shades the bark it presses against, seen from outside.
+        floor.z = pose.height
+        floor.w = pose.menu > 0 ? 1 : flight == nil ? ChaseView.shown(pose.chase) : 0
+        let grips = pose.grips(), waits = Squirrel.waitingHolds
         func paw(_ side: Float) -> F4 {
-            let p = side<0 ? grips.0 : grips.1
+            var p = side<0 ? grips.0 : grips.1
+            if pose.perch > 0.5 {
+                let hold = side<0 ? waits.1 : waits.0
+                p.angle = a-hold.x/Course.radius
+                p.height = h+hold.y
+                p.lift = 0
+            }
             return F4(p.angle,p.height,bark.radius(p.angle,p.height),p.lift)
         }
         // In a narrow gap each arm can face a different root. Keep both
@@ -947,7 +966,8 @@ final class Renderer {
             right.draw(encoder,place:second)
         }
         if shown > 0 {
-            squirrel.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown,colour:near ? nil : main)
+            squirrel.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown,
+                          eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:near ? nil : main)
         }
         if !near { leaves.draw(encoder,place:ground,volume:clip,without:here ? [] : gone) }
         drawFinds(encoder,pose:pose)
@@ -995,6 +1015,7 @@ final class Renderer {
     func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
         guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
         command.label = "Climb"
+        pixels = pass.colorAttachments[0].texture?.height ?? pixels
         let shadow = try classicShadow ?? makeShadow()
         if classicShadow == nil { classicShadow = shadow }
         var frame = uniforms(pose, aspect: aspect)

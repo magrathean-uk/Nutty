@@ -1,5 +1,28 @@
 # Development checkpoint
 
+## 24 December 2026, evening · a real squirrel
+
+"This squirrels doesn't look like proper onez the game is so much more realistic. It must look proper real." The owner said so of the squirrel that was modelled after the icon. It is replaced on the start screen, in the view from behind and in the colours of the forepaws. The icon stays as it is.
+
+| What changed | Where |
+| --- | --- |
+| Proportions of a grown red squirrel from [measurements and photographs](../Concepts/README.md#the-living-squirrel). Trunk, arms and legs are one skin. | [SquirrelBake.swift](Tools/SquirrelBake.swift), [SquirrelRig.swift](Sources/SquirrelRig.swift) |
+| 455,000 hairs, each with its own place, length, direction, width and two colours. They take the place of the fur in layers. | `Strand` in SquirrelRig.swift, `strandVertex` in [Forest.metal](Sources/Forest.metal) |
+| It stands in the light of the wood: sun through the leaves, soft light from above, shade against the trunk. The lamps of the first one are gone. | `squirrelLamps` in Forest.metal |
+| Hairs stay about a pixel wide. In play and in small windows fewer and wider ones cover the same. | `draw` in [Squirrel.swift](Sources/Squirrel.swift) |
+| A dark eye that mirrors sky and trees, a leather nose, whiskers, ear tufts and hooked claws. | `squirrelSkin` in Forest.metal |
+| It clings as the photographs show: one hand high, haunch folded, tail hanging. In a climb the hind feet stay under the body. | [SquirrelWaiting.swift](Sources/SquirrelWaiting.swift), `climbing` in Squirrel.swift |
+| The trees behind it on the start screen are lost in the blur of the lens. | `scenePixel` in Forest.metal |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro | Passed. The sound engine's check against the wall clock was left to the hosted Mac. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 5.69 ms, the climb 2.79 ms and the view from behind 3.67 ms. The start screen runs at 30 Hz. |
+| Compared with photographs | Two critics found the first version of the new squirrel still a toy, mainly for its legs, its straw-like coat and its large eyes. All of that was redone, and compared again by the lead alone. |
+| On the owner's iPhone | Not seen yet. |
+
+**Known weak spots.** The skin stretches in long strides, and a dark fold can show for a moment at the hip from behind. The hair does not lie down where a branch or the bark presses on it. Chips before the A17 Pro and M3 draw every second hair or fewer.
+
 ## 24 December 2026, afternoon · tall trees, a floor and the squirrel
 
 The owner played the endless climb on his iPhone. He found the trees too short and the leaps too many, and saw that the trees around had no ground in a leap. He also gave the app its icon and asked for that squirrel on the start screen.
@@ -23,7 +46,7 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 | Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 3.27 ms, the climb 1.94 ms and the view from behind 2.24 ms. |
 | Independent review | Five findings, all fixed. The worst one would have paused most climbs started by tilt from the new start screen. |
 
-**Known weak spots.** The squirrel's fur is grainier than on the icon, its nose is less broad, and from the side and in landscape the raised arm looks long. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
+**Known weak spots.** A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
 
 ## 24 December 2026 · the endless climb
 
