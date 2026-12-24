@@ -1,6 +1,6 @@
 # 05 · Native iPhone and Metal plan
 
-**Can the player see the gap and tilt through it at speed?** Prioritise MetalFX Temporal, detailed bark and a steady response. Aim near 90 fps where the screen allows it. Compare 60 and 80 fps on the same dry oak on iPhone ProMotion. Keep 120 optional. The [development plan](12-Development-plan.md) sets the exact route and pass criteria. Camera changes, landings and the full forest below describe later work.
+**Can the player see the gap and tilt through it at speed?** Prioritise a steady response and detailed bark at native resolution. Try MetalFX Temporal only if the phone cannot hold that. Aim near 90 fps where the screen allows it. Compare 60 and 80 fps on the same dry oak on iPhone ProMotion. Keep 120 optional. The [development plan](12-Development-plan.md) sets the exact route and pass criteria. Camera changes, landings and the full forest below describe later work.
 
 Budgets and trial sizes below are proposals. The [prototype log](Game/CHECKPOINT.md) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](02-Squirrel-View.md) hides much of the animal and has access to future frames. Neither assumption works during play.
 
@@ -18,7 +18,7 @@ The [wind build](Captures/Measurements/Wind/README.md) took 12.86 ms of GPU work
 
 ## Adaptive play on the phone
 
-1. Check the active screen at start, resume and display changes. The [iPhone Info.plist](Game/Nutty-Info.plist) opts in with `CADisableMinimumFrameDurationOnPhone`. The [bundle check](Game/Tools/check-bundle.sh) reads the key back from the built app. Keep [MetalKit’s existing preference](https://developer.apple.com/documentation/metalkit/mtkview/preferredframespersecond) for the 60 control. MetalKit can round to a divisor of the maximum rate. For 80, pause automatic view drawing and test one [display link with a preferred range](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange) of 60–80, preferring 80. Never run both drawing clocks. [Apple’s ProMotion guidance](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays) explains why iOS may lower the rate for power, heat or other system demands.
+1. The game reads the rate of the active screen at start, on resume and when the window or the open side of the phone changes. The [iPhone Info.plist](Game/Nutty-Info.plist) opts in with `CADisableMinimumFrameDurationOnPhone`. The [bundle check](Game/Tools/check-bundle.sh) reads the key back from the built app. Keep [MetalKit’s existing preference](https://developer.apple.com/documentation/metalkit/mtkview/preferredframespersecond) for the 60 control. MetalKit can round to a divisor of the maximum rate. For 80, pause automatic view drawing and test one [display link with a preferred range](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange) of 60–80, preferring 80. Never run both drawing clocks. [Apple’s ProMotion guidance](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays) explains why iOS may lower the rate for power, heat or other system demands.
 2. Apple lists 60, 80 and 120 Hz for iPhone ProMotion. A request for 90 cannot guarantee that cadence. Use 90 only on a display that actually presents it. Avoid simulating 90 by skipping every fourth refresh at 120. The unequal gaps would make a fast turn uneven. Track actual distinct presentations, drawable wait, GPU and CPU time, consecutive misses and thermal state. If the rate cannot hold, first reduce distant transparent overlap and distant shadow cost. Keep the close bark, leaves near the face, paws, gap and sound. Fall back to a stable 60 if needed. Respect tighter system limits.
 3. Avoid rapid switching. As a trial, step down after two poor one-second windows, immediately for serious heat or a power restriction. Wait for at least ten seconds of comfortable headroom and an open stretch before a single upward probe. Back off after a failed probe. Never defer a protective reduction for a jump. Tune from physical traces. Do not tie image quality directly to each callback.
 4. Keep fixed 120 Hz simulation, recorded tilt deadlines and elapsed-time wind. Compare identical inputs at 60, 80, 90, 120 and changing schedules through a pickup, branch break and landing. Require matching events, score and health at the same ticks. Check visible tilt delay at each switch.
@@ -55,7 +55,7 @@ Keep a local frame for each tree, a separate running total for metres and a smal
 
 A straight trunk is a useful first approximation. With trunk radius *r* and camera distance *D* from its axis, the visible half-angle in a cross-section is arccos(*r* / *D*). At four radii that is about 75.5°. The usable region is smaller because the bark compresses towards the edge and the screen can crop it further.
 
-At a proposed 6 cm eye clearance on a 30 cm radius trunk the ideal half-angle falls to **33.6°**. At 90° per second the player covers that angle in just **0.37 s**. Even a chase view with 55° of useful visibility gives only 0.61 s. Place the branch collar well ahead along the climb. A reaction that depends on seeing round the side at the last instant will be unfair.
+At a proposed 6 cm eye clearance on a 30 cm radius trunk the ideal half-angle falls to **33.6°**. The game now uses 11.6 cm, which gives 43.9°. The conclusion is the same. At 90° per second the player covers that angle in just **0.37 s**. Even a chase view with 55° of useful visibility gives only 0.61 s. Place the branch collar well ahead along the climb. A reaction that depends on seeing round the side at the last instant will be unfair.
 
 **Test the last safe input.** For each approach, find the final simulation step on which steering can still achieve the intended outcome. Count backwards to the first continuously readable cue. The cue must be inside the usable screen, clear of the animal and thumb, unoccluded and large enough to recognise. Start with 24 pt for the cue’s telling feature. Before the last avoidance input require **1.3 s on Easy, 1.1 s on Standard and 0.9 s on Hard**. Require at least **1.5 s before the last choice of route** on all three. Check with people as well as projection tests.
 
@@ -166,7 +166,7 @@ Start the CPU allocation with 1.50 ms for both physics steps together, including
 
 The main-thread allowance above covers queuing events. The audio engine must also deliver each buffer on time. Keep ambient decoding, file access and resource creation away from physics and real-time mixing. Compare the same run with the full mix and with the engine disabled to measure its cost. Use the full mix for acceptance.
 
-### Full woodland regression once phases 2 to 4 exist
+### Full woodland regression once steps A4 to E exist
 
 For the initial oak use only the four passes and misses in the [development plan](12-Development-plan.md). Use its frame, latency and visual requirements again when accepting each expansion. The following checks add coverage as features arrive.
 
@@ -177,7 +177,7 @@ For the initial oak use only the four passes and misses in the [development plan
 
 | Proposed acceptance condition | Evidence to keep |
 | --- | --- |
-| Sustained 60 fps | Apply the phase 1C slot and hitch rules throughout. Keep the worst five gaps and their causes. Qualify every faster mode independently. |
+| Sustained 60 fps | Apply the [slot and hitch rules](12-Development-plan.md#checks-behind-each-step) throughout. Keep the worst five gaps and their causes. Qualify every faster mode independently. |
 | Warm headroom | CPU p95 ≤ 5 ms and GPU p95 ≤ 11 ms over the final five minutes and separately in the dense fork. Show full-run and end-of-run results. Flag sustained thermal loss, an accumulating queue or continuing memory growth. |
 | Response | Tilt to visible steering p95 ≤ 100 ms. For touch require the same bound and film the finger and display at high speed. Test fast direction changes with both hands. |
 | Fidelity | Pass the [six visual comparisons](06-Photorealism.md) at the lowest resolution actually used, including backlight, contact and the nest. No shimmering coat, sliding bark or false shadow. |

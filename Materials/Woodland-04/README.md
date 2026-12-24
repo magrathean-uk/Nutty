@@ -58,7 +58,7 @@ The 96 variations come from fourteen source specimens. Each sheet is 8K with fou
 
 Use one named object from `blades.obj` at a time. The eight objects share an origin at the attachment point. The folded mesh has 11 × 18 vertices, including a margin around the scan. The OBJ uses bottom-left UVs. The CSV records anchors from top left. Bind `colour.png` as colour and straight alpha if the importer ignores the MTL opacity directive. Some specimens have a very short stalk. Check the actual anchor against its twig before use.
 
-All 96 sampled outlines differed. Leaves 015 and 027 share **97.8%** of their normalised outline. Keep them apart. The [selection test](Previews/leaves.txt) reduced the worst neighbouring overlap from 75.6% to 71.9% for green and from 86.3% to 73.3% for dry leaves. It includes the wrap back to the first entry.
+All 96 sampled outlines differed. Leaves 015 and 027 share **97.8%** of their normalised outline. Keep them apart. Seen from below, the [closest pair](../AIRR-05/CPU-2026-12-24/Tables/blades.csv) is 049 and 085 at 91.6%. Use that list for the climb. The [selection test](Previews/leaves.txt) reduced the worst neighbouring overlap from 75.6% to 71.9% for green and from 86.3% to 73.3% for dry leaves. It includes the wrap back to the first entry.
 
 ## Channel guide
 

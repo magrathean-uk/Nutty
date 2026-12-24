@@ -1,6 +1,6 @@
 # AIRR 05 · One oak, seven replays
 
-**Use the next compute day to test a moving paw on the real fork.** First make sure the opening stays visible on a fast turn. Then compare the cost and quality of lighting, moving fur and the canopy against that same view. The candidate jobs and how to stop them are in the [one-day plan](Day-plan.md).
+**No compute day is needed for now.** The [CPU study](CPU-2026-12-24/README.md) of 24 December answered most of the questions below, and the [development plan](../../12-Development-plan.md) says what changed. The text below is the proposal as it stood on 23 December. First make sure the opening stays visible on a fast turn. Then compare the cost and quality of lighting, moving fur and the canopy against that same view. The candidate jobs and how to stop them are in the [one-day plan](Day-plan.md).
 
 **[See the 24 December CPU results](CPU-2026-12-24/README.md).** A separate Linux worker completed three motion sequences and both high-resolution stills, compared 396 maps with the original GPU results and tested release distances on a second set of layouts. No new AIRR job was submitted.
 
@@ -90,7 +90,7 @@ The [fur test](Tools/fur.py) verified the original 144 files for 48 sets. It ins
 | 8 × 6 | 1.322 mm | 0.428 mm | 0.772 mm |
 | 12 × 4 | 1.482 mm | 0.426 mm | 0.838 mm |
 
-These are pooled 95th percentile tip errors. [Per-set and pooled results](Results/fur-pilot.csv) include the median, p99 and worst case. The pressure comes from the same rule that created the poses. That makes the local estimate optimistic. This study does not test continuous dynamics, motion between contacts or the fitted wrist. Start with 24 groups. Retain 48 as a control during real slides and reversals.
+These are pooled 95th percentile tip errors. [Per-set and pooled results](Results/fur-pilot.csv) include the median, p99 and worst case. The pressure comes from the same rule that created the poses. That makes the local estimate optimistic. This study does not test continuous dynamics, motion between contacts or the fitted wrist. The CPU study found no reliable group count, so neither is in use. The proposal was: start with 24 groups. Retain 48 as a control during real slides and reversals.
 
 ## Verify or repeat
 

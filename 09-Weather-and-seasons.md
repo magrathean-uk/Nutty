@@ -2,7 +2,7 @@
 
 **The shower has stopped. The oak is still wet.** The squirrel crosses the sheltered underside on dry ridges. At the exposed fork a paw presses a wet leaf sideways. A short scrape ends as a claw finds the groove beneath it. The leaf peels off, taps a lower bough and disappears. The next foot meets bare bark in the very same spot. Water continues to drip from the crown.
 
-**[Phase 4](12-Development-plan.md).** The first oak stays dry and sunlit. Its [light breeze](Captures/Measurements/Wind/README.md) moves the outer wood, leaves and shade and changes the sound. The grip and obstacle locations stay constant. Keep that baseline for comparing changes in the weather. The opening sequence is the first weather test. Watch it from behind, listen with the screen covered, then inspect each contact from the side. The weather must change what the animal can do and what the player hears. A convincing rain effect alone cannot pass.
+**[Step E](12-Development-plan.md) of the plan.** The first oak stays dry and sunlit. Its [light breeze](Captures/Measurements/Wind/README.md) moves the outer wood, leaves and shade and changes the sound. The grip and obstacle locations stay constant. Keep that baseline for comparing changes in the weather. The opening sequence is the first weather test. Watch it from behind, listen with the screen covered, then inspect each contact from the side. The weather must change what the animal can do and what the player hears. A convincing rain effect alone cannot pass.
 
 ## Four seasons at the same fork
 

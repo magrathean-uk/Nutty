@@ -1,6 +1,6 @@
 # One oak from the squirrel’s viewpoint
 
-**24 December 2026.** The Linux CPU worker finished two 4,020 × 8,740 stills using the [seven recorded paths](../Format.md). Open either preview to inspect the bark and paws. Look at the lower edge of the branch on the right in the second view. A hard lip is still visible where it meets the trunk.
+**24 December 2026.** The Linux CPU worker finished two 4,020 × 8,740 stills using the [seven recorded paths](../Format.md). Open either preview to inspect the bark and paws. Look at the lower edge of the branch on the right in the second view. A hard lip is visible where it meets the trunk. It comes from this renderer, which leaves out the blend at the join. [The game does not show it](../../../12-Development-plan.md#the-hard-lip-is-not-in-the-game).
 
 | Clear approach · sample 297 | Near a scrape · sample 1872 |
 | --- | --- |
@@ -8,7 +8,7 @@
 
 Each image combines [40 verified bands](Tables/Still-bands.csv) at 64 samples per pixel. Sample 297 retains the seven bands from the earlier run. The assembled lossless images match the original RGB bytes. The previews above are 1,206 × 2,622. The [source register](../../../13-Asset-register.md) covers the visual assets.
 
-These are offline renders from the [recorded game geometry](https://github.com/magrathean-uk/Nutty/tree/37ef23dfce46edda3aff32fcdd135b4f1eaab5f8/Game). They establish no iPhone frame rate. The app and controls remain unchanged.
+These are offline renders from the [recorded game geometry](https://github.com/magrathean-uk/Nutty/tree/37ef23dfce46edda3aff32fcdd135b4f1eaab5f8/Game). They establish no iPhone frame rate. The renderer reads the nearest texture pixel without filtering and has no moss plants, so the bark near the paws looks blockier than it does in the game. Do not use these pictures as a target for its look. The app and controls remain unchanged.
 
 ## Watch the approach
 

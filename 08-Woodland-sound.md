@@ -20,7 +20,7 @@ The [engine comparison](Captures/Measurements/Audio/README.md) caught a loud fir
 
 That is one possible landing. A lighter step, an intact branch or a missed grip must produce a different sequence. Ordinary climbs should have plenty of quiet wood.
 
-**Requirement.** The world must sound as convincing as it looks, in daylight and at night, on the phone itself. Use real woodland recordings and recorded materials for the fine detail. Let the [physics](07-Physics.md) decide which sounds happen, where they come from and how they change. The [film study](02-Squirrel-View.md) explains the reference mix. Everything below is a proposal for future implementation. No sounds have been recorded or acquired for the game.
+**Requirement.** The world must sound as convincing as it looks, in daylight and at night, on the phone itself. Use real woodland recordings and recorded materials for the fine detail. Let the [physics](07-Physics.md) decide which sounds happen, where they come from and how they change. The [film study](02-Squirrel-View.md) explains the reference mix. Everything below is a proposal. The game already uses [published recordings](13-Asset-register.md) of wood, a brush and a forest. Nothing has been recorded for it at the scale of a squirrel yet.
 
 ## Give the oak a voice
 

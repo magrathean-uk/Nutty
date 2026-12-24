@@ -2,7 +2,7 @@
 
 **A robin stops singing as you pass.** Its claws release the twig, the twig lifts, two quick wingbeats carry it into cover. Keep climbing. The camera stays on the next branch.
 
-**[Phase 4](12-Development-plan.md).** Keep the initial tilt test free of wildlife, including scripted calls. Allow **one noticeable reaction at a time**, with quiet stretches between. Start with at most one in the first minute, sometimes none. The following four animals are enough. A predator can notice the player without turning the run into a chase.
+**[Step E](12-Development-plan.md) of the plan.** Keep the initial tilt test free of wildlife, including scripted calls. The forest recording in the game has distant birds in it. They are part of the bed and react to nothing. Allow **one noticeable reaction at a time**, with quiet stretches between. Start with at most one in the first minute, sometimes none. The following four animals are enough. A predator can notice the player without turning the run into a chase.
 
 | Animal | When it belongs here | Response to the squirrel and what to hear |
 | --- | --- | --- |

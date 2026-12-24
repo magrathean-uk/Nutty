@@ -48,8 +48,8 @@ That example gives a useful division of work. A coding agent can be asked to own
 
 Use only after a separate decision to start implementation.
 
-> Work on the authorised phase of the single-oak trial only. A squirrel climbs automatically in portrait first person. Tilt steers around four solid branch collars. Use the native Swift and Metal plan, with a fixed course, supported height and instant retry. Prove the feel first. Show the forepaws holding photographic bark in sunlight, the weight of a scrape and a clean dodge. Measure sustained 60 on the same physical phone and build. Assess 120 separately if supported. Report what failed. Keep it offline.
+> Work on the authorised phase of the single-oak trial only. A squirrel climbs automatically in portrait first person. Tilt steers around four solid branch collars. Use the native Swift and Metal plan, with a fixed course, supported height and instant retry. Prove the feel first. Show the forepaws holding photographic bark in sunlight, the weight of a scrape and a clean dodge. Measure sustained 60 on the same physical phone and build. Then try 80, and assess 120 separately if supported. Report what failed. Keep it offline.
 
-Follow the [development plan](12-Development-plan.md). Consult the [Metal tests](05-iOS-Metal.md), [visual references](06-Photorealism.md), [physics](07-Physics.md) and [woodland sound](08-Woodland-sound.md) for the current phase. Defer the [seasonal checks](09-Weather-and-seasons.md) and [wildlife checks](10-Wildlife.md) to phase 4.
+Follow the [development plan](12-Development-plan.md). Consult the [Metal tests](05-iOS-Metal.md), [visual references](06-Photorealism.md), [physics](07-Physics.md) and [woodland sound](08-Woodland-sound.md) for the current phase. Defer the [seasonal checks](09-Weather-and-seasons.md) and [wildlife checks](10-Wildlife.md) to step E.
 
 **Scope stays small.** No second engine, external asset service, launcher, account system, social platform, trailer pipeline or publishing work is needed to answer the first question.
