@@ -52,6 +52,9 @@ final class Presentation {
     private let scene: Renderer
     private var modern: (any ModernDrawing)?
     private var resolution = ResolutionPolicy()
+    /// No more than three frames under way on the original path, as on the other. The scene keeps a
+    /// few copies of what it writes anew for each frame, and must not run round to one still in use.
+    private let underWay = DispatchSemaphore(value:3)
     private enum Scaling: String {
         case off = "0", on = "1", adaptive
         var description: String {
@@ -119,7 +122,11 @@ final class Presentation {
             }
         }
         let aspect = Float(output.width) / Float(output.height)
-        let command = try scene.encode(pose, into: pass, aspect: aspect)
+        let gate = underWay
+        guard gate.wait(timeout: .now() + .seconds(1)) == .success else { throw Renderer.Failure.encoding }
+        let command: MTLCommandBuffer
+        do { command = try scene.encode(pose, into: pass, aspect: aspect) } catch { gate.signal();throw error }
+        command.addCompletedHandler { _ in gate.signal() }
         if let completion {
             command.addCompletedHandler { result in
                 let error = result.status == .completed ? nil : (result.error?.localizedDescription ?? "GPU command failed")
