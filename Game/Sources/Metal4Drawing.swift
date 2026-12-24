@@ -4,7 +4,7 @@ import MetalFX
 
 /// One line for every mesh a frame draws, written once and read by both stages.
 private final class PlaceList {
-    static let limit = 160
+    static let limit = 512
     let buffer: MTLBuffer
     var count = 0
     init(_ device: MTLDevice) throws {
@@ -14,7 +14,7 @@ private final class PlaceList {
         self.buffer = buffer
     }
     func add(_ place: Placement) -> MTLGPUAddress {
-        // More finds than this never lie within one view.
+        // More things than this never lie within one view.
         let offset = min(count, Self.limit - 1) * MemoryLayout<Placement>.stride
         buffer.contents().storeBytes(of: place, toByteOffset: offset, as: Placement.self)
         count += 1
@@ -70,7 +70,7 @@ final class Metal4Drawing: ModernDrawing {
         init(_ device: MTLDevice) throws {
             let bindings = MTL4ArgumentTableDescriptor()
             bindings.maxBufferBindCount = 5
-            bindings.maxTextureBindCount = 10
+            bindings.maxTextureBindCount = Renderer.textureSlots
             bindings.initializeBindings = true
             table = try device.makeArgumentTable(descriptor: bindings)
             attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
@@ -114,12 +114,12 @@ final class Metal4Drawing: ModernDrawing {
         for allocation in scene.sceneBuffers { resident.addAllocation(allocation) }
         for state in scene.scenePipelines { resident.addAllocation(state) }
         resident.addAllocation(constants)
-        let textures = scene.fragmentTextures(shadowMap: shadowMap)
-        for texture in textures { resident.addAllocation(texture) }
+        let textures = scene.sceneTextures(shadowMap: shadowMap)
+        for (_, texture) in textures { resident.addAllocation(texture) }
         for slot in slots {
             resident.addAllocation(slot.frame)
             resident.addAllocation(slot.places.buffer)
-            for (index, texture) in textures.enumerated() {
+            for (index, texture) in textures {
                 slot.table.setTexture(texture.gpuResourceID, index: index)
             }
             slot.table.setAddress(slot.frame.gpuAddress, index: 1)

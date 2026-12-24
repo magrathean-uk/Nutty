@@ -150,6 +150,25 @@ struct Inspect {
                 views.append(p)
             }
         }
+        if let places = ProcessInfo.processInfo.environment["AT"] {
+            // Any places at all, as "tree,height,angle,metres climbed,behind" with a semicolon
+            // between them. The metres set the hour and the weather. Behind is 0 or 1.
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7)
+            views = try places.split(separator:";").map { place in
+                let v = place.split(separator:",").compactMap {Float($0.trimmingCharacters(in:.whitespaces))}
+                precondition(v.count == 5,"AT takes five numbers for each place")
+                let course = forest.tree(Int(v[0]))
+                if renderer.model(course) == nil {
+                    renderer.keep(renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                }
+                var p = ViewPose(height:v[1],angle:v[2],stride:v[1]/0.42,time:v[3]/1.5)
+                (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,v[4])
+                (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,v[3])
+                p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
+                p.light = p.light.under(rain:p.sky.x)
+                return p
+            }
+        }
         // Close-ups of the waiting squirrel: "face" is the icon's own crop, "turn" eight ways
         // round the open side of the trunk, "idle" six moments of waiting with one of the lids
         // shut. "play" is the view from behind: a stride, a turn and a leap.

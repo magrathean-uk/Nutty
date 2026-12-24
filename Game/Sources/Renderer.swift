@@ -241,7 +241,7 @@ struct Placement {
 }
 
 /// Expand every moving batch by the largest combined branch and blade swing.
-private struct SectionBounds {
+struct SectionBounds {
     let slice: Range<Int>
     /// The solid limb these triangles grow from, or -1.
     let limb: Int
@@ -261,7 +261,7 @@ private struct SectionBounds {
     }
 }
 
-private struct ClipVolume {
+struct ClipVolume {
     private typealias V = SIMD3<Float>
     private struct Plane {
         let axis, absolute: V
@@ -280,7 +280,7 @@ private struct ClipVolume {
     init(_ f: ForestFrame, shadow: Bool) {
         func xyz(_ p: F4) -> V { V(p.x,p.y,p.z) }
         if shadow {
-            // Same basis as shadowNdc in Forest.metal.
+            // Same basis as shadowNdc in Common.h.
             origin = xyz(f.focus)
             let z = xyz(f.light), x = simd_normalize(simd_cross(V(0,1,0),z))
             let y = simd_cross(z,x)
@@ -423,7 +423,7 @@ private struct TrunkStrips {
     }
 }
 
-private struct GpuMesh {
+struct GpuMesh {
     private let sections: [SectionBounds]
     let vertices: MTLBuffer
     let indices: MTLBuffer
@@ -490,6 +490,69 @@ private struct GpuMesh {
         }
         if start >= 0 { send(start..<end) }
     }
+}
+
+/// What a part of the picture needs to set itself up.
+struct SceneKit {
+    let device: MTLDevice
+    let library: MTLLibrary
+    let bundle: Bundle
+    let samples: Int
+    /// A pair of shader functions by name. `blended` is for things finer than a pixel, which cover
+    /// only their share of it.
+    func pipeline(_ vertex: String, _ pixel: String? = nil, blended: Bool = false) throws -> MTLRenderPipelineState {
+        let desc = MTLRenderPipelineDescriptor()
+        desc.label = vertex
+        guard let v = library.makeFunction(name: vertex) else { throw Renderer.Failure.noShader }
+        desc.vertexFunction = v
+        if let name = pixel {
+            guard let f = library.makeFunction(name: name) else { throw Renderer.Failure.noShader }
+            desc.fragmentFunction = f
+            desc.rasterSampleCount = samples
+            desc.isAlphaToCoverageEnabled = samples > 1 && name != "skyPixel"
+            desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
+            desc.colorAttachments[0].pixelFormat = Renderer.colourFormat
+            if blended {
+                (desc.isAlphaToCoverageEnabled,desc.isAlphaToOneEnabled) = (false,false)
+                let a = desc.colorAttachments[0]!
+                a.isBlendingEnabled = true
+                (a.sourceRGBBlendFactor,a.destinationRGBBlendFactor) = (.sourceAlpha,.oneMinusSourceAlpha)
+                (a.sourceAlphaBlendFactor,a.destinationAlphaBlendFactor) = (.zero,.one)
+            }
+        }
+        desc.depthAttachmentPixelFormat = .depth32Float
+        return try device.makeRenderPipelineState(descriptor: desc)
+    }
+    /// A KTX file from Tools/texture.sh, with all its levels and its own colour space.
+    func texture(_ name: String) throws -> MTLTexture {
+        try autoreleasepool {
+            guard let url = bundle.url(forResource: name, withExtension: "ktx") else { throw Renderer.Failure.missingAsset(name) }
+            let made = try MTKTextureLoader(device: device).newTexture(URL: url, options: [.textureUsage: MTLTextureUsage.shaderRead.rawValue])
+            made.label = name
+            return made
+        }
+    }
+    func buffer<T: BitwiseCopyable>(_ list: [T], _ label: String) throws -> MTLBuffer {
+        guard !list.isEmpty, let made = device.makeBuffer(bytes: list, length: list.count * MemoryLayout<T>.stride)
+        else { throw Renderer.Failure.noBuffer }
+        made.label = label
+        return made
+    }
+}
+
+/// A part of the picture with things of its own. Both command paths make them resident and bind
+/// the textures at the slots given here, for the vertex and the pixel stage. Slots 0 to 9 belong
+/// to the renderer, 10 to 12 to the leaves, 13 to 15 to the wood, 16 to 18 to the far wood and
+/// 19 to 21 to the arms.
+protocol ScenePart {
+    var pipelines: [MTLRenderPipelineState] {get}
+    var buffers: [MTLBuffer] {get}
+    var textures: [Int:MTLTexture] {get}
+}
+extension ScenePart {
+    var pipelines: [MTLRenderPipelineState] {[]}
+    var buffers: [MTLBuffer] {[]}
+    var textures: [Int:MTLTexture] {[:]}
 }
 
 /// Everything the GPU needs of one tree. Built away from the main thread and never changed.
@@ -576,7 +639,12 @@ final class Renderer {
     private let depthState: MTLDepthStencilState
     private static let shadowEdge = 1536
     private var classicShadow: MTLTexture?
-    private let left, right, chips: GpuMesh
+    private let chips: GpuMesh
+    private let arms: ArmsModel
+    private let bough: WoodModel
+    private let foliage: FoliageModel
+    private let farWood: FarWoodModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -634,34 +702,11 @@ final class Renderer {
             libraryName = "default"
         }
         self.library = library
-        func pipeline(_ vertex: String, _ pixel: String? = nil, blended: Bool = false) throws -> MTLRenderPipelineState {
-            let desc = MTLRenderPipelineDescriptor()
-            desc.label = vertex
-            guard let v = library.makeFunction(name: vertex) else { throw Failure.noShader }
-            desc.vertexFunction = v
-            if let name = pixel {
-                guard let f = library.makeFunction(name: name) else { throw Failure.noShader }
-                desc.fragmentFunction = f
-                desc.rasterSampleCount = sampleCount
-                desc.isAlphaToCoverageEnabled = sampleCount > 1 && name != "skyPixel"
-                desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
-                desc.colorAttachments[0].pixelFormat = Self.colourFormat
-                if blended {
-                    // Hairs finer than a pixel cover only their share of it.
-                    (desc.isAlphaToCoverageEnabled,desc.isAlphaToOneEnabled) = (false,false)
-                    let a = desc.colorAttachments[0]!
-                    a.isBlendingEnabled = true
-                    (a.sourceRGBBlendFactor,a.destinationRGBBlendFactor) = (.sourceAlpha,.oneMinusSourceAlpha)
-                    (a.sourceAlphaBlendFactor,a.destinationAlphaBlendFactor) = (.zero,.one)
-                }
-            }
-            desc.depthAttachmentPixelFormat = .depth32Float
-            return try device.makeRenderPipelineState(descriptor: desc)
-        }
-        sky = try pipeline("skyVertex", "skyPixel")
-        main = try pipeline("sceneVertex", "scenePixel")
-        shade = try pipeline("depthVertex")
-        plants = try pipeline("sprigVertex","sprigPixel")
+        let kit = SceneKit(device: device, library: library, bundle: bundle, samples: sampleCount)
+        sky = try kit.pipeline("skyVertex", "skyPixel")
+        main = try kit.pipeline("sceneVertex", "scenePixel")
+        shade = try kit.pipeline("depthVertex")
+        plants = try kit.pipeline("sprigVertex","sprigPixel")
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
@@ -717,9 +762,11 @@ final class Renderer {
         trees = [try OakModel(device,bark:Bark(bark,course:course))]
         finds = try Find.Kind.allCases.map {try GpuMesh(device,FindModels.mesh($0),label:"Find \($0)")}
         chips = try GpuMesh(device,FindModels.chips(),label:"Torn wood")
-        left = try GpuMesh(device,Paws.make(side: -1), label: "Left paw")
-        right = try GpuMesh(device,Paws.make(side: 1), label: "Right paw")
-        let coat = (skin:try pipeline("squirrelVertex","squirrelSkin"),hair:try pipeline("strandVertex","strandPixel",blended:true))
+        arms = try ArmsModel(kit)
+        bough = try WoodModel(kit)
+        foliage = try FoliageModel(kit)
+        farWood = try FarWoodModel(kit)
+        let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel",blended:true))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
 
@@ -908,13 +955,15 @@ final class Renderer {
     }
 
     /// Buffers that stay for as long as the renderer. Trees bring their own.
-    var sceneBuffers: [MTLBuffer] {([left,right,chips]+finds).flatMap(\.buffers)+squirrel.buffers}
+    var sceneBuffers: [MTLBuffer] {([chips]+finds).flatMap(\.buffers)+squirrel.buffers+partsOfScene.flatMap(\.buffers)}
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, shade, plants, showers.rain, showers.fall] + squirrel.pipelines }
-    func fragmentTextures(shadowMap: MTLTexture) -> [MTLTexture] {
-        textures + [shadowMap, sprigs, dapple, cloudNoise]
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, shade, plants, showers.rain, showers.fall] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
+    static let textureSlots = 22
+    func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
+        let own = (textures + [shadowMap, sprigs, dapple, cloudNoise]).enumerated().map {(slot:$0.offset,texture:$0.element)}
+        return own + partsOfScene.flatMap {$0.textures.map {(slot:$0.key,texture:$0.value)}}
     }
 
     func uniforms(_ pose: ViewPose, aspect: Float) -> ForestFrame {
@@ -959,23 +1008,19 @@ final class Renderer {
         wood.draw(encoder,place:ground,volume:clip,without:here ? [] : gone)
         let shown = pose.menu > 0 ? 1 : pose.chase > 0 ? ChaseView.shown(pose.chase) : 0
         if shown < 1 {
-            var first = Placement.paw(1), second = Placement.paw(2)
-            first.origin.w = 1-shown
-            second.origin.w = 1-shown
-            left.draw(encoder,place:first)
-            right.draw(encoder,place:second)
+            arms.draw(encoder,pose:pose,frame:frame,shown:1-shown,colour:near ? nil : main)
         }
         if shown > 0 {
             squirrel.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown,
                           eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:near ? nil : main)
         }
-        if !near { leaves.draw(encoder,place:ground,volume:clip,without:here ? [] : gone) }
+        if !near { foliage.draw(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,colour:main) }
         drawFinds(encoder,pose:pose)
         guard let (model,place) = other, !near || pose.crossing != nil else {return}
         // Its trunk faces the eye from the side, so every strip may be in view.
         model.strips.draw(encoder,from:0,to:model.trunkTop,eye:.zero,shadow:true,place:place)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [])
-        if !near {model.leaves.draw(encoder,place:place,volume:clip,without:here ? gone : [])}
+        if !near {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],colour:main)}
     }
 
     private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
@@ -1008,6 +1053,7 @@ final class Renderer {
             encoder.mesh(moss.buffer, offset: moss.offset, place: Placement(), wind: nil)
             encoder.draw(.triangleStrip, count: 4, instances: moss.count)
         }
+        farWood.draw(encoder, pose: pose, frame: frame)
         showers.draw(encoder, sky: frame.weather)
     }
 
@@ -1046,7 +1092,7 @@ final class Renderer {
         guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
-        for (i, t) in fragmentTextures(shadowMap: shadow).enumerated() {
+        for (i, t) in sceneTextures(shadowMap: shadow) {
             render.setFragmentTexture(t, index: i)
             // The squirrel's fur is lit at its corners.
             render.setVertexTexture(t, index: i)

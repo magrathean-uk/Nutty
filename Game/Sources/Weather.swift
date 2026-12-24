@@ -75,7 +75,7 @@ extension ViewPose {
 /// from its number, so there is nothing to upload and nothing to do per particle here.
 struct Showers {
     /// Drops in the heaviest rain, then splashes by the paws and two drops on the lens.
-    /// Forest.metal repeats these numbers. Change both together.
+    /// Rain.h repeats these numbers. Change both together.
     private static let motes = 1500+28+2
     private static let leaves = 56
     let rain, fall: MTLRenderPipelineState

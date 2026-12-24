@@ -121,7 +121,7 @@ enum SquirrelRig {
         }
     }
 
-    /// One hair as it lies in the file: 28 bytes, `Strand` in Forest.metal.
+    /// One hair as it lies in the file: 28 bytes, `Strand` in Squirrel.h.
     struct Strand {
         /// The root in shares of `room`, signed.
         var x, y, z: Int16

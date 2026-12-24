@@ -32,6 +32,16 @@ targetTemplates:
         inputFiles:
           - "$(SRCROOT)/Tools/modern-shaders.sh"
           - "$(SRCROOT)/Sources/Forest.metal"
+          - "$(SRCROOT)/Sources/Arms.h"
+          - "$(SRCROOT)/Sources/Bark.h"
+          - "$(SRCROOT)/Sources/Common.h"
+          - "$(SRCROOT)/Sources/FarWood.h"
+          - "$(SRCROOT)/Sources/Finds.h"
+          - "$(SRCROOT)/Sources/Leaves.h"
+          - "$(SRCROOT)/Sources/Moss.h"
+          - "$(SRCROOT)/Sources/Rain.h"
+          - "$(SRCROOT)/Sources/Sky.h"
+          - "$(SRCROOT)/Sources/Squirrel.h"
         outputFiles:
           - "$(DERIVED_FILE_DIR)/Forest41.air"
           - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib"

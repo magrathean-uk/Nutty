@@ -1,0 +1,133 @@
+// The far wood, the sky and the forest floor behind everything else.
+#pragma once
+#include "Common.h"
+
+vertex Sky skyVertex(uint i [[vertex_id]]) {
+    float2 p = float2(i == 1 ? 3 : -1, i == 2 ? 3 : -1);
+    return {float4(p,0.99999,1),p};
+}
+// All rays use the same world basis as the projected wood. The distant
+// forest has depth, so climbing changes the outline against the sky. The
+// sun stays at infinity. Only the leaves and cloud layer move in the wind.
+inline float3 skyRay(float2 screen,constant Frame& f) {
+    return normalize(f.look.xyz + screen.x*f.rightX.xyz*f.rightX.w + screen.y*f.upY.xyz*f.upY.w);
+}
+// The photograph shows a round clearing with a level floor, taken 1.5 m above it. Heights are
+// squeezed as the eye rises, but the floor keeps its true place below. `ground` is the distance
+// to it along the ray, or 0 where the ray ends in the trees.
+inline float3 crownRay(float3 d,constant Frame& f,thread float& ground) {
+    float3 o = float3(f.eyeTime.x+f.skyShift.x,f.floor.y-1.5f,f.eyeTime.z+f.skyShift.z);
+    float3 v = d.y<0.f ? normalize(float3(d.x,d.y*f.floor.y/f.floor.x,d.z)) : d;
+    float along = dot(v,o);
+    float distance = sqrt(max(0.f,along*along+36.f*36.f-dot(o,o)))-along;
+    float3 p = o+v*distance;
+    ground = 0;
+    if(p.y<-1.5f && v.y<0.f) {
+        ground = f.floor.x/-d.y;
+        return normalize(o+v*(f.floor.y/-v.y));
+    }
+    float wave = dot(p,float3(-.29f,.16f,-.12f));
+    float t = f.eyeTime.w*1.13f;
+    float sway = sin(t+wave)*.108f+sin(2.f*t+p.z*.44f)*.037f;
+    p.xz += float2(sway,.35f*sway+.031f*sin(2.f*t+p.x*.38f))*smoothstep(-1.5f,2.f,p.y);
+    return normalize(p);
+}
+inline float cloudCover(float3 ray, float t, texture2d<float> pattern) {
+    // Intersect a high horizontal deck. No texture seam at the zenith.
+    float2 q = ray.xz/max(.24f,ray.y)*.043f-float2(.00065f,.00024f)*t;
+    float rough = pattern.sample(soft,q,level(0)).r*.56f
+                + pattern.sample(soft,q*2.13f+.237f,level(0)).r*.28f
+                + pattern.sample(soft,q*5.47f+.53f,level(0)).r*.16f;
+    return smoothstep(.46f,.73f,rough);
+}
+inline float2 panorama(float3 dir) {
+    return float2(atan2(dir.z,dir.x)*0.15915494f+0.5f,acos(clamp(dir.y,-1.f,1.f))*0.31830989f);
+}
+// The floor in front of the camera, 2.2 to 6.8 m away, as a tile that mirrors into the next.
+inline float3 floorTile(float2 at,float fine,texture2d<float> sky) {
+    float2 m=abs(fract(at)*2.f-1.f);
+    return sky.sample(soft,panorama(normalize(float3(mix(-2.3f,2.3f,m.x),-1.5f,mix(2.2f,6.8f,m.y)))),level(fine)).rgb;
+}
+fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
+                        texture2d<float> sky [[texture(3)]],texture2d<float> pattern [[texture(9)]]) {
+    float ground;
+    float3 d=skyRay(i.uv,f), dir=crownRay(d,f,ground);
+    float3 env=sky.sample(soft,panorama(dir),level(.12f+2.4f*f.look.w)).rgb;
+    if(f.look.w>0.f) {
+        // Behind the squirrel on the start screen the wood is out of focus: two rings of taps
+        // on the disc of a wide lens.
+        float3 a=normalize(cross(dir,float3(.13f,.98f,.15f))), b=cross(dir,a);
+        for(uint k=0;k<12;k++) {
+            float turn=2.3999632f*float(k)+.4f, reach=(k<4 ? .017f : .036f)*f.look.w;
+            env+=sky.sample(soft,panorama(normalize(dir+(a*cos(turn)+b*sin(turn))*reach)),level(2.4f)).rgb;
+        }
+        env/=13.f;
+        env=mix(env,mix(float3(dot(env,float3(.30f,.60f,.10f))),env,.62f)*float3(1.16f,1.f,.80f),f.look.w);
+    }
+    if(ground>0.f && f.floor.x>1.5f) {
+        // From above, the photograph only has a grazing view of the floor further out. Lay the
+        // well seen patch in front of the camera there instead, mirrored from tile to tile.
+        float2 at=f.eyeTime.xz+f.skyShift.xz+d.xz*ground;
+        float fine=max(.12f,log2(ground*.12f));
+        float3 near=floorTile(at*.108f+float2(.21f,.37f),fine,sky);
+        // A second lay of it, turned and larger, breaks up the mirror images.
+        float2 turned=float2(at.x*.809f-at.y*.588f,at.x*.588f+at.y*.809f);
+        near=mix(near,floorTile(turned*.071f+.4f,fine,sky),smoothstep(.40f,.62f,pattern.sample(soft,at*.037f,level(0)).r));
+        near*=.36f+.86f*pattern.sample(soft,at*.019f+.3f,level(1)).r;
+        env=mix(env,near,smoothstep(1.5f,5.f,f.floor.x)*smoothstep(2.5f,6.f,length(at)));
+    }
+    float sun=saturate(dot(d,f.light.xyz));
+    float clouds=max(cloudCover(d,f.eyeTime.w,pattern),.92f*f.weather.x);
+    // The photograph is of a day. The hour is told by grading it, the sky behind it and the glow.
+    float warm=warmth(f.sun.xyz), night=f.skylight.w, low=1.f-saturate(d.y);
+    float3 dSun=f.sun.xyz-noonSun, dSky=f.skylight.xyz-noonSky;
+    float3 zenith=mix(float3(.090f,.29f,.75f),float3(.10f,.17f,.50f),warm);
+    float3 horizon=mix(float3(.64f,.84f,1.06f),float3(1.30f,.62f,.26f),warm);
+    float3 blue=mix(zenith,horizon,1.f-d.y);
+    float3 skyc=mix(blue,mix(float3(.77f,.91f,1.03f),float3(1.35f,.74f,.46f),warm),clouds*.82f);
+    skyc=mix(skyc,mix(float3(.84f,1.02f,1.35f),float3(1.50f,.92f,.44f),warm),pow(sun,22.f)*saturate(f.sun.w));
+    skyc*=max(1.f+dSky*.85f,0.f);
+    // The distant leaves take the colour of the sun and of the sky.
+    float3 wood=env*float3(.65f,.82f,.52f)*max(1.f+dSun*.14f+dSky*.50f,0.f);
+    wood*=mix(float3(1),float3(1.22f,.90f,.58f),warm);
+    float open=smoothstep(.53f,.98f,min(env.r,env.b));
+    if(night>0.f) {
+        // Deep blue overhead, paler behind the trunks so that the near wood stands out black.
+        float3 dark=mix(float3(.012f,.028f,.088f),float3(.060f,.115f,.215f),low*low);
+        dark=mix(dark,float3(.100f,.145f,.235f),clouds*.55f);
+        // Moonlit leaves lose their green. Mist gathers between the far trunks.
+        float lum=dot(env,float3(.21f,.72f,.07f));
+        float3 pale=float3(.004f,.009f,.020f)+lum*float3(.035f,.068f,.120f)
+                    +float3(.008f,.018f,.034f)*smoothstep(.45f,1.f,low);
+        wood=mix(wood,pale,night);
+        // A few stars between the crowns, none until the light has nearly gone. Only open sky
+        // pays for the search.
+        if(night>.55f && open>0.f) {
+            float3 q=d*48.f, cell=floor(q);
+            float3 h=fract(cell*float3(.1031f,.1030f,.0973f));
+            h+=dot(h,h.yxz+33.33f);
+            h=fract((h.xxy+h.yxx)*h.zyx);
+            float3 away=cell+.3f+.4f*h-q;
+            away-=d*dot(away,d);
+            float star=step(.93f,fract(h.x*7.31f+h.y*3.17f))*(1.f-smoothstep(.05f,.14f,length(away)));
+            dark+=float3(.55f,.65f,.85f)*star*(.25f+h.z)*(1.f-clouds)*smoothstep(.55f,.95f,night);
+        }
+        // An afterglow stays low down while the sky above it turns.
+        skyc=mix(skyc,dark,night*(1.f-.75f*warm*saturate(low*1.6f)));
+    }
+    float3 c=mix(wood,skyc,open);
+    if(d.y<0.f) {
+        // Roots shade the floor where they enter it.
+        if(ground>0.f) {
+            float2 at=f.eyeTime.xz+d.xz*ground;
+            c*=1.f-.7f*exp(-2.6f*max(0.f,length(at)-.42f))*(1.f-smoothstep(4.f,12.f,f.floor.x));
+        }
+        // From high up the wood goes down into mist.
+        float away=ground>0.f ? ground : 36.f;
+        float depth=smoothstep(3.f,10.f,f.floor.x)*smoothstep(0.f,.4f,-d.y);
+        c=mix(c,deepMist(f),depth*(1.f-exp(-.007f*away)));
+    }
+    float3 tint=mix(mix(float3(1,.82f,.49f),float3(1,.56f,.20f),warm),float3(.55f,.70f,1.f),night*(1.f-warm));
+    c+=tint*(pow(sun,58.f)*.40f+pow(sun,1200.f)*4.5f)*f.sun.w;
+    return half4(half3(finishLight(c,f.ground.w)),1);
+}

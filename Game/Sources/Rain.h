@@ -1,0 +1,94 @@
+// Weather: a passing shower and leaves that let go. Every drop and leaf is worked out from its
+// number, the forest clock and the eye, so a pause or a replay holds the same picture.
+#pragma once
+#include "Common.h"
+
+// As Showers in Weather.swift has them.
+constant uint rainDrops=1500, splashes=28;
+vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii [[buffer(3)]],
+                       uint v [[vertex_id]],uint n [[instance_id]]) {
+    float2 q=float2(v&1,v>>1)*2.f-1.f;
+    float t=f.eyeTime.w, rain=f.weather.x;
+    float3 eye=f.eyeTime.xyz, L=f.light.xyz;
+    Mote o={};
+    o.clip=float4(0,0,-1,1);
+    o.uv=q;
+    if(n<rainDrops) {
+        // A box of falling water that travels with the eye. The drops keep their places in the wood.
+        float amount=saturate(rain*float(rainDrops)-float(n));
+        if(amount<=0.f)return o;
+        // Every third one is kept close: the bark is near, and only drops in front of it show.
+        float4 h=chance(n,1);
+        bool close=n%3==0;
+        float3 box=close ? float3(1.3f,1.7f,1.3f) : float3(4.4f,5.2f,4.4f);
+        float3 centre=eye+f.look.xyz*(close ? .4f : 1.6f)+float3(0,close ? .1f : .5f,0);
+        float3 fall=(float3(0,-6.2f,0)+bearing*1.2f)*(.85f+.3f*h.w);
+        float3 rel=(fract((h.xyz*box+fall*t-centre)/box)-.5f)*box;
+        float3 head=centre+rel, tail=head-fall*(close ? .012f : .024f);
+        float za=dot(head-eye,f.look.xyz), zb=dot(tail-eye,f.look.xyz);
+        if(min(za,zb)<.1f)return o;
+        // The trunk keeps most of it off its lee.
+        float radius=length(head.xz);
+        float lee=smoothstep(-.2f,.75f,dot(head.xz,bearing.xz)/max(.01f,radius))*(1.f-smoothstep(.6f,2.2f,radius));
+        float3 edge=1.f-smoothstep(.36f,.5f,abs(rel)/box);
+        float back=pow(saturate(dot(normalize(head-eye),L)),5.f);
+        float alpha=(.46f+.4f*back)*amount*edge.x*edge.y*edge.z*(1.f-.85f*lee)
+                    *smoothstep(.34f,.4f,radius)*smoothstep(.1f,.3f,min(za,zb));
+        if(alpha<=0.f)return o;
+        float2 a=onView(head-eye,f), b=onView(tail-eye,f);
+        float2 along=normalize(a-b+float2(0,1e-6f));
+        float z=q.y>0.f ? za : zb;
+        float width=clamp(.0019f/z,.0012f,.0042f);
+        o.clip=seen((q.y>0.f ? a : b)+float2(along.y,-along.x)*(q.x*width),z,f);
+        o.tone=float4(finishLight(f.skylight.rgb*.5f+f.sun.rgb*(.03f+.3f*back),f.ground.w),alpha);
+    } else if(n<rainDrops+splashes) {
+        // Small crowns of water on the bark by the paws. Each lands somewhere new.
+        float4 h=chance(n,2);
+        float beat=t/(.22f+.16f*h.x)+h.y, age=fract(beat);
+        float4 at=chance(n,3u+uint(floor(beat))%4096u);
+        float low=eye.y-.22f, turn=f.feedback.x;
+        float height=low+fract(at.x-low/.62f)*.62f;
+        float angle=turn+(fract(at.y-turn/1.3f)-.5f)*1.3f;
+        float3 R=float3(sin(angle),0,cos(angle));
+        float3 centre=R*(surfaceRadius(angle,height,f,radii)+.005f)+float3(0,height,0);
+        float3 d=centre-eye;
+        float z=dot(d,f.look.xyz);
+        if(z<.1f || dot(d,R)>0.f)return o;
+        float size=(.0012f+.0028f*age)*(.7f+.6f*at.z);
+        o.clip=seen(onView(d,f)+q*(size/z),z,f);
+        o.kind=1;
+        o.tone=float4(finishLight(f.skylight.rgb*.8f+f.sun.rgb*.06f,f.ground.w),.7f*saturate(rain*1.6f)*(1.f-age));
+    } else {
+        // A drop on the lens, one to each side and never over the way ahead.
+        float side=(n-rainDrops-splashes)==0 ? -1.f : 1.f;
+        float beat=t/(side<0.f ? 5.3f : 6.7f)+(side<0.f ? .17f : .64f), age=fract(beat);
+        float4 h=chance(n,4u+uint(floor(beat))%4096u);
+        float2 at=float2(side*(.52f+.36f*h.x),.08f+.76f*h.y-.05f*age*age);
+        float size=(.011f+.012f*h.z)*f.upY.w;
+        float alpha=smoothstep(.35f,.7f,rain)*smoothstep(0.f,.04f,age)*(1.f-smoothstep(.3f,.75f,age))*step(h.w,.7f);
+        if(alpha<=0.f)return o;
+        o.clip=float4(at+q*size/float2(f.rightX.w,f.upY.w),0,1);
+        o.kind=2;
+        o.tone=float4(finishLight(f.skylight.rgb*.85f,f.ground.w),alpha);
+    }
+    return o;
+}
+fragment half4 rainPixel(Mote i [[stage_in]]) {
+    float3 colour=i.tone.rgb;
+    float alpha=i.tone.a, r=length(i.uv);
+    if(i.kind<.5f) {
+        alpha*=(1.f-i.uv.x*i.uv.x)*(1.f-smoothstep(.2f,1.f,abs(i.uv.y)));
+    } else if(i.kind<1.5f) {
+        // A broken ring with droplets thrown up from it.
+        float ring=smoothstep(.45f,.65f,r)*(1.f-smoothstep(.75f,1.f,r));
+        alpha*=ring*saturate(.4f+.8f*sin(atan2(i.uv.y,i.uv.x)*6.f));
+    } else {
+        // Clear in the middle, a dim rim below and one bright point towards the sky.
+        float body=1.f-smoothstep(.82f,1.f,r);
+        float rim=body*smoothstep(.55f,.9f,r);
+        float spark=1.f-smoothstep(.08f,.3f,length(i.uv-float2(-.25f,.42f)));
+        colour=mix(colour*mix(1.f,.45f,rim*saturate(.5f-i.uv.y)),float3(1),spark);
+        alpha*=body*(.08f+.11f*rim)+.45f*spark;
+    }
+    return half4(half3(colour*alpha),half(alpha));
+}
