@@ -10,7 +10,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 **Playable prototype.** Open [Nutty.xcodeproj](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md).
 
-**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--how-to-play-build-and-check-it) · [Development status](#development-checkpoint) · [Full plan](#12-development-plan).
+**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--how-to-play-build-and-check-it) · [Development status](#development-checkpoint) · [Full plan](#12-development-plan).
 
 **Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). See [rights and credits](#rights-and-acknowledgements).
 
@@ -30,7 +30,7 @@ First person, or from behind. The squirrel sprints up one oak after another. Til
 
 The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md).
 
-**Two climbs.** The endless climb goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for learning and for repeatable tests. [Rules and controls](#nutty--how-to-play-build-and-check-it).
+**The climb.** It goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The old practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for repeatable tests. The start screen no longer offers it. [Rules and controls](#nutty--how-to-play-build-and-check-it).
 
 **The hour, the weather and the view.** The endless climb starts in the morning, goes through a night and comes out at dawn. Showers pass over, and some oaks are in autumn leaf. Look through the squirrel's eyes, or watch it from behind.
 
@@ -402,7 +402,7 @@ Fireball is a deliberate moment of fantasy. The woodland still responds physical
 
 | Candidate | Behaviour | Watch for |
 | --- | --- | --- |
-| **Tilt, default** | Hold steady to calibrate, then tap Start climb. Use a 2° dead zone and full turn near 15°. Steer by rate. Offer recentering while paused. | Check drift, direction reversal, reclined play and both hands. Pause on motion loss. |
+| **Tilt, default** | Tap Start climb. The usual hold of the last second is neutral, with no holding still. Use a 2° dead zone and full turn near 15°. Steer by rate. Offer recentering while paused. | Check drift, direction reversal, reclined play and both hands. Pause on motion loss. |
 | Thumb drag, available now | Drag left or right across the bark. Release to brake. Test small thumb movements near the edge. | Keep system gestures clear. Check that a player can complete every crossing without motion sensors. |
 
 Both feed the same turn demand. Holding right always moves towards screen right while attached. Do not reverse the input when the camera crosses a seam. During a committed jump keep the receiving limb in view. Preserve the steering sign and tilt calibration on landing. Let the feet take the load before steering builds back up on clear bark.
@@ -1377,15 +1377,24 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 **24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day. He has played the first version of it, and what he said is already in the second.
+**Next.** The owner has played the endless climb on the phone and everything worked. What was wrong with it sets the order now, ahead of the steps further down.
+
+| Asked for on 24 December, evening | State |
+| --- | --- |
+| No holding the phone still before a start | Built. A tap starts at once, and neutral is the usual hold of the last second. |
+| Only Start and Options on the start screen | Built. The practice oak is left to the tests. |
+| A run that speeds up fast | Next. The ramp, the spacing of the branches and the height of the trees are being worked out together, so that it stays fair. Squirrels at speed bound with both hands together, so the gait has to change as well. |
+| Arms, claws and fur that look like a real animal | After that. New arms with jointed fingers, better light on the fur, a tail with real weight. |
+| The gathered branches and leaves in the game | After that. |
+| Apple TV | Waits, on the owner's word. |
 
 ### What you can play today
 
 **The endless climb.** Tree after tree, each about sixty metres tall and grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
 
-**The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown.
+**The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown. Only tests and measurements open it.
 
-Both keep their own best. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. Wind moves the outer wood, the leaves, the hair, the shade and the sound, and never the collision.
+The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. Wind moves the outer wood, the leaves, the hair, the shade and the sound, and never the collision.
 
 It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
 
@@ -1549,7 +1558,7 @@ These are proposed tests. A seeded sample cannot prove every layout fair. Use th
 
 ### How the tilt must feel
 
-- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Sample neutral over about 0.4 s of steady holding. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
+- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Neutral is the usual hold over the last second, found without asking anybody to hold still. On the way into a climb and during a count-in it goes on looking. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
 - Try **2° of dead zone**, a gentle increase to full demand at **15°**, and a starting cap of **90°/s** round the trunk. At 30 cm radius that is 0.47 m/s sideways. Holding a lean requests speed. Straightening the phone stops further turning as grip permits. Preserve the new line. No magnetic heading, automatic recentring during a turn or forced return to the starting side.
 - Request 100 samples/s as a trial. Check [actual delivery times](https://developer.apple.com/documentation/coremotion/cmmotionmanager/devicemotionupdateinterval). Record timestamps and arrival delay separately. Use the newest sample available by each 120 Hz physics tick’s deadline, with time-based smoothing. Compare no filtering against a short 20 ms time constant. Store the consumed demand per tick for replay. Avoid hiding a second lag in the camera.
 - On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
@@ -2312,10 +2321,10 @@ The [checksums](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-
 
 ## Nutty · how to play, build and check it
 
-The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen offers two climbs, and each keeps its own best on the device.
+The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen has two buttons, Start climb and Options. Your best is kept on the device.
 
-- **Climb on.** The endless climb. Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
-- **The old oak.** The practice climb. The same 18 metres every time. A square hit ends the attempt.
+**The climb.** Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
+The old 18 m practice oak is no longer offered to players. It stays in the app for the tests and measurements, which open it with `NUTTY_KIND=practice` in the launch environment.
 
 | On the bark in the endless climb | What it does |
 | --- | --- |
@@ -2328,7 +2337,7 @@ Every tree is about sixty metres tall, so a leap comes every forty seconds or so
 
 **The start screen.** A red squirrel waits beside the trunk, in the pose of the app icon, and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
 
-**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in Options or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#development-checkpoint)
 
@@ -2340,21 +2349,21 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
-| iPhone | Hold portrait and steady for half a second. Tap Start climb. A tap that comes too early is kept for three seconds and starts the climb once the phone is steady. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
-| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to the buttons at the top and Space presses them. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
+| iPhone | Tap Start climb, however you hold the phone. If it lies flat, raise it and the climb starts. Pause and resume to set a fresh neutral. | Tilt towards the gap. Choose Drag in Options for touch only. Drag is automatic without motion hardware. |
+| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to Options and Space opens it. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
 After a pause the endless climb counts 3, 2, 1 before it goes on.
 
 **First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
-**Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
+**Tilt.** Keep the phone in portrait. There is nothing to hold still for. Straight ahead is the way you held the phone for most of the last second, so the jolt of your thumb does not count. While the camera moves in from the start screen, and during the 3, 2, 1 after a pause, the game goes on looking and takes the hold it finds at the end. A quick retry keeps the last one, because your hands are often still in a lean. Return to that hold after a turn to brake. The dead zone is 2° and full steering is 15°. Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
 **Control timing.** Each turn, release or remote pulse first applies at a physics step that can see it. If two steps are due in one draw, a late key press only affects the second. An analogue stick enters the queue at the time it is read. A held stick overrides a remote pulse on Apple TV. [Compare the same turns across draw rates](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md).
 
 **How the view moves.** On Mac, the [pose clock](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/PoseTiming.swift) uses the display link’s predicted presentation time to reduce changes in apparent speed when a draw starts early or late. It can move the picture by at most 1.875 ms. It stays between the two most recent physics states and leaves steering, contacts and sounds on the same ticks. It cannot fill a missed display slot. The iPhone and Apple TV use the unadjusted fraction.
 
-**Frame counter.** Tap the gauge on the start or pause screen to show the recent presentation rate on hardware. The distance counter updates when a new tenth of a metre is visible. The rate button appears on supported displays. The default request is 60 Hz. A 120 Hz request needs a fast display and enough rendering time.
+**Frame counter.** Switch it on in Options to see the recent presentation rate on hardware. The distance counter updates when a new tenth of a metre is visible. The 120 Hz switch appears there on supported displays. The default request is 60 Hz. A 120 Hz request needs a fast display and enough rendering time.
 
 ### Build and runtime
 
@@ -2474,6 +2483,27 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 ---
 
 ## Development checkpoint
+
+### 24 December 2026, night · start at once, and two buttons
+
+The owner played the build on the phone. Everything worked. Two of the points raised are settled here: nobody should have to hold the phone still before a start, and the start screen should have nothing but Start and Options.
+
+| What changed | Where |
+| --- | --- |
+| A tap on Start always starts. Neutral is the usual hold of the last second, so a jolt of the thumb or a lean that has just begun does not move it. | `usual` in [Tilt.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Tilt.swift) |
+| On the way into the climb and during the count-in it goes on looking for the usual hold and steers nothing. | `settling` in Tilt.swift, `pauseBeforeClimb` in [Session.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Session.swift) |
+| A quick retry keeps the last neutral. A phone that has rested in another position for most of a second gets a new one. | `calibrate` in Tilt.swift |
+| Start climb and Options are the only buttons before a climb. The view, tilt or drag, 120 Hz and the frame counter are in Options. The practice oak is left to tests. | [Nutty.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Nutty.swift) |
+
+| Check | Result |
+| --- | --- |
+| Starts by tilt with a restless hand | 480 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a hand that swings to and fro, a short lean and back, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. 20,000 random sets of readings, down to a single one, always gave a neutral among them. |
+| Project suite on an M3 Pro | Passed. Three sound checks that run against the wall clock were late while other work held the Mac at a load above 100, and all 31,230 passed by themselves afterwards. |
+| Mac interface by script | Start, pause, retry and drag, a tap before the sensor had woken, whose first word was an error, a broken motion stream, a new grip after a pause and three exact replays. |
+| iPhone 17e simulator, iOS 27.2 | Start with two buttons, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
+| Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
+
+**Not known yet.** How it feels in a hand. The checks use made-up movements of a phone.
 
 ### 24 December 2026, evening · a real squirrel
 

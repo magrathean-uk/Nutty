@@ -6,12 +6,16 @@ final class ClimbUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        // The old oak is the fixed course that ends on its first branch.
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         let start = app.buttons["Start climb"]
         XCTAssertTrue(start.waitForExistence(timeout: 35))
-        // The old oak is the fixed course that ends on its first branch.
-        app.buttons["The old oak"].tap()
+        // Start and Options are all there is.
+        let options = app.buttons["Options"]
+        XCTAssertTrue(options.exists)
+        // The system draws a menu's button as one inside another, in the same place.
+        XCTAssertEqual(app.buttons.count-options.buttons.count,2,app.debugDescription)
         let ready = XCTAttachment(screenshot:app.screenshot())
         ready.name = "Ready"
         ready.lifetime = .keepAlways

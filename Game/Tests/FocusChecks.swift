@@ -61,7 +61,7 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
             ("Space pauses",space,{session.phase == .paused}),
             // The main button may have the focus first, and more than one can follow it.
             ("Tab",tab,{true}),
-            ("Tab reaches a button at the top",{[weak self] in if !session.buttonFocused {self?.tab()}},{session.buttonFocused}),
+            ("Tab reaches Options",{[weak self] in if !session.buttonFocused {self?.tab()}},{session.buttonFocused}),
             ("Space opens its menu",space,{[weak self] in self?.menu != nil}),
             ("the menu closes",{[weak self] in self?.menu?.cancelTracking()},{[weak self] in self?.menu == nil}),
             ("the climb did not resume",{},{session.phase == .paused}),
