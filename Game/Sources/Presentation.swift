@@ -126,7 +126,11 @@ final class Presentation {
                 completion(GPUResult(start: result.gpuStartTime, end: result.gpuEndTime, error: error, scaled: false))
             }
         }
-        if let drawable, !displayLink {
+        // Ask the command buffer to present, so Metal has scheduled the frame
+        // first. Presenting the drawable directly after commit can overtake
+        // it. A display link allows this form and forbids the timed one, which
+        // is why `minimum` is nil there.
+        if let drawable {
             #if !targetEnvironment(simulator)
             if let minimum { command.present(drawable, afterMinimumDuration: minimum) }
             else { command.present(drawable) }
@@ -136,7 +140,6 @@ final class Presentation {
         }
         let submitted = CACurrentMediaTime()
         command.commit()
-        if displayLink { drawable?.present() }
         return submitted
     }
 
