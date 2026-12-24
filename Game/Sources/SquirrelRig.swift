@@ -23,7 +23,7 @@ enum SquirrelRig {
     /// Eye centres and radius, and the half width and half height of the opening, in head units.
     static let eye = V(0.468,0.0,0.055)
     static let eyeRadius: Float = 0.315
-    static let opening = SIMD2<Float>(0.252,0.288)
+    static let opening = SIMD2<Float>(0.274,0.262)
     /// The roots of the ears and their tips, in head space.
     static func earRoot(_ s: Float) -> V {V(s*0.55,0.45,-0.34)}
     static func earTip(_ s: Float) -> V {V(s*0.82,1.31,-0.40)}

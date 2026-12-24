@@ -68,10 +68,10 @@ extension Squirrel {
         }
         /// Where to stand so as to be seen at `x`, `y` on the start screen: the camera there is
         /// below the head, a little turned, and near enough for nearer things to spread.
-        func seen(_ x: Float, _ y: Float, lift: Float, least: Float) -> V {
+        func seen(_ x: Float, _ y: Float, lift: Float, least: Float, fixed: Bool = false) -> V {
             var p = V(x,y,least)
             for _ in 0..<3 {
-                p.z = max(least,wood(p.x-0.25,p.y)+lift)
+                p.z = fixed ? least : max(least,wood(p.x-0.25,p.y)+lift)
                 let near = (11.2-p.z)/11.2
                 p.x = -0.07+(x+0.07)*near+0.16*p.z
                 p.y = -1.7+(y+1.7)*near
@@ -84,18 +84,18 @@ extension Squirrel {
         // reaches up behind the head.
         for s: Float in [-1,1] {
             let high = s > 0
-            let place = high ? seen(-1.07-0.16*glance,0.62+0.16*glance,lift:0.30,least:0.45) : seen(-0.61,-1.14,lift:0.34,least:0.75)
+            let place = high ? seen(-1.06,0.66+0.10*glance,lift:0,least:0.62,fixed:true) : seen(-0.62,-1.14,lift:0.20,least:0.55)
             let palm = at(place)
-            let up = simd_normalize(way(V(0.18,0.52,0.84)))
-            var along = way(V(-1,high ? -0.06 : -0.04,-0.22))
+            let up = simd_normalize(way(high ? V(0.10,0.30,0.95) : V(0.22,0.42,0.88)))
+            var along = way(high ? V(-0.75,0.42,0.50) : V(-1,-0.04,-0.42))
             along = simd_normalize(along-up*simd_dot(along,up))
-            let wrist = palm-(along*0.0155-up*0.0055)*small
+            let wrist = palm-(along*0.0155-up*(high ? 0.001 : 0.0055))*small
             var root = rooted(Rig.shoulder(s),3)
-            if high {root = at(V(-0.30,-0.60,-1.30))}
-            // The raised arm bends wide, round behind the edge of the trunk, clear of the face.
-            let bend = Squirrel.joint(root,wrist,high ? 0.088 : 0.030,high ? 0.082 : 0.036,
-                                      towards:way(high ? V(-1,0.25,-0.3) : V(0.3,-1,-0.6)))
-            all += [Segment(a:root,b:bend,up:up,wide:0.9),Segment(a:bend,b:wrist,up:up,wide:high ? 0.74 : 0.88),
+            if high {root = at(V(-0.70,-0.35,-1.15))}
+            // The raised arm goes out behind the head, and only the paw comes forward at the edge.
+            let bend = high ? at(V(-0.75,0.10,-1.05))
+                            : Squirrel.joint(root,wrist,0.030,0.036,towards:way(V(0.3,-1,-0.6)))
+            all += [Segment(a:root,b:bend,up:up,wide:high ? 0.50 : 0.9),Segment(a:bend,b:wrist,up:up,wide:high ? 0.46 : 0.88),
                     Segment(a:wrist,b:palm,up:up,wide:small)]
         }
         for s: Float in [-1,1] {

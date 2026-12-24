@@ -529,7 +529,8 @@ struct ForestView: View {
         .onChange(of: session.phase) { old, value in
             if (value == .ready && old != .ready) || (old == .ready && reduceMotion) {
                 veil = 1
-                withAnimation(.easeOut(duration:0.4)) {veil = 0}
+                // In the same update SwiftUI would only see the last value and fade nothing.
+                DispatchQueue.main.async {withAnimation(.easeOut(duration:0.4)) {veil = 0}}
             }
             guard value != .climbing else {return}
             lastCover = value

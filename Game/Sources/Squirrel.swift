@@ -110,7 +110,9 @@ enum Squirrel {
         if perch >= 1 {return waiting}
         // It swings out from the wood as it turns, bone by bone.
         let out = Course.radial(body.pose.angle)*(0.040*sin(.pi*perch))
-        return zip(climbing(body,bark:bark),waiting).map {blend($0,$1,perch,out:out)}
+        var all = zip(climbing(body,bark:bark),waiting).map {blend($0,$1,perch,out:out)}
+        fold(&all,perch,out:out)
+        return all
     }
 
     private static func turn(_ s: Segment) -> simd_quatf {
@@ -123,6 +125,26 @@ enum Squirrel {
         let a = one.a+(two.a-one.a)*t+out
         let long = mix(simd_distance(one.a,one.b),simd_distance(two.a,two.b),t)
         return Segment(a:a,b:a+q.act(V(0,1,0))*long,up:q.act(V(0,0,1)),wide:mix(one.wide,two.wide,t))
+    }
+
+    /// Blending bone by bone leaves an arm held out like a pole half way through. It is folded
+    /// instead: the hand draws in towards the shoulder and the elbow drops behind it.
+    private static func fold(_ all: inout [Segment], _ perch: Float, out: V) {
+        let w = sin(.pi*perch)
+        for k in 0..<2 {
+            let i = Rig.arms+k*3
+            let root = all[i].a, reach = all[i+2].a
+            let wrist = reach+(root-reach)*(0.28*w)
+            let pole = all[i].b-(root+reach)/2-V(0,0.02,0)-out*0.01
+            let bend = joint(root,wrist,0.030,0.037,towards:pole)
+            let elbow = all[i].b+(bend-all[i].b)*w
+            let hand = all[i+2].b-all[i+2].a
+            all[i].b = elbow
+            all[i+1].a = elbow
+            all[i+1].b = wrist
+            all[i+2].a = wrist
+            all[i+2].b = wrist+hand
+        }
     }
 
     private static func climbing(_ body: Body, bark: Bark) -> [Segment] {
@@ -343,8 +365,8 @@ final class SquirrelModel {
         send(.hair)
         if near {send(.fuzz)}
         e.pipeline(fur)
-        send(near ? .coat : .farCoat,layers:near ? 8 : 5)
-        send(near ? .tail : .farTail,layers:near ? 12 : 8)
+        send(near ? .coat : .farCoat,layers:near ? 7 : 5)
+        send(near ? .tail : .farTail,layers:near ? 10 : 8)
         e.pipeline(colour)
     }
 }

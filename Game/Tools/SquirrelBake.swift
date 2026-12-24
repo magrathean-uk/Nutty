@@ -94,8 +94,8 @@ func egg(_ dx: Float, _ dy: Float, _ side: Float) -> Float {
 
 /// The open smile: a flat top under the nose and a deep round foot.
 let mouthShape: [V2] = {
-    let points: [V2] = [V2(-0.280,-0.455),V2(-0.17,-0.468),V2(-0.05,-0.478),V2(0.06,-0.462),
-        V2(0.17,-0.476),V2(0.28,-0.462),V2(0.385,-0.420),V2(0.375,-0.515),V2(0.305,-0.640),
+    let points: [V2] = [V2(-0.285,-0.430),V2(-0.17,-0.500),V2(-0.05,-0.508),V2(0.06,-0.455),
+        V2(0.17,-0.508),V2(0.29,-0.484),V2(0.395,-0.395),V2(0.375,-0.515),V2(0.305,-0.640),
         V2(0.20,-0.735),V2(0.07,-0.785),V2(-0.06,-0.765),V2(-0.165,-0.690),V2(-0.238,-0.580)]
     // Rounded once between the points.
     var all: [V2] = []
@@ -135,11 +135,11 @@ func skullDistance(_ p: V) -> Float {
     var d = ellipsoid(p,V(0,0.02,-0.40),V(0.82,0.735,0.70))
     for s: Float in [-1,1] {
         // Wide full cheeks.
-        d = smin(d,ellipsoid(p,V(s*0.44+0.02,-0.49,-0.20),V(0.50,0.40,0.45)),0.22)
+        d = smin(d,ellipsoid(p,V(s*0.485+0.035,-0.47,-0.20),V(0.525,0.415,0.46)),0.22)
         // The bridge of the face between the eyes and the muzzle.
         d = smin(d,ellipsoid(p,V(s*0.10+0.04,-0.34,0.22),V(0.28,0.22,0.29)),0.14)
         // Puffed whisker pads.
-        d = smin(d,ellipsoid(p,V(s*0.165+0.055,-0.375,0.385),V(0.225,0.150,0.190)),0.070)
+        d = smin(d,ellipsoid(p,V(s*0.192+0.060,-0.385,0.385),V(0.255,0.200,0.265)),0.018)
         // Brows.
         let inner = V(s*0.20,0.29,0.175), top = V(s*0.47,0.375,0.225), outer = V(s*0.75,0.24,0.05)
         d = smin(d,min(cone(p,inner,top,0.055,0.080),cone(p,top,outer,0.080,0.045)),0.16)
@@ -148,8 +148,13 @@ func skullDistance(_ p: V) -> Float {
     // Jaw, chin and the lower lip.
     d = smin(d,ellipsoid(p,V(0.05,-0.66,-0.16),V(0.50,0.35,0.48)),0.20)
     d = smin(d,ellipsoid(p,V(0.05,-0.745,0.13),V(0.295,0.185,0.285)),0.13)
-    d = smin(d,cone(p,V(-0.12,-0.800,0.355),V(0.19,-0.805,0.355),0.048,0.048),0.075)
+    d = smin(d,cone(p,V(-0.12,-0.815,0.345),V(0.21,-0.820,0.345),0.052,0.052),0.075)
     return d
+}
+
+func lipBand(_ p: V, _ flat: Float) -> Float {
+    let band = (flat-0.036)/0.034
+    return exp(-band*band)*ramp(-0.60,-0.74,p.y)*ramp(0.36,0.20,abs(p.x-0.05))*ramp(0.10,0.24,p.z)
 }
 
 func headDistance(_ p: V) -> Float {
@@ -159,7 +164,7 @@ func headDistance(_ p: V) -> Float {
     for s: Float in [-1,1] {
         let c = V(s*Rig.eye.x,Rig.eye.y,Rig.eye.z)
         let q = p-c, r = simd_length(q)
-        d = smin(d,r-Rig.eyeRadius*1.085,0.085)
+        d = smin(d,r-Rig.eyeRadius*1.11,0.085)
         let k = egg(q.x,q.y,s)
         let flat = (k-1)*Rig.opening.x
         // Only in front of the ball's middle, widening outwards.
@@ -170,9 +175,11 @@ func headDistance(_ p: V) -> Float {
     // The mouth, hollowed from the front.
     let flat = polygon(V2(p.x,p.y),mouthShape)
     let cut = max(flat-max(0,p.z-0.40)*0.12,0.13-p.z)
-    d = smax(d,-cut,0.028)
+    d = smax(d,-cut,0.048)
+    // A soft full lower lip round the foot of the opening, its corners tucking into the cheeks.
+    d -= 0.010*lipBand(p,flat)
     // A short split from the nose to the lip.
-    let groove = cone(p,V(0.075,-0.30,0.585),V(0.062,-0.462,0.555),0.011,0.009)
+    let groove = cone(p,V(0.068,-0.29,0.625),V(0.060,-0.470,0.600),0.014,0.012)
     d = smax(d,-groove,0.030)
     return d
 }
@@ -397,7 +404,7 @@ struct Model {
 
 func rgb(_ r: Float, _ g: Float, _ b: Float) -> V {V(r,g,b)/255}
 // Albedos in sRGB. The light in Forest.metal brings them to the colours of the icon.
-let orange = rgb(194,72,20), deep = rgb(136,42,12), bright = rgb(226,108,34)
+let orange = rgb(180,72,24), deep = rgb(108,32,12), bright = rgb(222,118,44)
 let cream = rgb(230,166,98), pale = rgb(247,212,164)
 
 let noseTip = V(0.072,-0.23,0.70)
@@ -411,7 +418,7 @@ func headLook(_ p: V, _ n: V) -> Look {
     // Deeper down the bridge of the nose and over the crown.
     let crown = ramp(0.25,0.7,p.y)*(1-ramp(0.45,0.85,abs(p.x)))
     let bridge = ramp(0.19,0.03,abs(p.x-0.03-0.03*p.y))*ramp(-0.22,0.0,p.y)*ramp(0.0,0.2,p.z)
-    colour = mix(colour,deep,max(crown*0.5,bridge*0.55))
+    colour = mix(colour,deep,max(crown*0.62,bridge*0.70))
     colour = mix(colour,bright,ramp(0.35,0.75,abs(p.x))*ramp(-0.2,0.2,p.y)*(1-ramp(0.3,0.6,p.y))*0.4)
     // The back of the head is a darker russet.
     colour = mix(colour,deep,ramp(-0.3,-0.9,p.z)*0.6)
@@ -430,11 +437,15 @@ func headLook(_ p: V, _ n: V) -> Look {
         let k = simd_length(r/V2(0.305,0.415))+noise(p*11)*0.055
         light = max(light,ramp(1.10,0.86,k)*ramp(-0.15,0.1,p.z)*0.94)
     }
-    var under = mix(cream,pale,max(ramp(0.32,0.60,p.z)*ramp(-0.58,-0.40,p.y),ramp(-0.66,-0.84,p.y)*0.6))
+    var under = mix(cream,pale,max(max(ramp(0.40,0.55,p.z)*ramp(-0.62,-0.45,p.y)*0.5,ramp(0.32,0.60,p.z)*ramp(-0.58,-0.40,p.y)),ramp(-0.66,-0.84,p.y)*0.6))
     // Warmer towards the edge of the cheek.
     under = mix(under,rgb(222,136,64),ramp(0.40,0.88,ax)*0.8)
+    for s: Float in [-1,1] {
+        let k = simd_length((p-V(s*0.19+0.06,-0.385,0.50))*V(1/0.27,1/0.19,1/0.26))
+        under = mix(under,rgb(246,208,160),ramp(1.15,0.65,k))
+    }
     colour = mix(colour,under,light)
-    colour *= 1+mottle*0.075*(1-light*0.5)
+    colour *= 1+mottle*0.075*(1-light*0.8)
 
     // Short and close on the face, longer out on the cheeks and behind.
     length = mix(0.0016,0.0030,ramp(0.25,0.7,abs(p.x)))
@@ -465,16 +476,21 @@ func headLook(_ p: V, _ n: V) -> Look {
             colour = mix(rgb(168,52,44),rgb(84,18,16),deepIn)
             return Look(colour:colour,length:0,cell:0.6,kind:26)
         }
-        let lip = ramp(0.045,0.012,flat)
-        colour = mix(colour,rgb(158,62,46),lip*ramp(0.22,0.36,p.z))
-        length *= mix(1,0.05,lip)
+        let lip = ramp(0.040,0.012,flat)
+        colour = mix(colour,rgb(140,58,40),lip*ramp(0.22,0.36,p.z)*0.8)
+        let lower = lipBand(p,flat)
+        colour = mix(colour,rgb(178,92,66),ramp(0.35,0.9,lower)*0.45)
+        length *= mix(1,0.05,max(lip,ramp(0.2,0.7,lower)))
+    }
+    if p.z > 0.4 && p.y < -0.29 && p.y > -0.47 {
+        colour = mix(colour,rgb(150,86,56),ramp(0.022,0.004,abs(p.x-0.064))*0.75)
     }
     // Dark roots of the whiskers.
     for s: Float in [-1,1] {
         for row in 0..<3 {
             for k in 0..<4 {
                 let at = V2(0.06+s*(0.15+0.050*Float(k)+0.012*Float(row%2)),-0.315-0.042*Float(row)-0.012*Float(k))
-                if p.z > 0.3 && simd_distance(V2(p.x,p.y),at) < 0.0105 {colour = mix(colour,rgb(130,80,50),0.6)}
+                if p.z > 0.3 && simd_distance(V2(p.x,p.y),at) < 0.0105 {colour = mix(colour,rgb(150,100,66),0.40)}
             }
         }
     }
@@ -526,9 +542,12 @@ func torsoDistance(_ p: V) -> Float {
 
 func torsoLook(_ p: V, _ n: V) -> Look {
     let mottle = noise(p*140)*0.6+noise(p*330)*0.4
-    var colour = mix(orange,deep,ramp(0.45,1,n.z)*(1-ramp(0.008,0.028,abs(p.x)))*0.85)
+    var colour = mix(orange,bright,ramp(0.75,0.20,n.z)*ramp(0.014,0.030,abs(p.x))*0.70)
+    colour = mix(colour,deep,ramp(0.35,0.95,n.z)*(1-ramp(0.010,0.031,abs(p.x)+noise(p*170)*0.004)))
     // The pale front, from the chin down the chest and belly.
     let front = ramp(0.12,-0.42,n.z+noise(p*120)*0.14)*(1-ramp(0.017,0.030,abs(p.x)+noise(p*260)*0.003))
+    let hem = ramp(0.34,0.06,n.z)*ramp(-0.30,-0.02,n.z)*ramp(0.014,0.028,abs(p.x))
+    colour = mix(colour,cream,hem*0.45)
     colour = mix(colour,mix(cream,rgb(232,166,96),ramp(-0.01,-0.06,p.y)),front)
     colour *= 1+mottle*0.09*(1-front*0.4)
     let ruff = ramp(0.015,0.05,p.y)*ramp(0.10,0.07,p.y)
@@ -585,7 +604,7 @@ func paw(_ s: Float, front: Bool) -> Paw {
         let lean = s*(front ? 0.0012 : 0.003)
         let a = palm+V(f*gap,0.002,0.001)
         let b = palm+V(f*gap*1.10+lean,0.0085-abs(f)*0.0007,0.0048)
-        let c = palm+V(f*gap*1.20+lean*2,0.0142-abs(f)*0.0014,0.0004)
+        let c = palm+V(f*gap*1.20+lean*2,0.0140-abs(f)*0.0014,front ? -0.0030 : 0.0004)
         toes.append((a,b,c,front ? 0.0039 : 0.0034))
     }
     return Paw(palm:palm,toes:toes,thick:front ? 1.05 : 0.9)
@@ -644,10 +663,10 @@ func sculpt(_ model: inout Model, coarse: Float) {
             let a = along(p,[shoulder,elbow,wrist])
             let pale = ramp(-0.3,-0.9,n.z)*ramp(1.1,0.2,a.at)*0.45
             return limbLook(p,n,pale:pale,length:mix(0.0050,0.0022,ramp(1.2,2.0,a.at)),
-                            flow:unit(a.at < 1 ? shoulder-elbow : elbow-wrist),dark:0.10*ramp(1.0,2.0,a.at))
+                            flow:unit(a.at < 1 ? shoulder-elbow : elbow-wrist),dark:0.22*ramp(1.1,2.1,a.at))
         },skin:{p in
             let t = along(p,[shoulder,elbow,wrist]).at
-            if t < 0.35 {return Skin(a:Rig.chest,b:arm,w:ramp(-0.05,0.35,t)*0.5+0.5)}
+            if t < 0.35 {return Skin(a:Rig.chest,b:arm,w:ramp(-0.10,0.20,t)*0.2+0.8)}
             return share(t,[0.75,1.25],arm)
         })
         // Legs: the round of the thigh, the shin and the long foot.
@@ -662,9 +681,9 @@ func sculpt(_ model: inout Model, coarse: Float) {
                                V(max(hip.x,knee.x,ankle.x)+0.030,-0.004,0.072),0.0028*coarse,legField)
         model.add(lower,to:coat,field:legField,reach:0.008,place:{$0},way:{$0},look:{p,n in
             let a = along(p,[hip,knee,ankle,ball])
-            let pale = ramp(-0.4,-0.95,n.z)*0.4
+            let pale = ramp(-0.35,-0.9,n.z)*0.6
             return limbLook(p,n,pale:pale,length:mix(0.0062,0.0022,ramp(1.1,2.3,a.at)),
-                            flow:unit(a.at < 1 ? hip-knee : a.at < 2 ? knee-ankle : ankle-ball),dark:0.08)
+                            flow:unit(a.at < 1 ? hip-knee : a.at < 2 ? knee-ankle : ankle-ball),dark:0.62*ramp(1.3,2.4,a.at))
         },skin:{p in
             let t = along(p,[hip,knee,ankle,ball]).at
             if t < 0.3 {return Skin(a:Rig.pelvis,b:leg,w:ramp(-0.1,0.3,t)*0.4+0.6)}
@@ -679,7 +698,7 @@ func sculpt(_ model: inout Model, coarse: Float) {
                                   (front ? 0.0011 : 0.0015)*coarse,field)
             model.add(mesh,to:coat,field:field,reach:0.0028,place:{$0},way:{$0},look:{p,n in
                 var look = limbLook(p,n,pale:ramp(-0.5,-0.95,n.z)*0.3,length:0.0017,flow:V(0,-1,0.1),
-                                    dark:ramp(0.008,0.020,p.y-hand.palm.y)*0.45)
+                                    dark:front ? ramp(0.004,0.018,p.y-hand.palm.y)*0.65 : 0.62+ramp(0.004,0.016,p.y-hand.palm.y)*0.3)
                 look.cell = 0.42
                 var near: (Float,Float) = (1,1)
                 for (a,b,c,_) in hand.toes {
@@ -732,8 +751,8 @@ func sculpt(_ model: inout Model, coarse: Float) {
     let brush = surfaceNet(V(-0.034,Rig.tailRoot.y-long-0.01,Rig.tailRoot.z-0.034),
                            V(0.034,Rig.tailRoot.y+0.016,Rig.tailRoot.z+0.034),0.0040*min(coarse,1.9),tailField)
     func tailColour(_ t: Float, _ p: V) -> V {
-        var colour = mix(mix(orange,deep,0.35),bright,ramp(0.55,1,t)*0.6)
-        colour = mix(colour,deep,max(0,sin(t*17+noise(p*120)*2))*0.20+ramp(0.3,0,t)*0.3)
+        var colour = mix(mix(orange,deep,0.62),bright,ramp(0.45,1,t)*0.55)
+        colour = mix(colour,deep,max(0,sin(t*17+noise(p*120)*2))*0.05+ramp(0.3,0,t)*0.3)
         return colour*(1+(noise(p*130)*0.6+noise(p*300)*0.4)*0.14)
     }
     model.add(brush,to:brushPart,field:tailField,reach:0.012,place:{$0},way:{$0},look:{p,n in
@@ -741,7 +760,7 @@ func sculpt(_ model: inout Model, coarse: Float) {
         let out = unit(V(p.x,0,p.z-Rig.tailRoot.z),V(0,0,1))
         let flow = unit(V(0,-1,0)+out*0.26+V(noise(p*90),0,noise(p*90+V(5,1,2)))*0.22)
         return Look(colour:tailColour(t,p),length:mix(0.008,0.0170,ramp(0.05,0.35,t))*(1-0.3*ramp(0.85,1,t)),
-                    flow:flow,cell:0.80)
+                    flow:flow,cell:0.80,kind:21)
     },skin:{p in tailSkin((Rig.tailRoot.y-p.y)/long)})
 
     // MARK: Loose hair
@@ -780,26 +799,26 @@ func sculpt(_ model: inout Model, coarse: Float) {
             if z < 0 {e = V2((1-abs(e.y))*(e.x < 0 ? -1 : 1),(1-abs(e.x))*(e.y < 0 ? -1 : 1))}
             var flow = unit(V(e.x,e.y,z))
             flow = unit(flow-n*simd_dot(flow,n),flow)
-            let stray = V(random.signed(),random.signed(),random.signed())*0.35
+            let stray = V(random.signed(),random.signed(),random.signed())*0.20
             let grown = length*(0.7+0.7*random.next())
             let lift = 0.55+0.5*random.next()
             let start = p+n*length*0.15
             let middle = start+unit(flow*(1-lift*0.5)+n*lift+stray)*grown*0.6
             let end = middle+unit(flow+n*lift*0.45+stray)*grown*0.6
             let skin = Skin.from(lead.uv.x)
-            let warm = mix(colour,rgb(255,176,88),0.12+0.2*random.next())
-            model.strand(.fuzz,[start,middle,end],width:part == .tail ? 0.00038 : 0.00028,
+            let warm = mix(colour,part == .tail ? rgb(255,206,132) : rgb(255,178,92),(part == .tail ? 0.28 : 0.06)+0.16*random.next())
+            model.strand(.fuzz,[start,middle,end],width:part == .tail ? 0.00030 : 0.00022,
                          colour:colour,tip:warm,root:n,skins:[skin,skin,skin],outline:true)
         }
     }
     if fine {
-    fringe(.coat,2600) { v in
+    fringe(.coat,3200) { v in
         let kind = v.p.w.rounded(.down), length = (v.p.w-kind)*0.03
-        return (kind == 20 && length > 0.0009 ? length*1.45 : 0,1)
+        return (kind == 20 && length > 0.0009 ? length*1.18 : 0,1)
     }
-    fringe(.tail,3000) { v in
+    fringe(.tail,2800) { v in
         let length = (v.p.w-v.p.w.rounded(.down))*0.03
-        return (length*1.5,1)
+        return (length*1.35,1)
     }
     }
 
@@ -808,11 +827,11 @@ func sculpt(_ model: inout Model, coarse: Float) {
         let m = 1-t
         return a*(m*m*m)+b*(3*m*m*t)+c*(3*m*t*t)+d*(t*t*t)
     }
+    // One fine sweep that rises off the brow, falls to the right and curls up at its tip,
+    // with a small forelock under it.
     let locks: [(V,V,V,V,Float,Int)] = [
-        (V(-0.20,0.62,0.00),V(-0.16,1.02,0.22),V(0.22,1.12,0.34),V(0.54,0.82,0.36),0.125,200),
-        (V(-0.06,0.64,0.10),V(0.04,0.96,0.36),V(0.30,0.90,0.52),V(0.42,0.56,0.47),0.092,150),
-        (V(-0.28,0.60,-0.10),V(-0.24,1.10,-0.02),V(0.22,1.24,0.06),V(0.68,1.02,0.12),0.105,160),
-        (V(0.00,0.66,-0.06),V(0.22,0.96,0.04),V(0.50,0.98,0.22),V(0.68,0.70,0.26),0.085,110)
+        (V(-0.20,0.55,0.04),V(-0.12,0.98,0.30),V(0.34,0.50,0.54),V(0.66,0.74,0.38),0.082,460),
+        (V(0.02,0.62,0.08),V(0.16,0.86,0.40),V(0.40,0.66,0.50),V(0.46,0.48,0.47),0.050,120)
     ]
     for (number,(a,b,c,d,wide,count)) in locks.enumerated() {
         let path = (0...16).map {bez(a,b,c,d,Float($0)/16)}
@@ -831,15 +850,15 @@ func sculpt(_ model: inout Model, coarse: Float) {
             var nearest = 0
             for i in path.indices where simd_distance(p,path[i]) < simd_distance(p,path[nearest]) {nearest = i}
             let t = Float(nearest)/16
-            var colour = mix(mix(orange,deep,0.45),bright,ramp(0.25,0.95,t)*0.85)
+            var colour = mix(mix(orange,deep,0.45),bright,ramp(0.35,0.98,t)*0.80)
             colour = mix(colour,deep,ramp(0.1,-0.6,n.y)*0.5)
             colour *= 1+noise(p*V(9,22,22)+V(repeating:Float(number)*3))*0.16
             let flow = unit(path[min(16,nearest+1)]-path[max(0,nearest-1)])
             return Look(colour:colour,length:0.0036,flow:Rig.body(headWay:flow),cell:0.55)
         },skin:{_ in .one(Rig.head)})
         for _ in 0..<count {
-            let spread = V(random.signed(),random.signed(),random.signed())*wide*0.95
-            let long = 0.60+0.52*random.next()
+            let spread = V(random.signed(),random.signed()*0.7,random.signed())*wide*1.05
+            let long = 0.55+0.55*random.next()*random.next()+0.10*random.next()
             var points: [V] = []
             for i in 0...6 {
                 let t = Float(i)/6*long
@@ -849,7 +868,7 @@ func sculpt(_ model: inout Model, coarse: Float) {
             }
             let shade = random.next()
             let colour = mix(mix(deep,orange,min(1,shade*1.6)),bright,max(0,shade-0.6)*2)
-            model.strand(.hair,points,width:0.00030,colour:mix(colour,deep,0.2),
+            model.strand(.hair,points,width:0.00026,colour:mix(colour,deep,0.2),
                          tip:mix(colour,rgb(255,160,70),0.4),root:Rig.body(headWay:unit(V(0,1,0.4))),
                          skins:[Skin](repeating:.one(Rig.head),count:7),outline:false)
         }
@@ -923,28 +942,60 @@ func sculpt(_ model: inout Model, coarse: Float) {
                  power(cos(rise),square)*power(cos(turn),square)*half.z)
     }
     // The broad leathery nose.
-    let nose = V(0.066,-0.228,0.615)
+    let nose = V(0.064,-0.248,0.618)
+    // Set a little against the tilt of the head, as on the icon.
+    let noseRoll: Float = 0.13
     model.shape(64,44,skin:headBone,look:{_,_,p in
         let h = V(-p.x,p.z,p.y)
-        let local = (h-V(-Rig.headOrigin.x,Rig.headOrigin.z,Rig.headOrigin.y))/U-nose
-        var colour = mix(rgb(160,70,46),rgb(196,100,68),ramp(-0.05,0.09,local.y))
+        let set = (h-V(-Rig.headOrigin.x,Rig.headOrigin.z,Rig.headOrigin.y))/U-nose
+        // Back to how it was sculpted, so that the dark lies in the nostrils.
+        let local = V(set.x*cos(noseRoll)+set.y*sin(noseRoll),set.y*cos(noseRoll)-set.x*sin(noseRoll),set.z)
+        var colour = mix(rgb(138,60,42),rgb(182,92,66),ramp(-0.05,0.09,local.y))
         for s: Float in [-1,1] {
-            let q = V2(local.x-s*0.092,local.y+0.022)
+            let q = V2(local.x-s*0.104,local.y+0.040)
             let d = simd_length(V2(q.x*0.8+q.y*s*0.6,(q.y*0.8-q.x*s*0.6)*2.2))
-            colour = mix(colour,rgb(58,18,12),ramp(0.052,0.026,d))
+            colour = mix(colour,rgb(58,18,12),ramp(0.042,0.020,d))
         }
         colour = mix(colour,rgb(104,42,28),ramp(0.010,0.003,abs(local.x))*ramp(-0.01,-0.06,local.y))
         return Look(colour:colour,kind:23)
     }) { u,v in
-        var q = block(u,v,V(0.160,0.115,0.122),0.92)
+        var q = block(u,v,V(0.188,0.122,0.108),0.92)
         // Broad above, drawn in below.
-        q.x *= 1+0.24*q.y/0.103
+        q.x *= 1+0.30*q.y/0.103
         for s: Float in [-1,1] {
-            let o = V2(q.x-s*0.092,q.y+0.022)
+            let o = V2(q.x-s*0.104,q.y+0.040)
             let d = simd_length(V2(o.x*0.8+o.y*s*0.6,(o.y*0.8-o.x*s*0.6)*2.2))
-            q.z -= 0.022*ramp(0.070,0.02,d)*ramp(0,0.05,q.z)
+            q.z -= 0.018*ramp(0.058,0.018,d)*ramp(0,0.05,q.z)
         }
-        return Rig.body(fromHead:nose+q)
+        return Rig.body(fromHead:nose+V(q.x*cos(noseRoll)-q.y*sin(noseRoll),q.x*sin(noseRoll)+q.y*cos(noseRoll),q.z))
+    }
+    // The soft lower lip: a smooth roll laid along the foot of the opening, from corner to corner.
+    let rim = (Array(mouthShape[12...])+[mouthShape[0]]).map { q -> V in
+        let at = q+simd_normalize(q-V2(0.05,-0.52))*0.008
+        var near: Float = 1.1, far: Float = 0
+        while near > 0 && skullDistance(V(at.x,at.y,near)) > 0 {near -= 0.02}
+        far = near
+        near += 0.02
+        for _ in 0..<10 {
+            let z = (near+far)/2
+            if skullDistance(V(at.x,at.y,z)) > 0 {near = z} else {far = z}
+        }
+        return V(at.x,at.y,far-0.006)
+    }
+    func rimAt(_ t: Float) -> V {
+        let f = min(0.9999,max(0,t))*Float(rim.count-1), i = Int(f), s = f-Float(i)
+        let a = rim[max(0,i-1)], b = rim[i], c = rim[i+1], d = rim[min(rim.count-1,i+2)]
+        let one: V = (c-a)*s, two: V = (a*2-b*5+c*4-d)*(s*s), three: V = (b*3-a-c*3+d)*(s*s*s)
+        return b+(one+two+three)*0.5
+    }
+    model.shape(12,96,skin:headBone,look:{_,v,_ in
+        Look(colour:mix(rgb(214,140,94),rgb(188,100,76),ramp(0,0.3,min(v,1-v))),kind:25)
+    }) { u,v in
+        let dir = unit(rimAt(v+0.01)-rimAt(v-0.01))
+        let side = unit(simd_cross(dir,V(0,0,1)),V(1,0,0)), top = simd_cross(side,dir)
+        let thick = 0.005+0.014*ramp(0,0.35,min(v,1-v))
+        let turn = u*2 * .pi
+        return Rig.body(fromHead:rimAt(v)+side*cos(turn)*thick-top*sin(turn)*thick)
     }
     // Two broad upper teeth.
     for s: Float in [-1,1] {

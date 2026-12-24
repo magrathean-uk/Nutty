@@ -20,8 +20,10 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 | Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
 | Mac interface by script | Start screen, way into the climb, one leap, last heart and retry: 6,365 frames, none above 25 ms. The practice oak with three replays. |
 | iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | At p95 the start screen takes 3.27 ms, the climb 1.94 ms and the view from behind 2.24 ms. |
+| Independent review | Five findings, all fixed. The worst one would have paused most climbs started by tilt from the new start screen. |
 
-**Known weak spots.** The squirrel's eyes show more white than on the icon, one forearm lies across its ear, and its fur is a flat orange from behind. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face.
+**Known weak spots.** The squirrel's fur is grainier than on the icon, its nose is less broad, and from the side and in landscape the raised arm looks long. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face. Night and rain were only looked at from behind.
 
 ## 24 December 2026 · the endless climb
 
