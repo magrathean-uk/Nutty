@@ -1,6 +1,6 @@
 #!/bin/bash
 # leaf-atlas.sh SOURCE OUT : the leaf textures LeafColour.ktx and LeafRelief.ktx, and shapes.txt, the
-# table of outlines that Foliage.swift holds. SOURCE has leaf-colour.png, leaf-normal.png and leaves.csv.
+# table of outlines that Foliage.swift holds, with outlines.txt, their exact edges for the shadow. SOURCE has leaf-colour.png, leaf-normal.png and leaves.csv.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=${1:?the folder of the scanned atlas}
@@ -12,7 +12,7 @@ magick "$src/leaf-colour.png" -depth 8 "rgba:$p/colour" &
 magick "$src/leaf-normal.png" -depth 8 "rgb:$p/normal" &
 clang++ -O2 -std=c++20 Tools/LeafAtlas.cpp -o "$p/atlas" &
 wait
-"$p/atlas" "$p/colour" "$p/normal" 4096 "$src/leaves.csv" "$p/c" "$p/r" >"$dest/shapes.txt"
+"$p/atlas" "$p/colour" "$p/normal" 4096 "$src/leaves.csv" "$p/c" "$p/r" "$dest/outlines.txt" >"$dest/shapes.txt"
 # Straight alpha must stay straight, so colour and cover are made smaller apart.
 small() {
     magick -size 4096x4096 -depth 8 "rgba:$1" -alpha off -resize "$2x$2" "$p/$3-rgb.png" &

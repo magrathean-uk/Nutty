@@ -10,6 +10,8 @@ private let turn = Float.pi * 2
 struct LeafRecord {
     /// 48 cells of the atlas: 24 green ones, then 24 dry ones. A shoot has a number of its own.
     static let green = 24, cells = 48, shoot = 48
+    /// Added to the cell of what is left out far away. See LeafMesh.
+    static let passing = 64
     /// Where it holds on. For a leaf that is the end of the stalk.
     var anchor = SIMD3<Float>.zero
     var cell = 0
@@ -23,7 +25,8 @@ struct LeafRecord {
     var sun: Float = 1, sky: Float = 1
     /// 0 for a soft young leaf, 1 for an old one, and a number that is its own.
     var age: Float = 0.5, own: Float = 0
-    /// How wavy the rim is, and a second number of its own. A shoot keeps its half width there.
+    /// How wavy the rim is, and a second number of its own. A shoot keeps its half width at the
+    /// foot in `ripple` and at the end in `fold`, its bend in `droop`, and `chance` is 1 where it ends in buds.
     var ripple: Float = 0, chance: Float = 0
 
     private static func pack(_ a: Float, _ b: Float, _ c: Float, _ d: Float) -> Float {
@@ -111,11 +114,79 @@ enum LeafShape {
         [0.1036,0.0073,0.9780, 0.463,0.557,0.647, 0.223,0.496,0.777, 0.223,0.479,0.777, 0.346,0.488,0.674, 0.518,0.551,0.586],
         [0.1290,0.0073,0.9795, 0.425,0.473,0.704, 0.094,0.500,0.906, 0.094,0.514,0.906, 0.247,0.533,0.730, 0.531,0.578,0.625]
     ]
+    /// Where the blade itself begins and ends on 18 lines from tip to stalk, two hex digits each, in
+    /// shares of the cell's width. The shadow is cut to it, so it needs no picture. Same tool.
+    static let slices = 18
+    private static let edges = [
+        "79793c85256f24bb23c329c70fc70fc519ec27f13ae74ad74d8e4f7e5198528b56846868",
+        "76766ca95aa94bc349c54dbc3eac3dbe45bf4bbb56b265aa65ad6cac76a779ab89a29797",
+        "6a6a6ad055da4cd40aed08f916f425ef11e807d50ce720e843d35cc05ecb77c28eb9afaf",
+        "6b6b38b23dbb36ca28d826d22ace5ad25cc743b839bc40c34eba52a656a15c9e61927c7c",
+        "818153ad4dbc21db28f032f710f207e80cd51ddb4cce5fba4caf47bc59ab6ca480928989",
+        "79793a9b1fb114d117f121f809fa05e80be938f634e536d127ad32a9449c5073647e6969",
+        "7f7f5ca4448a3fce39d337d417d014d31ee632eb42e94fdf589a618d68ad6fa575a38a8a",
+        "7d7d4b974d9f2ec635cc3fc62dbb2cd535d53dc84fba5aae54af56aa609f5f9d718e7b7b",
+        "707036d435d92cec12f20ee20de446e447d12cbd1fc528cd3ac543b24db05db16ba99393",
+        "7e7e48982f7d2acb24d324d606d107cc13ee25f936f747e9519758885ca8609d65987a7a",
+        "7e7e7ac058c952c720dd23e72ce132e43bdb19ca1ed72acc49bd5ab058b972b085a9a0a0",
+        "8b8b67ad5eb538cd39db40de27d820cf24bf30c854c067af59a758b367a877a58a9a9595",
+        "78783986206e1fc321ca27cf0ad005e70bf91bf434e542d3448a467949974d8a52846666",
+        "747460bb3dc82dde24f623fa08f406da0fd938e635e73dd836b747b762b0709387a19393",
+        "767665b343bd32d02de42fe61ce118d91dd33fdd3ed745c83daa4bac5fa86e8c869d9494",
+        "797955a344aa38ce3bd743d12cc02fd43dd645d252c560b95ebb64b76dac6cab7a9b8585",
+        "79796bc243cb2fe92df630f70df205de0ec525d543cc64c057ba5ac970bb80b998aba5a5",
+        "79795e9a5f9f49be4dbf52ba46b03ec345c04eb459a961a45fa862a36d9e6e9c79918282",
+        "8f8f53b032bf25ca24f427f909fa06e30cdf33e733db2fcb28ab38ab4ea4618279938484",
+        "787875c54fd14cd011ec10f917f221f02de007cc07de13d539c251b250be6eb380aa9e9e",
+        "7b7b569d53aa33c238d740de25db20d025bf30c453bb62ab53a24fab5d9d6b9779897f7f",
+        "7b7b6db04fbe4ebe1bd716e71fe32fdd2bcf19bf17d127d441bd5aac59b36ba7789c8c8c",
+        "878751a2378632d52cdb2ade09d806e010f326fa38f748eb539b5b8e63af68a66ea28484",
+        "6d6d2dca2dd11bdf0cf20ee917db4ee94fe230cf26cb31d441cc45b54cae56ac61a08787",
+        "6666478346b945c223bf21bb26b42ce052de37d01dbc21b533af51a5448f5b988c8f9191",
+        "7e7e5b96459b47b14eb047ac44b94ab755af5eab54aa5f9d6d8e6d91708d7189777f7c7c",
+        "86866ba666a93bc93cd441d24bcc30bb25be2dd741d94bd364b560ba7ab974a07c7f7a7a",
+        "7272669060b25ab33ead3ba841a148c253c34ebe3db244ac4da766a25e956f9d97999f9f",
+        "838362b33db53acd3fcb32c12fcd3ad048c654bc47c45ab4719c72a377a17c9e89909696",
+        "7676759660b74bd747d64ccd27c527ce31d245c539b82cb33fb159af67ae71aa88a39f9f",
+        "7d7d70a46da654bb50bb51b653b139c43cc243b84eab5ca2559856a4679f749c7e999090",
+        "7e7e6f8b539c37b136af38c83eca43c633b539a946c052c054b15d9d63a46b98778c7e7e",
+        "8383798e619949a847a64cb752b755b547ad4ba553b560af62a568986c9e73977f908888",
+        "898975a370a54cbd4ec553c35abe42b238b33fc650c658c06aaa67ae7daf7a9e81838181",
+        "80804d9247b731bf26c32ac13ad53fd827d52cd33bc949b464bf57ba5ea46499688f7676",
+        "7474469743ba34bc32b83dce46cc31c338b745af44b550a76594679869926e907a897e7e",
+        "76766b825e9b4fb550b747b143ad42b448bb53b351a9459f4d9d609a649868937a8c8888",
+        "7474678356a242c343c64cbe33b735bd3ecb49c553bb3cae46aa60a561a2659b79908989",
+        "8989568e56982fb939c943cb4eca2dc127c231d844d24cc752af54ac6aa9619066686060",
+        "7a7a61884da73aaf36b23fb04ac54ec935c83bc245b654a566ad58a95c98638d67867373",
+        "747463a54aab42c83bcc3ec730bc2abf30d539d345c856b953a753b366aa6fa3759a8a8a",
+        "848476a05dba49bd3ebc3cb942cc46cb30c335bb43b24ea665b55eb269a3749f7d9d8d8d",
+        "7070549851b341b543b049c043c23cb943ac54a44cab57a16b926b95709175917f8c8484",
+        "8282779752a72bbe2abb36d140d040d42bcb33bf42d356cd5abe5fab64b26fa680998c8c",
+        "707055aa4dc936c72cc034d032d02cc638b745b340c44eb2729f70a477a17da28c9b9595",
+        "787859a13fa63ebf44c03ab839c146c753bf5db751c160b2779b759f769a75947c838282",
+        "8e8e789c62b34fb249b34bb04ec350c33abc40b24aa8579e66aa5fa8689d74997d988c8c",
+        "797965b263b742d63bd83bd23eca19e320e12ad33ac14bb443a645b65dad6fa87aa39393",
+    ]
+    /// For the shader, nine to a cell: left and right, left and right.
+    static let outlines: [SIMD4<Float>] = edges.flatMap { line -> [SIMD4<Float>] in
+        let digits = Array(line.utf8).map {Float($0<58 ? $0-48 : $0-87)}
+        let x = stride(from:0,to:digits.count,by:2).map {(digits[$0]*16+digits[$0+1])/255}
+        return stride(from:0,to:x.count,by:4).map {SIMD4(x[$0],x[$0+1],x[$0+2],x[$0+3])}
+    }
     static func scanned(_ cell: Int) -> Float {scans[cell][0]}
     /// For the shader, six to a cell: tip, stalk and the widest left and right, then the crosspieces.
     static let table: [SIMD4<Float>] = scans.flatMap { s -> [SIMD4<Float>] in
         let rows = (0..<steps).map {SIMD4(s[3+3*$0],s[4+3*$0],s[5+3*$0],s[1]+(s[2]-s[1])*Float($0)/Float(steps-1))}
         return [SIMD4(s[1],s[2],rows.map(\.x).min()!,rows.map(\.z).max()!)]+rows
+    }
+    /// How far the end of a shoot leaves its line, in shares of its length.
+    static let bow: Float = 0.3
+    /// The line of a shoot. It bends out of its upper side. Leaves.h repeats it.
+    static func stem(_ shoot: LeafRecord, _ t: Float) -> SIMD3<Float> {
+        shoot.anchor+shoot.pose.act(SIMD3(0,t*shoot.length,bow*shoot.droop*t*t*shoot.length))
+    }
+    static func heading(_ shoot: LeafRecord, _ t: Float) -> SIMD3<Float> {
+        simd_normalize(shoot.pose.act(SIMD3(0,1,2*bow*shoot.droop*t)))
     }
     static func atlas(_ cell: Int, _ u: Float, _ v: Float) -> SIMD2<Float> {
         SIMD2((Float(cell%8)+u)/8,(Float(cell/8)+v)/6)
@@ -210,8 +281,25 @@ extension Grove {
         #endif
     }
 
-    /// Short shoots along a piece of twig, each with a rosette of leaves at its end, as an oak
-    /// grows them. `count` tells how thick they stand.
+    /// The highest that new growth may reach beside a broken top, where the squirrel leaps off.
+    /// Oak.swift bends the boughs down below the same line.
+    private func roof(_ p: V) -> Float {
+        guard bark.course.top == .broken else {return .infinity}
+        let out = hypotf(p.x,p.z), far = max(0,out-3.4)
+        return out<6.5 ? bark.course.length-0.25-0.12*out-0.9*far*far : .infinity
+    }
+
+    /// What the shoots of one spray have in common.
+    private struct Spray {
+        let weight: OakBreeze.Weight
+        /// Out of the upper side of the layer that the spray spreads in.
+        let level: V
+        let age, size, dry: Float
+        var hand: Float
+    }
+
+    /// Sprays along a piece of twig, as an oak grows them: flat and loose, tilted to the light, the
+    /// shoots to the left and right in turn. `count` tells how thick they stand.
     mutating func cluster(_ start:V,_ end:V,_ axis:V,_ side:V,_ count:Int,_ family:Float) {
         // The wood draws from the same numbers. Take as many as ever, so that every branch stays
         // where it was, and grow the leaves from numbers of their own.
@@ -220,69 +308,138 @@ extension Grove {
         _ = own.next()
         let early = OakBreeze.stalk(start), late = OakBreeze.stalk(end)
         let twig = simd_normalize(end-start)
-        let around = own.next()*turn
-        let shoots = max(1,Int(Float(count)*0.33+own.next()))
+        // A short piece of twig carries fewer, or its sprays would close into a ball.
+        let room = min(1.35,max(0.35,simd_distance(start,end)/0.16))
+        let shoots = max(1,Int(Float(count)*0.142*room+own.next()))
+        let first: Float = own.next()<0.5 ? -1 : 1
         for i in 0..<shoots {
             let t = (Float(i)+own.next())/Float(shoots)
-            let root = start+(end-start)*t, weight = early+(late-early)*t
-            let out = V(root.x,0,root.z)/max(0.01,hypotf(root.x,root.z))
-            let a = around+Float(i)*2.39996
-            let e = simd_normalize(simd_cross(twig,abs(twig.y)<0.9 ? up : V(1,0,0))), f = simd_cross(e,twig)
-            let aim = simd_normalize(twig*(0.35+0.6*own.next())+(e*cos(a)+f*sin(a))*0.8+up*0.22+out*0.25)
+            let root = start+(end-start)*t, radius = hypotf(root.x,root.z)
+            let out = V(root.x,0,root.z)/max(0.01,radius)
             // Close to the way there are fewer, so that no branch ahead is hidden.
-            let radius = hypotf(root.x,root.z)
             if radius<1 && own.next()>0.55 {continue}
-            // Long shoots spread the crown into sprays. Short spurs stay by the twig.
-            let r = own.next(), long = radius<1.1 ? 0.03+0.05*r : 0.03+0.24*r*sqrt(r)
-            let tip = root+aim*long
-            var stem = LeafRecord()
-            stem.anchor = root
-            stem.cell = LeafRecord.shoot
-            stem.length = long
-            stem.pose = simd_quatf(from:up,to:aim)
-            stem.own = own.next()
-            stem.ripple = min(1,0.42+0.2*own.next()+1.6*long)
-            guard hypotf(tip.x,tip.z)-0.17*weight.x>Self.clear+0.02 else {continue}
-            add(stem,weight)
-            let b = simd_normalize(simd_cross(aim,abs(aim.y)<0.9 ? up : V(1,0,0))), c = simd_cross(b,aim)
-            // A late flush is soft and pale. The rest have hardened through the summer.
-            let late = own.next()<0.10
-            let age = late ? 0.05+0.2*own.next() : 0.38+0.4*family+0.22*own.next()
-            let size = (late ? 0.072 : 0.082)+0.034*own.next()
-            let begin = own.next()*turn, rosette = 4+Int(own.next()*4), total = rosette+Int(long/0.038)
-            for k in 0..<total {
-                // Those beyond the rosette stand one by one along the shoot, larger towards the tip.
-                let single = k>=rosette, below = single ? (Float(k-rosette)+0.4+0.5*own.next())/Float(total-rosette) : 1
-                let share = single ? 0.35-0.2*below : Float(k)/Float(rosette)
-                let round = begin+Float(k)*2.39996+0.35*(own.next()-0.5)
-                // The outer ones came first. They are large and lie flat. The inner ones stand up.
-                let open = (single ? 1.05 : 1.62-0.95*share)+0.4*(own.next()-0.5)
-                let along = simd_normalize(aim*cos(open)+(b*cos(round)+c*sin(round))*sin(open)-up*0.14)
-                // Blades turn their faces to the light.
-                let light = up*0.75+OakSun.direction*0.35+aim*0.45+V(own.next()-0.5,own.next()-0.5,own.next()-0.5)*0.9
-                var normal = light-along*simd_dot(light,along)
-                if simd_length(normal)<0.15 {normal = simd_cross(along,b)}
-                normal = simd_normalize(normal)
-                let dry = own.next()<(family>0.91 ? 0.045 : 0.006)
-                var leaf = LeafRecord()
-                leaf.cell = Int(own.next()*24)+(dry ? LeafRecord.green : 0)
-                leaf.length = min(0.15,size*(1.12-0.42*share)*(0.8+0.4*own.next())*LeafShape.scanned(leaf.cell)/0.108)
-                leaf.anchor = single ? root+aim*(long*(0.12+0.8*below)) : tip-aim*(0.006*(1-share))
-                leaf.pose = simd_quatf(simd_float3x3(columns:(simd_cross(along,normal),along,normal)))
-                leaf.fold = (dry ? 0.25 : 0.10)+0.34*own.next()*own.next()+0.05*(1-age)
-                leaf.curl = (dry ? 0.8 : 0.55)*(own.next()*1.7-1.05)
-                leaf.droop = -0.08+(dry ? 0.4 : 0.30)*own.next()
-                leaf.twist = (own.next()-0.5)*(dry ? 1.4 : 0.8)
-                leaf.ripple = (dry ? 0.4 : 0.14)+0.24*own.next()
-                (leaf.age,leaf.own,leaf.chance) = (age+0.12*(own.next()-0.5),own.next(),own.next())
-                if radius<1.6 {
-                    leaf.length = min(leaf.length,radius<1 ? 0.088 : 0.115)
-                    // What the record can hold is what the shader draws, so measure that.
-                    if Self.nearest(LeafRecord(leaf.vertex),weight)<Self.clear {leaf.length *= 0.7}
-                    if Self.nearest(LeafRecord(leaf.vertex),weight)<Self.clear {continue}
-                }
-                add(leaf,weight)
+            // Each spray is a layer of its own, a little askew.
+            let askew = V(own.next()-0.5,own.next()*0.3,own.next()-0.5)
+            let level = simd_normalize(up+OakSun.direction*0.3+askew*0.75)
+            var across = simd_cross(level,twig)
+            if simd_length(across)<0.35 {
+                // An upright twig sends them out all round.
+                let a = own.next()*turn
+                across = V(cos(a),0,sin(a))
             }
+            let hand = i%2==0 ? first : -first
+            let ahead = 0.35+0.9*own.next(), aside = hand*(0.45+0.6*own.next()), rise = 0.34*own.next()-0.08
+            var aim: V = twig*ahead+simd_normalize(across)*aside
+            aim = simd_normalize(aim+up*rise+out*0.32)
+            if radius<1.4 {aim = simd_normalize(aim+out*max(0,0.45-simd_dot(aim,out)))}
+            // From single tufts to full sprays that lie over their neighbours.
+            let r = own.next()
+            let long = min(0.05+0.57*r*(0.35+0.65*r),max(0.045,(radius-0.72)*0.42))
+            // A late flush is soft and pale. The rest have hardened through the summer.
+            let flush = own.next()<0.07
+            let age = flush ? 0.08+0.2*own.next() : 0.42+0.3*family+0.2*own.next()
+            var spray = Spray(weight:early+(late-early)*t,level:level,age:age,
+                              size:(flush ? 0.074 : 0.086)+0.034*own.next(),dry:family>0.91 ? 0.045 : 0.006,hand:hand)
+            grow(root,aim,long,1,&spray,&own)
         }
+    }
+
+    /// One shoot in pieces, each with its leaves behind it in the list. It forks where one piece
+    /// ends and the next begins, twice at most.
+    private mutating func grow(_ root: V,_ aim: V,_ long: Float,_ order: Int,_ spray: inout Spray,_ own: inout CanopySeed) {
+        let pieces = long>0.26 ? 3 : long>0.12 ? 2 : 1
+        let step = long/Float(pieces)
+        let stout = min(1,0.36+1.0*long)
+        var p = root, way = aim
+        for s in 0..<pieces {
+            let last = s==pieces-1, share = Float(s)/Float(pieces)
+            var stem = LeafRecord()
+            stem.anchor = p
+            stem.cell = LeafRecord.shoot
+            stem.length = step*(0.85+0.3*own.next())
+            // It hangs under its leaves, more towards the end, and sways to one side.
+            let flank = simd_normalize(simd_cross(spray.level,way))
+            let sway = (own.next()-0.5)*1.5
+            let pull: V = flank*sway-up*(0.5+0.5*share)
+            var bend = pull-way*simd_dot(pull,way)
+            if simd_length(bend)<0.05 {bend = flank}
+            bend = simd_normalize(bend)
+            stem.pose = simd_quatf(simd_float3x3(columns:(simd_cross(way,bend),way,bend)))
+            stem.droop = 0.25+0.75*own.next()
+            stem.own = own.next()
+            stem.ripple = stout*(1-0.62*share)
+            stem.fold = stout*(1-0.62*(share+1/Float(pieces)))
+            stem.chance = last ? 1 : 0
+            // Go on from what the record can hold, as that is what is drawn.
+            stem = LeafRecord(stem.vertex)
+            let tip = LeafShape.stem(stem,1)
+            guard hypotf(tip.x,tip.z)-0.17*spray.weight.x>Self.clear+0.02, tip.y<max(roof(tip),root.y+0.03) else {return}
+            add(stem,spray.weight)
+            // The foot of a long shoot is bare.
+            let bare: Float = s==0 && pieces>1 ? 0.55 : 0.12
+            let single = Int(stem.length*(1-bare)/(0.034+0.016*own.next())+own.next()*0.8)
+            for k in 0..<single {
+                let t = bare+(1-bare)*(Float(k)+0.2+0.6*own.next())/Float(single)
+                spray.hand = -spray.hand
+                leaf(on:stem,at:min(0.97,t),open:0.75+0.6*own.next(),hand:spray.hand,share:0.25+0.3*own.next(),spray,&own)
+            }
+            way = LeafShape.heading(stem,1)
+            if last {
+                // The tuft at the end: a fan that lies in the layer, the large ones to the sides.
+                let fan = 3+Int(own.next()*3)
+                for k in 0..<fan {
+                    let x = (Float(k)+0.2+0.6*own.next())/Float(fan)*2-1
+                    leaf(on:stem,at:1-0.035*abs(x),open:abs(x)*1.45,hand:x<0 ? -1 : 1,share:0.75*(1-abs(x)),spray,&own)
+                }
+                return
+            }
+            p = tip
+            let side = simd_normalize(simd_cross(spray.level,way))
+            let hand: Float = (s%2==0) == (spray.hand>0) ? 1 : -1
+            if order<3 && own.next()<(order==1 ? 0.85 : 0.5) {
+                let rest = long*(1-share-1/Float(pieces))
+                let spread = hand*(0.55+0.45*own.next()), tilt = 0.24*(own.next()-0.5)
+                let branch: V = simd_normalize(way*0.75+side*spread+spray.level*tilt)
+                grow(p,branch,max(0.05,rest*(0.6+0.5*own.next())),order+1,&spray,&own)
+            }
+            // The main shoot gives way to the other side.
+            let tilt = 0.16*(own.next()-0.5)
+            way = simd_normalize(way-side*(hand*0.22)+spray.level*tilt)
+        }
+    }
+
+    /// One leaf on a shoot, `open` radians away from its line to one side.
+    private mutating func leaf(on stem: LeafRecord,at t: Float,open: Float,hand: Float,share: Float,_ spray: Spray,_ own: inout CanopySeed) {
+        let anchor = LeafShape.stem(stem,t), way = LeafShape.heading(stem,t)
+        let side = simd_normalize(simd_cross(spray.level,way))
+        let tilt = 0.5*(own.next()-0.5)
+        let flat: V = way*cos(open)+side*(hand*sin(open))
+        let along = simd_normalize(flat+spray.level*tilt-up*0.12)
+        // Blades turn their faces to the light, some more than others.
+        let askew = V(own.next()-0.5,own.next()-0.5,own.next()-0.5)
+        let light: V = spray.level+OakSun.direction*0.2+askew*1.05
+        var normal = light-along*simd_dot(light,along)
+        if simd_length(normal)<0.15 {normal = simd_cross(along,side)}
+        normal = simd_normalize(normal)
+        let dry = own.next()<spray.dry
+        var leaf = LeafRecord()
+        leaf.cell = Int(own.next()*24)+(dry ? LeafRecord.green : 0)
+        leaf.length = min(0.15,spray.size*(1.14-0.45*share)*(0.72+0.5*own.next())*LeafShape.scanned(leaf.cell)/0.108)
+        leaf.anchor = anchor
+        leaf.pose = simd_quatf(simd_float3x3(columns:(simd_cross(along,normal),along,normal)))
+        leaf.fold = (dry ? 0.25 : 0.10)+0.34*own.next()*own.next()+0.05*(1-spray.age)
+        leaf.curl = (dry ? 0.8 : 0.55)*(own.next()*1.7-1.05)
+        leaf.droop = -0.08+(dry ? 0.4 : 0.30)*own.next()
+        leaf.twist = (own.next()-0.5)*(dry ? 1.4 : 0.8)
+        leaf.ripple = (dry ? 0.4 : 0.14)+0.24*own.next()
+        (leaf.age,leaf.own,leaf.chance) = (spray.age+0.16*(own.next()-0.5),own.next(),own.next())
+        let radius = hypotf(anchor.x,anchor.z)
+        if radius<1.7 {
+            if radius<1.25 {leaf.length = min(leaf.length,radius<1 ? 0.088 : 0.115)}
+            // What the record can hold is what the shader draws, so measure that.
+            if Self.nearest(LeafRecord(leaf.vertex),spray.weight)<Self.clear {leaf.length *= 0.7}
+            if Self.nearest(LeafRecord(leaf.vertex),spray.weight)<Self.clear {return}
+        }
+        add(leaf,spray.weight)
     }
 }

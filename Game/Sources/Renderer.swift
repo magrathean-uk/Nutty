@@ -1016,6 +1016,8 @@ final class Renderer {
         }
         if !near { foliage.draw(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
                                   eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main) }
+        else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
+                             eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
         drawFinds(encoder,pose:pose)
         guard let (model,place) = other, !near || pose.crossing != nil else {return}
         // Its trunk faces the eye from the side, so every strip may be in view.

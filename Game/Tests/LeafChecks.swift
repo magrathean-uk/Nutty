@@ -6,7 +6,7 @@ import simd
 extension CollarChecks {
     /// The leaves with every triangle the graphics card makes of them close by, for the checks that
     /// follow triangles. `reach` is how far each corner can go on top of its twig. A shoot counts
-    /// as the line it is drawn along.
+    /// as the bent line it is drawn along.
     static func unfolded(_ grove: Grove) -> (mesh: OakMesh, wind: [OakBreeze.Weight], reach: [SIMD3<Float>]) {
         var mesh = OakMesh(), wind = [OakBreeze.Weight](), reach = [SIMD3<Float>]()
         func add(_ p: SIMD3<Float>, _ weight: OakBreeze.Weight, _ more: SIMD3<Float>) {
@@ -18,8 +18,9 @@ extension CollarChecks {
             let leaf = LeafRecord(v), first = UInt32(mesh.vertices.count)
             if leaf.cell == LeafRecord.shoot {
                 add(leaf.anchor,weight,.zero)
-                add(leaf.anchor+leaf.pose.act([0,leaf.length,0]),weight,.zero)
-                mesh.indices += [first,first+1,first+1]
+                add(LeafShape.stem(leaf,0.5),weight,.zero)
+                add(LeafShape.stem(leaf,1),weight,.zero)
+                mesh.indices += [first,first+1,first+2]
                 continue
             }
             for i in 0..<LeafShape.corners {
@@ -40,7 +41,9 @@ extension CollarChecks {
         precondition(records.count == grove.leafAnchors.count && records.count == grove.leafWind.count && !records.isEmpty)
         // One record to a leaf, in order, so that a limb that breaks takes its own leaves along.
         precondition(grove.leaves.indices == (0..<UInt32(records.count)).map {$0})
-        var worst: Float = 0, furthest: Float = 0, off: Float = 0, leaves = 0
+        var worst: Float = 0, furthest: Float = 0, off: Float = 0, leaves = 0, sprays = 0, adrift: Float = 0, strange: Float = 0
+        // Where the shoots of the present spray end, as the next ones start there.
+        var ends = [SIMD3<Float>]()
         var cells = Set<Int>()
         var shoot = LeafRecord(), twig = OakBreeze.Weight.zero
         for (i,anchor) in grove.leafAnchors.enumerated() {
@@ -48,15 +51,29 @@ extension CollarChecks {
             precondition(leaf.cell == grove.leafCells[i] && leaf.anchor == anchor)
             precondition(leaf.length>0 && leaf.length.isFinite && abs(leaf.pose.length-1)<0.0001)
             if leaf.cell == LeafRecord.shoot {
+                // A shoot goes on from the end of another of its spray, or it is the first one on the
+                // twig. `cluster` puts that one on the line between two rings of the wood.
+                let gap = grove.leafWind[i] == twig ? ends.map {simd_distance($0,anchor)}.min() ?? 1 : 1
+                if gap<0.001 {adrift = max(adrift,gap)} else {
+                    sprays += 1
+                    ends = []
+                    // And it moves as the wood does there.
+                    let there = OakBreeze.stalk(anchor)
+                    for k in 0..<8 {
+                        let clock = OakBreeze.clock(Float(k)*2.7)
+                        strange = max(strange,simd_distance(OakBreeze.offset(there,clock),OakBreeze.offset(grove.leafWind[i],clock)))
+                    }
+                }
                 (shoot,twig) = (leaf,grove.leafWind[i])
+                ends.append(LeafShape.stem(leaf,1))
                 continue
             }
             leaves += 1
             cells.insert(leaf.cell)
             // The stalk sits on the shoot before it, and both go with the same piece of twig.
-            let aim = shoot.pose.act([0,1,0]), up = simd_dot(anchor-shoot.anchor,aim)
-            off = max(off,simd_distance(anchor,shoot.anchor+aim*up))
-            precondition(up>0 && up<=shoot.length+0.0001 && grove.leafWind[i] == twig)
+            let up = simd_dot(anchor-shoot.anchor,shoot.pose.act([0,1,0]))/shoot.length
+            off = max(off,simd_distance(anchor,LeafShape.stem(shoot,up)))
+            precondition(up>0 && up<=1.0001 && grove.leafWind[i] == twig)
             // The middle of the last crosspiece is the end of the stalk.
             let (root,_,lever) = LeafShape.corner(leaf,13)
             worst = max(worst,simd_length(root),abs(lever))
@@ -65,9 +82,21 @@ extension CollarChecks {
                 furthest = max(furthest,simd_length(SIMD3(at.x,at.y,at.z)))
             }
         }
+        // The outline that throws the shadow lies within the strip that is drawn.
+        var spill: Float = 0
+        for cell in 0..<LeafRecord.cells {
+            for k in 0..<LeafShape.slices {
+                let pair = LeafShape.outlines[cell*9+k/2], left = k%2 == 0 ? pair.x : pair.z, right = k%2 == 0 ? pair.y : pair.w
+                let t = Float(k)/17*4, j = min(3,Int(t)), f = t-Float(j)
+                let a = LeafShape.table[cell*6+1+j], b = LeafShape.table[cell*6+2+j]
+                spill = max(spill,a.x+(b.x-a.x)*f-left,right-a.z-(b.z-a.z)*f,left-right)
+            }
+        }
+        print("Shadow outside the blade",spill,"of a cell")
+        print("Sprays",sprays,"worst joint mm",adrift*1000,"apart from the wood mm",strange*1000)
         print("Attached leaves",leaves,"shoots",records.count-leaves,"cells",cells.count,"worst stem error mm",worst*1000,
               "off the shoot mm",off*1000,"longest corner mm",furthest*1000)
-        precondition(leaves>14000 && cells.count==LeafRecord.cells && worst<0.00001 && off<0.00002 && furthest<0.18)
+        precondition(leaves>14000 && cells.count==LeafRecord.cells && worst<0.00001 && off<0.00002 && furthest<0.18 && adrift<0.00002 && strange<0.003 && spill<0.012)
     }
 
     static func checkSwing(_ grove:Grove, _ gust:[OakBreeze.Weight]) {
