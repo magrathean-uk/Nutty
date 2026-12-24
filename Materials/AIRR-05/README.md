@@ -2,7 +2,7 @@
 
 **Use the next compute day to test a moving paw on the real fork.** First make sure the opening stays visible on a fast turn. Then compare the cost and quality of lighting, moving fur and the canopy against that same view. The candidate jobs and how to stop them are in the [one-day plan](Day-plan.md).
 
-**[See the 24 December CPU results](CPU-2026-12-24/README.md).** A separate Linux worker completed both high-resolution stills, compared branch meshes and tested release distances on a second set of layouts. No new AIRR job was submitted.
+**[See the 24 December CPU results](CPU-2026-12-24/README.md).** A separate Linux worker completed three motion sequences and both high-resolution stills, compared 396 maps with the original GPU results and tested release distances on a second set of layouts. No new AIRR job was submitted.
 
 **Prepared locally on 23 December 2026.** The Mac ran the tests below. The source fields and curves came from [AIRR 03](../AIRR-03/Results-9892536/README.md) and [Woodland 04](../Woodland-04/README.md). The game, controls and phone installation are unchanged.
 

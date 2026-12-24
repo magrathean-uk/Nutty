@@ -10,6 +10,18 @@ Each image combines [40 verified bands](Tables/Still-bands.csv) at 64 samples pe
 
 These are offline renders from the [recorded game geometry](https://github.com/magrathean-uk/Nutty/tree/37ef23dfce46edda3aff32fcdd135b4f1eaab5f8/Game). They establish no iPhone frame rate. The app and controls remain unchanged.
 
+## Watch the approach
+
+Both speeds show all 96 samples in each run. The first version plays 0.8 seconds at 120 frames per second. The second plays the same sequence over 3.2 seconds at 30 frames per second. Each silent preview uses the [original frame order](Tables/Motion.csv) without interpolation.
+
+| Path | Real time | Quarter speed | What to watch |
+| --- | --- | --- | --- |
+| Clear | [Play](Motion/clean-120.mp4) | [Inspect](Motion/clean-30.mp4) | The paws pass through the opening between the branches. |
+| Scrape | [Play](Motion/graze-120.mp4) | [Inspect](Motion/graze-30.mp4) | The right branch catches the runner before the climb continues. |
+| Impact | [Play](Motion/impact-120.mp4) | [Inspect](Motion/impact-30.mp4) | The branch fills the view. The final 48 samples hold simulation tick 328. |
+
+Each source frame measures 1,206 × 2,622 at 24 samples per pixel. The MP4s measure 804 × 1,748. Playback speed describes the files. The game has no new performance measurement from this run.
+
 ## Compare the same fork across seven paths
 
 These [twelve views](Tables/Still-views.csv) were rendered separately at 1,206 × 2,622 with 32 samples per pixel. The links open half-size previews. Numbers refer to samples in the shared input packet.
@@ -42,7 +54,13 @@ These [twelve views](Tables/Still-views.csv) were rendered separately at 1,206 �
 | Visibility | Of [2,121,728 probes](Tables/sight.csv), [71 missed the target](Tables/misses.csv). The follow-up found no nearer surface for those rays. |
 | Bark shadows | The [nine sections](Tables/Light-checks.csv) use a 32 mm search. Section zero overlaps sections two and three. The [320 mm comparison](Tables/Light-errors.csv) covers four patches per section. It changed the horizon on 125,457 of 2,359,296 patch rays. A [separate check](Tables/light-independent.csv) matched 1,600 packed bytes. |
 | Branches and leaves | [Finer branch meshes](Tables/Branch-meshes.csv) increased the branch triangle count from 8,159,248 to 18,295,300. All 72 tips stayed fixed. The six-view comparisons identify similar [branches](Tables/branches.csv) and [leaves](Tables/blades.csv). |
-| Woodland library | The [file comparison](Tables/Woodland-files.csv) covers 396 maps at 8,192 × 8,192 and 864 supporting files. Of all 1,260 files, 541 matched the previous Mac bytes and 529 matched the GH200 bytes. The optional decoded pixel comparison did not run because the fur reference transfer was incomplete. File differences alone cannot establish visual differences. |
+| Woodland library | The [file comparison](Tables/Woodland-files.csv) covers 396 maps at 8,192 × 8,192 and 864 supporting files. Of all 1,260 files, 541 matched the previous Mac bytes and 529 matched the GH200 bytes. See the decoded pixel comparison below. |
 | Weather and sound | The worker measured [canopy exposure](Tables/exposure.csv), simulated [8,760 hours at 12 sites](Tables/season.csv) and checked [541 events across four sound presets](Tables/audio.csv). These synthetic tests establish timing and water balance. Listening and device tests remain open. |
+
+## How closely the 8K maps match
+
+The worker compared [all 396 maps](Tables/master-comparison.csv) with the original [Woodland 04](../../Woodland-04/README.md) GPU outputs after decoding both sets. Every pair had at least one pixel difference. Across the full set, **99.9955% of pixels matched exactly**. The [totals](Tables/Map-totals.csv) show 1,202,225 differences in 26,575,110,144 pixels.
+
+The [breakdown by layer](Tables/by-layer.csv) shows that no 8-bit channel changed by more than one level. The largest difference was 28 levels in the 16-bit height map for branch 006. No pixel crossed the leaf outline threshold of 96. These checks measure agreement between two runs. They do not establish visual quality on a phone.
 
 The [checksums](SHA256SUMS) cover the public media and tables. The full buffers, source-resolution maps and audio stay in the private working archive. The [proposed AIRR study](../Day-plan.md) remains separate.
