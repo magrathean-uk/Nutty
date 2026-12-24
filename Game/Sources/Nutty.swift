@@ -87,11 +87,12 @@ private extension View {
 /// Apple TV lays out in 1,920 x 1,080 points and is read from across the room.
 /// Apple's smallest size there is 23 points, which is where this puts 13.
 /// `scale` follows the player's own text size, and is 1 at the usual setting.
+/// Beyond half as large again the panel would cover the tree it starts from.
 private func size(_ points: CGFloat, _ scale: CGFloat) -> CGFloat {
     #if os(tvOS)
     return points*1.8
     #else
-    return points*scale
+    return points*min(scale,1.5)
     #endif
 }
 
@@ -281,6 +282,7 @@ struct ForestView: View {
                             Image(systemName:"leaf.fill")
                             Text(heading)
                                 .font(.system(size:readable(13),weight:.bold,design:.rounded)).tracking(readable(1.9))
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }.foregroundStyle(accent)
                         Text(title).font(.system(size:readable(cover == .ready ? 84 : 52),weight:.black,design:.serif))
                             .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
@@ -321,7 +323,6 @@ struct ForestView: View {
         #if os(macOS)
         .onChange(of: focus) { _, value in session.buttonFocused = value != nil }
         #endif
-        // Beyond this the panel would cover the tree it starts from.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         #if os(iOS)
         .statusBarHidden().persistentSystemOverlays(.hidden)
