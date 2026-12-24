@@ -2,112 +2,243 @@
 #pragma once
 #include "Common.h"
 
-// For bark, U grows around the stem and V decreases towards the next fork.
-// A collar is sampled in both charts with their own tangents and derivatives.
+// Close bark, laid over the broad chart of the whole trunk. `plates` is colour and, in its fourth
+// channel, where pale crusts sit. `form` is slopes, height and open sky. `cushion` is a carpet of
+// moss: slopes, height and tint. See Tools/Plates.cpp and Tools/Cushion.cpp.
+struct DenseBark { texture2d<float> plates, form, cushion, grain; };
+constexpr sampler close(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
+// Heights along a ray need no more than the nearest level.
+constexpr sampler step1(filter::linear, mip_filter::nearest, address::repeat);
+// One tile in metres on the trunk, and the depth from the highest plate to the deepest furrow.
+constant float tileWidth=.9425f, furrowDepth=.015f;
+// The height at which the drawn mesh, and so the claws, meet the plates.
+constant float gripLevel=.74f;
+
 struct Wood {
     float3 colour, normal;
     float dark, roughness, sun;
 };
-// How much the scanned plates toward the sun cover this point. Three taps over
-// 15 mm give each furrow a soft edge of its own, finer than the shadow map.
-inline float plateShadow(texture2d<float> grain,float2 uv,float2 toSun,float rise,float height,float2 metres) {
-    float along=length(toSun);
-    if(rise<=0.f || along<.001f)return 0.f;
-    float cover=0.f;
-    float3 reach=float3(.0035f,.0075f,.0145f);
-    for(uint k=0;k<3;k++){
-        float2 at=uv+toSun/along*reach[k]/metres;
-        float over=(grain.sample(soft,at,level(1.f)).z-height)*.045f-reach[k]*rise/along;
-        cover=max(cover,over);
-    }
-    return saturate(cover/.0032f);
+// Two pieces of the same tile, each from another place, meet along a wandering line. The higher
+// plate wins there, so no straight join and no repeat shows.
+struct Patch { float2 a, b; float share; };
+inline Patch patchAt(float turn,float y) {
+    float x=turn*6.2831853f;
+    float slow=sin(1.3f*y);
+    float f=3.2f+1.25f*sin(x+1.9f*y+.8f*slow)+.85f*sin(2.f*x-3.1f*y+1.7f)+.6f*sin(3.f*x+4.7f*y+slow);
+    float i=floor(f), k=f-i;
+    return {fract(i*float2(.3719f,.6180f)),fract((i+1.f)*float2(.3719f,.6180f)),smoothstep(.465f,.535f,k)};
 }
-inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,texture2d<float> detail,
-                       float2 uv,float2 tx,float2 ty,float3 tangent,float3 N,float3 V,
-                       float3 L,float2 metres) {
-    tangent-=dot(tangent,N)*N;
-    float3 T=normalize(tangent+float3(.0000001,0,0));
-    float3 B=cross(N,T);
-    // Within reach of the paws the plates get a depth of their own. It fades
-    // out by the footprint, before a furrow is too narrow for the pixels.
-    float near=1-smoothstep(.0008f,.0032f,max(length(tx*metres),length(ty*metres)));
-    float4 g=grain.sample(tile,uv,gradient2d(tx,ty));
-    if(near>.02f) {
-        // Read the offset from a softer level. Sharp height at a grazing
-        // angle folds the plates over themselves into swirls.
-        float broad=grain.sample(soft,uv,level(3.f)).z;
-        float facing=saturate(dot(V,N));
-        float2 dir=float2(dot(V,T),-dot(V,B))/max(.6f,facing);
-        float moist=1-.6f*smoothstep(.51f,.92f,g.a);
-        uv+=(broad-.51f)*.022f*near*smoothstep(.12f,.5f,facing)*moist*dir/metres;
-        g=grain.sample(tile,uv,gradient2d(tx,ty));
+inline float winner(float share,float a,float b) {
+    return smoothstep(.3f,.7f,share+(b-a)*2.2f*share*(1.f-share));
+}
+// Where a piece of bark lies. `q` counts tiles, `T` and `B` point along its two axes, `size` is
+// the length of one tile along each in metres.
+struct Lie {
+    float2 q, qx, qy;
+    float3 T, B;
+    float2 size;
+    Patch pick;
+    // The broad chart of the 18 m scan.
+    float2 uv, ux, uy;
+    // The step in space from one pixel to the next.
+    float3 px, py;
+    // Radius of the stem in metres, and how far moss likes to sit on it.
+    float thick, damp;
+};
+inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,DenseBark dense,Lie at,
+                       float3 N,float3 V,float3 L,float range) {
+    float3 T=normalize(at.T-dot(at.T,N)*N), B=normalize(at.B-dot(at.B,N)*N-dot(at.B,T)*T);
+    // Young wood has shallow fissures. They get deeper as the stem thickens.
+    float old=smoothstep(.012f,.12f,at.thick);
+    float scale=min(at.size.x,at.size.y)/tileWidth;
+    float depth=furrowDepth*scale*(.35f+.65f*old);
+    float near=1.f-smoothstep(.55f,1.05f,range/max(.4f,scale));
+    float facing=max(dot(V,N),.24f);
+    float2 eye=float2(dot(V,T),dot(V,B))/at.size;
+    // The ray and the shadows keep to the piece that wins here. Only what is seen is mixed.
+    float2 piece=at.pick.share>.5f ? at.pick.b : at.pick.a;
+    float2 q=at.q;
+    float stood=gripLevel;
+    float fine=max(min(length(at.qx),length(at.qy)),.35f*max(length(at.qx),length(at.qy)))*4096.f;
+    float lod=max(0.f,log2(fine));
+    if(near>.01f) {
+        // Follow the line of sight down through the plates to the first bark that it meets. The
+        // grain is left out: at a low angle it would fold the picture into waves.
+        float2 whole=eye*depth*near/facing;
+        int steps=max(3,int(mix(7.f,4.f,saturate(dot(V,N)*1.6f))*(.4f+.6f*near)));
+        // Hardly a plate stands higher than this, and few furrows are open to the floor.
+        float pace=.86f/float(steps), upper=.96f, lower=upper, seen=max(lod,4.2f);
+        // How far the ray is above the bark at `upper`, and below it at `lower`.
+        float above=0.f, below=0.f;
+        for(int i=0;i<steps;i++) {
+            lower=upper-pace;
+            below=dense.form.sample(step1,piece+at.q+whole*(lower-gripLevel),level(seen)).z-lower;
+            if(below>=0.f)break;
+            upper=lower;
+            above=-below;
+        }
+        // Then close in between the two along straight lines, which leaves no steps.
+        float met=mix(upper,lower,saturate(above/max(1e-5f,above+max(0.f,below))));
+        float gap=dense.form.sample(step1,piece+at.q+whole*(met-gripLevel),level(seen)).z-met;
+        if(gap>=0.f) {lower=met;below=gap;} else {upper=met;above=-gap;}
+        met=mix(upper,lower,saturate(above/max(1e-5f,above+max(0.f,below))));
+        q+=whole*(met-gripLevel);
+        stood=mix(gripLevel,met,near);
     }
-    float4 pigment=bark.sample(tile,uv,gradient2d(tx,ty));
-    float3 base=pigment.rgb;
-    float moss=smoothstep(.51f,.92f,g.a),lichen=1.f-smoothstep(.08f,.49f,g.a);
-
-    // Aperiodic bends slide along the grain. At the back u+1 remains the same bark.
-    float2 scale=float2(8.f,62.f);
-    float2 fine=uv*scale;
-    fine+=float2(.062f,.108f)*sin(float2(uv.y*93.f+sin(uv.x*12.56637f),uv.x*18.84956f+uv.y*55.f));
-    fine+=float2(.15f,.063f)*sin(float2(uv.y*19.1f+sin(uv.x*6.28319f),uv.x*6.28319f-uv.y*31.f));
-    float2 fx=tx*scale,fy=ty*scale;
-    // Height chooses the viewing offset. Use a finer footprint
-    // there, then filter the visible colour and normal at screen scale.
-    float weight=1-smoothstep(0.0040f,0.0160f,max(length(fx),length(fy)));
-    if(weight>.001f) {
-        float z=detail.sample(tile,fine,gradient2d(fx*.40f,fy*.40f)).w;
-        float2 dir=float2(dot(V,T),-dot(V,B));
-        float facing=saturate(dot(V,N));
-        float relief=(z-.50f)*(.75f-.48f*moss)/(.46f+.54f*facing);
-        fine+=relief*weight*dir*float2(.022f,.012f);
-    }
-    float4 cut=detail.sample(tile,fine,gradient2d(fx*.79f,fy*.79f));
-    float ridge=smoothstep(.23f,.56f,cut.w);
-    float plate=(1-moss);
+    float2 uv=at.uv+(q-at.q)*(at.size.x>0.f ? float2(length(at.ux)/max(1e-7f,length(at.qx)),length(at.uy)/max(1e-7f,length(at.qy))) : 0.f);
+    float2 qx=at.qx, qy=at.qy;
+    float4 g=dense.form.sample(close,q+at.pick.a,gradient2d(qx,qy)), g2=g;
+    if(at.pick.share>0.f)g2=dense.form.sample(close,q+at.pick.b,gradient2d(qx,qy));
+    float w=at.pick.share>0.f ? winner(at.pick.share,g.z,g2.z) : 0.f;
+    g=mix(g,g2,w);
+    // Laid flat on the trunk, the picture would be drawn out into streaks on every steep face.
+    // Let it run on down the face with the height, and see it as squarely as the face is seen.
+    float2 skin=q-float2(.28f,.55f)*(stood-gripLevel)*depth/at.size;
+    float2 tilt=g.xy*2.f-1.f;
+    float turned=dot(V,N)*sqrt(max(.05f,1.f-dot(tilt,tilt)))+dot(V,T)*tilt.x+dot(V,B)*tilt.y;
+    float square=mix(1.f,clamp(max(dot(V,N),.05f)/max(turned,.05f),.22f,1.f),near);
+    qx.y*=square;qy.y*=square;
+    float4 c=dense.plates.sample(close,skin+at.pick.a,gradient2d(qx,qy));
+    if(w>.01f)c=mix(c,dense.plates.sample(close,skin+at.pick.b,gradient2d(qx,qy)),w);
+    float h=g.z;
+    // The dark growth in the scan is patchier than weathered bark. Seen at a low angle its spots
+    // would close up into waves.
+    c.rgb=mix(c.rgb,float3(.110f,.088f,.060f),.24f+.26f*(1.f-smoothstep(.2f,.55f,dot(V,N))));
+    float4 broad=grain.sample(soft,uv,level(max(0.f,lod-1.5f)));
+    float4 wide=bark.sample(soft,uv,level(5.f));
+    float3 base=c.rgb*mix(float3(1),clamp(wide.rgb/float3(.085f,.062f,.036f),.45f,1.9f),float3(.55f,.5f,.4f));
+    base/=1.f+2.6f*max(0.f,dot(base,float3(.24f,.65f,.11f))-.09f);
+    // Lichen: its place comes from the broad chart, its outline from the crust of the scan.
+    float lichen=1.f-smoothstep(.10f,.47f,broad.a);
+    float crust=smoothstep(.62f,.80f,c.a+.30f*lichen-.10f)*smoothstep(.45f,.7f,h);
+    base=mix(base,float3(.165f,.172f,.130f)*(.5f+.8f*c.a),crust*(.18f+.42f*lichen));
+    // Thin limbs are greyer and smoother.
     float lum=dot(base,float3(.24f,.65f,.11f));
-    float3 pale=float3(.148f,.115f,.089f)*clamp(.64f+lum*2.8f,.68f,1.46f);
-    base=mix(base,pale,.48f*plate*(1-.68f*lichen));
-    float white=smoothstep(.58f,.91f,cut.z)*(1-.85f*moss);
-    float reflectance=clamp((cut.z-.5f)*2.15f+1.f,.34f,1.94f);
-    // Quieter faces on the high plates, so that the furrows carry the picture.
-    float face=near*plate*smoothstep(.51f,.62f,g.z);
-    float crevice=near*(1-smoothstep(.36f,.51f,g.z))*(1-.55f*moss);
-    reflectance=mix(reflectance,1.f,.34f*face);
-    base=mix(base,float3(.22f,.216f,.185f),.5f*white);
-    base*=reflectance*float3(1.08f,1.13f,1.19f);
-    float ao=mix(.30f,1.08f,ridge+.21f*(1-ridge)*moss)*mix(.77f,1.12f,smoothstep(.30f,.63f,g.z));
-    ao*=1-.50f*crevice;
-    base*=mix(float3(1),float3(.80f,.75f,.70f),crevice);
-    float2 slopes=(g.xy*2-1)*(.61f+.30f*near)+(cut.xy*2-1)*(.84f-.23f*moss)*(1-.30f*face);
-    float3 n=normalize(N*sqrt(max(.12f,1.f-dot(slopes,slopes)))+T*slopes.x+B*slopes.y);
-    float sun=1.f;
-    if(near>.02f) {
-        float2 toSun=float2(dot(L,T),-dot(L,B));
-        sun-=.72f*near*plateShadow(grain,uv,toSun,dot(L,N),g.z,metres);
+    base=mix(mix(float3(lum),float3(.105f,.094f,.074f),.55f),base,.35f+.65f*old);
+    float2 slope=(g.xy*2.f-1.f)*(.45f+.55f*old);
+    float ao=mix(1.f,g.w,.55f+.45f*old);
+    // Moss fills the furrows first and climbs over the plates where it is dampest.
+    float grown=smoothstep(.50f,.86f,broad.a)+at.damp;
+    float bed=grown*1.75f-.62f*smoothstep(.25f,.95f,h)-.42f+.25f*(1.f-g.w)+.45f*(c.a-.5f);
+    // Grain and dust below the reach of the plates, at 17 pixels per mm, for the last hand's width.
+    float speck=1.f-smoothstep(.55f,1.05f,fine);
+    if(speck>.01f && bed<.35f) {
+        float2 own=float2(skin.x*4.f+.05f*sin(skin.y*25.13f),skin.y*4.f);
+        float4 d=dense.grain.sample(close,own,gradient2d(qx*4.f,qy*4.f));
+        base*=mix(1.f,clamp(1.f+1.9f*(d.z-.5f),.35f,1.8f),.8f*speck);
+        slope+=(d.xy*2.f-1.f)*.38f*speck;
+        ao*=mix(1.f,smoothstep(.1f,.5f,d.w)*.35f+.65f,speck);
     }
-    return Wood{base,n,ao,clamp(pigment.a,.08f,1.f),sun};
+    float3 n=normalize(N*sqrt(max(.05f,1.f-dot(slope,slope)))+T*slope.x+B*slope.y);
+    float rough=.80f+.12f*(1.f-g.w)+.05f*saturate(lod*.2f);
+
+    float sun=1.f;
+    if(near>.08f && dot(L,N)>-.1f) {
+        // Each plate throws its own small shadow. The sun stands high, so it falls down the trunk.
+        float rise=dot(L,N);
+        float2 way=float2(dot(L,T),dot(L,B))/at.size;
+        float cover=0.f;
+                for(uint k=0;k<2;k++) {
+            float s=(.0032f+.0085f*float(k))*scale;
+            float over=dense.form.sample(step1,piece+q+way*s,level(max(lod,1.f+.4f*float(k)))).z-h-max(rise,.10f)*s/depth;
+            cover=max(cover,over/(.05f+4.2f*s/scale));
+        }
+        sun=1.f-.92f*near*saturate(cover*1.5f);
+    }
+    if(bed>-.34f) {
+        // A carpet lies level with the plates, so it does not follow the furrows down.
+        float4 tuft=dense.cushion.sample(close,at.q*4.f,gradient2d(at.qx*4.f,at.qy*4.f));
+        float edge=bed+.75f*(tuft.z-.42f);
+        float cover=smoothstep(0.f,.16f,edge), body=smoothstep(-.05f,.65f,bed);
+        // The bark beside a cushion lies in its shade.
+        ao*=1.f-.68f*smoothstep(-.30f,.02f,edge)*(1.f-cover);
+        float3 green=mix(float3(.010f,.016f,.004f),float3(.048f,.070f,.018f),saturate(tuft.z*1.2f-.15f));
+        green=mix(green,green*float3(1.45f,1.10f,.75f),smoothstep(.45f,.95f,tuft.w));
+        green*=.62f+.5f*body;
+        // The rim of a cushion turns over towards the bark.
+        float swell=grown*1.75f;
+        float2 fall=float2(dfdx(swell),dfdy(swell));
+        float3 over=(at.px*fall.x/max(1e-9f,dot(at.px,at.px))+at.py*fall.y/max(1e-9f,dot(at.py,at.py)))*.006f;
+        over*=1.f/max(1.f,length(over)*1.4f);
+        float2 lean=(tuft.xy*2.f-1.f)*.8f+(broad.xy*2.f-1.f)*.7f+slope*.35f*(1.f-body);
+        float3 soft3=normalize(N*sqrt(max(.12f,1.f-dot(lean,lean)))+T*lean.x+B*lean.y);
+        base=mix(base,green,cover);
+        soft3=normalize(soft3-over*(1.f-body));
+        n=normalize(mix(n,soft3,cover));
+        ao=mix(ao,mix(.30f,1.f,smoothstep(.05f,.7f,tuft.z))*mix(.7f,1.f,body),cover);
+        rough=mix(rough,.96f,cover);
+        sun=mix(sun,1.f-.5f*(1.f-tuft.z),cover);
+    }
+    return Wood{base,n,ao,rough,sun};
+}
+// The height on the tree that a mirrored coordinate of the 18 m scan stands for, near `y`.
+inline float unfolded(float v,float y) {
+    float s=18.f*(1.f-v);
+    float a=s+36.f*round((y-s)/36.f), b=-s+36.f*round((y+s)/36.f);
+    return abs(a-y)<abs(b-y) ? a : b;
 }
 
 // Bark, kinds 0 and 1. `tone` is the colour of this tree.
 inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,
-                        texture2d<float> bark,texture2d<float> grain,texture2d<float> detail) {
+                        texture2d<float> bark,texture2d<float> grain,DenseBark dense) {
     float3 p=i.world, own=at.own, V=at.view, L=f.light.xyz, N=s.normal;
-    float2 uv=i.uv.xy, tx=at.tx, ty=at.ty;
-    float ao=s.ao;
-    float3 around=float3(own.z,0,-own.x);
-    float3 tangent=i.kind<.5f ? around : surfaceU(at.dx,at.dy,tx,ty,around);
-    // A bough uses a smaller circumference. Shorten its plates along
-    // the branch as well, fading into the full trunk chart at the lip.
-    float2 chart=i.kind>.5f ? float2(1,1.82f) : float2(1);
-    // Metres across one unit of the trunk chart, and of a bough's finer one.
-    float2 trunkMetres=float2(1.885f,18.f);
-    float2 metres=i.kind>.5f ? float2(.94f,9.9f) : trunkMetres;
-    Wood w=sampleWood(bark,grain,detail,uv*chart,tx*chart,ty*chart,tangent,N,V,L,metres);
-    if(i.rim>0.f){
-        float3 axis=surfaceU(at.dx,at.dy,at.rx,at.ry,around);
-        Wood root=sampleWood(bark,grain,detail,i.uv.zw,at.rx,at.ry,axis,N,V,L,trunkMetres);
-        float mixIn=saturate(i.rim);
+    float ao=s.ao, range=length(f.eyeTime.xyz-p);
+    float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
+    float shaded=.12f*smoothstep(.1f,.9f,-dot(normalize(float3(own.x,0,own.z)+1e-5f),normalize(float3(L.x,0,L.z))));
+    // At its foot a limb wears the bark of the trunk. Only the seam between needs both.
+    float foot=i.kind<.5f ? 0.f : smoothstep(.40f,.62f,i.rim);
+    Wood w{};
+    if(i.kind<.5f) {
+        Lie lie;
+        // The height itself is the chart, so nothing turns round where the scan does.
+        lie.q=float2(i.uv.x*2.f,-own.y/tileWidth);
+        lie.qx=float2(at.tx.x*2.f,-at.dx.y/tileWidth);
+        lie.qy=float2(at.ty.x*2.f,-at.dy.y/tileWidth);
+        lie.T=around; lie.B=-up;
+        lie.size=float2(3.14159f*length(own.xz),tileWidth);
+        lie.pick=patchAt(i.uv.x,own.y);
+        lie.uv=i.uv.xy; lie.ux=at.tx; lie.uy=at.ty;
+        lie.px=at.dx; lie.py=at.dy;
+        lie.thick=.3f; lie.damp=shaded;
+        w=sampleWood(bark,grain,dense,lie,N,V,L,range);
+    } else if(foot<1.f) {
+        float det=at.tx.x*at.ty.y-at.ty.x*at.tx.y;
+        float over=abs(det)>1e-14f ? 1.f/det : 0.f;
+        float3 pu=(at.dx*at.ty.y-at.dy*at.tx.y)*over, pv=(at.dy*at.tx.x-at.dx*at.ty.x)*over;
+        constexpr float turns=18.f/tileWidth;
+        Lie lie;
+        lie.q=float2(i.uv.x,i.uv.y*turns);
+        lie.qx=float2(at.tx.x,at.tx.y*turns);
+        lie.qy=float2(at.ty.x,at.ty.y*turns);
+        float3 anyway=normalize(cross(N,abs(N.y)<.9f ? up : around));
+        lie.T=dot(pu,pu)>1e-12f ? normalize(pu) : anyway;
+        lie.B=dot(pv,pv)>1e-12f ? normalize(pv) : cross(N,anyway);
+        lie.size=clamp(float2(length(pu),length(pv)/turns),.02f,2.f);
+        lie.pick=Patch{float2(0),float2(0),0.f};
+        lie.uv=i.uv.xy; lie.ux=at.tx; lie.uy=at.ty;
+        lie.px=at.dx; lie.py=at.dy;
+        lie.thick=i.rim>0.f ? .13f : clamp(i.uv.z,.002f,.3f);
+        // Rain and dust stay on the upper side of a limb.
+        lie.damp=.42f*smoothstep(.35f,1.f,N.y)*smoothstep(.02f,.07f,lie.thick)-.95f*smoothstep(0.f,.55f,i.rim);
+        w=sampleWood(bark,grain,dense,lie,N,V,L,range);
+    }
+    if(foot>0.f){
+        float y=unfolded(i.uv.w,own.y), way=abs(unfolded(i.uv.w+.0001f,own.y)-y-.0018f)<.0009f ? 18.f : -18.f;
+        Lie lie;
+        lie.q=float2(i.uv.z*2.f,-y/tileWidth);
+        lie.qx=float2(at.rx.x*2.f,-at.rx.y*way/tileWidth);
+        lie.qy=float2(at.ry.x*2.f,-at.ry.y*way/tileWidth);
+        lie.T=surfaceU(at.dx,at.dy,lie.qx,lie.qy,around);
+        lie.B=surfaceU(at.dx,at.dy,lie.qx.yx,lie.qy.yx,-up);
+        lie.size=float2(tileWidth);
+        lie.pick=patchAt(i.uv.z,y);
+        lie.uv=i.uv.zw; lie.ux=at.rx; lie.uy=at.ry;
+        lie.px=at.dx; lie.py=at.dy;
+        // Moss thins out before the seam, or it would end there in a line.
+        lie.thick=.3f; lie.damp=shaded-.95f*(1.f-smoothstep(.45f,1.f,i.rim));
+        Wood root=sampleWood(bark,grain,dense,lie,N,V,L,range);
+        // The plates that stand more open win the seam, so that it follows the furrows.
+        float mixIn=foot>=1.f ? 1.f : smoothstep(.25f,.75f,foot+(root.dark-w.dark)*1.2f*foot*(1.f-foot));
         w.colour=mix(w.colour,root.colour,mixIn);
         w.normal=normalize(mix(w.normal,root.normal,mixIn));
         w.dark=mix(w.dark,root.dark,mixIn);
@@ -185,9 +316,10 @@ inline void tornSurface(thread Surface& s,Raster i,Spot at,texture2d<float> deta
 inline void barkWet(thread Surface& s,thread Wetness& w,Raster i,Spot at,constant Frame& f,
                     texture2d<float> grain,texture2d<float> detail) {
     float wet=f.weather.y;
-    float2 uv=i.uv.xy, chart=i.kind>.5f ? float2(1,1.82f) : float2(1);
-    float4 g=grain.sample(tile,uv*chart,gradient2d(at.tx*chart,at.ty*chart));
-    float moss=smoothstep(.51f,.92f,g.a), pool=(1.f-smoothstep(.40f,.53f,g.z))*(1.f-moss);
+    float2 uv=i.uv.xy, chart=float2(1);
+    float4 g=grain.sample(tile,uv,gradient2d(at.tx,at.ty));
+    // What the open sky hardly reaches is a furrow, and there the water stands.
+    float moss=smoothstep(.51f,.92f,g.a), pool=(1.f-smoothstep(.25f,.6f,s.ao))*(1.f-moss);
     float2 run=uv*chart*float2(9.f,11.f)-float2(0,f.eyeTime.w*.13f);
     float film=smoothstep(.58f,.72f,detail.sample(tile,run,gradient2d(at.tx*chart*9.f,at.ty*chart*9.f)).z)
                *smoothstep(.45f,.8f,f.weather.x);
@@ -195,8 +327,8 @@ inline void barkWet(thread Surface& s,thread Wetness& w,Raster i,Spot at,constan
     s.base*=mix(float3(1),float3(.96f,1.12f,.86f),moss*wet);
     w.gloss=mix(mix(.44f,.24f,pool),.17f,film);
     w.gloss=mix(w.gloss,s.rough,.8f*moss);
-    s.normal=normalize(mix(s.normal,normalize(i.normal.xyz),(.5f*pool+.3f*film)*wet));
-    w.shine=(.5f+.4f*pool+.9f*film)*(1.f-.8f*moss);
+    s.normal=normalize(mix(s.normal,normalize(i.normal.xyz),(.5f*pool+.45f*film)*wet));
+    w.shine=(.5f+.4f*pool+.45f*film)*(1.f-.8f*moss);
 }
 // Light thrown back by the lit trunk and the leaves reaches under the limbs. It comes
 // warm and green from below, so the plates and moss keep their form in the shade.

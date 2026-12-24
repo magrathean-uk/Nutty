@@ -645,6 +645,9 @@ struct Grove {
 
     mutating func tube(points: [V], widths: [Float], sides: Int, elevation: Float, shade: Float, collar: Limb? = nil) {
         var distance: Float = 0
+        // One tile of bark closes round the stem, however thin. Its length along the stem shrinks
+        // in step, so that plates keep their shape and young wood has the finer pattern.
+        var chart: Float = 0
         let direction = simd_normalize(points[1]-points[0])
         var e = simd_normalize(simd_cross(direction,abs(direction.y) < 0.9 ? up : V(1,0,0)))
         let u0 = random.next()
@@ -662,7 +665,11 @@ struct Grove {
             let t = simd_normalize(points[min(j+1,points.count-1)] - points[max(0,j-1)])
             let f = simd_normalize(simd_cross(t,e))
             e = simd_normalize(simd_cross(f,t))
-            if j>0 {distance += simd_distance(points[j-1],p)}
+            if j>0 {
+                let pace = simd_distance(points[j-1],p)
+                distance += pace
+                chart += pace*Self.tileRadius/max(0.012,0.5*(widths[j-1]+widths[j]))
+            }
             for k in 0...sides {
                 let u = Float(k)/Float(sides)
                 let angle = k == sides ? 0 : u * turn
@@ -679,9 +686,9 @@ struct Grove {
                     variation += weight*near*under*(0.13*under + 0.04*cos(angle*11+u0*turn))
                 }
                 let v = p + n * (variation * widths[j])
-                let uv = SIMD2<Float>(u0 + u*(collar == nil ? widths[0]*Float.pi : 1), (18 - elevation - distance)/18)
+                let uv = SIMD2<Float>(u0 + u, (18 - elevation - chart)/18)
                 let edgeAO: Float = j == 0 ? 0.52 : j == 1 ? 0.81 : 1
-                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO))
+                wood.vertices.append(OakVertex(v,n,uv,material:1,occlusion:shade*edgeAO,aux:[widths[j],0]))
             }
         }
         if let collar = collar { join(collar,at:start) }
@@ -697,6 +704,8 @@ struct Grove {
     /// the material wraps flat against the trunk, then turns into a round bough.
     /// The extra rings only occur on the 12 solid, climbable-height shoulders.
     static let bendEnd = 6, shoulderEnd = 11
+    /// A stem of this radius carries one tile of the close bark at its true size.
+    static let tileRadius: Float = 0.15
     private static let extraRings = shoulderEnd - 4
 
     private mutating func join(_ limb: Limb, at base: Int) {
@@ -767,7 +776,7 @@ struct Grove {
                 let weight = 1 - fall*fall*(3-2*fall)
                 let q = max(0.28, 1-arc[j]/length)
                 let rootUV = SIMD2<Float>(0.5+(limb.angle+da*q+bark.course.barkTurn)/turn,1-Bark.scan(limb.height+dy*q)/18)
-                let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])/18)
+                let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])*Self.tileRadius/(limb.radius*18))
                 let ao = 1-(1-occlusion)*weight
                 wood.vertices[index(j,k)] = OakVertex(path[j],n,tubeUV,material:1+0.25*weight,
                                                         occlusion:ao,aux:rootUV)
@@ -795,9 +804,11 @@ struct Grove {
     private mutating func snag(_ root:V,_ dir:V,_ length:Float,_ r:Float) {
         let n = simd_normalize(dir)
         let rim = root+n*length
-        let middle = root+n*(length*0.55)+up*0.016
+        let middle = root+n*(length*0.74)+up*0.010
         let count = 56, bands = 10
-        tube(points:[root,middle,rim],widths:[r*1.32,r*1.12,r],sides:count,elevation:root.y,shade:0.86)
+        // The living wood swells round the foot of a dead limb.
+        tube(points:[root,root+n*(length*0.36),root+n*(length*0.48),root+n*(length*0.60)+up*0.006,root+n*(length*0.74)+up*0.010,rim],
+             widths:[r*1.2,r*1.62,r*1.46,r*1.20,r*1.05,r],sides:count,elevation:root.y,shade:0.86)
         let base = wood.vertices.count-count-1
         let grain = simd_normalize(rim-middle)
         let wind = OakBreeze.weight(rim)
@@ -895,6 +906,29 @@ struct Grove {
         return over > 0 ? V(p.x,roof-bend*exp(-over/bend),p.z) : p
     }
 
+    /// A bend that goes straight from corner to corner, -1 to 1, with the corners slightly eased.
+    private static func crook(_ x: Float) -> Float {asin(0.96*sin(x))*(2/Float.pi)+0.35*asin(0.94*sin(x*2.3+1))*(2/Float.pi)}
+
+    /// Dead twigs and the stubs that they leave, along the shaded side of a limb.
+    private mutating func deadwood(_ points:[V],_ widths:[Float],_ side:V) {
+        let own = simd_fract(abs(points[9].x*37.1+points[9].z*19.7))
+        let kept = random
+        defer {random = kept}
+        for n in 0..<7 {
+            let at = 9+(n*3+Int(own*3))%21, spin = own*turn+Float(n)*2.4
+            guard at < points.count-1 else {continue}
+            let along = simd_normalize(points[at+1]-points[at])
+            let across = simd_normalize(simd_cross(along,side)), out = side*cos(spin)+across*sin(spin)
+            // Never towards the trunk, where the squirrel passes.
+            guard simd_dot(out,simd_normalize(V(points[at].x,0,points[at].z))) > -0.1 else {continue}
+            let r = widths[at]*(0.13+0.06*sin(spin)), long = n%3 == 0 ? r*4 : 0.10+0.13*simd_fract(own*Float(n+3)*5.3)
+            let start = points[at]+out*(widths[at]*0.80)
+            let mid = start+(out+along*0.45)*(long*0.5), end = mid+(out*0.6+along*0.7-up*0.35)*(long*0.5)
+            tube(points:[start,start+out*(widths[at]*0.22),mid,end],widths:[r*1.9,r*1.15,r*0.8,n%3 == 0 ? r*0.55 : 0.0015],
+                 sides:7,elevation:start.y,shade:0.9)
+        }
+    }
+
     mutating func bough(_ base:V,_ dir:V,_ radius:Float,_ length:Float,
                                _ depth:Int,_ y:Float,_ sign:Float,collar:Limb? = nil, leader:Leader? = nil) {
         var points = [V](), widths = [Float]()
@@ -923,13 +957,23 @@ struct Grove {
                     p += axis*advance + side*across + up*(rise-length*0.29*(t*t-0.03515625))
                     let knob = exp(-pow((f-0.31-0.1*sin(phase))*15,2))
                     width *= 1+0.095*knob+0.05*sin(phase+t*22)
+                    // An oak limb goes on at an angle where it once lost its leader. It swells at
+                    // each fork and is thinner past it.
+                    p += side*(0.052*catchUp*Self.crook(f*15+phase))+up*(0.044*catchUp*Self.crook(f*11+phase*2))
+                    for site in l.forks where site < samples {
+                        let past = Float(j-site)
+                        width *= (1+0.17*exp(-past*past*0.55))*(past > 0 ? 0.91 : 1)
+                    }
                 }
             } else {
                 let arc = t*t*(3-2*t)
                 let outward = 0.13*sin(phase)+0.057*sin(phase+9*t)
                 let rise = roll+0.069*sin(phase*3+7*t)
                 p += side*(arc*length*outward) + up*(arc*length*rise)
-                width = radius*(1-taper*t+0.21*exp(-t*17))
+                // The foot flares into the wood that carries it, and the twig turns a little at each bud.
+                width = radius*(1-taper*t+0.42*exp(-t*21))*(1+0.07*sin(phase+Float(j)*2.1))
+                let step = length/Float(samples), hand:Float = j%2 == 0 ? 1 : -1
+                if j>0 {p += side*(hand*step*(0.10+0.05*sin(phase+Float(j))))+up*(step*0.11*sin(phase*2+Float(j)*2.6))}
                 // No new twig may cut back through the playable cylinder.
                 let inner = hypotf(base.x,base.z)
                 if inner>0.5 {
@@ -942,7 +986,10 @@ struct Grove {
         }
         let sides = collar != nil ? Self.collarSides : (depth>=2 ? 16 : 7)
         tube(points:points,widths:widths,sides:sides,elevation:y,shade:1,collar:collar)
-        if let collar {landmarks(collar,points)}
+        if let collar {
+            landmarks(collar,points)
+            deadwood(points,widths,side)
+        }
         if depth <= 1 {
             let season = random.next()
             let density = depth == 0 ? 6+Int(random.next()*6) : 2+Int(random.next()*5)
