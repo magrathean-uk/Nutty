@@ -54,7 +54,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             guard kind != oldValue, phase != .climbing else {return}
             recording?.finish()
             recording = nil
-            forgetStart()
+            warning = nil
             run = Ascent(kind)
             reset()
         }
@@ -100,7 +100,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     @Published var dragOnly = Choice.dragOnly.saved {
         didSet {
             keep(.dragOnly,dragOnly)
-            forgetStart()
+            warning = nil
             #if os(iOS)
             updateMotion()
             #endif
@@ -149,8 +149,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
     }
     /// On a tilt run only the calibrated sensor steers. A finger brushing
-    /// the glass must not replace two physics ticks with a full turn.
-    var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly) }
+    /// the glass must not replace two physics ticks with a full turn. It may
+    /// help out only while the sensor says nothing at all.
+    var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly || sensorSilent) }
+    @Published private(set) var sensorSilent = false
     private var run = Ascent(Session.firstKind)
     private var recording: RunRecord?
     private var render: Renderer?
@@ -268,22 +270,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var controller: ObjectIdentifier?
     private var hand = HandSteering()
     private var oldButton = false
-    /// A start waits this long for the sensor to wake up, or for a phone that lies flat to be raised.
-    private static let patience = 3.0
-    private var startBy: Double?
-    #if os(iOS) || PANEL_CHECK
-    @Published private(set) var tiltGuide = MotionSteering.Preparation.waking
-    private func receiveGravity(x: Double, y: Double, measured: Double, arrived: Double) {
-        steering.receive(x:x,y:y,measured:measured,received:arrived)
-        if warning != nil && steering.preparation(at:arrived) == .ready && !audited {
-            warning = nil
-        }
-    }
-    #endif
     #if PANEL_CHECK
     func enableTestGravity() {tiltAvailable = true}
     func testGravity(_ radians: Double, at stamp: Double) {
-        receiveGravity(x:sin(radians),y:-cos(radians),measured:stamp,arrived:CACurrentMediaTime())
+        steering.receive(x:sin(radians),y:-cos(radians),measured:stamp,received:CACurrentMediaTime())
     }
     #endif
     #if os(iOS)
@@ -302,21 +292,26 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         impactFeedback?.prepare()
     }
     private var generation = 0
+    private var listenedAt = 0.0
     private func updateMotion() {
+        steering.stop()
+        listen()
+    }
+    /// Asks the sensor for readings, or asks again. Steering goes on meanwhile.
+    private func listen() {
         generation += 1
         let current = generation
+        listenedAt = CACurrentMediaTime()
         motion.stopDeviceMotionUpdates()
-        steering.stop()
         guard isActive, tiltAvailable, !dragOnly, !controllerReady else {return}
         motion.deviceMotionUpdateInterval = 0.01
         // The two displays of an iPhone Duo face opposite ways, and the inner one
         // can turn. Read gravity along the view, not along the hardware.
         if #available(iOS 27.0, *) {motion.deviceMotionBody = view}
-        motion.startDeviceMotionUpdates(to:.main) { [weak self] sample, error in
+        motion.startDeviceMotionUpdates(to:.main) { [weak self] sample, _ in
             let arrived = CACurrentMediaTime()
-            guard let self, self.generation == current else {return}
-            guard let sample, error == nil else {self.steering.interrupt();return}
-            self.receiveGravity(x:sample.gravity.x,y:sample.gravity.y,measured:sample.timestamp,arrived:arrived)
+            guard let self, self.generation == current, let sample else {return}
+            self.steering.receive(x:sample.gravity.x,y:sample.gravity.y,measured:sample.timestamp,received:arrived)
         }
     }
     #endif
@@ -517,17 +512,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     func action() {
         guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
-        #if os(iOS) || PANEL_CHECK
-        if tiltAvailable && !dragOnly && !controllerReady
-            && !steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb) {
-            // Keep the latest tap and start with the first reading of an upright phone.
-            tiltGuide = steering.preparation(at:CACurrentMediaTime())
-            startBy = CACurrentMediaTime()+Self.patience
-            warning = tiltGuide == .waking ? nil : tiltGuide.instruction
-            return
+        if tiltAvailable && !dragOnly && !controllerReady {
+            steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb)
         }
-        startBy = nil
-        #endif
         goesOnAt = nil
         if phase == .paused {
             run.resume()
@@ -594,7 +581,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// Back to the squirrel on the start screen, as after a launch.
     func toStart() {
         guard phase == .impact || phase == .summit else {return}
-        forgetStart()
+        warning = nil
         run = Ascent(kind)
         reset()
         setCadence()
@@ -684,11 +671,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             && !run.climb.boughs.contains {$0.height > height-0.5 && $0.height < height+1.3}
     }
 
-    /// A start that still waits for the sensor must not begin some other climb.
-    private func forgetStart() {
-        startBy = nil
-        warning = nil
-    }
     #if os(macOS)
     @objc private func closing() {pause()}
     #endif
@@ -697,7 +679,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if !PRESENTATION_TEST
         capture?.interrupted()
         #endif
-        startBy = nil
         goesOnAt = nil
         if countIn != 0 {countIn = 0}
         hand.stop(keepKeys:true)
@@ -779,7 +760,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         let identity = pad.map { ObjectIdentifier($0) }
         if identity != controller {
             controller = identity
-            startBy = nil
             hand.disconnect(at:now)
             controllerReady = pad != nil
             oldButton = pad.map { $0.buttonA.isPressed || $0.buttonMenu.isPressed } ?? false
@@ -792,29 +772,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 return
             }
         }
-        #if os(iOS) || PANEL_CHECK
-        if phase != .climbing && tiltAvailable && !dragOnly && !controllerReady {
-            let next = steering.preparation(at:now)
-            if next != tiltGuide {tiltGuide = next}
-            if let startBy {
-                if next == .ready {
-                    action()
-                    return
-                }
-                // A sensor that is waking up can report an error first, so that ends nothing yet.
-                if next == .upright {warning = next.instruction}
-                if now > startBy {
-                    self.startBy = nil
-                    warning = next == .upright ? next.instruction : MotionSteering.Preparation.missing.instruction
-                }
-            }
-        }
+        let silent = steering.silent(at:now)
+        if silent != sensorSilent {sensorSilent = silent}
+        #if os(iOS)
+        if silent && now-listenedAt > MotionSteering.patience {listen()}
         #endif
-        if let issue = steering.problem(at:now) {
-            pause()
-            warning = issue.message
-            return
-        }
         if let pad {
             // tvOS sends Select and Menu through the focus system. Polling A
             // here as well would start and pause on a single press.
@@ -834,7 +796,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if capture.waiting {
             guard capture.begin(view,fast:fastDisplay) else {return}
             #if os(iOS)
-            dragOnly = true     // a phone lying still must not pause the trace
+            dragOnly = true     // the trace steers, not the phone
             #endif
             highRate = capture.rate == .oneTwenty
         }
@@ -883,11 +845,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 previous = run
                 let deadline = now-debt
                 let reading = steering.reading(at:deadline)
-                if steering.active && reading == nil {
-                    pause()
-                    warning = MotionSteering.Fault.interrupted.message
-                    break
-                }
                 let delivered = hand.reading(at:deadline)
                 #if !PRESENTATION_TEST || KEYBOARD_TEST
                 let control = reading?.demand ?? delivered.demand

@@ -8,6 +8,8 @@
 | --- | --- |
 | No holding the phone still before a start | Built. A tap starts at once, and neutral is the usual hold of the last second. |
 | Only Start and Options on the start screen | Built. The practice oak is left to the tests. |
+| No pauses out of nowhere | Built. Late readings or a phone held nearly flat paused the climb. Neither can now. |
+| No texts about tilt | Built. They are gone from the start and pause screens. |
 | A run that speeds up fast | Next. The ramp, the spacing of the branches and the height of the trees are being worked out together, so that it stays fair. Squirrels at speed bound with both hands together, so the gait has to change as well. |
 | The best picture we can make, like real life | In work, in four parts at once. See the table below. |
 | Apple TV | Waits, on the owner's word. |
@@ -193,10 +195,10 @@ These are proposed tests. A seeded sample cannot prove every layout fair. Use th
 
 ## How the tilt must feel
 
-- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Neutral is the usual hold over the last second, found without asking anybody to hold still. On the way into a climb and during a count-in it goes on looking. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
+- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Neutral is the usual hold over the last second, found without asking anybody to hold still. On the way into a climb and during a count-in it goes on looking. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, the angle in its plane becomes unreliable. Steer by the sideways part of gravity there. Never pause and never ask for another hold: on 24 December the owner met pauses in the middle of a climb and rejected them.
 - Try **2° of dead zone**, a gentle increase to full demand at **15°**, and a starting cap of **90°/s** round the trunk. At 30 cm radius that is 0.47 m/s sideways. Holding a lean requests speed. Straightening the phone stops further turning as grip permits. Preserve the new line. No magnetic heading, automatic recentring during a turn or forced return to the starting side.
 - Request 100 samples/s as a trial. Check [actual delivery times](https://developer.apple.com/documentation/coremotion/cmmotionmanager/devicemotionupdateinterval). Record timestamps and arrival delay separately. Use the newest sample available by each 120 Hz physics tick’s deadline, with time-based smoothing. Compare no filtering against a short 20 ms time constant. Store the consumed demand per tick for replay. Avoid hiding a second lag in the camera.
-- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
+- When readings stop, hold the last lean for 250 ms, let it fade over the next 250 ms, and go on. Ask the sensor again after a second and let a finger steer meanwhile. Show no text about tilt anywhere. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
 
 **Visibility check.** Start with 1.1 s from the first continuously legible cue to the last physical tilt that can save the run. For example, allow 100 ms of measured-system lag as a design ceiling and trial a further 350 ms for the body to clear. That implies a first cue at least **2.325 m** before contact at 1.5 m/s. The final pair now spans 4 m. That leaves 1.675 m between the previous branch centre and the example cue. Measure real clearance and acceleration. If replay already includes sensor latency, count it once. Move the cue earlier or widen the spacing if the first limb hides it.
 

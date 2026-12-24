@@ -1383,6 +1383,8 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 | --- | --- |
 | No holding the phone still before a start | Built. A tap starts at once, and neutral is the usual hold of the last second. |
 | Only Start and Options on the start screen | Built. The practice oak is left to the tests. |
+| No pauses out of nowhere | Built. Late readings or a phone held nearly flat paused the climb. Neither can now. |
+| No texts about tilt | Built. They are gone from the start and pause screens. |
 | A run that speeds up fast | Next. The ramp, the spacing of the branches and the height of the trees are being worked out together, so that it stays fair. Squirrels at speed bound with both hands together, so the gait has to change as well. |
 | The best picture we can make, like real life | In work, in four parts at once. See the table below. |
 | Apple TV | Waits, on the owner's word. |
@@ -1568,10 +1570,10 @@ These are proposed tests. A seeded sample cannot prove every layout fair. Use th
 
 ### How the tilt must feel
 
-- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Neutral is the usual hold over the last second, found without asking anybody to hold still. On the way into a climb and during a count-in it goes on looking. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
+- Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Neutral is the usual hold over the last second, found without asking anybody to hold still. On the way into a climb and during a count-in it goes on looking. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, the angle in its plane becomes unreliable. Steer by the sideways part of gravity there. Never pause and never ask for another hold: on 24 December the owner met pauses in the middle of a climb and rejected them.
 - Try **2° of dead zone**, a gentle increase to full demand at **15°**, and a starting cap of **90°/s** round the trunk. At 30 cm radius that is 0.47 m/s sideways. Holding a lean requests speed. Straightening the phone stops further turning as grip permits. Preserve the new line. No magnetic heading, automatic recentring during a turn or forced return to the starting side.
 - Request 100 samples/s as a trial. Check [actual delivery times](https://developer.apple.com/documentation/coremotion/cmmotionmanager/devicemotionupdateinterval). Record timestamps and arrival delay separately. Use the newest sample available by each 120 Hz physics tick’s deadline, with time-based smoothing. Compare no filtering against a short 20 ms time constant. Store the consumed demand per tick for replay. Avoid hiding a second lag in the camera.
-- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
+- When readings stop, hold the last lean for 250 ms, let it fade over the next 250 ms, and go on. Ask the sensor again after a second and let a finger steer meanwhile. Show no text about tilt anywhere. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
 
 **Visibility check.** Start with 1.1 s from the first continuously legible cue to the last physical tilt that can save the run. For example, allow 100 ms of measured-system lag as a design ceiling and trial a further 350 ms for the body to clear. That implies a first cue at least **2.325 m** before contact at 1.5 m/s. The final pair now spans 4 m. That leaves 1.675 m between the previous branch centre and the example cue. Measure real clearance and acceleration. If replay already includes sensor latency, count it once. Move the cue earlier or widen the spacing if the first limb hides it.
 
@@ -2361,7 +2363,7 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
-| iPhone | Tap Start climb, however you hold the phone. If it lies flat, raise it and the climb starts. Pause and resume to set a fresh neutral. | Tilt towards the gap. Choose Drag in Options for touch only. Drag is automatic without motion hardware. |
+| iPhone | Tap Start climb, however you hold the phone, flat on the table included. Pause and resume to set a fresh neutral. | Tilt towards the gap. Choose Drag in Options for touch only. Drag is automatic without motion hardware. |
 | Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to Options and Space opens it. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
@@ -2369,7 +2371,7 @@ After a pause the endless climb counts 3, 2, 1 before it goes on.
 
 **First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
-**Tilt.** Keep the phone in portrait. There is nothing to hold still for. Straight ahead is the way you held the phone for most of the last second, so the jolt of your thumb does not count. While the camera moves in from the start screen, and during the 3, 2, 1 after a pause, the game goes on looking and takes the hold it finds at the end. A quick retry keeps the last one, because your hands are often still in a lean. Return to that hold after a turn to brake. The dead zone is 2° and full steering is 15°. Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
+**Tilt.** Keep the phone in portrait. There is nothing to hold still for. Straight ahead is the way you held the phone for most of the last second, so the jolt of your thumb does not count. While the camera moves in from the start screen, and during the 3, 2, 1 after a pause, the game goes on looking and takes the hold it finds at the end. A quick retry keeps the last one, because your hands are often still in a lean. Return to that hold after a turn to brake. The dead zone is 2° and full steering is 15°. Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. Nothing about the sensor pauses play. When readings come late, the last lean holds for a quarter of a second and then fades to straight on until the next one comes. Near flat, the sideways part of gravity steers in place of the angle. After a second without any reading, a finger may steer as well. Only leaving the app, a controller that comes or goes, and the pause button pause a climb. Otherwise touch cannot take over a tilt run when a thumb brushes the screen, and swipes from the edge belong to the game first. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
 **Control timing.** Each turn, release or remote pulse first applies at a physics step that can see it. If two steps are due in one draw, a late key press only affects the second. An analogue stick enters the queue at the time it is read. A held stick overrides a remote pulse on Apple TV. [Compare the same turns across draw rates](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md).
 
@@ -2495,6 +2497,20 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 ---
 
 ## Development checkpoint
+
+### 24 December 2026, late · nothing pauses a climb by itself
+
+The owner met pauses in the middle of a climb, and asked for every text about tilt to go.
+
+**Cause.** The rules allowed two. A gap of more than 0.1 s between two readings, or a reading that arrived more than 0.1 s late, counted as a lost sensor. Any hitch of the phone does that, and taking up a new tree is one. And a phone held within about 16° of flat counted as lying down. Which of them the owner met is not known, because nothing was recorded.
+
+| What changed | Where |
+| --- | --- |
+| Late, missing or broken readings never stop a climb. The last lean holds for 0.25 s, fades over the next 0.25 s, and the next reading steers from the same neutral. | `MotionSteering` in [Tilt.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Tilt.swift) |
+| Nearly flat, the sideways part of gravity steers. It meets the usual angle without a jump. A start works in any position, also before the sensor has said a word. | `lean` and `calibrate` in Tilt.swift |
+| After a second of silence the sensor is asked again, and a finger may steer meanwhile. | `listen` and `acceptsDrag` in [Session.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Session.swift) |
+| Swipes from the edge of the screen belong to the game first, so that a thumb does not pull down a panel, which pauses it. | [Nutty.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Nutty.swift) |
+| No text about tilt on any screen. | Nutty.swift |
 
 ### 24 December 2026, night · start at once, and two buttons
 

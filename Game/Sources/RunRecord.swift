@@ -25,6 +25,8 @@ final class RunRecord {
         var segment: UInt16
         var source: Source
     }
+    /// The oldest reading that can still steer, as `hold` and `fade` in Tilt.swift have it.
+    private static let stale = 0.500001
     private static let header = "tick,segment,source,due_s,sample_s,delivery_s,demand,metres,radians,mps,radps,cleared,events,phase"
     private static let endlessMark = "nutty-run,endless,"
     private static let endlessHeader = "tick,segment,source,due_s,sample_s,delivery_s,demand,events,check"
@@ -125,7 +127,7 @@ final class RunRecord {
             if source == .tilt {
                 guard let time = Double(a[4]), let delivery = Double(a[5]),
                       time.isFinite, delivery.isFinite, time >= measured, delivery >= arrived,
-                      time <= due, delivery <= due, due-time <= 0.100001,
+                      time <= due, delivery <= due, due-max(time,delivery) <= stale,
                       delivery-time >= -0.005001 else {throw Invalid.row(i+1)}
                 measured = time
                 arrived = delivery
@@ -238,7 +240,7 @@ final class RunRecord {
             if source == .tilt {
                 guard let time = Double(a[4]), let delivery = Double(a[5]),
                       time.isFinite, delivery.isFinite, time >= measured, delivery >= arrived,
-                      time <= due, delivery <= due, due-time <= 0.100001,
+                      time <= due, delivery <= due, due-max(time,delivery) <= stale,
                       delivery-time >= -0.005001 else {throw Invalid.row(tick)}
                 measured = time
                 arrived = delivery

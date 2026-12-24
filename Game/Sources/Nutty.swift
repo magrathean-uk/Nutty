@@ -290,9 +290,8 @@ struct ForestView: View {
     }
     private var instruction: String {
         if session.controllerReady {return "Use the left stick or D-pad to steer"}
-        #if os(iOS) || PANEL_CHECK
-        if session.tiltAvailable && !session.dragOnly {return session.tiltGuide.instruction}
-        #endif
+        // A phone that tilts explains itself.
+        if session.tiltAvailable && !session.dragOnly {return ""}
         #if os(macOS)
         return "Use ← and → to dodge branches"
         #elseif os(tvOS)
@@ -458,9 +457,12 @@ struct ForestView: View {
                             } else if endlessResult {
                                 result.foregroundStyle(ivory)
                             }
-                            Text(session.warning ?? instruction)
-                                .font(.system(size:readable(16),weight:.medium,design:.rounded))
-                                .multilineTextAlignment(.center).foregroundStyle(ivory)
+                            let line = session.warning ?? instruction
+                            if !line.isEmpty {
+                                Text(line)
+                                    .font(.system(size:readable(16),weight:.medium,design:.rounded))
+                                    .multilineTextAlignment(.center).foregroundStyle(ivory)
+                            }
                             Button {session.action()} label:{
                                 HStack(spacing:10) {
                                     Text(actionName)
@@ -519,6 +521,8 @@ struct ForestView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         #if os(iOS)
         .statusBarHidden().persistentSystemOverlays(.hidden)
+        // A thumb on the edge of the glass must not pull down a panel, which pauses the climb.
+        .defersSystemGestures(on:.all)
         #elseif os(tvOS)
         .onPlayPauseCommand {session.action()}
         // Back pauses and resumes a run. The start and result screens are the

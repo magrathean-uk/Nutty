@@ -27,7 +27,7 @@ struct RecordChecks {
                     let t = Double(index)/100
                     motion.receive(x:0,y:-1,measured:t,received:t+0.003)
                 }
-                precondition(motion.begin(at:1))
+                motion.begin(at:1)
             }
             for tick in 0..<2400 where run.phase == .climbing {
                 let pause = name=="clean" && tick>=270
@@ -50,7 +50,7 @@ struct RecordChecks {
                         motion.receive(x:sin(angle),y:-cos(angle),measured:t,received:delivery)
                         sampleIndex += 1
                     }
-                    precondition(motion.problem(at:due) == nil)
+                    precondition(!motion.silent(at:due))
                     reading = motion.reading(at:due)
                     value = reading!.demand
                 }

@@ -52,7 +52,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     }
 
     func fail(_ reason:String) -> Never {
-        print("FAIL",stage,reason,session.phase,session.metres,session.tiltGuide,session.warning ?? "")
+        print("FAIL",stage,reason,session.phase,session.metres,session.warning ?? "")
         fflush(stdout)
         exit(1)
     }
@@ -179,8 +179,8 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 10:
-            if session.phase != .ready {fail("Started with no reading")}
-            // The sensor is still asleep at the tap, and its first word is an error.
+            // The sensor is still asleep at the tap, and its first word is an error. Neither holds up a start.
+            if session.phase != .climbing {fail("The start waited for the sensor")}
             if dt>0.15 && !stumbled {
                 stumbled = true
                 session.testGravity(.nan,at:now)
@@ -190,9 +190,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 11:
-            // Its first good readings start the climb.
-            if dt>0.4 {fail("The early tap was forgotten")}
-            if session.phase == .climbing {advance()}
+            advance()
         case 12:
             if session.phase == .climbing && session.metres>0.08 {
                 if session.acceptsDrag {fail("Drag overrode tilt")}
@@ -201,16 +199,19 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
                 advance()
             }
         case 13:
-            if session.phase == .paused {
-                guard session.warning == MotionSteering.Fault.interrupted.message else {fail("No interruption notice")}
+            // A gap in the readings, as when the phone is busy, must not stop the climb.
+            if session.phase != .climbing || session.warning != nil {fail("A gap in the readings paused the climb")}
+            if dt>0.3 {
+                session.pause()
                 stoppedHeight = session.metres
                 neutral = -6.2
                 sending = true
                 advance()
             }
         case 14:
-            guard session.phase == .paused && session.metres == stoppedHeight else {fail("Moved on interruption")}
-            if dt>0.65 && session.warning == nil && session.tiltGuide == .ready {
+            guard session.phase == .paused && session.metres == stoppedHeight else {fail("Moved while paused")}
+            if session.warning != nil {fail("A notice about tilt")}
+            if dt>0.65 {
                 if let savedSteady {
                     if now-savedSteady>1.05 {
                         press()
@@ -273,7 +274,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             guard (360...405).contains(counterChanges), sessionChanges<100 else {
                 fail("Height changes leaked into the whole scene or skipped the readout")
             }
-            print("Passed SwiftUI buttons, counter, pause, retry, drag, tilt interruption, recalibration and three replays")
+            print("Passed SwiftUI buttons, counter, pause, retry, drag, a gap in the tilt, recalibration and three replays")
             fflush(stdout)
         } catch {fail(String(describing:error))}
     }

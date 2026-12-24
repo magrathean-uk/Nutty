@@ -45,7 +45,7 @@ struct OrbitChecks {
             }
         }
         deliver(through:origin)
-        precondition(sensor.begin(at:origin))
+        sensor.begin(at:origin)
         var run = Climb()
         run.start()
         var before = Float(0), grazes = 0, frame = 0, clearance = Float.infinity
@@ -55,7 +55,7 @@ struct OrbitChecks {
             let count = draws[frame%draws.count]
             let now = origin+Double(run.ticks+count)/120
             deliver(through:now)
-            precondition(sensor.problem(at:now)==nil)
+            precondition(!sensor.silent(at:now))
             for _ in 0..<count where run.phase == .climbing {
                 let due = origin+Double(run.ticks+1)/120
                 let reading = sensor.reading(at:due)!

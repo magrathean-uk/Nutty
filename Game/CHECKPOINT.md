@@ -1,5 +1,19 @@
 # Development checkpoint
 
+## 24 December 2026, late · nothing pauses a climb by itself
+
+The owner met pauses in the middle of a climb, and asked for every text about tilt to go.
+
+**Cause.** The rules allowed two. A gap of more than 0.1 s between two readings, or a reading that arrived more than 0.1 s late, counted as a lost sensor. Any hitch of the phone does that, and taking up a new tree is one. And a phone held within about 16° of flat counted as lying down. Which of them the owner met is not known, because nothing was recorded.
+
+| What changed | Where |
+| --- | --- |
+| Late, missing or broken readings never stop a climb. The last lean holds for 0.25 s, fades over the next 0.25 s, and the next reading steers from the same neutral. | `MotionSteering` in [Tilt.swift](Sources/Tilt.swift) |
+| Nearly flat, the sideways part of gravity steers. It meets the usual angle without a jump. A start works in any position, also before the sensor has said a word. | `lean` and `calibrate` in Tilt.swift |
+| After a second of silence the sensor is asked again, and a finger may steer meanwhile. | `listen` and `acceptsDrag` in [Session.swift](Sources/Session.swift) |
+| Swipes from the edge of the screen belong to the game first, so that a thumb does not pull down a panel, which pauses it. | [Nutty.swift](Sources/Nutty.swift) |
+| No text about tilt on any screen. | Nutty.swift |
+
 ## 24 December 2026, night · start at once, and two buttons
 
 The owner played the build on the phone. Everything worked. Two of the points raised are settled here: nobody should have to hold the phone still before a start, and the start screen should have nothing but Start and Options.
