@@ -161,24 +161,24 @@ struct Climb: Equatable, Sendable {
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
     private(set) var ticks = 0
-    /// Indices into `limbs + sideLimbs`; each limb scrapes at most once.
+    /// Indices into `boughs`, which never change on one tree. Each limb scrapes at most once.
     private var scraped: Set<Int> = []
-    /// Ordered by height.
-    private let limbs: [Limb]
-    private let sideLimbs: [Limb]
+    let course: Course
+    private var limbs: [Limb] {course.limbs}
 
-    init() { self.init(limbs: Course.limbs, sideLimbs: Course.sideLimbs) }
+    init(course: Course = .practice) {
+        self.course = course
+        boughs = course.boughs
+    }
 
     /// Alternative limbs let the checks place obstacles precisely. There are no side limbs
     /// unless they are given.
     init(limbs: [Limb], sideLimbs: [Limb] = []) {
-        self.limbs = limbs
-        self.sideLimbs = sideLimbs
-        boughs = limbs+sideLimbs
+        self.init(course: Course(length: Course.length, limbs: limbs, sideLimbs: sideLimbs))
     }
 
     mutating func start() {
-        self = Climb(limbs: limbs, sideLimbs: sideLimbs)
+        self = Climb(course: course)
         phase = .climbing
     }
 
@@ -207,8 +207,8 @@ struct Climb: Equatable, Sendable {
                 contacts.append(.clear)
             }
         }
-        if height >= Course.length {
-            height = Course.length
+        if height >= course.length {
+            height = course.length
             halt(.summit)
             contacts.append(.finish)
         }
@@ -232,7 +232,7 @@ struct Climb: Equatable, Sendable {
         var contacts: [Contact] = []
         var left: Float = 1
         while true {
-            let rise = min(speed * Tuning.dt * left, Course.length - height)
+            let rise = min(speed * Tuning.dt * left, course.length - height)
             let swing = angularVelocity * Tuning.dt * left
             let touch = firstTouch(rise: rise, swing: swing)
             let part = touch.map { Float($0.time) } ?? 1
@@ -332,8 +332,7 @@ struct Climb: Equatable, Sendable {
         let dx = Double(swing), dy = Double(rise)
         let wide = Double(Tuning.bodyHalfWidth), long = Double(Tuning.bodyHalfLength)
         var first: Touch?
-        for index in 0..<(limbs.count + sideLimbs.count) {
-            let limb = index < limbs.count ? limbs[index] : sideLimbs[index - limbs.count]
+        for (index, limb) in boughs.enumerated() {
             let halfWidth = Double(limb.halfWidth), radius = Double(limb.radius)
 
             // The body from the limb, skipping limbs whose bounds the move never enters.
