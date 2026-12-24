@@ -26,7 +26,7 @@ class Tree:
     """Wood as centre lines with widths, and the places of leaf sprays. Z is up, the foot at 0."""
     def __init__(self, seed):
         self.r = random.Random(seed)
-        self.lines, self.cards = [], []
+        self.lines, self.cards, self.tips = [], [], set()
 
     def limb(self, start, direction, length, radius, level, at):
         r = self.r
@@ -44,12 +44,18 @@ class Tree:
             pts.append(p.copy())
             rad.append(max(.005, radius*(1-.80*t**.9-.17*t**6)*(1+.10*r.uniform(-1, 1))))
         if level == 0:
-            # A collar: the limb swells where it leaves the trunk, which is about 0.3 m thick there.
-            q = pts[0].lerp(pts[1], .62); rad[0] = radius*2.5; rad.insert(1, radius*1.45); pts.insert(1, q)
+            # A collar: the limb swells where it leaves the trunk, which is about 0.3 m thick there. Inside
+            # the trunk it is thin, or it would come out on the other sides.
+            q = pts[0].lerp(pts[1], .62); rad[0] = radius*.9; rad.insert(1, radius*1.75); pts.insert(1, q)
         self.lines.append((pts, rad, level, at))
         if level == 0: pts, rad = [pts[0]]+pts[2:], [rad[0]]+rad[2:]
+        if level == 0:
+            # An oak limb forks into two arms of nearly one strength, and neither runs on straight.
+            k = r.choice((5, 6)); along = (pts[k]-pts[k-1]).normalized()
+            away = rot(along, UP, r.choice((-1, 1))*r.uniform(.6, .95))+UP*r.uniform(0, .35)
+            self.limb(pts[k], away, length*r.uniform(.42, .55), rad[k]*.72, level+1, at)
         if level < 1:
-            count = r.randint(5, 6)
+            count = r.randint(4, 5)
             hand = r.choice((-1, 1))
             for k in range(count):
                 t = .28+.66*(k+r.uniform(.1, .9))/count
@@ -66,14 +72,21 @@ class Tree:
             along = (pts[i]-pts[i-1]).normalized()
             turn = r.uniform(-1.1, 1.1) if i < n else r.uniform(-.3, .3)
             a = (rot(along, UP, turn)+UP*r.uniform(-.25, .3)).normalized()
-            self.spray(pts[i], a, at, r.uniform(.72, 1.12))
+            self.spray(pts[i], a, at, r.uniform(.80, 1.18), i == n)
 
-    def spray(self, p, a, at, size=1):
+    def spray(self, p, a, at, size=1, tip=False):
         r = self.r
         # Most sprays lie flat under the light. Some hang or stand.
         n = (UP + V((r.gauss(0, .62), r.gauss(0, .62), 0))).normalized()
         b = a.cross(n).normalized()
         self.cards.append((p-a*.10, a, b, size, r.randrange(8), at))
+        if tip:
+            # Seen level, a spray that lies flat is only a line. The end of a limb has a standing one too.
+            self.tips.add(len(self.cards)-1)
+            q = r.uniform(0, 6.28); n = (V((math.cos(q), math.sin(q), .32))).normalized()
+            a = (a+UP*.35); a = (a-n*a.dot(n)).normalized()
+            self.cards.append((p-a*.25, a, a.cross(n).normalized(), size*.92, r.randrange(8), at))
+            self.tips.add(len(self.cards)-1)
 
 def storey(seed, top=False):
     """One storey of a tall oak. The trunk itself is added by whoever uses it."""
@@ -89,9 +102,13 @@ def storey(seed, top=False):
         # The leader forks and forks again, and the crown closes round it.
         n = 9
         for k in range(n):
-            z = STOREY*(.05+.66*k/(n-1))
+            z = STOREY*(.05+.88*k/(n-1))
             a = k*2.4+r.uniform(-.4, .4)+seed
             t.limb(V((0, 0, z)), V((math.cos(a), math.sin(a), .35+1.5*k/n)), 4.4-2.0*k/n, .13-.075*k/n, 0, z)
+        # The leader itself ends in leaves.
+        for k in range(3):
+            a = k*2.1+seed
+            t.spray(V((0, 0, 7.3+.2*k)), V((math.cos(a), math.sin(a), 1.6)).normalized(), 7.4, 1.0, True)
     return t
 
 SEEDS = [(11, False), (23, False), (37, False), (41, True), (59, True)]
@@ -130,11 +147,91 @@ def outline(cell):
             if sum(map(beyond, pts)) <= len(pts)*.004: grid[j][k] = q; break
     return grid
 
+# What grows on the floor. Cells 16 to 19 of the sprays: two fern fronds, a hazel shoot, a bramble.
+WIDTHS = {16: (-.24, .24), 17: (-.24, .24), 18: (-.40, .40), 19: (-.34, .34)}
+
+def fern():
+    r = random.Random(301); cards = []
+    for k in range(11):
+        a = k*2.4+r.uniform(-.3, .3); e = r.uniform(.7, 1.5)
+        d = V((math.cos(a), math.sin(a), e)).normalized(); b = V((-math.sin(a), math.cos(a), r.uniform(-.2, .2))).normalized()
+        cards.append((V((math.cos(a), math.sin(a), 0))*.05, d, b, r.uniform(.48, .76), 16+k % 2, r.uniform(.35, .7)))
+    return [], cards
+
+def thicket():
+    r = random.Random(302); cards = []
+    for k in range(13):
+        a = k*2.4+r.uniform(-.4, .4); out_ = .75*math.sqrt((k+.3)/13)
+        d = V((math.cos(a)*.6, math.sin(a)*.6, r.uniform(.5, 1.5))).normalized()
+        b = V((-math.sin(a), math.cos(a), r.uniform(-.4, .4))).normalized()
+        cards.append((V((math.cos(a)*out_, math.sin(a)*out_, -.05)), d, b, r.uniform(.5, .95)*(1.1-.4*out_), 18 if k % 3 else 19, r.uniform(.15, .5)))
+    return [], cards
+
+def fallen():
+    """An old limb that came down, sunk a little into the litter, with ferns by it."""
+    r = random.Random(303); pts, rad = [], []
+    for j in range(9):
+        t = j/8; pts.append(V((5.2*t-2.6, .35*math.sin(3*t), .10+.05*math.sin(5*t)))); rad.append(.19*(1-.55*t)*(1+.12*r.uniform(-1, 1)))
+    rad[0] *= .72; rad[8] *= .5
+    side = [pts[5]+V((.55*k, .42*k, .30*k-.05*k*k)) for k in range(4)]
+    return [(pts, rad), (side, [.07, .055, .04, .012])], [c[:0]+(c[0]+V((-1.1, .45, 0)),)+c[1:] for c in fern()[1][:6]]
+
+def growth(cell):
+    """The leaves of one of those cells, drawn like a spray: base at the origin, growing along +Y."""
+    r = random.Random(500+cell); lines, acc = [], ([], [], [])
+    green, _ = leaf_cells()
+    def blade(p, a, length, wide, points, lobes=0.0):
+        """A plain leaf cut out of the middle of a scanned one, so that it keeps the veins."""
+        vs, fs, uvs = acc; n = V((r.gauss(0, .28), r.gauss(0, .28), 1)).normalized()
+        b = a.cross(n).normalized(); n = b.cross(a).normalized(); base = len(vs); c = r.choice(green)[0]; col, row = c % 8, c//8
+        ring = []
+        for k in range(points):
+            t = 2*math.pi*k/points; y = .5-.5*math.cos(t); x = .5*math.sin(t)*(1-.35*y)*(1+lobes*math.cos(points*.5*t))
+            ring.append((x, y))
+        for x, y in ring:
+            vs.append(p+a*(length*y)+b*(wide*x)+n*(abs(x)*wide*.35-length*.18*y*y))
+            uvs.append(((col+.5+.26*x)/8, 1-(row+.68-.36*y)/6))
+        fs.append(tuple(range(base, base+points)))
+    if cell < 18:
+        L = CARD*.96; bend = .10*(1 if cell == 16 else -1)
+        def spine(t): return V((bend*math.sin(2.2*t), L*t, 0))
+        lines.append(([spine(j/12) for j in range(13)], [.009*(1-.8*j/12) for j in range(13)]))
+        for k in range(19):
+            t = .16+.83*k/19; w = .42*(math.sin(math.pi*min(1, (t+.04)**.62))**.8)*r.uniform(.8, 1.08)+.012
+            for h in (-1, 1):
+                d = V((h, .42+.35*t, r.uniform(-.25, .12))).normalized(); q = spine(t)
+                m = max(4, int(w/.021))
+                for i in range(m):
+                    u = (i+.5)/m; l = .050*(1-.72*u)*(.55+.9*w)
+                    for g in (-1, 1):
+                        blade(q+d*(w*u), (d*.45+V((-d.y, d.x, 0))*g).normalized(), l*1.25, l*.62, 6)
+                blade(q+d*w*.9, d, .03, .012, 5)
+    else:
+        stems = 3 if cell == 18 else 2
+        for s_ in range(stems):
+            p = V((0, 0, 0)); d = V(((s_-(stems-1)/2)*.62+r.uniform(-.1, .1), 1, 0)).normalized(); pts = [p.copy()]
+            for i in range(11):
+                d = (d+V((r.uniform(-.17, .17)-p.x*.25, .02, r.uniform(-.1, .1)))).normalized(); p = p+d*(CARD*.082); pts.append(p.copy())
+                if i > 1:
+                    for h in (-1, 1):
+                        if r.random() < .28: continue
+                        out_ = V((h*d.y+.35*d.x, r.uniform(.05, .95)*d.y-h*d.x, r.uniform(-.4, .4))).normalized()
+                        if cell == 18: blade(p, out_, r.uniform(.11, .25), r.uniform(.10, .19), 14, .05)
+                        else:
+                            stalk = p+out_*r.uniform(.04, .13)
+                            for turn in (-.95, 0, .95): blade(stalk, rot(out_, V((0, 0, 1)), turn), r.uniform(.08, .17), r.uniform(.06, .10), 12, .07)
+            lines.append((pts, [.008*(1-.8*j/11) for j in range(12)]))
+    return lines, acc
+
+def packed(n):
+    """The way a whole card faces, in one number. It always looks up, so two shares are enough."""
+    return float(round((n.x*.5+.5)*1023)+1024*round((-n.y*.5+.5)*1023))
+
 def meshes():
     table = []; cuts = [outline(k) for k in range(8)]
     verts, idx = [], []
     def put(p, n, uv, attach, kind, ao):
-        # Y up in the game. w of the place is the kind, w of the normal is openness, the last
+        # Y up in the game. w of the place is the kind, w of the normal is how a card faces, the last
         # two are the height at which the limb leaves the trunk and a spare.
         verts.append((p.x, p.z, -p.y, kind, n.x, n.z, -n.y, ao, uv[0], uv[1], attach, 0.0))
         return len(verts)-1
@@ -153,15 +250,22 @@ def meshes():
     for seed, top in SEEDS:
         t = storey(seed, top)
         starts = [len(idx)]
+        # The same limbs with a third of the corners, for trees further off.
+        for pts, rad, lv, at in t.lines:
+            if lv == 0: tube(pts[:2]+pts[2::2]+([] if len(pts) % 2 else pts[-1:]), rad[:2]+rad[2::2]+([] if len(pts) % 2 else rad[-1:]), 4, at)
+        starts.append(len(idx))
         for level in (0, 1):
             for pts, rad, lv, at in t.lines:
                 if lv == level: tube(pts, rad, 7 if lv == 0 else 4, at)
             starts.append(len(idx))
+        # Only the first part is drawn. It begins with the ends of the limbs, so that none ends bare.
         order = list(range(len(t.cards))); random.Random(seed).shuffle(order)
+        order.sort(key=lambda i: i not in t.tips)
         for i in order:
             p, a, b, size, cell, at = t.cards[i]
             n = b.cross(a).normalized()
-            if n.z < 0: n = -n
+            # The front of every card is the side towards the sky.
+            if n.z < 0: n = -n; b = -b
             s = CARD*size; base = len(verts)
             for j in range(3):
                 # A spray droops towards its tip and folds a little along the twig.
@@ -169,18 +273,55 @@ def meshes():
                     u, v = cuts[cell][j][k]
                     q = p+a*(s*v)+b*(s*u)-UP*(s*.10*v*v)-n*(s*.16*abs(u))
                     m = (n+b*(u*.55)+a*(.22*v)).normalized()
-                    put(q, m, (cell+.0, 0), at, 2.0, 1.0)
+                    put(q, m, (cell+.0, 0), at, 2.0, packed(n))
                     verts[-1] = verts[-1][:8]+(u+.5, 1-v, at, float(cell))
             for j in range(2):
                 for k in range(2):
                     m = base+j*3+k
                     idx.extend((m, m+3, m+1, m+3, m+4, m+1))
         starts.append(len(idx))
+        # The same cards in the same order as plain squares round all of their leaves, for trees further
+        # off. The corners above are drawn in, and would cut the leaves along a straight line.
+        for i in order:
+            p, a, b, size, cell, at = t.cards[i]
+            n = b.cross(a).normalized()
+            if n.z < 0: n = -n; b = -b
+            s = CARD*size; base = len(verts); grid = cuts[cell]
+            x0, x1, y0, y1 = grid[1][0][0], grid[1][2][0], grid[0][1][1], grid[2][1][1]
+            for v in (y0, y1):
+                for u in (x0, x1):
+                    put(p+a*(s*v)+b*(s*u)-UP*(s*.10*v*v), (n+b*(u*.55)+a*(.22*v)).normalized(), (u+.5, 1-v), at, 2.0, packed(n))
+                    verts[-1] = verts[-1][:11]+(float(cell),)
+            idx.extend((base, base+2, base+1, base+2, base+3, base+1))
+        starts.append(len(idx))
         table.append(starts)
-        print("storey", seed, "wood", (starts[1]-starts[0])//3, "+", (starts[2]-starts[1])//3, "cards", len(t.cards))
+        print("storey", seed, "far", (starts[1]-starts[0])//3, "wood", (starts[2]-starts[1])//3, "+", (starts[3]-starts[2])//3, "cards", len(t.cards))
+    for grow in (fern, thicket, fallen):
+        lines, cards = grow()
+        starts = [len(idx), len(idx)]
+        for pts, rad in lines: tube(pts, rad, 9, 0)
+        starts += [len(idx), len(idx)]
+        for p, a, b, size, cell, droop in cards:
+            x0, x1 = WIDTHS[cell]; s = CARD*size; base = len(verts)
+            n = b.cross(a).normalized()
+            if n.z < 0: n = -n; b = -b
+            for j in range(4):
+                for u in (x0, 0, x1):
+                    v = j/3
+                    q = p+a*(s*v*(1-.25*droop*v))+b*(s*u)-UP*(s*droop*v*v)+n*(s*.18*abs(u))
+                    m = (n+a*(droop*v)).normalized()
+                    put(q, m, (0, 0), 0, 2.0, packed(n))
+                    verts[-1] = verts[-1][:8]+(u+.5, 1-v, 0.0, float(cell))
+            for j in range(3):
+                for k in range(2):
+                    m = base+j*3+k
+                    idx.extend((m, m+3, m+1, m+3, m+4, m+1))
+        starts += [len(idx), len(idx)]
+        table.append(starts)
+        print(grow.__name__, "triangles", (starts[4]-starts[0])//3)
     with open(os.path.join(out, "FarOaks.bin"), "wb") as f:
         f.write(struct.pack("<4I", len(table), len(verts), len(idx), 0))
-        for s in table: f.write(struct.pack("<4I", *s))
+        for s in table: f.write(struct.pack("<6I", *s))
         f.write(np.asarray(verts, dtype="<f4").tobytes())
         f.write(np.asarray(idx, dtype="<u4").tobytes())
     print("vertices", len(verts), "triangles", len(idx)//3)
@@ -321,7 +462,9 @@ def spray_parts(seed):
             out_ = (rot(d, V((0, 0, 1)), math.sin(a)*tilt*1.25)+V((0, 0, 1))*(math.cos(a)*.35)).normalized()
             n = (V((0, 0, 1))+V((r.gauss(0, .33), r.gauss(0, .33), 0))).normalized()
             cell, length = r.choice(green)
-            length *= r.uniform(.72, 1.05)
+            # Somewhat larger than life. At true size a spray ten metres off is only a grey-green blur
+            # beside the crown of the climb.
+            length *= r.uniform(.72, 1.05)*1.42
             tip = p+out_*length
             if abs(tip.x) > half*.97 or tip.y > CARD*.985 or tip.y < .02: continue
             add_leaf(acc, p+V((0, 0, r.uniform(-.02, .02))), out_, n, cell, length, r)
@@ -346,9 +489,9 @@ def spray_parts(seed):
                     dd = rot((pts[i+1]-pts[i]).normalized(), V((0, 0, 1)), hand*r.uniform(.5, 1.1))
                     twig(q, dd, length*(r.uniform(.34, .60) if level == 0 else r.uniform(.3, .5)), rs[i]*.6, level+1)
         else:
-            rosette(pts[len(pts)//2], d, r.randint(3, 4))
-        rosette(pts[-1], d, r.randint(6, 8))
-        if level == 1: rosette(pts[-2], d, 4); rosette(pts[len(pts)//2], d, 4)
+            rosette(pts[len(pts)//2], d, 2)
+        rosette(pts[-1], d, r.randint(4, 6))
+        if level == 1: rosette(pts[-2], d, 2); rosette(pts[len(pts)//2], d, 3)
     twig(V((0, 0, 0)), V((r.uniform(-.2, .2), 1, 0)), CARD*.80, .013, 0)
     return lines, acc
 
@@ -425,22 +568,22 @@ def link(s, mesh, m=None, name="o"):
 
 def sprays():
     cell = 256 if QUICK else 512
-    sheet = np.zeros((4*cell, 4*cell, 4), np.float32)
-    for k in range(8):
+    sheet = np.zeros((5*cell, 4*cell, 4), np.float32)
+    for k in range(12):
         s = fresh(cell, cell, 96)
-        lines, acc = spray_parts(k)
+        lines, acc = spray_parts(k) if k < 8 else growth(8+k)
         link(s, wood_mesh("twig", lines, 6)); link(s, build("leaves", *acc, "leaf"))
         # The leaves of the same crown just above take some of the light away.
         cam = s.camera; cam.data.ortho_scale = CARD
         sun = V((.25, -.2, .95)).normalized()
-        for side in (0, 1):
+        for side in (0, 1) if k < 8 else (0,):
             z = 1 if side == 0 else -1
             cam.location = (0, CARD/2, z*5)
             cam.rotation_euler = (0, 0, 0) if side == 0 else (0, math.pi, 0)
             a = three(s, "spray", sun)
             if side: a = a[:, ::-1]        # the same outline seen from below
-            col, row = k % 4, (k//4)+2*side
-            y = (3-row)*cell
+            col, row = k % 4, (k//4)+2*side if k < 8 else 4
+            y = (4-row)*cell
             sheet[y:y+cell, col*cell:(col+1)*cell] = spread(a)
         print("spray", k, "leaves", len(acc[1])//4)
     save(sheet, os.path.join(out, "Sprays.png"))

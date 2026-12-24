@@ -33,4 +33,29 @@ enum FarOaks {
                        turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i)
         }
     }()
+    /// What grows on the floor under them.
+    struct Plant {
+        /// 0 a fern, 1 a thicket of hazel and bramble, 2 a fallen limb.
+        let kind: Int
+        let x, z, size, turn, own: Float
+    }
+    /// They stand in loose groups, as seed falls and light allows, and leave the foot of the climb free.
+    static let undergrowth: [Plant] = {
+        var random = CanopySeed(seed:0x2b7e1516)
+        var list = [Plant]()
+        for _ in 0..<48 {
+            let a = 2 * .pi*random.next(), far = 2.4+19*random.next().squareRoot(), thick = random.next() < 0.45
+            for _ in 0..<5 {
+                let x = sin(a)*far+2.6*(random.next()-0.5), z = cos(a)*far+2.6*(random.next()-0.5)
+                let kind = random.next() < (thick ? 0.7 : 0.15) ? 1 : 0
+                let size = 0.65+0.6*random.next(), turn = 2 * .pi*random.next(), own = random.next()
+                guard hypotf(x,z) > 1.5 else {continue}
+                list.append(Plant(kind:kind,x:x,z:z,size:size,turn:turn,own:own))
+            }
+        }
+        for (a,far): (Float,Float) in [(0.7,4.6),(2.9,8.8),(4.6,7.1),(5.6,11.5),(1.6,12.5),(3.7,14)] {
+            list.append(Plant(kind:2,x:sin(a)*far,z:cos(a)*far,size:0.8+0.4*random.next(),turn:2 * .pi*random.next(),own:random.next()))
+        }
+        return list
+    }()
 }

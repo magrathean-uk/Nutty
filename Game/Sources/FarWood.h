@@ -15,21 +15,25 @@ struct FarRaster {
     float2 uv;
     // Metres of the tree still above this point, and its height in the measure of the wood.
     float above, height;
-    float kind [[flat]], cell [[flat]];
     // Worked out at the corners, for leaves lie many deep: the sun that gets here, the light of the
-    // sky, the colour of the air with how much of it lies between, and the hue of the blades.
+    // sky and the colour of the air with how much of it lies between.
     half3 sun, sky;
     half4 air;
-    half hue;
 };
 
-// The colour of the air between the trees at this hour, looking along `d`.
-inline float3 farAir(float3 d,constant Frame& f) {
+// The colour of the air between the trees at this hour, looking along `d` through `range` metres.
+// Under the sun it is lit by the leaves round about, warm and green, and only turns blue far away.
+// The grey mist is for rain, for the ends of the day and for the night.
+inline float3 farAir(float3 d,float range,constant Frame& f) {
     float day=1.f-f.skylight.w;
-    float3 air=f.skylight.rgb*mix(float3(.30f),float3(.20f,.26f,.24f),day)+f.sun.rgb*mix(.030f,.022f,day);
-    float sun=saturate(dot(d,f.light.xyz));
-    // Lit mist round the sun, wide and without an edge.
-    air+=f.sun.rgb*f.sun.w*(.030f*pow(sun,6.f)+.11f*pow(sun,30.f))*(1.f-.6f*f.skylight.w);
+    float3 mist=f.skylight.rgb*mix(float3(.30f),float3(.20f,.26f,.24f),day)+f.sun.rgb*mix(.030f,.022f,day);
+    float fair=day*day*(1.f-.8f*f.weather.x);
+    float3 close=f.skylight.rgb*float3(.16f,.24f,.10f)+f.sun.rgb*float3(.058f,.067f,.026f);
+    float3 off=f.skylight.rgb*float3(.24f,.34f,.29f)+f.sun.rgb*float3(.042f,.052f,.046f);
+    float3 air=mix(mist,mix(close,off,smoothstep(12.f,55.f,range)),fair);
+    float sun=saturate(dot(d,f.light.xyz)), s2=sun*sun, s6=s2*s2*s2, s24=s6*s6*s6*s6;
+    // Lit air round the sun, wide and without an edge.
+    air+=f.sun.rgb*f.sun.w*(.034f*s6+.10f*s24)*(1.f-.6f*f.skylight.w);
     return air;
 }
 inline float farThick(float range) { return 1.f-exp(-.0095f*max(0.f,range-3.f)); }
@@ -45,10 +49,10 @@ struct FarLight { float3 sun, sky; };
 // Direct light and light from all round for a place with `above` metres of tree over it.
 inline FarLight farLit(float dapple,float above,float up,constant Frame& f) {
     float deep=exp(-.045f*max(0.f,above-3.f));
-    float patch=smoothstep(.60f-.13f*deep,.74f-.13f*deep,dapple);
+    float patch=smoothstep(.55f-.12f*deep,.68f-.12f*deep,dapple);
     FarLight l;
-    l.sun=f.sun.rgb*mix(.04f+.96f*patch,1.f,.30f*deep*deep);
-    l.sky=mix(f.ground.rgb,f.skylight.rgb,saturate(.55f+.45f*up))*(.38f+.40f*deep);
+    l.sun=f.sun.rgb*mix(.07f+.93f*patch,1.f,.30f*deep*deep);
+    l.sky=mix(f.ground.rgb,f.skylight.rgb,saturate(.55f+.45f*up))*(.44f+.36f*deep);
     return l;
 }
 inline FarLight farLight(float3 p,float above,float up,constant Frame& f,texture2d<float> noise) {
@@ -76,7 +80,60 @@ inline float3 farBend(float y,uint n) {
     return float3(.30f*sin(a+k)+.11f*sin(2.f*a+2.3f*k),0,.27f*cos(a+1.6f*k)+.12f*sin(2.f*a+k));
 }
 // How stout a trunk still is with `above` metres of it to go.
-inline float farTaper(float above) { return mix(.20f,1.f,smoothstep(0.f,15.f,above)); }
+inline float farTaper(float above) { return .025f+.975f*pow(saturate(above/15.f),.72f); }
+// Where a corner of the far wood belongs. `over` is its height above the floor.
+struct FarPoint { float3 p, n; float over, slim; };
+inline FarPoint farPlace(Vertex a,constant Frame& f,constant Place& at) {
+    FarPoint o;
+    float s=sin(at.spin.x), c=cos(at.spin.x), size=at.spin.y;
+    float3 p=a.p.xyz, n=a.n.xyz;
+    float attach=a.uv.z, y=p.y, floor=f.eyeTime.y-f.floor.x;
+    o.slim=1.f;
+    if(at.part.z>0) {
+        // What grows on the floor.
+        p*=size;
+        float t=f.eyeTime.w*1.3f+float(at.part.x);
+        p+=bearing*(.03f*p.y*p.y*sin(t+p.x*2.f));
+        o.p=float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)+at.origin.xyz;
+        o.n=float3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
+        o.over=1.f;
+        return o;
+    }
+    if(a.p.w<.5f) {
+        float above=at.tone.y-y, angle=atan2(p.x,p.z);
+        // Broad ribs, and roots that run out into the floor.
+        float girth=at.spin.w*farTaper(above);
+        float over=y+at.origin.y-floor;
+        float toe=.5f+.5f*cos(5.f*angle+float(at.part.x));
+        girth*=1.f+.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y)+(.35f+1.0f*toe)*exp(-2.1f*max(0.f,over));
+        p.xz*=girth;
+    } else {
+        // The swollen foot of a limb was made for a trunk 0.3 m thick. High up it shrinks with the trunk.
+        o.slim=min(1.f,at.spin.w*farTaper(at.tone.y-attach)/.3f);
+        // Near the top of a tree the limbs are shorter as well.
+        float whole=mix(.74f,1.f,smoothstep(0.f,.45f,o.slim));
+        p.xz*=size*whole;
+        p.y=attach+(p.y-attach)*whole;
+        // Only wood close by the trunk is drawn in. A spray would be pulled into streaks.
+        if(a.p.w<1.5f) {
+            float near=mix(o.slim,1.f,smoothstep(0.f,.8f,length(p.xz)));
+            p.xz*=near;
+            p.y=attach+(p.y-attach)*near;
+        }
+        float free=saturate(length(p.xz)*.3f);
+        float t=f.eyeTime.w*1.1f+attach*2.f+float(at.part.x);
+        p+=(bearing*sin(t)+float3(0,.35f,0)*sin(1.7f*t+p.x))*(.05f*free*free);
+    }
+    p=float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
+    o.n=float3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
+    p+=farBend(at.spin.z+(a.p.w<.5f ? y : attach),at.part.x);
+    o.p=p+at.origin.xyz;
+    o.over=o.p.y-floor;
+    // A limb that leaves its trunk below the floor, or close above it, is not there at all. It would
+    // stand in the litter like a dead sapling.
+    if(a.p.w>.5f && attach+at.origin.y-floor<2.6f)o.over=-1.f;
+    return o;
+}
 // What stands under the floor is cut off before it is drawn. To throw it away pixel by pixel would
 // make the trunks that are hidden behind others cost as much as those in view.
 struct FarCorner {
@@ -87,60 +144,34 @@ vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Fram
                               constant Place& at [[buffer(2)]],uint i [[vertex_id]],
                               texture2d<float> noise [[texture(9)]]) {
     Vertex a=v[i];
-    float s=sin(at.spin.x), c=cos(at.spin.x), size=at.spin.y;
-    float3 p=a.p.xyz, n=a.n.xyz;
-    float attach=a.uv.z, y=p.y, slim=1.f;
     FarCorner corner;
     thread FarRaster& o=corner.at;
-    if(a.p.w<.5f) {
-        float above=at.tone.y-y, angle=atan2(p.x,p.z);
-        // Broad ribs, and roots that run out into the floor.
-        float girth=at.spin.w*farTaper(above);
-        float over=y+at.origin.y-(f.eyeTime.y-f.floor.x);
-        float toe=.5f+.5f*cos(5.f*angle+float(at.part.x));
-        girth*=1.f+.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y)+(.35f+1.0f*toe)*exp(-2.1f*max(0.f,over));
-        p.xz*=girth;
-    } else {
-        p.xz*=size;
-        // The swollen foot of a limb was made for a trunk 0.3 m thick. High up it shrinks with the trunk.
-        slim=min(1.f,at.spin.w*farTaper(at.tone.y-attach)/.3f);
-        float near=mix(slim,1.f,smoothstep(0.f,1.5f,length(p.xz)));
-        p.xz*=near;
-        p.y=attach+(p.y-attach)*near;
-        // A limb of a stout tree is stouter, where it leaves the trunk.
-        float free=saturate(length(p.xz)*.3f);
-        float t=f.eyeTime.w*1.1f+attach*2.f+float(at.part.x);
-        p+=(bearing*sin(t)+float3(0,.35f,0)*sin(1.7f*t+p.x))*(.05f*free*free);
-    }
-    p=float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
-    n=float3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
-    p+=farBend(at.spin.z+(a.p.w<.5f ? y : attach),at.part.x);
-    o.world=p+at.origin.xyz;
-    o.normal=n;
+    FarPoint q=farPlace(a,f,at);
+    float y=a.p.y;
+    bool trunk=a.p.w<.5f, low=at.part.z>0;
+    o.world=q.p;
+    o.normal=q.n;
     o.uv=a.uv.xy;
-    if(a.p.w<.5f) o.uv=float2(a.uv.x*max(1.f,round(at.spin.w*3.6f)),-(at.spin.z+y)/16.f)+float2(float(at.part.x)*.37f,0);
-    o.above=at.tone.y-y;
+    if(trunk) o.uv=float2(a.uv.x*max(1.f,round(at.spin.w*3.6f)),-(at.spin.z+y)/16.f)+float2(float(at.part.x)*.37f,0);
+    o.above=low ? 8.f : at.tone.y-y;
     o.height=at.spin.z+y;
-    o.kind=a.p.w;
-    o.cell=a.uv.w;
     float3 d=o.world-f.eyeTime.xyz;
     float range=length(d);
-    float3 way=d/range;
     float3 own=float3(o.world.x+f.skyShift.x,o.height,o.world.z+f.skyShift.z);
-    FarLight l=farLight(own,o.above,a.p.w>1.5f ? .25f : n.y,f,noise);
+    FarLight l=farLight(own,o.above,q.n.y,f,noise);
     o.sun=half3(l.sun);
-    o.sky=half3(l.sky);
-    if(a.p.w>.5f && a.p.w<1.5f) {
+    // A round limb is darkest underneath, where only the floor lights it, and that is what one sees.
+    o.sky=half3(l.sky*(trunk ? 1.f : .72f+.32f*q.n.y));
+    if(!trunk && !low) {
         // The trunk keeps light from the foot of a limb.
-        float foot=mix(1.f,smoothstep(.15f,1.3f,length(a.p.xz)),slim*slim);
-        o.sun*=half(foot);
-        o.sky*=half(.45f+.55f*foot);
+        float foot=mix(1.f,smoothstep(.25f,.95f,length(a.p.xz)),q.slim*q.slim);
+        o.sun*=half(.25f+.75f*foot);
+        o.sky*=half(.72f+.28f*foot);
     }
-    o.air=half4(half3(farAir(way,f)),half(.72f*farThick(range)));
-    o.hue=half(fract(o.cell*.37f+noise.sample(soft,farWander(own)*.013f+at.tone.x,level(0)).r*.8f)*.999f);
+    o.air=half4(half3(farAir(d/range,range,f)),half(.72f*farThick(range)));
     float z=dot(d,f.look.xyz);
     o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
-    corner.over=o.world.y-f.eyeTime.y+f.floor.x;
+    corner.over=q.over;
     return corner;
 }
 
@@ -180,35 +211,92 @@ fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffe
     return c;
 }
 
-fragment half4 farLeafPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                            texture2d<float> sprays [[texture(16)]]) {
-    float3 p=i.world, d=p-f.eyeTime.xyz;
-    d=normalize(d);
-    float3 N=normalize(i.normal);
-    float facing=-dot(N,d), lit=dot(N,f.light.xyz);
-    // How squarely the card itself is met. On edge its leaves would be drawn out to streaks.
-    float flat=abs(dot(normalize(cross(dfdx(p),dfdy(p))),d));
-    // Seen from the side the light falls on, or from the other one with the light coming through.
-    bool through=facing*lit<0.f;
-    float2 grad=float2(length(float2(dfdx(i.uv.x),dfdy(i.uv.x))),length(float2(dfdx(i.uv.y),dfdy(i.uv.y))));
-    float lod=clamp(log2(max(grad.x,grad.y)*512.f),0.f,5.f);
-    float2 inset=clamp(i.uv,.004f*exp2(lod),1.f-.004f*exp2(lod));
-    float2 cell=float2(fmod(i.cell,4.f),floor(i.cell*.25f)+(through ? 2.f : 0.f));
-    float4 s=sprays.sample(leafSampler,(cell+inset)*.25f,level(max(0.f,lod-.6f)));
-    // Close by the edge is drawn sharper than the picture has it.
-    float a=saturate((s.a-.5f)*clamp(1.6f-lod*.6f,1.f,1.6f)+.5f)*smoothstep(.30f,.60f,flat)*at.origin.w;
-    float leaf=s.b, sun=s.r*s.r*.6f, sky=s.g*s.g*.6f;
-    float hue=i.hue;
-    FarLight l;
-    l.sun=float3(i.sun)*(.35f+.75f*abs(lit));
-    l.sky=float3(i.sky);
-    float3 c=farLeaf(sun,sky,l,through ? 1.f : 0.f,hue,at.tone.z,f);
-    // Against the sun a blade glows.
-    c+=c*(through ? 1.f : 0.f)*.9f*pow(saturate(dot(d,f.light.xyz)),6.f)*f.sun.w*(1.f-f.skylight.w);
-    c=mix(float3(1.2f,1.f,.8f)*(sun*l.sun+sky*l.sky),c,leaf);
-    c=farNight(c,leaf,f);
-    c=mix(c,float3(i.air.rgb),float(i.air.a));
-    return half4(half3(finishLight(c,f.ground.w)),half(a));
+// Leaves lie many deep, so all their light is worked out at the corners. A pixel only looks up what
+// share of the sun and of the sky is given back, once for a blade lit from this side and once for one
+// that the light comes through.
+struct SprayRaster {
+    float4 clip [[position]];
+    float2 uv;
+    half3 sun, sky, sunThrough, skyThrough;
+    half4 air;
+    // How squarely the card is met, and how sharp its edges are drawn.
+    half2 edge;
+    // Where its picture lies, and 1 where the light comes through it.
+    float3 cell [[flat]];
+};
+struct SprayCorner {
+    SprayRaster at;
+    float over [[clip_distance]];
+};
+vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                  constant Place& at [[buffer(2)]],uint i [[vertex_id]],
+                                  texture2d<float> noise [[texture(9)]]) {
+    Vertex a=v[i];
+    SprayCorner corner;
+    thread SprayRaster& o=corner.at;
+    o={};
+    FarPoint q=farPlace(a,f,at);
+    o.clip=float4(0,0,-1,1);
+    corner.over=q.over;
+    if(q.over<0.f)return corner;
+    // How squarely the whole card is met. On edge its leaves would be drawn out to streaks.
+    float3 face;
+    face.x=fmod(a.n.w,1024.f)/511.5f-1.f;
+    face.z=floor(a.n.w/1024.f)/511.5f-1.f;
+    face.y=sqrt(max(0.f,1.f-face.x*face.x-face.z*face.z));
+    float turnS=sin(at.spin.x), turnC=cos(at.spin.x);
+    face=float3(face.x*turnC+face.z*turnS,face.y,face.z*turnC-face.x*turnS);
+    float3 d=q.p-f.eyeTime.xyz;
+    float range=length(d), cell=a.uv.w;
+    float3 way=d/range;
+    float met=dot(face,way);
+    if(abs(met)<.24f)return corner;
+    float3 own=float3(q.p.x+f.skyShift.x,at.spin.z+a.p.y,q.p.z+f.skyShift.z);
+    bool low=at.part.z>0;
+    FarLight l=farLight(own,low ? 9.f : at.tone.y-a.p.y,.25f,f,noise);
+    float lit=.35f+.75f*abs(dot(q.n,f.light.xyz));
+    l.sun*=lit;
+    float hue=fract(cell*.37f+noise.sample(soft,farWander(own)*.013f+at.tone.x,level(0)).r*.8f)*.999f;
+    if(low) {
+        // Ferns and brambles are darker towards their middle, and stay green for longer than the oaks.
+        float open=smoothstep(-.1f,.9f,a.p.y);
+        l.sun*=open*(cell<18.f ? 1.f : .8f);
+        l.sky*=.35f+.75f*open;
+        hue*=cell<18.f ? .75f : .35f;
+    }
+    float turned=at.tone.z*(low ? .35f : 1.f);
+    float glow=1.f+.9f*pow(saturate(dot(way,f.light.xyz)),6.f)*f.sun.w*(1.f-f.skylight.w);
+    FarLight sun{l.sun,float3(0)}, sky{float3(0),l.sky};
+    o.sun=half3(farNight(farLeaf(1.f,0.f,sun,0.f,hue,turned,f),1.f,f)*f.ground.w);
+    o.sky=half3(farNight(farLeaf(0.f,1.f,sky,0.f,hue,turned,f),1.f,f)*f.ground.w);
+    o.sunThrough=half3(farNight(farLeaf(1.f,0.f,sun,1.f,hue,turned,f),1.f,f)*f.ground.w*glow);
+    o.skyThrough=half3(farNight(farLeaf(0.f,1.f,sky,1.f,hue,turned,f),1.f,f)*f.ground.w*glow);
+    o.air=half4(half3(farAir(way,range,f)*f.ground.w),half(.72f*farThick(range)));
+    o.uv=a.uv.xy;
+    // The first eight sprays have a second picture, of the light that comes through.
+    bool through=met*dot(face,f.light.xyz)>0.f;
+    o.cell=float3(fmod(cell,4.f),floor(cell*.25f)+(through && cell<8.f ? 2.f : 0.f),through);
+    o.edge=half2(half(smoothstep(.24f,.52f,abs(met))),half(clamp(2.1f-.055f*range,1.f,1.6f)));
+    float z=dot(d,f.look.xyz);
+    o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
+    return corner;
+}
+inline half3 farFinish(half3 c,constant Frame& f) {
+    half3 shown=saturate(c*(2.51h*c+.03h)/(c*(2.43h*c+.59h)+.14h));
+    return shown+half3(.009h,.012h,.024h)*half(saturate((f.ground.w-1.f)*7.f))*(1.h-shown);
+}
+constexpr sampler spraySampler(filter::linear,mip_filter::linear,address::clamp_to_edge,lod_clamp(0.f,5.f));
+fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+                            texture2d<half> sprays [[texture(16)]]) {
+    bool through=i.cell.z>0.f;
+    half4 s=sprays.sample(spraySampler,(i.cell.xy+i.uv)*float2(.25f,.2f),bias(-.6f));
+    half a=saturate((s.a-.5h)*i.edge.y+.5h)*i.edge.x*half(at.origin.w);
+    half sun=s.r*s.r*.6h, sky=s.g*s.g*.6h;
+    half3 c=through ? sun*i.sunThrough+sky*i.skyThrough : sun*i.sun+sky*i.sky;
+    // Twigs are grey-brown where the blades are green.
+    c*=mix(half3(1.5h,.80h,2.2h),half3(1),s.b);
+    c=mix(c,i.air.rgb,i.air.a);
+    return half4(farFinish(c,f),a);
 }
 
 // The wood behind the ring: one long picture on three rounds of trees, each further off and paler,
@@ -217,30 +305,48 @@ vertex Sky farLayersVertex(uint i [[vertex_id]]) {
     float2 p=float2(i==1 ? 3 : -1,i==2 ? 3 : -1);
     return {float4(p,.99998f,1),p};
 }
-inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,texture2d<float> litter,texture2d<float> noise) {
+inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float turned,texture2d<float> litter,texture2d<float> noise) {
     // Two lays of the same tile, one turned, so that no pattern shows from high up.
     float2 q=float2(at.x*.809f-at.y*.588f,at.x*.588f+at.y*.809f);
     float broad=noise.sample(soft,at*.0021f+.2f,level(0)).r, mid=noise.sample(soft,at*.0083f+.6f,level(0)).r;
     float other=smoothstep(.42f,.58f,mid);
     float3 c=0;
-    if(other<1.f) c+=(1.f-other)*litter.sample(tile,at*.25f,gradient2d(dx*.25f,dy*.25f)).rgb;
-    if(other>0.f) c+=other*litter.sample(tile,q*.183f+.4f,gradient2d(dx*.183f,dy*.183f)).rgb;
+    if(other<1.f) c+=(1.f-other)*litter.sample(farSoft,at*.25f,gradient2d(dx*.25f,dy*.25f)).rgb;
+    if(other>0.f) c+=other*litter.sample(farSoft,q*.183f+.4f,gradient2d(dx*.183f,dy*.183f)).rgb;
     float wild=smoothstep(.40f,.62f,.6f*broad+.4f*mid);
     float lum=dot(c,float3(.3f,.6f,.1f));
-    c=mix(c,float3(.30f,.46f,.11f)*(lum*1.6f),.8f*wild);
+    // Last year's leaves are a dull brown in summer. Only fresh ones are orange.
+    c=mix(float3(1.34f,.92f,.54f)*lum,c,.15f+.85f*turned);
+    c=mix(c,float3(.30f,.46f,.11f)*(lum*1.6f),.62f*wild);
     float patch=smoothstep(.50f,.66f,farDapple(float3(at.x,0,at.y),noise));
-    return c*(f.sun.rgb*(.04f+.42f*patch)+f.skylight.rgb*.38f);
+    return c*(f.sun.rgb*(.03f+.68f*patch)+f.skylight.rgb*.30f);
 }
 fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                               texture2d<float> noise [[texture(9)]],texture2d<float> strip [[texture(17)]],
                               texture2d<float> litter [[texture(18)]]) {
     float3 d=normalize(f.look.xyz+i.uv.x*f.rightX.xyz*f.rightX.w+i.uv.y*f.upY.xyz*f.upY.w);
+    float pixel=max(length(dfdx(d)),length(dfdy(d)));
+    // Steeply up there is only sky.
+    float tops=mix(at.spin.x,at.spin.y,at.spin.z)-f.eyeTime.y-at.origin.y;
+    float edge=clamp(tops/70.f,-.1f,.62f);
+    if(d.y>max(.82f,edge+.28f))return half4(0);
     float2 o=f.eyeTime.xz+at.origin.xz;
     float high=f.eyeTime.y+at.origin.y, flat=max(length(d.xz),.02f);
     float ground=d.y<-.001f ? f.floor.x/-d.y : 1e6f;
-    float pixel=max(length(dfdx(d)),length(dfdy(d)));
-    float3 air=farAir(d,f), sum=0;
-    float open=1.f, mist=0;
+    float3 air=farAir(d,46.f,f), close=farAir(d,14.f,f), sum=0;
+    // Soft shafts between the crowns. They all point to the sun, and pass slowly as the eye moves.
+    float3 side=normalize(cross(f.light.xyz,float3(0,0,1))), fore=cross(side,f.light.xyz);
+    float2 fan=float2(dot(d,side),dot(d,fore));
+    float spread=length(fan), clear=f.sun.w*(1.f-f.skylight.w)*(1.f-f.weather.x);
+    if(clear>.05f && spread>.2f) {
+        float2 ring=fan/spread;
+        float ray=noise.sample(soft,ring*.085f+float2(.13f,.57f)+.0021f*o,level(0)).r;
+        ray=smoothstep(.46f,.72f,ray)*smoothstep(.2f,.5f,spread)*clear*(1.f-smoothstep(.35f,.8f,d.y))*smoothstep(-.75f,-.1f,d.y);
+        air+=f.sun.rgb*float3(.110f,.112f,.066f)*ray;
+        close+=f.sun.rgb*float3(.075f,.078f,.042f)*ray;
+    }
+    float open=1.f;
+    float2 mist=0;
     float4 seen=0;
     float3 where=0;
     // How the place on the floor changes is worked out for every pixel, or it would break at the edges.
@@ -249,25 +355,31 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     bool floor=ground<1e5f;
     // One look at the patches of sun does for all rounds. They only differ far off.
     float patch=farDapple(float3(o.x,high,o.y)+d*(24.f/flat),noise);
-    const float3 radius=float3(20.f,31.f,50.f), repeats=float3(4.f,6.f,10.f);
-    float along=dot(o,d.xz/flat), back=pow(saturate(dot(d,f.light.xyz)),4.f);
+    const float3 radius=float3(23.f,42.f,60.f), repeats=float3(5.f,9.f,12.f);
+    float along=dot(o,d.xz/flat), back=saturate(dot(d,f.light.xyz));
+    back*=back;
+    back*=back;
+    // Where the ray meets a round is its own bearing and a little more, by how far it passes the middle.
+    float bearingOf=atan2(d.z,d.x), aside=(o.y*d.x-o.x*d.z)/flat;
     // The tree tops are even in the measure of the wood, but for the few metres of their ragged line.
     float lowest=at.spin.z>0.f ? min(at.spin.x,at.spin.y) : at.spin.x;
     // High up the round is met at a slant and its leaves would be drawn as lines.
     float slant=1.f-smoothstep(.62f,.82f,d.y);
-    for(uint k=0;k<3 && slant>0.f;k++) {
+    for(uint k=0;k<2 && slant>0.f;k++) {
         float R=radius[k], t=(sqrt(max(0.f,along*along+R*R-dot(o,o)))-along)/flat;
         if(ground<t)break;
         float3 p=float3(o.x,high,o.y)+d*t;
         // Above the highest tops there is nothing to look up.
         if(p.y>max(at.spin.x,at.spin.z>0.f ? at.spin.y : at.spin.x)+9.6f)continue;
-        float turn=atan2(p.z,p.x)*.15915494f;
+        float x=aside/R, turn=(bearingOf+x+.1666667f*x*x*x)*.15915494f;
         float2 uv=float2(turn*repeats[k]+float(k)*.37f,-(p.y+float(k)*5.3f)/16.f);
         if(k==1)uv.x=-uv.x;
         float2 step=float2(pixel*t*repeats[k]/(6.2831853f*R),pixel*t/(16.f*flat));
-        float4 s=strip.sample(farSoft,uv,gradient2d(float2(step.x,0),float2(0,step.y)));
+        float4 s=strip.sample(soft,uv,level(max(0.f,log2(max(step.x*4096.f,step.y*2048.f))-.15f)));
         // Between the trees there is nothing to light.
         if(s.a<.01f)continue;
+        // Their feet are lost in the low growth, and not cut off along a line.
+        float foot=p.y-high+f.floor.x;
         // The tops of the trees make an uneven line, ragged with leaves. It closes after a full turn.
         float line=0, stands=1.f;
         if(p.y>lowest-10.f) {
@@ -275,11 +387,11 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
             float old=at.spin.x+line, fresh=at.spin.y+line, reach=p.y-6.f*(s.a-.5f);
             stands=mix(1.f-smoothstep(old-3.f,old+1.5f,reach),1.f-smoothstep(fresh-3.f,fresh+1.5f,reach),at.spin.z);
         }
-        float a=s.a*stands*slant;
+        float a=s.a*stands*slant*smoothstep(-.3f,2.6f,foot+1.4f*(s.r+s.g-.8f));
         if(a<.01f)continue;
         // Down by the floor it is dark and damp.
-        float haze=farThick(t), share=open*a*(1.f-haze), damp=1.f-.6f*exp(-.8f*max(0.f,p.y-high+f.floor.x));
-        mist+=open*a*haze;
+        float haze=farThick(t), share=open*a*(1.f-haze), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
+        mist+=open*a*haze*(k==0 ? float2(.5f,.5f) : float2(0,1));
         seen+=share*float4(s.r*s.r*.6f*damp,s.g*s.g*.6f*damp,s.b,1.f);
         where+=share*float3(min(30.f,max(0.f,mix(at.spin.x,at.spin.y,at.spin.z)+line-p.y)),float(k),uv.x);
         open*=1.f-a;
@@ -294,16 +406,14 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         c=mix(float3(1.25f,1.f,.78f)*(got.x*l.sun+got.y*l.sky),c,got.z);
         sum+=seen.w*farNight(c,got.z,f);
     }
-    sum+=mist*air;
+    sum+=mist.x*close+mist.y*air;
     if(open>.01f && floor) {
-        float3 under=farNight(floorLook(lies,dx,dy,f,litter,noise),.3f,f);
-        sum+=open*mix(under,air,farThick(ground));
+        float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise),.3f,f);
+        sum+=open*mix(under,mix(close,air,smoothstep(10.f,45.f,ground)),.8f*farThick(ground));
         open=0;
     }
     if(open>0.f) {
         // Behind the last round nothing is made out any more. Low down there is only wood and mist.
-        float tops=mix(at.spin.x,at.spin.y,at.spin.z)-high;
-        float edge=clamp(tops/70.f,-.1f,.62f);
         float a=1.f-smoothstep(edge-.05f,edge+.28f,d.y);
         sum+=open*a*air*.86f;
         open*=1.f-a;
