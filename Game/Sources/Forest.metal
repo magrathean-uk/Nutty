@@ -48,7 +48,7 @@ inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const flo
         o.local=v.p.xyz;
         return o;
     }
-    if(at.part.x>0) return armPlace(v,f,at.part.x,radii);
+    if(at.part.x>0) return armPlace(v,f,at.part.x,radii,weights);
     v=moveOak(v,f,weights,i);
     return seenAt(v.p.xyz+at.origin.xyz,v.n.xyz,v,f);
 }

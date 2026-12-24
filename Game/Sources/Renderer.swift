@@ -1019,7 +1019,7 @@ final class Renderer {
         wood.draw(encoder,place:ground,volume:clip,without:here ? [] : gone)
         let shown = pose.menu > 0 ? 1 : pose.chase > 0 ? ChaseView.shown(pose.chase) : 0
         if shown < 1 {
-            arms.draw(encoder,pose:pose,frame:frame,shown:1-shown,colour:near ? nil : main)
+            arms.draw(encoder,pose:pose,frame:frame,bark:own.bark,height:pixels,shown:1-shown,colour:near ? nil : main)
         }
         if shown > 0 {
             squirrel.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown,

@@ -1,0 +1,117 @@
+// What the squirrel's arms and its body share: bones, the light round about, and light in hair.
+#pragma once
+#include "Common.h"
+
+struct SquirrelBone { float4 x, y, z; };
+inline SquirrelBone squirrelBone(uint a,uint b,float w,device const float4* rig) {
+    SquirrelBone m;
+    m.x=mix(rig[a*3],rig[b*3],w);
+    m.y=mix(rig[a*3+1],rig[b*3+1],w);
+    m.z=mix(rig[a*3+2],rig[b*3+2],w);
+    return m;
+}
+inline SquirrelBone squirrelBone(float packed,device const float4* rig) {
+    float whole=floor(packed);
+    return squirrelBone(uint(fmod(whole,32.f)),uint(whole/32.f),saturate((packed-whole)/.9f),rig);
+}
+inline float3 squirrelTurn(SquirrelBone m,float3 d) {return float3(dot(m.x.xyz,d),dot(m.y.xyz,d),dot(m.z.xyz,d));}
+inline float3 squirrelMove(SquirrelBone m,float3 p) {return float3(dot(m.x,float4(p,1)),dot(m.y,float4(p,1)),dot(m.z,float4(p,1)));}
+inline float4 squirrelClip(float3 p,constant Frame& f) {
+    float3 delta=p-f.eyeTime.xyz;
+    float depth=dot(delta,f.look.xyz);
+    return float4(dot(delta,f.rightX.xyz)/f.rightX.w,dot(delta,f.upY.xyz)/f.upY.w,depth*1.0002f-.008f,depth);
+}
+inline float3 squirrelColour(float3 s) {
+    return mix(s/12.92f,pow((s+.055f)/1.055f,float3(2.4f)),step(.04045f,s));
+}
+inline float3 squirrelColour(float packed) {
+    uint c=uint(packed);
+    return squirrelColour(float3(float(c&255),float((c>>8)&255),float(c>>16))/255.f);
+}
+inline float3 squirrelWay(float2 e) {
+    float z=1.f-abs(e.x)-abs(e.y);
+    if(z<0.f)e=(1.f-abs(e.yx))*select(float2(1),float2(-1),e<0.f);
+    return normalize(float3(e,z));
+}
+inline float squirrelHash(float3 p) {
+    p=fract(p*float3(.1031f,.1030f,.0973f));
+    p+=dot(p,p.yxz+33.33f);
+    return fract((p.x+p.y)*p.z);
+}
+inline float squirrelNoise(float3 p) {
+    float3 i=floor(p), f=fract(p);
+    f=f*f*(3.f-2.f*f);
+    float a=mix(squirrelHash(i),squirrelHash(i+float3(1,0,0)),f.x);
+    float b=mix(squirrelHash(i+float3(0,1,0)),squirrelHash(i+float3(1,1,0)),f.x);
+    float c=mix(squirrelHash(i+float3(0,0,1)),squirrelHash(i+float3(1,0,1)),f.x);
+    float d=mix(squirrelHash(i+float3(0,1,1)),squirrelHash(i+float3(1,1,1)),f.x);
+    return mix(mix(a,b,f.y),mix(c,d,f.y),f.z);
+}
+inline void squirrelArrive(float4 clip,float shown) {
+    if(shown<1.f && fract(52.9829189f*fract(dot(clip.xy,float2(.00583715f,.06711056f))))>=shown)discard_fragment();
+}
+// What falls on a place: the sun through the crown, and the wood's own soft light, which is
+// pale from the sky, green from the leaves round about and dim towards the trunk.
+struct SquirrelLight { float3 sun, sky, side, ground; float wood; };
+inline SquirrelLight squirrelLamps(float3 p,float3 N,constant Frame& f,texture2d<float> sky,
+                                   depth2d<float> shadows,texture3d<float> field) {
+    SquirrelLight l;
+    float direct=underCrown(p,f,sky,field)*visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows);
+    // On the start screen a gap in the leaves lets the morning sun through to it.
+    if(f.look.w>0.f)direct=mix(direct,visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows)*(.72f+.28f*direct),f.look.w*.85f);
+    l.sun=f.sun.xyz*direct;
+    // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
+    // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
+    float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
+    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.45f*f.skylight.w)*(1.f+1.1f*f.skylight.w*f.skylight.w);
+    l.ground=f.ground.xyz;
+    l.side=mix(l.sky*mix(float3(.74f,.70f,.48f),float3(.92f,.76f,.54f),f.look.w)+f.sun.xyz*.03f,l.sky,f.skylight.w);
+    float clear=length(p.xz)-f.feedback.y;
+    l.wood=f.look.w>0.f || f.skyShift.w<.5f ? smoothstep(-.02f,.075f,clear) : 1.f;
+    return l;
+}
+// Soft light on a surface that looks towards N.
+inline float3 squirrelAmbient(float3 N,float3 p,SquirrelLight l) {
+    float3 out=normalize(float3(p.x,0,p.z));
+    float up=N.y*.5f+.5f;
+    float3 c=mix(l.ground,l.side,smoothstep(0.f,.55f,up));
+    c=mix(c,l.sky,smoothstep(.45f,1.f,up));
+    // The trunk takes its share of the sky and gives back a little brown.
+    float towards=saturate(.5f-.5f*dot(N,out));
+    return c*mix(1.f,.30f+.45f*l.wood,towards)+float3(.055f,.040f,.026f)*l.sky*towards;
+}
+
+// How far a low sun, a violet sky or rain would turn russet into red.
+inline float reddening(constant Frame& f) {
+    float violet=saturate((f.skylight.x/max(1e-4f,f.skylight.y)-1.02f)*4.f);
+    return max(max(warmth(f.sun.xyz),violet),.6f*f.weather.x)*(1.f-f.skylight.w);
+}
+
+// One hair: Strand in SquirrelRig.swift.
+struct Strand { short root[3]; ushort normal; short tip[3]; ushort width; uint bones, near, far; };
+inline float3 strandSigned(short x,short y,short z) {return float3(x,y,z)/32767.f;}
+
+// The light in one hair. It takes the sun along its length: a broad glow from the side, a pale
+// first shine that sits towards the tip, a second one in the hair's own colour towards the root
+// (Kajiya and Kay, with the two shifted lobes of Scheuermann), and what comes through it when the
+// sun is behind. `deep` is how much of the light gets down to this part of the hair.
+struct FurPlace { float3 way, out, view; float t, deep, open, own, thin; };
+inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant Frame& f) {
+    float3 L=f.light.xyz, H=normalize(L+h.view);
+    float TL=dot(h.way,L), across=sqrt(max(0.f,1.f-TL*TL));
+    float facing=saturate((dot(h.out,L)+.30f)/1.30f);
+    float a=dot(h.way,H)+(h.own-.5f)*.14f;
+    float first=a+.09f, second=a-.15f;
+    float one=pow(max(0.f,1.f-first*first),70.f), two=pow(max(0.f,1.f-second*second),14.f);
+    float rim=saturate(1.f-abs(dot(h.out,h.view))*1.25f);
+    float through=pow(saturate(dot(-h.view,L)*.5f+.5f),5.f)*rim;
+    float3 deepened=mix(base*.5f,sqrt(base)*base,.6f);
+    float3 c=base*l.sun*(across*facing*mix(.45f,1.f,facing))*h.deep;
+    c+=l.sun*(one*.022f+base*two*.26f)*(facing*h.deep);
+    // Light that has been through its neighbours comes back in a deeper colour.
+    c+=deepened*l.sun*((1.f-h.deep)*.16f*facing+through*2.4f*mix(.3f,1.f,h.t)*h.thin);
+    float3 soft=normalize(h.out+h.way*(.35f*dot(h.way,h.view)));
+    c+=base*squirrelAmbient(soft,p,l)*(h.deep*mix(h.open,1.f,.25f*h.t));
+    c+=(base*.5f+.010f)*squirrelAmbient(-h.view,p,l)*(rim*rim*rim*.45f*h.t);
+    return c;
+}
