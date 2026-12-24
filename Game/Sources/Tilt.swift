@@ -30,16 +30,20 @@ struct Tilt {
             defer {previous = item.time}
             return (Self.wrap(item.angle-latest.angle),min(0.04,max(0.001,item.time-previous)))
         }.sorted {$0.angle < $1.angle}
-        let middle = Self.centre(held,share:0.02)
-        let near = held.filter {abs($0.angle-middle)*180/Double.pi <= Self.stray}
-        return Self.wrap(latest.angle+Self.centre(near,share:0.5))
+        func near(_ angle: Double) -> [Held] {held.filter {abs($0.angle-angle)*180/Double.pi <= Self.stray}}
+        var hold = near(Self.centre(held,share:0.02))
+        // Held in two places far apart, the middle is where it hardly was. Then the later one counts.
+        if Self.weight(hold)*4 < Self.weight(held) {hold = near(0)}
+        return Self.wrap(latest.angle+Self.centre(hold,share:0.5))
     }
     private typealias Held = (angle: Double, weight: Double)
     /// A reading further than this from the middle one, in degrees, is a movement and not the hold.
-    private static let stray = 6.5
-    /// The mean of the middle share of the readings, which come in order of their angle.
+    private static let stray = 8.0
+    private static func weight(_ held: [Held]) -> Double {held.reduce(0) {$0+$1.weight}}
+    /// The mean of the middle share of the readings, which come in order of their angle. There is at
+    /// least one.
     private static func centre(_ held: [Held], share: Double) -> Double {
-        let all = held.reduce(0) {$0+$1.weight}, low = all*(1-share)/2, high = all-low
+        let all = weight(held), low = all*(1-share)/2, high = all-low
         var passed = 0.0, sum = 0.0
         for item in held {
             sum += item.angle*max(0,min(passed+item.weight,high)-max(passed,low))

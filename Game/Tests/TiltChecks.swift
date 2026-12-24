@@ -96,7 +96,7 @@ struct TiltChecks {
         for hz in [30,60,100,120] {
             let rate = Double(hz)
             for origin in [-179.9,-5.5,0,8.0,179.5] {
-                for style in 0..<11 {
+                for style in 0..<12 {
                     for sign in [-1.0,1.0] {
                         var input = MotionSteering()
                         for i in 0...hz {
@@ -113,7 +113,8 @@ struct TiltChecks {
                             case 7: disturbance = i%2==0 ? 3 : -3                    // never in the middle
                             case 8: disturbance = Int(t*8)%2==0 ? 3 : -3             // nor here, only slower
                             case 9: disturbance = (0.45...0.79).contains(t) ? 20 : 0 // a short lean and back
-                            default: disturbance = (0.45...0.79).contains(t) ? 5 : 0 // and a slight one
+                            case 10: disturbance = (0.45...0.79).contains(t) ? 5 : 0 // and a slight one
+                            default: disturbance = max(-5,min(5,(t-0.445)*40))       // rocked slowly from side to side
                             }
                             let a = (origin+sign*disturbance)*Double.pi/180
                             input.receive(x:sin(a),y:-cos(a),measured:t,received:t+0.002)
@@ -134,7 +135,7 @@ struct TiltChecks {
                 }
             }
         }
-        precondition(trials==440 && worst==0)
+        precondition(trials==480 && worst==0)
 
         // With time before the climb it goes on looking, and steers nothing until then. The first
         // reading is enough to begin.
@@ -156,6 +157,35 @@ struct TiltChecks {
                     if t > 2.3 {precondition(Double(demand)*sign > 0.99)}
                 }
             }
+        }
+
+        // Any readings at all, from one to a second's worth, give a neutral among them, so that the
+        // steering can never jam. The first trials are two readings after a gap: far apart, the
+        // later one is neutral. Close together, it is at most half way between them.
+        var seed: UInt64 = 7
+        func random() -> Double {
+            seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+            return Double(seed >> 11)/Double(1 << 53)
+        }
+        for trial in 0..<20_000 {
+            var tilt = Tilt()
+            let count = trial < 2_000 ? 2 : 1+Int(random()*119), origin = random()*360-180, wide = random()*40
+            var time = 0.0, all: [Double] = [], place = 0.0
+            for _ in 0..<count {
+                if random() < 0.2 {place = (random()*2-1)*wide}
+                if trial < 2_000 {place = all.isEmpty ? 0 : (random() < 0.5 ? -1 : 1)*(8+random()*60)}
+                time += trial < 2_000 ? 0.01 : 0.001+random()*0.03
+                all.append(place)
+                _ = sample(origin+place,time,true,&tilt)
+            }
+            precondition(tilt.calibrate())
+            func demand(_ degrees: Double) -> Float {
+                var held = tilt, value: Float = 0
+                for step in 1...60 {value = sample(origin+degrees,time+Double(step)*0.01,false,&held)}
+                return value
+            }
+            precondition(demand(all.min()!-20) == -1 && demand(all.max()!+20) == 1)
+            if trial < 2_000 {precondition(abs(demand(all[1])) <= (abs(all[1]) > 16.01 ? 0 : 0.47))}
         }
 
         // A quick retry in the middle of a lean keeps the neutral of the run before.

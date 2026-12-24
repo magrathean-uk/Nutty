@@ -2497,7 +2497,7 @@ The owner played the build on the phone. Everything worked. Two of the points ra
 
 | Check | Result |
 | --- | --- |
-| Starts by tilt with a restless hand | 440 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a hand that swings to and fro, a short lean and back, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. |
+| Starts by tilt with a restless hand | 480 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a hand that swings to and fro, a short lean and back, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. 20,000 random sets of readings, down to a single one, always gave a neutral among them. |
 | Project suite on an M3 Pro | Passed. Three sound checks that run against the wall clock were late while other work held the Mac at a load above 100, and all 31,230 passed by themselves afterwards. |
 | Mac interface by script | Start, pause, retry and drag, a tap before the sensor had woken, whose first word was an error, a broken motion stream, a new grip after a pause and three exact replays. |
 | iPhone 17e simulator, iOS 27.2 | Start with two buttons, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
