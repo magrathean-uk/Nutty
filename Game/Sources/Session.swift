@@ -223,6 +223,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private let motion = CMMotionManager()
     private var impactFeedback: UIImpactFeedbackGenerator?
     private var primedFor: Float?
+    /// MetalKit does not promise that the view still has its old size in the callback.
+    private var drawnSize = CGSize.zero
     /// An unprepared generator can answer late. Wake it under a second before
     /// each row of branches. Preparing does not move the phone.
     private func primeImpact() {
@@ -286,6 +288,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 impactFeedback = UIImpactFeedbackGenerator(style:.rigid)
             }
         }
+        drawnSize = canvas.drawableSize
         tiltAvailable = motion.isDeviceMotionAvailable
         updateMotion()
         #elseif os(macOS)
@@ -441,11 +444,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         } else {
             run.start()
             forest.beginRun()
-            #if os(iOS)
-            primedFor = nil
-            #endif
             recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime())
         }
+        #if os(iOS)
+        primedFor = nil     // it has gone back to sleep during a pause
+        #endif
         previous = run
         endingAt = nil
         rateEpoch += 1
@@ -778,7 +781,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if os(iOS)
         // Opening or closing an iPhone Duo resizes a running game while both
         // hands are busy with the hinge.
-        guard size != view.drawableSize else {return}
+        guard size != drawnSize else {return}
+        drawnSize = size
         readDisplay()
         if phase == .climbing {
             pause()
