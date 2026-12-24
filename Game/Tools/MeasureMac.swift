@@ -24,13 +24,17 @@ if let choice = ProcessInfo.processInfo.environment["NUTTY_LINK_TRIAL"], ["0","1
 if let samples = ProcessInfo.processInfo.environment["NUTTY_SAMPLES"], ["1","2","4"].contains(samples) {
     config.environment["NUTTY_SAMPLES"] = samples
 }
-for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed"],"AUDIT_PIXELS":["1206x2622"],
+for (key,choices) in ["AUDIT_SCENARIO":["clean","mixed","endless"],"AUDIT_PIXELS":["1206x2622"],
                       "NUTTY_METAL":["legacy","4"],"NUTTY_METALFX":["0","1","adaptive"],
                       "NUTTY_DRAWABLES":["2","3"]] {
     if let value = ProcessInfo.processInfo.environment[key] {
         guard choices.contains(value) else {print("Invalid",key,"expected one of",choices);exit(2)}
         config.environment[key] = value
     }
+}
+if let seed = ProcessInfo.processInfo.environment["AUDIT_SEED"] {
+    guard let value = UInt32(seed), value > 0 else {print("Invalid AUDIT_SEED expected 1 to 4294967295");exit(2)}
+    config.environment["AUDIT_SEED"] = String(value)
 }
 let old = Set(NSRunningApplication.runningApplications(withBundleIdentifier:id).map(\.processIdentifier))
 var trial: NSRunningApplication?

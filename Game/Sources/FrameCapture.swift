@@ -19,6 +19,9 @@ final class FrameCapture {
         var folder: String?
         var scenario: AuditScenario = .clean
         var phonePixels = false
+        /// The seed of the first endless run.
+        var seed: UInt32 = Settings.defaultSeed
+        static let defaultSeed: UInt32 = 20_261_224
 
         /// Nil unless an audit was requested.
         static func read(_ env: [String: String]) -> Result<Settings, Problem>? {
@@ -30,7 +33,10 @@ final class FrameCapture {
                 return .failure(Problem("AUDIT_HZ must be 60 or 120"))
             }
             guard let scenario = AuditScenario(rawValue: env["AUDIT_SCENARIO"] ?? "clean") else {
-                return .failure(Problem("AUDIT_SCENARIO must be clean or mixed"))
+                return .failure(Problem("AUDIT_SCENARIO must be clean, mixed or endless"))
+            }
+            guard let seed = env["AUDIT_SEED"].map({ UInt32($0) }) ?? defaultSeed, seed > 0 else {
+                return .failure(Problem("AUDIT_SEED must be a whole number from 1 to 4294967295"))
             }
             let pixels = env["AUDIT_PIXELS"]
             let folder = env["AUDIT_DIR"]
@@ -45,7 +51,7 @@ final class FrameCapture {
             guard pixels == nil else { return .failure(Problem("AUDIT_PIXELS is only supported on Mac")) }
             guard folder == nil else { return .failure(Problem("AUDIT_DIR is only supported on Mac")) }
             #endif
-            return .success(Settings(seconds: seconds, rate: rate, folder: folder, scenario: scenario, phonePixels: pixels != nil))
+            return .success(Settings(seconds: seconds, rate: rate, folder: folder, scenario: scenario, phonePixels: pixels != nil, seed: seed))
         }
     }
 
@@ -68,7 +74,32 @@ final class FrameCapture {
         var gpuStart, gpuEnd: Double?
         var simulationStep = 0
         var unadjusted = 0.0
+        /// Endless runs only: where the squirrel was, on which tree, and whether it had just landed.
+        var place = Place.bark
+        var tree = 0
+        var landed = false
     }
+
+    enum Place: String { case bark, air, slip }
+
+    /// What one endless run of the audit did, for the summary and its independent replay.
+    struct Attempt {
+        var seed: UInt32
+        var ticks = 0, tree = 0
+        var ended = false
+        /// Heights of the limbs on each tree reached, to check the near-branch marks.
+        var limbs: [[Float]] = []
+    }
+
+    struct TreeKey: Hashable { var run, number: Int }
+
+    /// How long one next tree took and when it could be drawn, and when the leap to it began.
+    struct TreeNote {
+        var built, ready, leapt: Double?
+    }
+
+    /// Frames this soon after a landing are reported apart, in 120 Hz ticks.
+    nonisolated static let landingTicks = 240
 
     /// Finds a real presentation to anchor the schedule to.
     struct Warmup {
@@ -98,12 +129,64 @@ final class FrameCapture {
     var running: Bool { state == .warming || state == .measuring }
     /// Counts climbs started, so that every retry is a later scene.
     private(set) var run = 0
-    private var grazes = 0, cleanFinishes = 0, recoveries = 0, hits = 0
+    private var grazes = 0, cleanFinishes = 0, recoveries = 0, impacts = 0
     var path: AuditScenario.Path { settings.scenario.path(run) }
+
+    /// The kind of run the audit climbs.
+    var kind: Ascent.Kind { settings.scenario == .endless ? .endless : .practice }
+    /// The seed for the next climb. Read it to build the run, before `started()`.
+    private(set) var nextSeed: UInt32
+    private var attempts: [Attempt] = []
+    private var trees: [TreeKey: TreeNote] = [:]
+    private var place = Place.bark, tree = 0, landed = false
+    private var hits = 0, leaps = 0, finds = 0
 
     func started() {
         run += 1
         grazes = 0
+        guard kind == .endless else { return }
+        attempts.append(Attempt(seed: nextSeed))
+        nextSeed = AuditDriver.seed(after: nextSeed)
+        (place, tree, landed) = (.bark, 0, false)
+    }
+    /// The steering for the next tick.
+    func steer(_ run: Ascent) -> Float {
+        kind == .endless ? AuditDriver.steer(run) : path.steer(run.ticks)
+    }
+    /// Call after every `run.step` with what it returned.
+    func check(_ news: [RunEvent], in ascent: Ascent) {
+        guard kind == .endless else {
+            check(news.compactMap { if case .contact(let contact) = $0 { contact } else { nil } }, in: ascent.climb)
+            return
+        }
+        guard running, !attempts.isEmpty else { return }
+        let now = attempts.count - 1
+        tree = ascent.tree
+        place = ascent.crossing != nil ? .air : ascent.slip != nil ? .slip : .bark
+        landed = ascent.landedAt.map { ascent.ticks - $0 < Self.landingTicks } ?? false
+        attempts[now].ticks = ascent.ticks
+        attempts[now].tree = ascent.tree
+        while attempts[now].limbs.count <= ascent.tree {
+            attempts[now].limbs.append(ascent.climb.course.limbs.map(\.height))
+        }
+        for event in news {
+            switch event {
+            case .hurt: hits += 1
+            case .took: finds += 1
+            case .leapt:
+                leaps += 1
+                trees[TreeKey(run: run, number: ascent.tree + 1), default: TreeNote()].leapt = CACurrentMediaTime()
+            case .ended: attempts[now].ended = true
+            default: break
+            }
+        }
+    }
+    /// The next tree is ready to draw: `built` seconds of work, finished at `ready` on the
+    /// `CACurrentMediaTime` clock.
+    func noteTree(number: Int, built: Double, ready: Double) {
+        guard state != .stopped, run > 0 else { return }
+        trees[TreeKey(run: run, number: number), default: TreeNote()].built = built
+        trees[TreeKey(run: run, number: number)]?.ready = ready
     }
     func check(_ events: [Contact], in climb: Climb) {
         guard running else {return}
@@ -117,7 +200,7 @@ final class FrameCapture {
         switch path {
         case .clean: cleanFinishes += 1
         case .graze: recoveries += 1
-        case .impact: hits += 1
+        case .impact: impacts += 1
         }
     }
     var onStop: (() -> Void)?
@@ -162,6 +245,7 @@ final class FrameCapture {
 
     private init(_ settings: Settings, problem: Problem?) {
         self.settings = settings
+        nextSeed = settings.seed
         warmup = Warmup(settings.rate)
         var problem = problem
         #if targetEnvironment(simulator)
@@ -280,14 +364,22 @@ final class FrameCapture {
                 height: Float, start: Double, submitted: Double,
                 waited: Double, update: CAMetalDisplayLink.Update?) {
         guard state == .measuring else { return }
-        let near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
+        let near: Bool
+        if kind == .practice {
+            near = Course.limbs.contains { abs($0.height - height) <= 0.6 }
+        } else {
+            // Heights in the air belong to neither tree.
+            let limbs = attempts.last.flatMap { $0.limbs.indices.contains(tree) ? $0.limbs[tree] : nil } ?? []
+            near = place != .air && limbs.contains { abs($0 - height) <= 0.6 }
+        }
         let record = Record(
             frame: .init(serial: serial, scene: .init(run: run, clock: clock), submitted: submitted, presented: nil,
                          cpu: (CACurrentMediaTime() - start - waited) * 1000, gpu: nil,
                          nearBranch: near, thermal: thermal),
             callback: nil, wait: waited * 1000, footprint: footprint, width: size.width, height: size.height,
             drawStart:start, metres:height, target:update?.targetTimestamp,
-            plannedPresentation:update?.targetPresentationTimestamp,simulationStep:step,unadjusted:unadjusted)
+            plannedPresentation:update?.targetPresentationTimestamp,simulationStep:step,unadjusted:unadjusted,
+            place:place,tree:tree,landed:landed)
         if count < records.count { records[count] = record } else { records.append(record) }
         count += 1
         if settings.phonePixels && (size.width != 1206 || size.height != 2622) {
@@ -350,7 +442,7 @@ final class FrameCapture {
         let frames = Array(records.prefix(count))
         records = []
         guard let folder else { return conclude("INVALID " + (reason ?? "No evidence folder")) }
-        let facts = facts(frames), audit = audit, hz = display?.hz ?? 0
+        let facts = facts(frames), audit = audit, hz = display?.hz ?? 0, endless = kind == .endless
         DispatchQueue.global(qos: .userInitiated).async {
             var verdict = reason.map { "INVALID " + $0 } ?? "COMPLETE"
             var text = facts
@@ -359,10 +451,10 @@ final class FrameCapture {
                 if report.malformed + report.conflicting + report.missingSerials > 0 || frames.isEmpty {
                     verdict = "INVALID The records are damaged or missing"
                 }
-                text += Self.summary(report) + Self.drift(frames, audit, hz)
+                text += Self.summary(report, places: endless ? Self.places(frames, audit) : []) + Self.drift(frames, audit, hz)
             }
             do {
-                try Self.csv(frames).write(to: folder.appendingPathComponent("frames.csv"), atomically: true, encoding: .utf8)
+                try Self.csv(frames, endless: endless).write(to: folder.appendingPathComponent("frames.csv"), atomically: true, encoding: .utf8)
                 try (verdict + "\n" + text).write(to: folder.appendingPathComponent("summary.txt"),
                                                   atomically: true, encoding: .utf8)
             } catch {
@@ -401,7 +493,7 @@ final class FrameCapture {
         drawable \(frames.first?.width ?? 0) x \(frames.first?.height ?? 0), \(mode)
         timing \(driver), Metal allocated bytes at end \(allocated)
         MetalFX scaled frames \(scaledFrames)
-        scenario \(settings.scenario.rawValue), completed clean \(cleanFinishes), recovered \(recoveries), impacts \(hits)
+        \(outcomes())
         branch_heights_m \(Course.limbs.map { String($0.height) }.joined(separator:","))
         first_due_s \(audit.map { "\($0.firstDue)" } ?? "none"), anchor_s \(anchor), anchor \(steadyAnchor ? "steady" : "UNSTEADY")
         submissions \(frames.count), climbs started \(run)
@@ -410,7 +502,42 @@ final class FrameCapture {
         """
     }
 
-    nonisolated static func summary(_ report: FrameAudit.Report) -> String {
+    private func outcomes() -> String {
+        guard kind == .endless else {
+            return "scenario \(settings.scenario.rawValue), completed clean \(cleanFinishes), recovered \(recoveries), impacts \(impacts)"
+        }
+        var lines = ["scenario endless, runs ended \(attempts.filter(\.ended).count), hits \(hits), "
+            + "trees \(attempts.reduce(0) { $0 + $1.tree + 1 }), leaps \(leaps), finds \(finds)",
+            "seed \(settings.seed)"]
+        for (i, a) in attempts.enumerated() {
+            lines.append("run \(i + 1) seed \(a.seed) ticks \(a.ticks) \(a.ended ? "ended" : "open")")
+            for (number, limbs) in a.limbs.enumerated() {
+                lines.append("limbs run \(i + 1) tree \(number) m " + limbs.map { String($0) }.joined(separator: ","))
+            }
+        }
+        // Spare is the time from ready to the leap that needed it. Negative means it came too late.
+        for (key, note) in trees.sorted(by: { ($0.key.run, $0.key.number) < ($1.key.run, $1.key.number) }) {
+            let built = note.built.map { String(format: "%.3f", $0 * 1000) } ?? "-"
+            let spare = note.leapt.flatMap { leapt in note.ready.map { String(format: "%.3f", leapt - $0) } }
+            lines.append("tree run \(key.run) number \(key.number) built_ms \(built) spare_s "
+                + (spare ?? (note.leapt == nil ? "unneeded" : "missing")))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The same slot accounting as for near passes, over the frames in the air and just after it.
+    nonisolated static func places(_ frames: [Record], _ audit: FrameAudit) -> [(String, FrameAudit.Phase?)] {
+        func only(_ test: (Record) -> Bool) -> FrameAudit.Phase? {
+            audit.report(frames.map { record in
+                var frame = record.frame
+                frame.nearBranch = test(record)
+                return frame
+            }).nearPasses
+        }
+        return [("AIR", only { $0.place == .air }), ("AFTER_LANDING", only(\.landed))]
+    }
+
+    nonisolated static func summary(_ report: FrameAudit.Report, places: [(String, FrameAudit.Phase?)] = []) -> String {
         func spread(_ name: String, _ s: FrameAudit.Spread?) -> String {
             guard let s else { return "  \(name) none\n" }
             return "  \(name) " + String(format: "n %ld p50 %.3f p95 %.3f p99 %.3f max %.3f\n", s.count, s.p50, s.p95, s.p99, s.max)
@@ -427,7 +554,7 @@ final class FrameCapture {
             return text + "  peak thermal \(p.peakThermal?.name ?? "none")\n"
         }
         return phase("ALL", report.all) + phase("LAST_5_MIN", report.lastFiveMinutes)
-            + phase("NEAR_BRANCH", report.nearPasses)
+            + phase("NEAR_BRANCH", report.nearPasses) + places.map { phase($0.0, $0.1) }.joined()
             + "outside \(report.outside) malformed \(report.malformed) conflicting \(report.conflicting)"
             + " missing serials \(report.missingSerials)\n"
     }
@@ -451,17 +578,20 @@ final class FrameCapture {
     }
 
     /// An empty presented time means no callback came. Zero means Metal reported a dropped frame.
-    nonisolated static func csv(_ records: [Record]) -> String {
+    /// Endless captures add where the squirrel was. Practice captures keep their columns.
+    nonisolated static func csv(_ records: [Record], endless: Bool = false) -> String {
         var text = "serial,submitted_s,presented_s,callback_s,run,tick,draw_cpu_ms,drawable_wait_ms,gpu_ms,"
             + "near_branch,thermal,footprint_bytes,width,height,draw_start_s,metres,"
-            + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s,simulation_step,unadjusted_tick\n"
+            + "link_target_s,link_presentation_s,gpu_start_s,gpu_end_s,simulation_step,unadjusted_tick"
+            + (endless ? ",state,tree,after_landing\n" : "\n")
         func cell(_ value: Double?) -> String { value.map { "\($0)" } ?? "" }
         for r in records {
             let f = r.frame
             text += "\(f.serial),\(f.submitted),\(cell(f.presented)),\(cell(r.callback)),\(f.scene.run),\(f.scene.clock),"
             text += "\(cell(f.cpu)),\(r.wait),\(cell(f.gpu)),\(f.nearBranch ? 1 : 0),\(f.thermal.rawValue),"
             text += "\(r.footprint),\(r.width),\(r.height),\(r.drawStart),\(r.metres),"
-            text += "\(cell(r.target)),\(cell(r.plannedPresentation)),\(cell(r.gpuStart)),\(cell(r.gpuEnd)),\(r.simulationStep),\(r.unadjusted)\n"
+            text += "\(cell(r.target)),\(cell(r.plannedPresentation)),\(cell(r.gpuStart)),\(cell(r.gpuEnd)),\(r.simulationStep),\(r.unadjusted)"
+            text += endless ? ",\(r.place.rawValue),\(r.tree),\(r.landed ? 1 : 0)\n" : "\n"
         }
         return text
     }

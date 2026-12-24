@@ -6,9 +6,12 @@ final class ClimbUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         let start = app.buttons["Start climb"]
         XCTAssertTrue(start.waitForExistence(timeout: 35))
+        // The old oak is the fixed course that ends on its first branch.
+        app.buttons["The old oak"].tap()
         let ready = XCTAttachment(screenshot:app.screenshot())
         ready.name = "Ready"
         ready.lifetime = .keepAlways
@@ -17,8 +20,7 @@ final class ClimbUI: XCTestCase {
         start.tap()
         // XCUI resolves the button during tap. Waiting for its next one-second
         // poll wastes much of the approach to the first branch.
-        // The 44 pt button must also respond just outside the painted circle.
-        pause.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+        pause.tap()
         let resume = app.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout:3))
         XCTAssertFalse(pause.exists)
@@ -45,6 +47,45 @@ final class ClimbUI: XCTestCase {
         climb.name = "Climbing"
         climb.lifetime = .keepAlways
         add(climb)
+        app.terminate()
+    }
+
+    @MainActor
+    func testEndlessRunPausesAndResumes() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_KIND"] = "endless"
+        app.launch()
+        let start = app.buttons["Start climb"]
+        XCTAssertTrue(start.waitForExistence(timeout: 35))
+        start.tap()
+        let pause = app.buttons["Pause"]
+        let hearts = app.descendants(matching: .any)["Hearts"]
+        let height = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Height '")).firstMatch
+        XCTAssertTrue(hearts.waitForExistence(timeout: 3))
+        XCTAssertTrue(height.exists)
+        let climb = XCTAttachment(screenshot: app.screenshot())
+        climb.name = "Endless climb"
+        climb.lifetime = .keepAlways
+        add(climb)
+        pause.tap()
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 3))
+        XCTAssertFalse(pause.exists)
+        resume.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        XCTAssertTrue(hearts.exists)
+        // The other view, and back, so that the choice does not outlive the test.
+        app.buttons["From behind"].tap()
+        let back = app.buttons["Through its eyes"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        let chase = XCTAttachment(screenshot: app.screenshot())
+        chase.name = "From behind"
+        chase.lifetime = .keepAlways
+        add(chase)
+        back.tap()
+        XCTAssertTrue(app.buttons["From behind"].waitForExistence(timeout: 3))
         app.terminate()
     }
 

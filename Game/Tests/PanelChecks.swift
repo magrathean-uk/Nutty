@@ -20,7 +20,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     var stoppedHeight: Float = 0
     var sensor: Timer?
     var neutral = 3.0, turnAngle = 0.0, lastSensor = 0.0
-    var sending = false, triedRate = false
+    var sending = false
     var savedSteady:Double?
     var sessionChanges = 0, counterChanges = 0, measurements = 0
     var observers = Set<AnyCancellable>()
@@ -30,7 +30,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        for key in ["bestMetres","highRate","telemetry","dragOnly"] {UserDefaults.standard.removeObject(forKey:key)}
+        for key in ["bestMetres","highRate","telemetry","dragOnly","kind"] {UserDefaults.standard.removeObject(forKey:key)}
         let runner = PanelChecks()
         app.delegate = runner
         withExtendedLifetime(runner) {app.run()}
@@ -42,6 +42,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         panel = NSPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
+        session.kind = .practice
         session.objectWillChange.sink { [weak self] in self?.sessionChanges += 1 }.store(in:&observers)
         session.counter.objectWillChange.sink { [weak self] in self?.counterChanges += 1 }.store(in:&observers)
         panel.contentView = NSHostingView(rootView:ForestView(session:session,capturedSurface:nil))
@@ -61,7 +62,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
               eventNumber:eventNumber,clickCount:1,pressure:type == .leftMouseUp ? 0 : 1) else {fail("event")}
         NSApp.postEvent(e,atStart:false)
     }
-    func press(_ x:CGFloat=240,_ y:CGFloat=63) {
+    func press(_ x:CGFloat=240,_ y:CGFloat=60) {
         mouse(.leftMouseDown,x,y)
         mouse(.leftMouseUp,x,y)
     }
@@ -118,23 +119,18 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         case 0:
             if session.loaded && session.testPose != nil && dt>1.4 {
                 snapshot("Ready")
-                press(434,798)
+                // The menu that holds these would track the mouse and stop the check.
+                session.telemetry = true
+                session.highRate = session.fastDisplay
                 advance()
             }
         case 1:
-            if session.telemetry {
-                if session.fastDisplay && !triedRate {
-                    press(58,798)
-                    triedRate = true
-                } else if !session.fastDisplay || session.highRate {
-                    press()
-                    advance()
-                }
-            }
+            press()
+            advance()
         case 2:
             if session.phase == .climbing && session.metres>0.15 {
                 if session.requestedRate != (session.fastDisplay ? 120 : 60) {fail("Wrong rate")}
-                press(438,799)
+                press(443,805)
                 advance()
             }
         case 3:
@@ -161,7 +157,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
         case 7:
             if dt>0.82 {
                 snapshot("Impact")
-                press()
+                press(240,101)
                 advance()
             }
         case 8:
@@ -175,7 +171,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             if dt>0.89 {
                 snapshot("Crown")
                 startMotion()
-                press()
+                press(240,101)
                 advance()
             }
         case 10:

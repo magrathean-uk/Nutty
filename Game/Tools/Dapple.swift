@@ -85,12 +85,13 @@ struct Dapple {
         var layers = Array(repeating:[Float](repeating:0,count:w*h),count:bands.count-1)
         var cards = [Int](repeating:0,count:layers.count)
         let offsets = [V(0.25,0.25),V(0.75,0.25),V(0.25,0.75),V(0.75,0.75)]
-        for i in stride(from:0,to:leaves.count,by:4) {
+        for i in stride(from:0,to:leaves.count,by:6) {
             let v = leaves[i]
             let move = OakBreeze.offset(weights[i],time)
-            func point(_ k:Int) -> P {
-                let l = leaves[i+k]
-                return P(l.position.x,l.position.y,l.position.z)+move+OakBreeze.tip(l,phase:phase)
+            // The four outer corners of a folded blade. The other two lie on its midrib.
+            func point(_ corner:Int) -> P {
+                let k = i+[0,2,3,5][corner], l = leaves[k]
+                return P(l.position.x,l.position.y,l.position.z)+move+OakBreeze.tip(l,weight:weights[k],phase:phase)
             }
             let start = point(0)
             let range = distance((start+point(3))*0.5)
@@ -105,7 +106,7 @@ struct Dapple {
             if x0>=x1 || y0>=y1 || abs(det)<0.025 {continue}
             let du = V(t.y,-u.y)/det, dv = V(-t.x,u.x)/det
             let origin = V(v.uvAux.x,v.uvAux.y)
-            let right = leaves[i+1].uvAux, down = leaves[i+2].uvAux
+            let right = leaves[i+2].uvAux, down = leaves[i+3].uvAux
             let across = V(right.x,right.y)-origin
             let along = V(down.x,down.y)-origin
             cards[next-1] += 1
@@ -184,9 +185,9 @@ struct Dapple {
         precondition(bark.complete)
         let grove = Grove(bark:bark)
         let leaves = grove.leaves.vertices
-        print("Cards",leaves.count/4,"motion samples",OakSun.slices)
+        print("Cards",leaves.count/6,"motion samples",OakSun.slices)
         let alpha = try Alpha(folder.appendingPathComponent("Leaf.png"))
-        precondition(leaves.count==grove.leafWind.count && leaves.count>=14000*4 && 0.50/b.y < bands[0])
+        precondition(leaves.count==grove.leafWind.count && leaves.count>=14000*6 && 0.50/b.y < bands[0])
         let p = P(0.26,8.3,-0.14)
         for d:Float in [-8,1,5,18] {
             precondition(simd_distance(project(p),project(p+d*sun))<0.001)

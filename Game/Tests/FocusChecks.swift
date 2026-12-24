@@ -17,7 +17,7 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
 
     static func main() {
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        for key in ["bestMetres","highRate","telemetry","dragOnly"] {UserDefaults.standard.removeObject(forKey:key)}
+        for key in ["bestMetres","highRate","telemetry","dragOnly","kind"] {UserDefaults.standard.removeObject(forKey:key)}
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let runner = FocusChecks()
@@ -50,6 +50,7 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
         panel.contentView = NSHostingView(rootView:ForestView(session:session,capturedSurface:nil))
         panel.makeKeyAndOrderFront(nil)
         let session = session
+        session.kind = .practice
         steps = [
             ("load",{},{session.loaded}),
             ("Space starts with nothing tabbed to",space,{session.phase == .climbing}),

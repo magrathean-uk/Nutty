@@ -1,0 +1,259 @@
+import Foundation
+
+/// Grows 10,000 trees over many seeds and checks each one, its finds and the join to the next:
+///   swiftc -O -swift-version 6 -parse-as-library Sources/World.swift Sources/Climb.swift Sources/Ascent.swift Sources/Forest.swift Tests/ForestTreeChecks.swift -o <out> && <out>
+/// Two numbers give other counts of seeds and of trees per seed.
+
+/// What one wood brought.
+struct Tally: Sendable {
+    var trees = 0, redraws = 0, mostRedraws = 0
+    var rows: [Int: Int] = [:], widths = [Int](repeating:0,count:6), finds: [Int: Int] = [:]
+    var trails = 0, acorns = 0, specials = 0
+    var react: [Float] = [], times: [Double] = []
+    var failures: [String] = []
+    var failed = 0
+
+    mutating func expect(_ condition: Bool, _ message: @autoclosure () -> String) {
+        if condition {return}
+        failed += 1
+        if failures.count < 6 {failures.append(message())}
+    }
+    mutating func add(_ other: Tally) {
+        trees += other.trees; redraws += other.redraws; mostRedraws = max(mostRedraws,other.mostRedraws)
+        rows.merge(other.rows,uniquingKeysWith:+); finds.merge(other.finds,uniquingKeysWith:+)
+        for i in widths.indices {widths[i] += other.widths[i]}
+        trails += other.trails; acorns += other.acorns; specials += other.specials
+        react += other.react; times += other.times
+        failures += other.failures; failed += other.failed
+    }
+}
+
+@main
+struct ForestTreeChecks {
+    static let body = Climb.Tuning.bodyHalfWidth
+
+    static func main() async {
+        let arguments = CommandLine.arguments.dropFirst().compactMap {Int($0)}
+        let seeds = arguments.first ?? 250, depth = arguments.count > 1 ? arguments[1] : 40
+        var total = Tally()
+        await withTaskGroup(of:Tally.self) {group in
+            var next = 0
+            func add() {
+                if next == seeds {return}
+                let seed = UInt32(truncatingIfNeeded:next &* 2_654_435_761 &+ 7)
+                next += 1
+                group.addTask {wood(seed,depth)}
+            }
+            for _ in 0..<3 {add()}
+            for await tally in group {
+                total.add(tally)
+                add()
+            }
+        }
+        // Different seeds grow different woods.
+        let firsts = (0..<200).map {Forest(seed:UInt32($0)).tree(1)}
+        for (a,b) in zip(firsts,firsts.dropFirst()) {total.expect(a.limbs != b.limbs,"neighbouring seeds grew the same tree")}
+
+        report(total)
+        exit(total.failed == 0 ? 0 : 1)
+    }
+
+    /// One wood from its foot: each tree alone, then entered at the angle the last one was left.
+    static func wood(_ seed: UInt32, _ depth: Int) -> Tally {
+        var tally = Tally()
+        let forest = Forest(seed:seed)
+        var angle: Float = 0, previous: Course?, hearted = false
+        for number in 0..<depth {
+            let started = DispatchTime.now().uptimeNanoseconds
+            let (course,redraws) = forest.grow(number)
+            tally.times.append(Double(DispatchTime.now().uptimeNanoseconds-started)/1e6)
+            let name = "seed \(seed) tree \(number)"
+            tally.trees += 1
+            tally.redraws += redraws
+            tally.mostRedraws = max(tally.mostRedraws,redraws)
+            if number % 13 == 0 {tally.expect(forest.tree(number) == (number == 0 ? Forest.opening : course),"\(name): the same seed did not repeat")}
+
+            shape(course,number,name,&tally)
+            finds(course,number,name,&tally)
+            let heart = course.finds.contains {$0.kind == .heart}
+            tally.expect(number != 1 || heart,"\(name): no heart on the second tree")
+            tally.expect(!(heart && hearted),"\(name): hearts on two trees running")
+            hearted = heart
+            if let previous {tally.expect(!alike(previous,course),"\(name): looks like the tree before")}
+            previous = course
+
+            idle(course,number,angle,name,&tally)
+            angle = join(course,number,angle,name,&tally)
+            trails(course,number,angle,name,&tally)
+        }
+        return tally
+    }
+
+    static func shape(_ course: Course, _ number: Int, _ name: String, _ tally: inout Tally) {
+        let landing: Float = number == 0 ? 0 : Crossing.landingHeight
+        let heights = course.limbs.map(\.height)
+        tally.rows[heights.count,default:0] += 1
+        tally.expect(course.top == .broken,"\(name): top")
+        tally.expect(course.length >= 14.5 && course.length <= 17.4,"\(name): length \(course.length)")
+        tally.expect(abs(course.length-heights.last!-1.3) < 0.001,"\(name): run above the last row")
+        tally.expect(heights[0] >= (number == 0 ? 3.6 : landing+2.6)-0.001,"\(name): first row at \(heights[0])")
+        for (a,b) in zip(heights,heights.dropFirst()) {tally.expect(b-a >= 3.399 && b-a <= 4.601,"\(name): rows \(b-a) apart")}
+        tally.expect(course.limbs.count <= 4 && course.sideLimbs.count <= 8,"\(name): too many limbs")
+        tally.expect(course.sideLimbs.allSatisfy {heights.contains($0.height)},"\(name): side limb between rows")
+        tally.expect(course.barkTurn >= 0 && course.barkTurn <= 2 * .pi,"\(name): bark turn")
+        for height in heights {
+            let row = course.boughs.filter {$0.height == height}.sorted {$0.angle < $1.angle}
+            var widest: Float = 0
+            for i in row.indices {
+                let a = row[i], b = row[(i+1)%row.count]
+                let clear = b.angle-a.angle+(i+1 == row.count ? 2 * .pi : 0)-a.halfWidth-b.halfWidth
+                tally.expect(-clear <= 2*min(a.halfWidth,b.halfWidth)/3+0.001,"\(name): limbs overlap at \(height)")
+                widest = max(widest,clear)
+                if clear > 0 {tally.widths[min(5,max(0,Int((clear-0.5)/0.25)))] += 1}
+                tally.expect(a.radius >= 0.0999 && a.radius <= 0.1901,"\(name): radius \(a.radius)")
+            }
+            tally.expect(widest >= 2*(body+0.12),"\(name): widest opening \(widest) at \(height)")
+        }
+    }
+
+    static func finds(_ course: Course, _ number: Int, _ name: String, _ tally: inout Tally) {
+        let finds = course.finds
+        tally.expect(finds.map(\.id) == Array(finds.indices),"\(name): ids")
+        tally.expect(zip(finds,finds.dropFirst()).allSatisfy {$0.height <= $1.height},"\(name): finds out of order")
+        for find in finds {
+            tally.finds[find.kind.rawValue,default:0] += 1
+            // Measured here on its own, against a finely drawn outline.
+            var near = Float.infinity
+            for limb in course.boughs where abs(limb.height-find.height) < 0.6 {
+                let across = Climb.wrap(find.angle-limb.angle)*Course.radius, up = find.height-limb.height
+                for i in 0..<400 {
+                    let t = Float(i)/400*2 * .pi
+                    near = min(near,hypotf(across-limb.halfWidth*Course.radius*cos(t),up-limb.radius*sin(t)))
+                }
+                let x = across/(limb.halfWidth*Course.radius), y = up/limb.radius
+                if x*x+y*y < 1 {near = 0}
+            }
+            tally.expect(near >= 0.25,"\(name): \(find.kind) \(near) m from a limb")
+            if find.kind == .speed {
+                let next = course.limbs.first {$0.height > find.height}
+                tally.expect((next?.height ?? 0)-find.height >= Forest.speedRoom,"\(name): speed too near the next row")
+                let boosted = Climb.Tuning.climbSpeed*Ascent.boostPace*Float(Ascent.boostTicks)/Climb.Tuning.ticksPerSecond
+                let after = course.limbs.first {$0.height > (next?.height ?? 99)}
+                tally.expect((after?.height ?? 99)-find.height-Forest.sight > boosted,"\(name): still fast when the row after next appears")
+            }
+            if find.kind == .fireball {
+                tally.expect(number >= 3 && course.limbs.contains {$0.height > find.height},"\(name): fireball")
+            }
+        }
+        let specials = finds.filter {$0.kind != .acorn}
+        tally.specials += specials.count
+        tally.expect(specials.count <= 1,"\(name): two special finds")
+        let trails = Dictionary(grouping:finds.filter {$0.kind == .acorn},by:\.trail)
+        tally.expect((1...2).contains(trails.count),"\(name): \(trails.count) trails")
+        for trail in trails.values {
+            tally.trails += 1
+            tally.acorns += trail.count
+            tally.expect((3...5).contains(trail.count),"\(name): trail of \(trail.count)")
+            for (a,b) in zip(trail,trail.dropFirst()) {
+                let apart = hypotf(Climb.wrap(b.angle-a.angle)*Course.radius,b.height-a.height)
+                tally.expect(apart >= 0.449 && apart <= 0.601,"\(name): acorns \(apart) m apart")
+            }
+        }
+        if number == 0 {
+            tally.expect(finds.first.map {$0.kind == .acorn && abs($0.height-1.8) < 0.05} == true,"\(name): no opening trail")
+        }
+    }
+
+    /// Two trees look alike when their rows stand at much the same heights and places.
+    static func alike(_ a: Course, _ b: Course) -> Bool {
+        guard a.limbs.count == b.limbs.count else {return false}
+        let turn = b.limbs[0].angle-a.limbs[0].angle
+        return zip(a.boughs,b.boughs).allSatisfy {
+            abs($0.height-$1.height) < 0.3 && abs(Climb.wrap($1.angle-$0.angle-turn)) < 0.2 && abs($0.halfWidth-$1.halfWidth) < 0.1
+        }
+    }
+
+    /// Holding still or hard over never finishes, at angles between those the wood tried itself.
+    static func idle(_ course: Course, _ number: Int, _ angle: Float, _ name: String, _ tally: inout Tally) {
+        for steer: Float in [-1,0,1] {
+            for i in 0..<37 {
+                var climb = Forest.Entry(course,angle:angle+Float(i)*2 * .pi/37,rate:0,ground:number == 0).climb
+                while climb.phase == .climbing {_ = climb.step(steer:steer)}
+                tally.expect(climb.phase != .summit,"\(name): steer \(steer) finishes from turn \(i)")
+            }
+        }
+    }
+
+    /// The driver comes in at the angle it left the last tree with and finishes. At each row the
+    /// latest moment to start the turn is searched for. Returns the angle it leaves with.
+    static func join(_ course: Course, _ number: Int, _ angle: Float, _ name: String, _ tally: inout Tally) -> Float {
+        let entry = Forest.Entry(course,angle:angle,rate:0,ground:number == 0)
+        var climb = entry.climb, driver = Forest.Driver(reaction:Forest.reaction)
+        var row = 0, clean = true
+        while climb.phase == .climbing {
+            if row < climb.course.limbs.count && climb.height >= climb.course.limbs[row].height-Forest.sight {
+                let react = latest(climb,driver,row)
+                tally.react.append(react)
+                tally.expect(react >= 1.1,"\(name): \(react) s to react at row \(row)")
+                row += 1
+            }
+            if climb.step(steer:driver.steer(climb)).contains(.scrape) {clean = false}
+        }
+        tally.expect(climb.phase == .summit && clean,"\(name): the driver failed the join from \(angle)")
+        return Climb.wrap(climb.angle-entry.turn)
+    }
+
+    /// Seconds from a row coming into view to the last start of a turn that still clears it.
+    static func latest(_ climb: Climb, _ driver: Forest.Driver, _ row: Int) -> Float {
+        func clears(_ delay: Int) -> Bool {
+            var climb = climb, late = Forest.Driver(reaction:delay)
+            let end = driver.past(row,climb)
+            while climb.phase == .climbing && climb.height <= end {
+                if climb.step(steer:late.steer(climb)).contains(.scrape) {return false}
+            }
+            return climb.phase != .impact
+        }
+        // No turn needed counts as the whole time in view.
+        var low = 0, high = Int(Forest.sight/Climb.Tuning.climbSpeed*Climb.Tuning.ticksPerSecond)
+        if clears(high) {return Float(high)/Climb.Tuning.ticksPerSecond}
+        if !clears(0) {return 0}
+        while high-low > 1 {
+            let middle = (low+high)/2
+            if clears(middle) {low = middle} else {high = middle}
+        }
+        return Float(low)/Climb.Tuning.ticksPerSecond
+    }
+
+    /// Going after either trail from the arriving angle still finishes without a touch.
+    static func trails(_ course: Course, _ number: Int, _ angle: Float, _ name: String, _ tally: inout Tally) {
+        for trail in Set(course.finds.filter {$0.kind == .acorn}.map(\.trail)) {
+            let entry = Forest.Entry(course,angle:angle,rate:0,ground:number == 0)
+            var last = entry.climb.angle
+            let acorns = course.finds.filter {$0.kind == .acorn && $0.trail == trail}.map {find -> Find in
+                last += Climb.wrap(find.angle+entry.turn-last)
+                return Find(id:find.id,kind:.acorn,height:find.height-entry.height,angle:last)
+            }
+            tally.expect(Forest.Driver(reaction:Forest.reaction,trail:acorns).run(entry).clean,
+                         "\(name): trail \(trail) leads into a limb")
+        }
+    }
+
+    static func report(_ tally: Tally) {
+        func share(_ count: Int, _ of: Int) -> String {String(format:"%.1f%%",100*Double(count)/Double(max(1,of)))}
+        func each(_ count: Int) -> String {String(format:"%.3f",Double(count)/Double(tally.trees))}
+        let react = tally.react.sorted(), times = tally.times.sorted()
+        print("trees           \(tally.trees)")
+        print("redraws         \(String(format:"%.2f",Double(tally.redraws)/Double(tally.trees))) per tree, most \(tally.mostRedraws)")
+        print("rows            "+tally.rows.keys.sorted().map {"\($0): \(share(tally.rows[$0]!,tally.trees))"}.joined(separator:", "))
+        let openings = tally.widths.reduce(0,+)
+        print("openings, rad   "+["<0.75","0.75","1.00","1.25","1.50",">=1.75"].enumerated()
+            .map {"\($0.element): \(share(tally.widths[$0.offset],openings))"}.joined(separator:", "))
+        print(String(format:"react, s        min %.3f, p5 %.3f, median %.3f",react[0],react[react.count/20],react[react.count/2]))
+        print("finds per tree  trails \(each(tally.trails)), acorns \(each(tally.acorns)), "
+            + [Find.Kind.heart,.speed,.fireball].map {"\($0) \(each(tally.finds[$0.rawValue] ?? 0))"}.joined(separator:", "))
+        print(String(format:"time, ms        average %.1f, p99 %.1f, worst %.1f",
+                     times.reduce(0,+)/Double(times.count),times[times.count*99/100],times.last!))
+        print("failures        \(tally.failed)")
+        for line in tally.failures.prefix(12) {print("  "+line)}
+    }
+}

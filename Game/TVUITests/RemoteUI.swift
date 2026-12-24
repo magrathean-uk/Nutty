@@ -8,6 +8,8 @@ final class RemoteUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        // The old oak ends on its first branch, which the result test needs.
+        app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 60))
         return app

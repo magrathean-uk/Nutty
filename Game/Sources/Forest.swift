@@ -1,15 +1,517 @@
 import Foundation
 
 /// The endless wood. The same seed always grows the same trees.
+///
+/// Each tree is drawn row by row so that it is likely to be fair, then proved on the real `Climb`:
+/// a plain driver must finish it with time to spare, and neither holding still nor holding a full
+/// turn may. A tree that fails is thrown away and the next one is drawn from the same stream.
 struct Forest: Equatable, Sendable {
     let seed: UInt32
     init(seed: UInt32) {self.seed = seed}
 
-    func tree(_ number: Int) -> Course {
-        var course = Course(length:17.2,limbs:Course.limbs,sideLimbs:Course.sideLimbs)
+    /// Every run starts on the same oak, so that a new player learns it and a retry never waits.
+    static let opening = Forest(seed:2026).grow(0).course
+
+    func tree(_ number: Int) -> Course {number == 0 ? Self.opening : grow(number).course}
+
+    /// As `tree`, also saying how many drawings were thrown away, for the checks.
+    func grow(_ number: Int) -> (course: Course, redraws: Int) {
+        var random = Random(seed:seed,number:number)
+        var redraws = 0
+        while true {
+            // A wood that will not come out is eased a little, so that growing always ends.
+            let level = max(0,min(1,Float(number-1)/10)-Float(redraws/60)*0.1)
+            if let course = draw(number,level,&random) {return (course,redraws)}
+            redraws += 1
+        }
+    }
+
+    /// Which tree offers what, worked out from the number alone. A heart is on the second tree and
+    /// then on one in each four. In each twelve after that, four of the rest offer speed and three fire.
+    func special(_ number: Int) -> Find.Kind? {
+        if number == 1 {return .heart}
+        if number < 3 {return nil}
+        let block = (number-3)/12, place = (number-3)%12
+        // Never in the last of its four, so that two hearts cannot follow each other.
+        let hearts = (0..<3).map {four -> Int in
+            var random = Random(seed:seed,number:-1-(block*3+four))
+            return four*4+random.below(3)
+        }
+        if hearts.contains(place) {return .heart}
+        var random = Random(seed:seed,number:-1_000_000-block)
+        var free = (0..<12).filter {!hearts.contains($0)}
+        for i in stride(from:free.count-1,to:0,by:-1) {free.swapAt(i,random.below(i+1))}
+        let turn = free.firstIndex(of:place)!
+        return turn < 4 ? .speed : turn < 7 ? .fireball : nil
+    }
+
+    /// SplitMix64, started from the wood's seed and a tree's number.
+    struct Random {
+        private var state: UInt64
+        init(seed: UInt32, number: Int) {
+            state = UInt64(seed)<<32 ^ UInt64(bitPattern:Int64(number))&*0xD1B54A32D192ED03
+            _ = next()
+        }
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ z>>30) &* 0xBF58476D1CE4E5B9
+            z = (z ^ z>>27) &* 0x94D049BB133111EB
+            return z ^ z>>31
+        }
+        mutating func unit() -> Float {Float(next()>>40)/Float(1<<24)}
+        mutating func within(_ low: Float, _ high: Float) -> Float {low+(high-low)*unit()}
+        mutating func below(_ count: Int) -> Int {Int(next()%UInt64(count))}
+    }
+
+    // MARK: - Rules
+
+    static let body = Climb.Tuning.bodyHalfWidth
+    /// How far below a row it comes into view.
+    static let sight: Float = 2.6
+    /// Ticks from a row coming into view to the latest turn that must still work, a little over 1.1 s.
+    /// With limbs much wider than 0.44 rad, one met dead on could not be left that late.
+    static let patience = 133
+    /// The plain driver's reaction, 0.45 s.
+    static let reaction = 54
+    /// A speed find lies at least this far below the next row, 1.1 s and the turn at the faster pace.
+    static let speedRoom: Float = 3.3
+    /// Clear bark between a find and the outline of any limb, m.
+    static let findRoom: Float = 0.25
+
+    /// Metres on the bark from a point to the outline of a limb.
+    static func distance(_ height: Float, _ angle: Float, _ limb: Limb) -> Float {
+        let x = abs(Climb.wrap(angle-limb.angle))*Course.radius, y = abs(height-limb.height)
+        let a = limb.halfWidth*Course.radius, b = limb.radius
+        if y > b+1 {return y-b}
+        if (x/a)*(x/a)+(y/b)*(y/b) <= 1 {return 0}
+        var least = Float.infinity
+        for i in 0...48 {
+            let t = Float(i)/48 * .pi/2
+            least = min(least,hypotf(x-a*cos(t),y-b*sin(t)))
+        }
+        return least
+    }
+
+    // MARK: - Drawing
+
+    private struct Row {
+        let limb, left, right: Limb
+        /// Where the plain driver is expected to be after this row.
+        let line: Float
+        /// The way this row turns the player: 1 to the right, -1 to the left.
+        let turn: Float
+        func each(_ body: (Limb) -> Void) {body(limb); body(left); body(right)}
+    }
+
+    /// Which entry angles each way of not steering is already stopped from, one bit per 64th of a turn.
+    private struct Cover {
+        var still: UInt64 = 0, left: UInt64 = 0, right: UInt64 = 0
+        mutating func add(_ row: Row) {
+            let swing = Forest.swing(row.limb.height)
+            row.each {limb in
+                still |= Self.arc(limb.angle,limb.halfWidth+0.04)
+                right |= Self.arc(limb.angle-swing,limb.halfWidth+0.08)
+                left |= Self.arc(limb.angle+swing,limb.halfWidth+0.08)
+            }
+        }
+        static func arc(_ centre: Float, _ half: Float) -> UInt64 {
+            let step = 2 * Float.pi/64
+            let first = Int(((centre-half)/step).rounded(.up)), last = Int(((centre+half)/step).rounded(.down))
+            guard last >= first else {return 0}
+            let run: UInt64 = (1 << UInt64(last-first+1)) &- 1
+            let shift = (first%64+64)%64
+            return run << shift | (shift == 0 ? 0 : run >> (64-shift))
+        }
+        var count: Int {still.nonzeroBitCount+left.nonzeroBitCount+right.nonzeroBitCount}
+    }
+
+    /// The sampled cover can step over a sliver, so the arcs are then joined exactly.
+    private func closed(_ rows: [Row]) -> Bool {
+        for (steer,margin) in [(0 as Float,0.045 as Float),(1,0.06),(-1,0.06)] {
+            var arcs: [(from: Float, to: Float)] = []
+            for row in rows {
+                row.each {limb in
+                    var from = (limb.angle-steer*Self.swing(limb.height)-limb.halfWidth-margin)
+                        .truncatingRemainder(dividingBy:2 * .pi)
+                    if from < 0 {from += 2 * .pi}
+                    arcs.append((from,from+2*(limb.halfWidth+margin)))
+                }
+            }
+            arcs.sort {$0.from < $1.from}
+            var reached = arcs.map {$0.to-2 * .pi}.max()!
+            for arc in arcs {
+                if arc.from > reached {return false}
+                reached = max(reached,arc.to)
+            }
+            if reached < 2 * .pi {return false}
+        }
+        return true
+    }
+
+    /// How far round a full turn has carried the body by each height, sampled from the real climb.
+    private static let swings: [Float] = {
+        var climb = Climb(limbs:[])
+        climb.start()
+        var table: [Float] = [0]
+        while climb.phase == .climbing {
+            _ = climb.step(steer:1)
+            while climb.height >= Float(table.count)*0.1 {table.append(climb.angle)}
+        }
+        return table
+    }()
+    private static func swing(_ height: Float) -> Float {swings[min(swings.count-1,max(0,Int((height*10).rounded())))]}
+
+    private func draw(_ number: Int, _ level: Float, _ random: inout Random) -> Course? {
+        let teaching = number < 2
+        let offer = special(number)
+        let landing: Float = number == 0 ? 0 : Crossing.landingHeight
+        func mix(_ easy: Float, _ hard: Float) -> Float {easy+(hard-easy)*level}
+
+        // Heights. The first tree leaves room for its opening trail below the first row. Odd and even
+        // trees start their rows at different heights, so that no tree repeats the one before.
+        let low = number%2 == 1
+        // Three rows of limbs this narrow cannot stop holding still and both full turns, so there are four.
+        let count = 4
+        var heights: [Float] = [], wide = -1
+        repeat {
+            heights = [number == 0 ? random.within(4.95,5.25) : landing+(low ? random.within(2.6,2.9) : random.within(3.25,3.6))]
+            // Speed needs a long clear run before a row: the first one, or a wide gap higher up.
+            wide = offer != .speed ? -1 : low ? 1+random.below(count-1) : random.below(count)
+            if wide == 0 {heights[0] = max(heights[0],landing+Self.speedRoom+random.within(0.25,0.5))}
+            for i in 1..<count {
+                var gap = random.within(mix(3.5,3.4),mix(4.1,3.55))
+                if i == wide {gap = random.within(Self.speedRoom+0.5,4.3)}
+                heights.append(heights[i-1]+gap)
+            }
+        } while heights[count-1] < 13.2 || heights[count-1] > 16.1
+        let length = heights[count-1]+1.3
+
+        // Rows. Each is drawn many ways below each of the best few trees so far, and the best few of
+        // those are carried on, so that together they stop as many ways of not steering as they can.
+        struct Growth {
+            var rows: [Row] = []
+            var cover = Cover()
+            var line: Float
+            var turn: Float
+            var score: Float = 0
+        }
+        var beam = [Growth(line:number == 0 ? 0 : random.within(-.pi,.pi),turn:low ? -1 : 1)]
+        for (i,height) in heights.enumerated() {
+            var grown: [Growth] = []
+            for base in beam {
+                // The first two trees teach one turn and then a return.
+                let turn = i > 0 && (teaching && i == 1 || random.unit() < mix(0.4,0.8)) ? -base.turn : base.turn
+                for _ in 0..<(i == count-1 ? 32 : 12) {
+                    let half = random.within(teaching ? 0.35 : 0.33,teaching ? 0.39 : mix(0.41,0.44))
+                    // How far the driver has to go to clear the limb ahead. The teaching turns ask
+                    // for one. Later a limb may also stand aside of the line and only guard it.
+                    let clear = half+Self.body+0.07
+                    let most = teaching ? 0.45 : mix(0.45,0.55)
+                    let aside = teaching && i < 2 ? random.within(clear-most,clear-0.2) : random.within(clear-most,1.35)
+                    let shift = max(0,clear-aside)
+                    let centre = base.line-turn*aside
+                    let radius = random.within(0.10,mix(0.15,0.17))
+                    func flank(_ side: Float) -> Limb {
+                        let reach = random.within(mix(2.0,1.74),mix(2.38,2.05))
+                        return Limb(height:height,angle:Climb.wrap(centre+side*reach),
+                                    halfWidth:random.within(teaching ? 0.36 : mix(0.36,0.39),teaching ? 0.42 : mix(0.43,0.44)),
+                                    radius:random.within(0.10,mix(0.15,0.17)))
+                    }
+                    let row = Row(limb:Limb(height:height,angle:Climb.wrap(centre),halfWidth:half,radius:radius),
+                                  left:flank(-1),right:flank(1),line:base.line+turn*shift,turn:turn)
+                    var cover = base.cover
+                    cover.add(row)
+                    // Holding still is the hardest to stop, so it counts for more.
+                    let score = Float(cover.count+cover.still.nonzeroBitCount)+random.unit()*mix(6,3)
+                    if grown.count == 6 && score <= grown[5].score {continue}
+                    let place = grown.firstIndex {$0.score < score} ?? grown.count
+                    grown.insert(Growth(rows:base.rows+[row],cover:cover,line:row.line,turn:turn,score:score),at:place)
+                    if grown.count > 6 {grown.removeLast()}
+                }
+            }
+            beam = grown
+        }
+        guard let grown = beam.first(where:{$0.cover.count == 192 && closed($0.rows)}) else {return nil}
+        let rows = grown.rows
+
+        var course = Course(length:length,limbs:rows.map(\.limb),sideLimbs:rows.flatMap {[$0.left,$0.right]})
         course.top = .broken
-        course.seed = seed &+ UInt32(number)
-        course.barkTurn = Float(number)*2.4
+        course.seed = UInt32(truncatingIfNeeded:random.next())
+        course.barkTurn = random.within(0,2 * .pi)
+
+        guard stops(course,ground:number == 0,random.within(0,2 * .pi)),
+              passes(course,ground:number == 0,random.within(0,2 * .pi)),
+              let finds = scatter(course,number,offer,wide,rows,&random) else {return nil}
+        course.finds = finds
         return course
+    }
+
+    // MARK: - Proof
+
+    /// Neither holding still nor holding a full turn either way finishes, from any way in.
+    private func stops(_ course: Course, ground: Bool, _ phase: Float) -> Bool {
+        for steer: Float in [0,1,-1] {
+            for i in 0..<24 {
+                var climb = Entry(course,angle:phase+Float(i) * .pi/12,rate:0,ground:ground).climb
+                while climb.phase == .climbing {_ = climb.step(steer:steer)}
+                if climb.phase == .summit {return false}
+            }
+        }
+        return true
+    }
+
+    /// The plain driver finishes from twelve angles, turning either way as it lands. It does so
+    /// cleanly even when every turn is left as late as the rules allow, also when it comes in dead
+    /// on the middle of any limb, which asks for the longest turn.
+    private func passes(_ course: Course, ground: Bool, _ phase: Float) -> Bool {
+        let round = (0..<12).map {phase+Float($0) * .pi/6}
+        for angle in course.boughs.map(\.angle)+round {
+            if !Driver(reaction:Self.patience).run(Entry(course,angle:angle,rate:0,ground:ground)).clean {return false}
+        }
+        for angle in round {
+            for rate: Float in [-0.5,0.5] {
+                if !Driver(reaction:Self.reaction).run(Entry(course,angle:angle,rate:rate,ground:ground)).finished {return false}
+            }
+        }
+        return true
+    }
+
+    /// A tree as the squirrel meets it: turned so that the climb comes in at `angle`, and, after a
+    /// leap, lowered so that a short run below the landing brings it up to speed. Turning and
+    /// lowering the tree leaves the physics alone and needs no way to place the body.
+    struct Entry {
+        var climb: Climb
+        /// Add `height` to a height on the climb for one on the tree, take `turn` from an angle.
+        let height, turn: Float
+        init(_ course: Course, angle: Float, rate: Float, ground: Bool) {
+            var ruler = Climb(limbs:[])
+            ruler.start()
+            if !ground {for _ in 0..<120 {_ = ruler.step(steer:rate)}}
+            height = ground ? 0 : Crossing.landingHeight-ruler.height
+            turn = ruler.angle-angle
+            let lower = height, round = turn
+            func moved(_ limb: Limb) -> Limb {
+                Limb(height:limb.height-lower,angle:Climb.wrap(limb.angle+round),halfWidth:limb.halfWidth,radius:limb.radius)
+            }
+            climb = Climb(course:Course(length:course.length-height,limbs:course.limbs.map(moved),
+                                        sideLimbs:course.sideLimbs.map(moved)))
+            climb.start()
+            if !ground {for _ in 0..<120 {_ = climb.step(steer:rate)}}
+        }
+    }
+
+    /// A plain player. It holds still until a row has been in view for `reaction` ticks, turns at
+    /// full demand towards the nearest opening and lets go in time to come to rest there. Given a
+    /// trail, it goes after the acorns first and only then looks at the row beyond them.
+    struct Driver {
+        let reaction: Int
+        /// In the climb's own heights and angles.
+        var trail: [Find] = []
+        private(set) var row = 0
+        private var seen = 0
+        /// The height at which the body is clear of the row ahead, found once for each row.
+        private var clear: Float?
+        private var target: Float?
+        private var settled = false
+
+        init(reaction: Int, trail: [Find] = []) {
+            self.reaction = reaction
+            self.trail = trail
+        }
+
+        mutating func steer(_ climb: Climb) -> Float {
+            let limbs = climb.course.limbs
+            while row < limbs.count {
+                let top = clear ?? past(row,climb)
+                clear = top
+                if climb.height <= top {break}
+                clear = nil
+                row += 1
+                seen = 0
+                target = nil
+                settled = false
+            }
+            // Rows below the trail are driven as ever. After them it aims a little ahead up the curve.
+            if let last = trail.last, climb.height < last.height,
+               row == limbs.count || limbs[row].height > trail[0].height {
+                return min(max((Self.along(trail,climb.height+0.12)-climb.angle)*6,-1),1)
+            }
+            guard row < limbs.count, climb.height >= limbs[row].height-Forest.sight, !settled else {return 0}
+            seen += 1
+            if seen <= reaction {return 0}
+            if target == nil {target = climb.angle+opening(climb)}
+            let left = target!-climb.angle
+            if abs(left) <= Self.coast(abs(climb.angularVelocity))+0.005 {
+                settled = true
+                return 0
+            }
+            return left < 0 ? -1 : 1
+        }
+
+        /// The height at which the body is clear above every limb of a row.
+        func past(_ row: Int, _ climb: Climb) -> Float {
+            let height = climb.course.limbs[row].height
+            var top: Float = 0
+            for limb in climb.boughs where limb.height == height {top = max(top,limb.radius)}
+            return height+top+Climb.Tuning.bodyHalfLength
+        }
+
+        /// The shortest turn from here to clear bark in the row ahead, a little in from its edge.
+        private func opening(_ climb: Climb) -> Float {
+            let height = climb.course.limbs[row].height
+            let limbs = climb.boughs.filter {$0.height == height}
+                .map {(Climb.wrap($0.angle-climb.angle),$0.halfWidth+Forest.body)}.sorted {$0.0 < $1.0}
+            var best = Float.infinity
+            for i in limbs.indices {
+                let a = limbs[i], b = limbs[(i+1)%limbs.count]
+                let low = a.0+a.1, high = b.0-b.1+(i+1 == limbs.count ? 2 * .pi : 0)
+                if high <= low {continue}
+                let inset = min(0.07,(high-low)/2)
+                for turn: Float in [-2 * .pi,0,2 * .pi] {
+                    let near = min(max(0,low+inset+turn),high-inset+turn)
+                    if abs(near) < abs(best) {best = near}
+                }
+            }
+            return best.isFinite ? best : 0
+        }
+
+        /// Where the trail runs at a height, held level beyond its ends.
+        static func along(_ trail: [Find], _ height: Float) -> Float {
+            if height <= trail[0].height {return trail[0].angle}
+            for (a,b) in zip(trail,trail.dropFirst()) where height <= b.height {
+                return a.angle+Climb.wrap(b.angle-a.angle)*(height-a.height)/(b.height-a.height)
+            }
+            return trail.last!.angle
+        }
+
+        /// How much further a turn goes once let go, read off the real climb.
+        private static let coasts: [(rate: Float, angle: Float)] = (1...48).map {press in
+            var climb = Climb(limbs:[])
+            climb.start()
+            for _ in 0..<press {_ = climb.step(steer:1)}
+            let rate = climb.angularVelocity, from = climb.angle
+            while climb.angularVelocity > 0 {_ = climb.step(steer:0)}
+            return (rate,climb.angle-from)
+        }
+        private static func coast(_ rate: Float) -> Float {
+            rate == 0 ? 0 : (coasts.first {$0.rate >= rate} ?? coasts.last!).angle
+        }
+
+        /// Drives to the end of the climb.
+        func run(_ entry: Entry) -> (finished: Bool, clean: Bool, climb: Climb) {
+            var driver = self, climb = entry.climb, scraped = false
+            while climb.phase == .climbing {
+                if climb.step(steer:driver.steer(climb)).contains(.scrape) {scraped = true}
+            }
+            return (climb.phase == .summit,climb.phase == .summit && !scraped,climb)
+        }
+    }
+
+    // MARK: - Finds
+
+    /// The trails and the one special find. A window is the clear bark below a row.
+    private func scatter(_ course: Course, _ number: Int, _ offer: Find.Kind?, _ wide: Int,
+                         _ rows: [Row], _ random: inout Random) -> [Find]? {
+        let landing: Float = number == 0 ? 0 : Crossing.landingHeight
+        let boughs = course.boughs
+        func open(_ height: Float, _ angle: Float) -> Bool {
+            boughs.allSatisfy {Self.distance(height,angle,$0) >= Self.findRoom+0.005}
+        }
+        /// Where the driver is expected to be on the way up to a row.
+        func line(_ i: Int) -> Float {i > 0 ? rows[i-1].line : rows[0].line-rows[0].turn*0.35}
+        /// The lowest and highest acorn that leave room to see the row above and turn.
+        func window(_ i: Int) -> (low: Float, high: Float) {
+            let low = i > 0 ? rows[i-1].limb.height+0.55 : number == 0 ? 1.8 : landing+0.35
+            return (low,rows[i].limb.height-1.7)
+        }
+
+        var finds: [Find] = []
+        var used: Set<Int> = []
+        // The special find first, since speed has only one place to go.
+        if let offer {
+            let i: Int, height: Float
+            switch offer {
+            case .speed:
+                i = wide
+                height = rows[i].limb.height-Self.speedRoom-random.within(0.02,0.1)
+                guard height >= (i > 0 ? rows[i-1].limb.height+0.45 : landing+0.15) else {return nil}
+            case .heart:
+                // Early in the clear run, to leave room to dodge after taking it.
+                i = 1+random.below(rows.count-1)
+                height = rows[i-1].limb.height+random.within(0.6,0.9)
+            default:
+                i = 1+random.below(rows.count-1)
+                height = rows[i].limb.height-random.within(1.2,1.8)
+            }
+            let angle = Climb.wrap(line(i)+random.within(-0.3,0.3))
+            guard open(height,angle) else {return nil}
+            finds.append(Find(id:0,kind:offer,height:height,angle:angle))
+            used.insert(i)
+        }
+
+        // One or two trails. On the first tree the first of them is the opening lesson.
+        let wanted = random.unit() < 0.5 ? 1 : 2
+        var windows = rows.indices.filter {!used.contains($0) && (number > 0 || $0 > 0)}
+        for i in stride(from:windows.count-1,to:0,by:-1) {windows.swapAt(i,random.below(i+1))}
+        if number == 0 {windows.insert(0,at:0)}
+        var trails = 0
+        for i in windows where trails < wanted {
+            let (low,high) = window(i)
+            for attempt in 0..<4 {
+                let opening = number == 0 && i == 0
+                let step = random.within(0.47,0.55)
+                // Away from the easy line: against the way the row above will turn the player.
+                let bend: Float = opening ? rows[0].turn : attempt < 2 ? -rows[i].turn : rows[i].turn
+                let curve = random.within(0.16,0.28)
+                var height = opening ? 1.8 : low, angle = opening ? bend*0.08 : line(i)
+                var trail: [Find] = []
+                let most = 3+random.below(3)
+                while trail.count < most && height <= high && open(height,angle) {
+                    trail.append(Find(id:0,kind:.acorn,height:height,angle:Climb.wrap(angle),trail:trails))
+                    // Ease into the curve, keeping the same spacing along the bark.
+                    let turn = curve*min(1,0.5+Float(trail.count-1)*0.35)
+                    let across = turn*Course.radius
+                    height += (step*step-across*across).squareRoot()
+                    angle += bend*turn
+                }
+                guard trail.count >= 3, follows(course,ground:number == 0,trail,from:opening ? 0 : line(i)) else {continue}
+                finds += trail
+                trails += 1
+                break
+            }
+        }
+        guard trails > 0, number > 0 || finds.contains(where:{$0.kind == .acorn && $0.height < 1.85}) else {return nil}
+
+        finds.sort {$0.height < $1.height}
+        return finds.enumerated().map {Find(id:$0.offset,kind:$0.element.kind,height:$0.element.height,
+                                            angle:$0.element.angle,trail:$0.element.trail)}
+    }
+
+    /// Going after a trail never leads into a limb, from any of twelve ways in, and from at least
+    /// one of them every acorn is taken.
+    private func follows(_ course: Course, ground: Bool, _ trail: [Find], from line: Float) -> Bool {
+        var whole = false
+        for i in 0..<12 {
+            let entry = Entry(course,angle:line+Float(i) * .pi/6,rate:0,ground:ground)
+            // Unwrap the curve from where the climb starts, so it goes the short way round.
+            var last = entry.climb.angle
+            let moved = trail.map {find -> Find in
+                last += Climb.wrap(find.angle+entry.turn-last)
+                return Find(id:0,kind:.acorn,height:find.height-entry.height,angle:last)
+            }
+            var driver = Driver(reaction:Self.reaction,trail:moved)
+            var climb = entry.climb, next = 0, taken = 0
+            while climb.phase == .climbing {
+                if climb.step(steer:driver.steer(climb)).contains(.scrape) {return false}
+                if next < moved.count && climb.height >= moved[next].height {
+                    if abs(Climb.wrap(climb.angle-moved[next].angle))*Course.radius <= 0.07 {taken += 1}
+                    next += 1
+                }
+            }
+            if climb.phase != .summit {return false}
+            if taken == moved.count {whole = true}
+        }
+        return whole
     }
 }

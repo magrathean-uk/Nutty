@@ -172,6 +172,111 @@ extension SoundChecks {
         }
     }
 
+    /// The graph renders every loop at the level the mix gives it, in step with the others,
+    /// whether the weather was there from the start or arrived while the wood was playing.
+    static func weathers(_ name: String, _ bank: SoundBank, _ weather: WeatherLoops) throws {
+        for (around, late) in [(Surroundings(rain: 1, wet: 1), false), (Surroundings(wet: 1, night: 1), false),
+                               (Surroundings(), false), (Surroundings(rain: 0.5, night: 1), true)] {
+            var levels = settled(Surroundings(rain: 0.5, wet: 0.5, night: 0.5))
+            let air = Passage(speed: 1.5, height: 0, angle: 0, limbs: [])
+            for _ in 0 ..< 600 {
+                levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air, surroundings: around)
+            }
+            let offset = 1_000_003
+            guard let graph = AudioGraph(bank: bank, weather: late ? nil : weather, ambientFrame: UInt64(offset)),
+                  graph.engine.isInManualRenderingMode,
+                  let target = AVAudioPCMBuffer(pcmFormat: bank.format, frameCapacity: 512)
+            else { throw Replay.Failure.soundBank }
+            defer { graph.shutDown() }
+            graph.setLevels(levels)
+            guard graph.run() else { throw Replay.Failure.soundBank }
+            var worst: Float = 0, top: Float = 0
+            for part in 0 ..< 200 {
+                if late && part == 40 {
+                    expect(graph.add(weather) && graph.add(weather), "\(name): a running graph refused the weather")
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+                let status = try graph.engine.renderOffline(512, to: target)
+                guard status == .success && target.frameLength == 512 else { throw Replay.Failure.soundBank }
+                // The bus volume ramps up first, and late weather joins shortly after it is added.
+                if part < (late ? 60 : 10) { continue }
+                for ch in 0 ... 1 {
+                    let got = target.floatChannelData![ch], beds = levels.beds(bank, weather, channel: ch)
+                    for i in 0 ..< 512 {
+                        var want: Float = 0
+                        for (loop, level) in beds {
+                            want += loop.floatChannelData![ch][(offset + part * 512 + i) % Int(loop.frameLength)] * level
+                        }
+                        worst = max(worst, abs(got[i] - want * levels.ambience))
+                        top = max(top, abs(got[i]))
+                    }
+                }
+            }
+            expect(top > 0.01 && worst < 0.00001, "\(name): the graph is out by \(worst) in \(around), late \(late)")
+        }
+    }
+
+    /// A new run silences whatever cue was still sounding, and can sound it again at once.
+    static func retries(_ name: String, _ bank: SoundBank) throws {
+        guard let graph = AudioGraph(bank:bank), graph.engine.isInManualRenderingMode,
+              let target = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:1024)
+        else {throw Replay.Failure.soundBank}
+        defer {graph.shutDown()}
+        var levels = MixLevels()
+        levels.contacts = 1
+        graph.setLevels(levels)
+        guard graph.run() else {throw Replay.Failure.soundBank}
+        func render(_ blocks:Int) throws -> (left:Float,right:Float) {
+            // The players take a schedule asynchronously.
+            Thread.sleep(forTimeInterval:0.02)
+            var top:(left:Float,right:Float) = (0,0)
+            for _ in 0..<blocks {
+                let status = try graph.engine.renderOffline(1024,to:target)
+                guard status == .success, let data = target.floatChannelData else {throw Replay.Failure.soundBank}
+                for i in 0..<Int(target.frameLength) {
+                    top = (max(top.left,abs(data[0][i])), max(top.right,abs(data[1][i])))
+                }
+            }
+            return top
+        }
+        var chooser = RunCues(seed:4)
+        for cue in RunCue.all {
+            let made = chooser.cue(cue,side:0,from:bank)
+            graph.play(made)
+            let before = try render(5)
+            expect(before.left>0.01,"\(name): \(cue) does not reach the output")
+            graph.hush()
+            _ = try render(1)
+            let after = try render(Int(made.buffer.frameLength)/1024+2)
+            expect(max(after.left,after.right)<0.0001,"\(name): \(cue) outlives a retry")
+            graph.play(made)
+            let again = try render(5)
+            expect(again.left>0.9*before.left,"\(name): \(cue) is lost after a retry")
+            graph.hush()
+            _ = try render(2)
+        }
+        // A break cuts the scrape short, so the two sound no different from the break alone.
+        var picker = ContactCues(seed:6), breaks = RunCues(seed:6)
+        let scrape = picker.cue(.scrape,ContactSurface(),at:0,speed:1,from:bank)!
+        let crack = breaks.cue(.breakLimb,side:0,from:bank)
+        graph.play(crack)
+        _ = try render(8)
+        let alone = try render(8)
+        graph.hush()
+        _ = try render(2)
+        graph.play(scrape)
+        _ = try render(1)
+        graph.play(crack)
+        _ = try render(8)
+        let together = try render(8)
+        expect(abs(together.left-alone.left)<0.002,"\(name): a scrape outlasts the limb, \(together.left) \(alone.left)")
+        graph.hush()
+        _ = try render(2)
+        graph.play(chooser.cue(.breakLimb,side:1,from:bank))
+        let turned = try render(20)
+        expect(turned.right>1.5*turned.left,"\(name): a cue on the right is not heard there")
+    }
+
     /// Keep the actual node layout, volumes, queues of reusable players and
     /// loops. Only the last output is replaced by AVAudioEngine's software
     /// renderer. Advance the game mix at 50 Hz and schedule at 120 Hz.

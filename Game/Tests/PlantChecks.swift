@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 /// Standalone paw contact checks. Nothing is drawn or played:
-///   swiftc -O -swift-version 6 -parse-as-library Sources/{World,Climb,Paws,Oak,Renderer}.swift \
+///   swiftc -O -swift-version 6 -parse-as-library Sources/{World,Climb,Paws,Oak,FindModels,Flight,Ascent,Forest,Renderer}.swift \
 ///       Sources/SampleRun.swift Tests/PlantChecks.swift -o <out> && <out> Assets
 /// The folder holds Height.bin. Every run is viewed eight times per simulation step.
 @main @MainActor
@@ -291,7 +291,7 @@ struct PlantChecks {
                 guard tick % 3 == 0 else { continue }
                 let pose = ViewPose(run: run)
                 let radial = Course.radial(pose.angle), up = SIMD3<Float>(0, 1, 0)
-                let eye = radial * (max(Course.radius, bark.radius(pose.angle, pose.height)) + ViewPose.eyeOffset) + up * pose.height
+                let eye = radial * (bark.stance(pose.angle, pose.height) + ViewPose.eyeOffset) + up * pose.height
                 let look = up * cos(ViewPose.pitch) - radial * sin(ViewPose.pitch)
                 let top = radial * cos(ViewPose.pitch) + up * sin(ViewPose.pitch)
                 func place(_ p: SIMD3<Float>, _ side: Float) -> SIMD3<Float> {
@@ -309,7 +309,7 @@ struct PlantChecks {
                     p.y -= 0.002*digit
                     let lift = paw.lift * (1 - 0.45 * min(1, max(0, -p.y * 9)))
                     let shoulder = ramp(-p.y,0.017,0.137)
-                    let root = max(Course.radius,bark.radius(pose.angle,pose.height))
+                    let root = bark.stance(pose.angle,pose.height)
                     let radius = r + (root-r)*shoulder
                     let home = pose.angle+side*0.145
                     let angle = paw.angle + (home-paw.angle)*shoulder + p.x / Course.radius
