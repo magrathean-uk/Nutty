@@ -72,7 +72,7 @@ What the code took for granted before is settled too: a limb has a number, the b
 The code is in place for all of these. Each needs a minute with the real thing.
 
 - The endless climb: is it fun for five minutes, is the first heart lost for a fair reason, and does the leap feel good or make you queasy?
-- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 the new wood and leaves take the Mac's GPU a quarter longer per frame than before, 1.82 ms instead of 1.44 ms at p95.
+- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 the new picture takes the Mac's GPU a third longer per frame than before, 1.86 ms instead of 1.40 ms at p95, and 2.11 ms from behind.
 - Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
 - The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
 - Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
