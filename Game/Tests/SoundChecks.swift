@@ -4,7 +4,7 @@ import Foundation
 /// Standalone PCM checks. The AUDIO_PROOF build also exercises the
 /// player graph in offline mode without sending audio to the speakers.
 ///   xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library \
-///       Sources/{World,Climb,Paws,Oak,Renderer,WoodlandAudio}.swift \
+///       Sources/{World,Climb,Paws,Oak,FindModels,Flight,Ascent,Forest,Renderer,WoodlandAudio}.swift \
 ///       Sources/{SampleRun,RunRecord}.swift Tests/{Replay,SoundChecks}.swift -o <out> && <out> Assets
 /// The folder holds the wav files. Damaged copies go in a temporary folder that is then removed.
 @main @MainActor
@@ -38,22 +38,37 @@ struct SoundChecks {
         try assets(real)
         surfaces()
         branchDistances()
+        flights()
+        weatherLevels()
         #if AUDIO_PROOF
         passages()
         #endif
         guard let recorded = SoundBank.load(real), let made = Bundle(path: empty.path).flatMap({ SoundBank.load($0) }),
               let rescued = Bundle(path: damaged.path).flatMap({ SoundBank.load($0) }),
-              let again = SoundBank.load(real) else {
+              let again = SoundBank.load(real), let weather = recorded.makeWeather(),
+              let plain = made.makeWeather(), let weatherAgain = again.makeWeather() else {
             print("FAIL: a sound bank did not load"); exit(1)
         }
         expect(all(recorded).map(samples) == all(again).map(samples), "the bank is not the same twice")
         expect(all(made).map(samples) == all(rescued).map(samples), "a damaged clip did not get its fallback")
+        expect(extras(recorded).map(samples) == extras(again).map(samples), "the run sounds are not the same twice")
+        expect(extras(made).map(samples) == extras(rescued).map(samples), "a damaged clip did not reach the run sounds' fallback")
         expect(samples(recorded.forest) != samples(made.forest), "the recorded forest was not used")
         expect(samples(recorded.collisions[1]) != samples(made.collisions[1]), "the recorded crack was not used")
-        for (name, bank) in [("assets", recorded), ("fallback", made)] {
+        expect(weather.beds.map(samples) == weatherAgain.beds.map(samples), "the weather is not the same twice")
+        for (name, bank, weather) in [("assets", recorded, weather), ("fallback", made, plain)] {
             inspect(name, bank, recorded: name == "assets")
             cues(name, bank)
             try runs(name, bank, Bark(real))
+            runSounds(name, bank)
+            try busiest(name, bank)
+            wetClaws(name, bank)
+            weatherBeds(name, bank, weather)
+            try busiestWeather(name, bank, weather)
+            #if AUDIO_PROOF
+            try retries(name, bank)
+            try weathers(name, bank, weather)
+            #endif
         }
         print("\(checks - failures)/\(checks) sound checks passed")
         if failures > 0 { try? files.removeItem(at: scratch); exit(1) }
@@ -109,7 +124,14 @@ struct SoundChecks {
         paws.flatMap { right in SoundBank.growthLevels.indices.flatMap { grips(bank, right: right, growth: $0) } }
             + bank.scrapesLeft + bank.scrapesCentre + bank.scrapesRight + bank.collisions + bank.clears + [bank.finish]
     }
-    static func all(_ bank: SoundBank) -> [AVAudioPCMBuffer] { [bank.forest, bank.lowAir, bank.highAir] + contacts(bank) }
+    static func all(_ bank: SoundBank) -> [AVAudioPCMBuffer] { bank.beds + contacts(bank) }
+    /// The run cues and the boosted steps.
+    static func extras(_ bank: SoundBank) -> [AVAudioPCMBuffer] {
+        RunCue.all.flatMap { cue in (0 ..< RunCue.takes).map { bank.run(cue, take: $0) } }
+            + paws.flatMap { right in SoundBank.growthLevels.indices.flatMap { growth in
+                (0 ..< SoundBank.gripTakes).map { bank.grip(right: right, take: $0, growth: growth, boosted: true) }
+            } }
+    }
 
     // MARK: - Files
 
@@ -336,6 +358,356 @@ struct SoundChecks {
             }
         }
         expect(leftward > 0 && rightward > 0, "scrapes seen: \(leftward) left, \(rightward) right")
+    }
+
+    // MARK: - Run cues
+
+    static func length(_ buffer: AVAudioPCMBuffer) -> Double { Double(buffer.frameLength) / SoundBank.sampleRate }
+    static func energy(_ buffer: AVAudioPCMBuffer, _ volume: Float) -> Float {
+        samples(buffer).reduce(0) { $0 + $1.reduce(0) { $0 + $1 * $1 } } * volume * volume
+    }
+
+    static func runSounds(_ name: String, _ bank: SoundBank) {
+        let seconds: [ClosedRange<Double>] = Array(repeating: 0.08...0.2, count: RunCue.acornSteps) + [
+            0.4...0.7, 0.45...0.75, 0.4...0.75, 0.8...1.2, 0.9...0.9, 0.9...0.9, 0.12...0.3, 0.3...0.6, 0.6...0.9, 1.2...2.5]
+        for (cue, range) in zip(RunCue.all, seconds) {
+            var takes = [[[Float]]]()
+            for take in 0 ..< RunCue.takes {
+                let buffer = bank.run(cue, take: take), x = samples(buffer)
+                takes.append(x)
+                expect(range.contains(length(buffer)), "\(name): \(cue) lasts \(length(buffer)) s")
+                let top = max(peak(x[0]), peak(x[1]))
+                expect(x.allSatisfy { $0.allSatisfy(\.isFinite) } && top < 0.8 && top > 0.15, "\(name): \(cue) peaks at \(top)")
+                for channel in x {
+                    expect(abs(channel[0]) < 0.001 && abs(channel[channel.count - 1]) < 0.001, "\(name): \(cue) clicks")
+                }
+            }
+            expect(takes[0] != takes[1] && takes[1] != takes[2] && takes[0] != takes[2], "\(name): \(cue) has one take")
+        }
+        for take in 0 ..< RunCue.takes {
+            let heights = (0 ..< RunCue.acornSteps).map { brightness(samples(bank.run(.acorn(step: $0), take: take))[0]) }
+            expect(zip(heights, heights.dropFirst()).allSatisfy { $0 < $1 }, "\(name): the trail does not rise, \(heights)")
+            // A breaking limb has to be bigger than a knock against one, at the levels both are played.
+            let crack = bank.run(.breakLimb, take: take)
+            for blow in bank.collisions {
+                let top = max(peak(samples(blow)[0]), peak(samples(blow)[1])) * 0.72
+                expect(max(peak(samples(crack)[0]), peak(samples(crack)[1])) > top
+                       && energy(crack, 1) > 1.3 * energy(blow, 0.72), "\(name): a break is smaller than a collision")
+            }
+            // Claws stay on the bark the whole way down.
+            let slide = windows(samples(bank.run(.slip, take: take))[0], 2_400)
+            expect(slide.dropLast(2).allSatisfy { $0 > 0.008 }, "\(name): a slip lets go")
+        }
+        expect(RunCue.acorn(step: -3).slot == 0 && RunCue.acorn(step: 40).slot == 4, "\(name): a step leaves the trail")
+
+        var first = RunCues(seed: 8), second = RunCues(seed: 8)
+        var last = [Int: ObjectIdentifier](), heard = Set<ObjectIdentifier>()
+        for n in 0 ..< 600 {
+            let cue = RunCue.all[(n * 7) % RunCue.all.count]
+            let made = first.cue(cue, side: 3, from: bank)
+            expect(made.buffer === second.cue(cue, side: 3, from: bank).buffer, "\(name): one seed gives two runs")
+            expect(made.side == 1 && made.voice == cue.voice, "\(name): \(cue) is misplaced")
+            // Acorns are heard as one series, whatever the step.
+            let kind = cue.slot < RunCue.acornSteps ? 0 : cue.slot
+            let take = (0 ..< RunCue.takes).first { bank.run(cue, take: $0) === made.buffer }!
+            let id = ObjectIdentifier(bank.run(kind == 0 ? .acorn(step: 0) : cue, take: take))
+            expect(last[kind] != id, "\(name): \(cue) repeats a take")
+            last[kind] = id
+            heard.insert(ObjectIdentifier(made.buffer))
+        }
+        expect(heard.count == RunCue.all.count * RunCue.takes, "\(name): only \(heard.count) takes are used")
+
+        for right in paws {
+            for take in 0 ..< SoundBank.gripTakes {
+                let step = bank.grip(right: right, take: take, growth: 0)
+                let quick = bank.grip(right: right, take: take, growth: 0, boosted: true)
+                let ear = right ? 1 : 0, a = samples(step)[ear], b = samples(quick)[ear]
+                expect(quick.frameLength < step.frameLength && brightness(b) > 1.05 * brightness(a),
+                       "\(name): a boosted step is not quicker and brighter")
+                expect(peak(b) < 1.1 * peak(a) && abs(b[0]) < 0.001 && abs(b[b.count - 1]) < 0.001,
+                       "\(name): a boosted step is louder or clicks")
+            }
+        }
+        var chooser = ContactCues(seed: 2)
+        let step = chooser.cue(.left, ContactSurface(), at: 0, speed: 1, boosted: true, from: bank)!
+        expect((0 ..< SoundBank.gripTakes).contains { bank.grip(right: false, take: $0, growth: 0, boosted: true) === step.buffer },
+               "\(name): a boost does not reach the steps")
+    }
+
+    static func flights() {
+        let air = Passage(speed: 1.5, height: 0, angle: 0, limbs: [])
+        var levels = MixLevels(), plain = MixLevels(), bed = [Float](), steps = [Float]()
+        func tick(_ flight: Float?, boosted: Bool = false) {
+            let old = [levels.forest, levels.lowAir, levels.highAir]
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air,
+                           flight: flight, boosted: boosted)
+            steps.append(zip(old, [levels.forest, levels.lowAir, levels.highAir]).map { abs($0 - $1) }.max()!)
+            bed.append(levels.forest)
+        }
+        for _ in 0 ..< 200 { tick(nil); plain.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air) }
+        expect(levels.forest == plain.forest && levels.highAir == plain.highAir, "the climb changed without a flight")
+        let ground = levels.forest, hiss = levels.highAir
+        steps = []
+        for n in 0 ..< 70 { tick(Float(n) / 69) }
+        expect(bed.last! == 0 && levels.balance == 0, "the wood is still there in mid air")
+        expect(levels.lowAir > 0.2 && levels.highAir > 0.1, "no air in flight")
+        var back = [Float]()
+        for _ in 0 ..< 40 { tick(nil); back.append(levels.forest) }
+        expect(back[4] < 0.5 * ground && back[20] > 0.99 * ground, "the bed does not return over 0.4 s: \(back[4]) \(back[20])")
+        // No step when it starts or ends: under a tenth of the bed in one tick of the mix.
+        expect(steps.max()! < 0.05, "the mix steps by \(steps.max()!)")
+        for _ in 0 ..< 100 { tick(nil, boosted: true) }
+        expect(levels.highAir > 1.3 * hiss && levels.forest == plain.forest, "a boost does not brighten the air")
+        for _ in 0 ..< 100 { tick(.nan) }
+        expect(levels.lowAir.isFinite && levels.highAir.isFinite, "a bad progress reached the mix")
+    }
+
+    // MARK: - Weather and night
+
+    static func newBeds(_ levels: MixLevels) -> [Float] {
+        [levels.dusk, levels.nightBed, levels.patter, levels.downpour, levels.wash, levels.drips]
+    }
+    static func gains(_ levels: MixLevels) -> [Float] {
+        [levels.forest, levels.lowAir, levels.highAir] + newBeds(levels)
+    }
+    static func settled(_ around: Surroundings) -> MixLevels {
+        var levels = MixLevels()
+        for _ in 0 ..< 600 {
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still, surroundings: around)
+        }
+        return levels
+    }
+
+    static func weatherLevels() {
+        expect(Surroundings(rain: .nan, wet: 3, night: -1) == Surroundings(wet: 1), "the weather is not clamped")
+        let air = Passage(speed: 1.5, height: 0, angle: 0, limbs: [])
+        var levels = MixLevels(), plain = MixLevels(), last = gains(levels), step: Float = 0
+        func tick(_ around: Surroundings, flight: Float? = nil) {
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air, flight: flight,
+                           surroundings: around)
+            plain.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air, flight: flight)
+            let now = gains(levels)
+            step = max(step, zip(last, now).map { abs($0 - $1) }.max()!)
+            last = now
+        }
+        for _ in 0 ..< 100 { tick(Surroundings()) }
+        expect(gains(levels) == gains(plain) && newBeds(levels).allSatisfy { $0 == 0 }, "a clear day is changed")
+        step = 0
+        // Everything at once, as hard as a caller could change it.
+        for around in [Surroundings(rain: 1, wet: 1), Surroundings(night: 1), Surroundings(rain: 1, wet: 1, night: 1),
+                       Surroundings(wet: 1), Surroundings()] {
+            for _ in 0 ..< 500 { tick(around) }
+        }
+        expect(step < 0.04, "the weather steps by \(step)")
+        expect(gains(levels) == gains(plain) && levels.around == Surroundings(), "a clear day does not come back")
+
+        let light = settled(Surroundings(rain: 0.25, wet: 1)), heavy = settled(Surroundings(rain: 1, wet: 1))
+        expect(light.patter > 0.25 && heavy.patter < 1.1 * light.patter, "heavy rain only turns up the near drops")
+        expect(light.downpour < 0.1 * heavy.downpour && light.wash < 0.1 * heavy.wash, "light rain is crowded")
+        expect(heavy.drips == 0 && heavy.forest < 0.4 * plain.forest, "rain does not take over from the birds")
+        let after = settled(Surroundings(wet: 1)), drying = settled(Surroundings(wet: 0.3))
+        expect(after.drips > 0.2 && after.patter > 0 && drying.drips < 0.6 * after.drips && drying.patter < 0.5 * after.patter,
+               "the drips do not thin as the wood dries")
+        let dark = settled(Surroundings(night: 1))
+        expect(dark.forest == 0 && dark.dusk > 0.2 && dark.nightBed > 0.2, "night keeps the birds or leaves a hole")
+
+        // A run that opens at night opens without birdsong.
+        var opening = MixLevels()
+        opening.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still,
+                        surroundings: Surroundings(night: 1))
+        expect(opening.forest == 0, "birds are heard before night falls")
+
+        levels = settled(Surroundings(rain: 1, wet: 1, night: 1))
+        for n in 0 ..< 70 { tick(Surroundings(rain: 1, wet: 1, night: 1), flight: Float(n) / 69) }
+        expect(newBeds(levels).allSatisfy { $0 == 0 }, "the weather follows a leap into the air")
+    }
+
+    static func wetClaws(_ name: String, _ bank: SoundBank) {
+        for right in paws {
+            let ear = right ? 1 : 0
+            for take in 0 ..< SoundBank.gripTakes {
+                let dry = bank.grip(right: right, take: take, growth: 0)
+                expect(bank.damped(dry, wet: 0, tick: 0, right: right) === dry, "\(name): dry bark is processed")
+                let wet = bank.damped(dry, wet: 1, tick: take % SoundBank.wetTicks, right: right)
+                let a = samples(dry)[ear], b = samples(wet)[ear]
+                expect(wet.frameLength == dry.frameLength && brightness(b) < 0.95 * brightness(a) && peak(b) < 1.05 * peak(a),
+                       "\(name): a wet step is not duller and softer, \(brightness(b) / brightness(a)) \(peak(b) / peak(a))")
+                expect(abs(b[0]) < 0.001 && abs(b[b.count - 1]) < 0.001, "\(name): a wet step clicks")
+                expect(zip(a, samples(bank.damped(dry, wet: 0.001, tick: 0, right: right))[ear]).allSatisfy { abs($0 - $1) < 0.002 },
+                       "\(name): the first drop of water changes a step at once")
+            }
+        }
+        for scrape in bank.scrapesCentre {
+            let wet = samples(bank.damped(scrape, wet: 1))[0], dry = samples(scrape)[0]
+            expect(brightness(wet) < 0.75 * brightness(dry) && rms(wet) < rms(dry), "\(name): a wet scrape is still dry")
+        }
+        var dry = ContactCues(seed: 11), soaked = ContactCues(seed: 11)
+        let a = dry.cue(.left, ContactSurface(), at: 0, speed: 1, from: bank)!
+        let b = soaked.cue(.left, ContactSurface(), at: 0, speed: 1, wet: 1, from: bank)!
+        expect(a.buffer !== b.buffer && samples(a.buffer) != samples(b.buffer), "\(name): rain does not reach the steps")
+    }
+
+    static func weatherBeds(_ name: String, _ bank: SoundBank, _ weather: WeatherLoops) {
+        for buffer in weather.beds {
+            let x = samples(buffer), top = max(peak(x[0]), peak(x[1]))
+            expect(buffer.format.sampleRate == 48_000 && x.count == 2 && x.allSatisfy { $0.allSatisfy(\.isFinite) }
+                   && top <= 0.905 && top > 0.02, "\(name): a weather loop is unfit, peak \(top)")
+        }
+        expect(weather.dusk.frameLength == bank.forest.frameLength, "\(name): dusk is out of step with the forest")
+        let lengths = (bank.beds + weather.beds).filter { $0 !== weather.dusk }.map(\.frameLength)
+        expect(Set(lengths).count == lengths.count, "\(name): two loops keep time together")
+        for loop in weather.beds {
+            for x in samples(loop) {
+                // The seam is no rougher than the loop is anywhere else.
+                let steps = zip(x.dropFirst(), x).map { abs($0 - $1) }
+                expect(abs(x[0] - x[x.count - 1]) <= peak(steps), "\(name): a weather loop jumps at its seam")
+            }
+        }
+        for loop in [weather.dusk, weather.night, weather.downpour, weather.wash] {
+            for x in samples(loop) {
+                // Only the dense loops: a single drop may rightly fall beside a seam.
+                let edge = rms(x.prefix(4_800) + x.suffix(4_800)), whole = rms(x)
+                expect(edge > 0.3 * whole && edge < 2.5 * whole, "\(name): a weather loop changes at its seam")
+                let level = windows(x, 2_400).sorted()
+                expect(level[0] > 0.1 * level[level.count / 2], "\(name): a weather bed drops out")
+            }
+        }
+        // Rain is drops, not hiss: single ones stand out, and little of it is up where hiss lives.
+        for (loop, standing) in [(weather.patter, Float(4)), (weather.drips, 8)] {
+            let x = samples(loop)[0], level = windows(x, 240).sorted()
+            expect(level.last! > standing * level[level.count / 2], "\(name): no single drop stands out")
+        }
+        for loop in [weather.patter, weather.downpour, weather.wash] {
+            let x = samples(loop)[0]
+            expect(brightness(x) < 0.8, "\(name): rain is as bright as hiss, \(brightness(x))")
+        }
+        func birds(_ buffer: AVAudioPCMBuffer) -> Float {
+            let x = samples(buffer)[0]
+            var high = x
+            for _ in 0 ..< 3 { high = zip(high, below(3_000, high)).map { $0 - $1 } }
+            return rms(high) / rms(x)
+        }
+        expect(birds(weather.dusk) < 0.2 * birds(bank.forest),
+               "\(name): the dusk bed still sings, \(birds(weather.dusk) / birds(bank.forest))")
+    }
+
+    /// The densest second again in each kind of weather, then every cue of the run in turn over
+    /// wet steps and a wet scrape, with the loops caught at many different places.
+    static func busiestWeather(_ name: String, _ bank: SoundBank, _ weather: WeatherLoops) throws {
+        let weathers = [Surroundings(), Surroundings(rain: 1, wet: 1), Surroundings(rain: 1, wet: 1, night: 1),
+                        Surroundings(rain: 0.6, wet: 1), Surroundings(wet: 1), Surroundings(wet: 1, night: 1)]
+        for around in weathers {
+            if around != Surroundings() { try busiest(name, bank, around: around, weather: weather) }
+            let air = Passage(speed: 1.875, height: 0, angle: 0, limbs: [])
+            var levels = MixLevels()
+            for _ in 0 ..< 600 {
+                levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air, boosted: true,
+                               surroundings: around)
+            }
+            var worst: Float = 0
+            for ch in 0 ... 1 {
+                var beds = [[Float]]()
+                for turn in 0 ..< 24 {
+                    var mix = [Float](repeating: 0, count: 48_000)
+                    for (loop, level) in levels.beds(bank, weather, channel: ch) where level > 0 {
+                        let pcm = loop.floatChannelData![ch], length = Int(loop.frameLength), gain = level * levels.ambience
+                        for i in mix.indices { mix[i] += pcm[(turn * 101_117 + i) % length] * gain }
+                    }
+                    beds.append(mix)
+                }
+                var claws = [Float](repeating: 0, count: 48_000)
+                func lay(_ buffer: AVAudioPCMBuffer, _ volume: Float, at: Double, into mix: inout [Float]) {
+                    let first = Int(at * SoundBank.sampleRate), pcm = buffer.floatChannelData![ch]
+                    for i in 0 ..< max(0, min(Int(buffer.frameLength), mix.count - first)) { mix[first + i] += pcm[i] * volume }
+                }
+                for n in 0 ..< 8 {
+                    let right = n % 2 == 1
+                    let grip = bank.grip(right: right, take: n, growth: 0, boosted: true)
+                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right), 0.28 * 1.18,
+                        at: 0.112 * Double(n), into: &claws)
+                }
+                let steps = claws
+                lay(bank.damped(bank.scrapesCentre[0], wet: around.wet), 0.46 * 1.15, at: 0.2, into: &claws)
+                for cue in RunCue.all {
+                    for take in 0 ..< RunCue.takes {
+                        // A break ends the scrape and holds the wood down, as in the graph.
+                        let breaks = cue == .breakLimb
+                        var mix = breaks ? steps : claws
+                        lay(bank.run(cue, take: take), 1, at: 0.22, into: &mix)
+                        let under: Float = breaks ? 0.45 : 1
+                        for bed in beds {
+                            worst = max(worst, zip(mix, bed).reduce(Float(0)) { max($0, abs($1.0 + under * $1.1)) })
+                        }
+                    }
+                }
+            }
+            // A clear day is the measure: this pile of sounds is not one the weather may raise past full scale.
+            expect(worst < 1, "\(name): a cue in the weather peaks at \(worst), \(around)")
+            print("\(name): any one cue in \(around) peaks at \(worst)")
+        }
+    }
+
+    /// The loudest second the endless run can bring: a boosted climb, a whole trail, a scrape
+    /// and a breaking limb over the wood, each cue at its loudest take.
+    static func busiest(_ name: String, _ bank: SoundBank, around: Surroundings = Surroundings(),
+                        weather: WeatherLoops? = nil) throws {
+        func loudest(_ cue: RunCue) -> AVAudioPCMBuffer {
+            (0 ..< RunCue.takes).map { bank.run(cue, take: $0) }
+                .max { max(peak(samples($0)[0]), peak(samples($0)[1])) < max(peak(samples($1)[0]), peak(samples($1)[1])) }!
+        }
+        var worst: Float = 0
+        for offset in stride(from: 0.0, to: 0.3, by: 0.0107) {
+            var sounds = [(Double, AVAudioPCMBuffer, Float)]()
+            for n in 0 ..< 7 {
+                let paw = n % 2 == 1
+                let grips = (0 ..< SoundBank.gripTakes).map { bank.grip(right: paw, take: $0, growth: 0, boosted: true) }
+                let grip = around.wet > 0 ? bank.damped(grips[n], wet: around.wet, tick: n % SoundBank.wetTicks, right: paw)
+                    : grips[n]
+                sounds.append((0.112 * Double(n), grip, 0.28 * 1.18))
+            }
+            for step in 0 ..< 5 { sounds.append((0.1 * Double(step), loudest(.acorn(step: step)), 1)) }
+            sounds.append((0.5, loudest(.trail), 1))
+            let scrape = bank.damped(bank.scrapesCentre[0], wet: around.wet)
+            sounds.append((offset, scrape, 0.46 * 1.15))
+            sounds.append((offset + 0.1, loudest(.breakLimb), 1))
+            var levels = MixLevels()
+            let air = Passage(speed: 1.875, height: 0, angle: 0, limbs: [])
+            for _ in 0 ..< 300 {
+                levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: air, boosted: true,
+                               surroundings: around)
+            }
+            let count = 96_000
+            for ch in 0 ... 1 {
+                var mix = [Float](repeating: 0, count: count), bed = levels
+                for start in stride(from: 0, to: count, by: 960) {
+                    // The break holds the wood down, as a collision does.
+                    let since = Double(start) / SoundBank.sampleRate - offset - 0.1
+                    bed.advance(0.02, running: true, ducked: since >= 0 && since < MixLevels.duck,
+                                contactsOpen: true, air: air, boosted: true, surroundings: around)
+                    let dry = [(bank.forest, bed.forest), (bank.lowAir, bed.lowAir), (bank.highAir, bed.airLevel(ch))]
+                    for (loop, gain) in weather.map({ bed.beds(bank, $0, channel: ch) }) ?? dry where gain > 0 {
+                        let pcm = loop.floatChannelData![ch]
+                        for i in start ..< start + 960 {
+                            mix[i] += pcm[(i + Int(offset * 480_000)) % Int(loop.frameLength)] * gain * bed.ambience
+                        }
+                    }
+                }
+                var chooser = RunCues(seed: 1)
+                expect(chooser.cue(.breakLimb, side: 0, from: bank).endsScrape, "\(name): a break leaves the scrape")
+                for (at, buffer, volume) in sounds {
+                    let first = Int(at * SoundBank.sampleRate), pcm = buffer.floatChannelData![ch]
+                    var length = min(Int(buffer.frameLength), count - first)
+                    if buffer === scrape {
+                        length = min(length, Int((offset + 0.1) * SoundBank.sampleRate) - first)
+                    }
+                    for i in 0 ..< length { mix[first + i] += pcm[i] * volume }
+                }
+                worst = max(worst, peak(mix))
+            }
+        }
+        let weather = around == Surroundings() ? "" : " in \(around)"
+        expect(worst < 1, "\(name): the densest second\(weather) peaks at \(worst)")
+        print("\(name): densest second\(weather) peaks at \(worst)")
     }
 
     // MARK: - Whole climbs, through the exporter's own mixer

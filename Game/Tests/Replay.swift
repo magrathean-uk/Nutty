@@ -20,6 +20,10 @@ enum Replay {
         let lead = env["REPLAY_BREEZE"] == "1" ? 480 : 0
         let impact = env["REPLAY_IMPACT"] == "1"
         let graze = env["REPLAY_GRAZE"] == "1"
+        if let seed = env["REPLAY_ENDLESS"].flatMap({UInt32($0)}) {
+            return try exportRun(renderer,pass,texture,folder,encoder:encoder,seed:seed,
+                                 trees:Int(env["REPLAY_TREES"] ?? "") ?? 3)
+        }
         let recording = try env["REPLAY_CSV"].map { try RunRecord.replay(String(contentsOfFile:$0,encoding:.utf8)) }
         guard [impact,graze,recording != nil,lead>0].filter({$0}).count<=1 else {throw Failure.route}
         let name = lead>0 ? "Breeze-and-climb" : recording != nil ? "Recorded-climb" : impact ? "First-impact" : graze ? "Close-pass" : "Full-climb"
@@ -63,9 +67,70 @@ enum Replay {
         // An odd number of ticks puts the next video frame half a frame later.
         let extra = (motion.count-1)%2
         for i in 0..<42 {frames.append(pose(run,at:lead+run.ticks+2*i+extra,tail:Float(2*i+extra)/120))}
-        let wav = folder.appendingPathComponent(name+".wav")
         guard let bank = SoundBank.load() else { throw Failure.soundBank }
         let sound = try mix(events, motion, count:frames.count * 800, bank:bank)
+        try film(renderer,pass,texture,folder,name:name,encoder:encoder,frames:frames,sound:sound,bank:bank)
+    }
+
+    /// An endless run with the pilot at the controls: tree after tree, with every sound of it.
+    private static func exportRun(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor, _ texture: MTLTexture,
+                                  _ folder: URL, encoder: String, seed: UInt32, trees: Int) throws {
+        var run = Ascent(.endless,seed:seed), last = run, motion = [Passage](), hits = [Hit]()
+        var air = [Float?](), quick = [Bool](), around = [Surroundings](), frames = [ViewPose](), runCues = [(tick:Int,cue:RunCue,side:Float)]()
+        var models = [Int:OakModel](), tail = 0
+        // Every second tree from behind, or the whole run through the squirrel's eyes.
+        let both = ProcessInfo.processInfo.environment["REPLAY_BOTH"] == "1"
+        var chase: Float = 0
+        func model(_ number: Int) throws -> OakModel {
+            if let ready = models[number] {return ready}
+            let fresh = try OakModel(renderer.device,bark:Bark(renderer.bark,course:Forest(seed:seed).tree(number)))
+            models[number] = fresh
+            return fresh
+        }
+        run.start()
+        while run.ticks < 120*240 && tail < 170 {
+            if run.ticks.isMultiple(of:2) || run.phase != .climbing {
+                frames.append(ViewPose(from:last,to:run,blend:1,tail:Float(tail)/120))
+                frames[frames.count-1].time = Float(motion.count)/120
+                let behind = both && !run.tree.isMultiple(of:2) && run.climb.height > 3
+                    || both && run.tree.isMultiple(of:2) && run.tree > 0 && run.climb.height < 3
+                chase = ChaseView.changing(chase,towards:behind ? 1 : 0,seconds:1/60)
+                frames[frames.count-1].chase = chase
+            }
+            if run.phase != .climbing {
+                tail += 2
+                for _ in 0..<2 {motion.append(.still);air.append(nil);quick.append(false);around.append(around.last ?? Surroundings())}
+                continue
+            }
+            motion.append(run.crossing == nil ? Passage(run.climb,forestTime:Float(motion.count)/120) : .still)
+            air.append(run.crossing?.progress)
+            quick.append(run.boostLeft > 0)
+            around.append(Surroundings(ViewPose(from:last,to:run,blend:1)))
+            last = run
+            let news = run.step(steer:run.tree >= trees ? 0 : AuditDriver.steer(run))
+            let bark = try model(run.tree).bark
+            for event in news {
+                if case .contact(let contact) = event {
+                    hits.append(Hit(tick:motion.count,contact:contact,surface:ContactSurface(contact,in:run.climb,growth:bark.growth)))
+                }
+            }
+            for item in run.cues(news) {runCues.append((motion.count,item.cue,item.side))}
+        }
+        print("Endless run, seed",seed,"metres",run.metres,"trees",run.tree+1,"acorns",run.acorns,"s",Float(run.ticks)/120)
+        guard let bank = SoundBank.load() else {throw Failure.soundBank}
+        let sound = try mix(hits,motion,count:frames.count*800,bank:bank,air:air,quick:quick,around:around,runCues:runCues)
+        try film(renderer,pass,texture,folder,name:"Endless-\(seed)",encoder:encoder,frames:frames,sound:sound,bank:bank) { pose in
+            let number = models.first {$0.value.course == pose.course}?.key ?? 0
+            renderer.keep([pose.course]+(pose.next.map {[$0.course]} ?? []),adding:try model(number))
+            if pose.next != nil {renderer.keep([pose.course,pose.next!.course],adding:try model(number+1))}
+        }
+    }
+
+    private static func film(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor, _ texture: MTLTexture, _ folder: URL,
+                             name: String, encoder: String, frames: [ViewPose],
+                             sound: (track:AVAudioPCMBuffer,peak:Float,cues:[(start:Int,cue:ContactCues.Cue)]),
+                             bank: SoundBank, before: (ViewPose) throws -> Void = {_ in}) throws {
+        let wav = folder.appendingPathComponent(name+".wav")
         print("Sound peak",sound.peak,sound.peak > 1 ? "CLIPPED" : "")
         var settings = bank.format.settings
         settings[AVLinearPCMIsNonInterleaved] = false
@@ -86,6 +151,7 @@ enum Replay {
             var bytes = Data(count: w*h*4)
             for frame in frames {
                 try autoreleasepool {
+                    try before(frame)
                     let cmd = try renderer.encode(frame, into:pass, aspect:Float(w)/Float(h))
                     cmd.commit()
                     cmd.waitUntilCompleted()
@@ -114,7 +180,8 @@ enum Replay {
     /// video ends just before `Session` fades the woodland at 0.72 s. In the game the longer
     /// summit sound plays on to its end.
     /// `peak` is measured before samples past full scale are clamped, as they would be live.
-    static func mix(_ hits:[Hit], _ motion:[Passage], count:Int, bank:SoundBank, seed:UInt64 = 2026) throws
+    static func mix(_ hits:[Hit], _ motion:[Passage], count:Int, bank:SoundBank, seed:UInt64 = 2026,
+                    air:[Float?] = [], quick:[Bool] = [], around:[Surroundings] = [], runCues:[(tick:Int,cue:RunCue,side:Float)] = []) throws
         -> (track:AVAudioPCMBuffer, peak:Float, cues:[(start:Int,cue:ContactCues.Cue)]) {
         guard !motion.isEmpty, count > 0,
               let track = AVAudioPCMBuffer(pcmFormat:bank.format,frameCapacity:AVAudioFrameCount(count)),
@@ -125,16 +192,20 @@ enum Replay {
         var chooser = ContactCues(seed:seed), levels = MixLevels(), duckUntil = -1
         var cues = [(start:Int,cue:ContactCues.Cue)](), next = 0
         levels.contacts = 1
+        let weather = around.isEmpty ? nil : bank.makeWeather()
 
         for start in stride(from:0,to:count,by:block) {
             let old = levels, end = min(count,start+block)
             levels.advance(Float(MixLevels.tick),running:true,ducked:start < duckUntil,contactsOpen:true,
-                           air:motion[min(start/perTick,motion.count-1)])
+                           air:motion[min(start/perTick,motion.count-1)],
+                           flight:air.isEmpty ? nil : air[min(start/perTick,air.count-1)],
+                           boosted:!quick.isEmpty && quick[min(start/perTick,quick.count-1)],
+                           surroundings:around.isEmpty ? Surroundings() : around[min(start/perTick,around.count-1)])
             while next < hits.count, hits[next].tick*perTick < end {
                 let hit = hits[next], at = hit.tick*perTick
                 next += 1
                 guard let cue = chooser.cue(hit.contact,hit.surface,at:Double(at)/SoundBank.sampleRate,
-                                            speed:levels.speed,from:bank) else { continue }
+                                            speed:levels.speed,wet:levels.around.wet,from:bank) else { continue }
                 cues.append((at,cue))
                 if hit.contact == .collision { duckUntil = at + Int(MixLevels.duck * SoundBank.sampleRate) }
             }
@@ -147,8 +218,21 @@ enum Replay {
                     let slope = (to-from)/Float(block)
                     for i in start..<end { data[ch][i] += pcm[i % length]*(from+slope*Float(i-start)) }
                 }
+                guard let weather else {continue}
+                // Rain and night, after the three that every climb has.
+                for (from,to) in zip(old.beds(bank,weather,channel:ch),levels.beds(bank,weather,channel:ch)).dropFirst(3) {
+                    let pcm = to.loop.floatChannelData![ch], length = Int(to.loop.frameLength)
+                    let first = from.level*old.ambience, slope = (to.level*levels.ambience-first)/Float(block)
+                    if first == 0 && slope == 0 {continue}
+                    for i in start..<end { data[ch][i] += pcm[i % length]*(first+slope*Float(i-start)) }
+                }
             }
         }
+        var moments = RunCues(seed:seed)
+        for item in runCues where item.tick*perTick < count {
+            cues.append((item.tick*perTick,moments.cue(item.cue,side:item.side,from:bank)))
+        }
+        cues.sort {$0.start < $1.start}
         for (n,item) in cues.enumerated() {
             // A player taken again cuts off what it was playing.
             let voice = item.cue.voice, start = item.start
@@ -157,7 +241,8 @@ enum Replay {
             guard start < end else { continue }
             for ch in 0..<2 {
                 let pcm = item.cue.buffer.floatChannelData![ch]
-                for i in start..<end { data[ch][i] += pcm[i-start]*item.cue.volume }
+                let ear = 1-max(0,ch == 0 ? item.cue.side : -item.cue.side)*0.55
+                for i in start..<end { data[ch][i] += pcm[i-start]*item.cue.volume*ear }
             }
         }
         var peak: Float = 0

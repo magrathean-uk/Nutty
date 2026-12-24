@@ -133,7 +133,9 @@ struct Climb: Equatable, Sendable {
     private(set) var stride: Float = 0
     // Keep the unrestricted targets to reconstruct the swing. Audio and
     // the loaded pose both meet the same constrained patch of bark.
-    let boughs: [Limb]
+    /// The limbs still standing. Collision and the bracing paws see only these.
+    private(set) var boughs: [Limb]
+    private let grown: [Limb]
     private(set) var leftTarget = Gait.leftStart
     private(set) var rightTarget = Gait.rightStart
     var leftHold: Hold { leftTarget.braced(-1,against:boughs) }
@@ -160,25 +162,36 @@ struct Climb: Equatable, Sendable {
     /// Seconds spent climbing; pauses are excluded.
     var elapsed: Float { Float(ticks) / Tuning.ticksPerSecond }
 
-    private(set) var ticks = 0
-    /// Indices into `limbs + sideLimbs`; each limb scrapes at most once.
-    private var scraped: Set<Int> = []
-    /// Ordered by height.
-    private let limbs: [Limb]
-    private let sideLimbs: [Limb]
+    /// How fast to climb, as a multiple of the usual speed. Changes are taken up gradually.
+    var pace: Float = 1
+    /// The next square hit breaks the limb instead of ending the climb.
+    var charged = false
+    /// The trunk goes on in the next tree, so reaching the top reports `.finish` without halting.
+    var goesOn = false
+    /// Limbs broken away, and the limb of the latest square hit, as indices into `course.boughs`.
+    private(set) var broken: [Int] = []
+    private(set) var hit: Int?
 
-    init() { self.init(limbs: Course.limbs, sideLimbs: Course.sideLimbs) }
+    private(set) var ticks = 0
+    /// Indices into `course.boughs`. Each limb scrapes at most once.
+    private var scraped: Set<Int> = []
+    let course: Course
+    private var limbs: [Limb] {course.limbs}
+
+    init(course: Course = .practice) {
+        self.course = course
+        grown = course.boughs
+        boughs = grown
+    }
 
     /// Alternative limbs let the checks place obstacles precisely. There are no side limbs
     /// unless they are given.
     init(limbs: [Limb], sideLimbs: [Limb] = []) {
-        self.limbs = limbs
-        self.sideLimbs = sideLimbs
-        boughs = limbs+sideLimbs
+        self.init(course: Course(length: Course.length, limbs: limbs, sideLimbs: sideLimbs))
     }
 
     mutating func start() {
-        self = Climb(limbs: limbs, sideLimbs: sideLimbs)
+        self = Climb(course: course)
         phase = .climbing
     }
 
@@ -191,7 +204,8 @@ struct Climb: Equatable, Sendable {
         ticks += 1
         let leaned = lean
         turn(steer.isFinite ? min(max(steer, -1), 1) : 0)
-        speed = min(Tuning.climbSpeed, speed + Tuning.climbAcceleration * Tuning.dt)
+        let target = Tuning.climbSpeed * pace, change = Tuning.climbAcceleration * Tuning.dt
+        speed = speed <= target ? min(target, speed + change) : max(target, speed - change)
         lean += (angularVelocity - lean) * Tuning.leanResponse * Tuning.dt
 
         let from = Hold(height: height, angle: angle)
@@ -207,12 +221,57 @@ struct Climb: Equatable, Sendable {
                 contacts.append(.clear)
             }
         }
-        if height >= Course.length {
-            height = Course.length
-            halt(.summit)
+        if height >= course.length {
+            height = course.length
+            if !goesOn { halt(.summit) }
             contacts.append(.finish)
         }
         return contacts
+    }
+
+    // MARK: - Falls and leaps
+
+    /// Arrives on a trunk part way up, already climbing, with the paws placed as at a start.
+    /// `ticks` carries the climbing clock over from the last tree.
+    mutating func land(at place: Hold, speed arriving: Float, ticks carried: Int) {
+        start()
+        height = place.height
+        angle = place.angle
+        speed = arriving
+        ticks = carried
+        passed = limbs.prefix { $0.height + $0.radius < place.height - Tuning.bodyHalfLength }.count
+        leftTarget = Hold(height: place.height + Gait.leftStart.height, angle: place.angle + Gait.leftStart.angle)
+        rightTarget = Hold(height: place.height + Gait.rightStart.height, angle: place.angle + Gait.rightStart.angle)
+    }
+
+    /// Takes back the end that a square hit brought, so that the squirrel can slide clear.
+    mutating func catchHold() {
+        guard phase == .impact else { return }
+        phase = .climbing
+        if let hit { scraped.remove(hit) }
+    }
+
+    /// One tick of a slip, moved by hand. The claws drag, so both paws travel with the body.
+    mutating func slide(to place: Hold) {
+        guard phase == .climbing else { return }
+        ticks += 1
+        lean -= lean * Tuning.leanResponse * Tuning.dt
+        let up = place.height - height, across = place.angle - angle
+        leftTarget.height += up
+        leftTarget.angle += across
+        rightTarget.height += up
+        rightTarget.angle += across
+        height = place.height
+        angle = place.angle
+    }
+
+    /// Whether the body box, grown by `margin` metres all round, passes over a point on a
+    /// straight move. Exact round the seam.
+    static func sweeps(from: Hold, to: Hold, over point: Hold, margin: Float) -> Bool {
+        let dx = Double(to.angle - from.angle), dy = Double(to.height - from.height)
+        let middle = remainder(Double(from.angle) + dx / 2 - Double(point.angle), 2 * .pi)
+        return Span.slab(middle - dx / 2, dx, Double(Tuning.bodyHalfWidth + margin / Course.radius))
+            .and(.slab(Double(from.height - point.height), dy, Double(Tuning.bodyHalfLength + margin))).entry != nil
     }
 
     // MARK: - Movement
@@ -232,7 +291,7 @@ struct Climb: Equatable, Sendable {
         var contacts: [Contact] = []
         var left: Float = 1
         while true {
-            let rise = min(speed * Tuning.dt * left, Course.length - height)
+            let rise = min(speed * Tuning.dt * left, course.length - height)
             let swing = angularVelocity * Tuning.dt * left
             let touch = firstTouch(rise: rise, swing: swing)
             let part = touch.map { Float($0.time) } ?? 1
@@ -241,12 +300,19 @@ struct Climb: Equatable, Sendable {
             guard let touch else { return contacts }
 
             contactSide = touch.side
+            if touch.fatal && charged {
+                // The limb gives way; speed and line are kept.
+                shatter(touch.index)
+                left *= 1 - part
+                continue
+            }
             let losesTurn = touch.fatal || angularVelocity * touch.side > 0
             let riseLost = touch.fatal ? speed : speed * (1 - Tuning.scrapeSpeedKept)
             let swingLost = losesTurn ? angularVelocity * Course.radius : 0
             blow = Blow(time:elapsed - Tuning.dt * left * (1 - part),side:touch.side,
                         lostSpeed:hypotf(riseLost,swingLost),fatal:touch.fatal)
             if touch.fatal {
+                hit = touch.index
                 halt(.impact)
                 return contacts + [.collision]
             }
@@ -257,6 +323,12 @@ struct Climb: Equatable, Sendable {
             if angularVelocity * touch.side > 0 { angularVelocity = 0 }
             left *= 1 - part
         }
+    }
+
+    private mutating func shatter(_ index: Int) {
+        charged = false
+        broken.append(index)
+        boughs = grown.indices.filter { !broken.contains($0) }.map { grown[$0] }
     }
 
     private mutating func advanceStride(from body: Hold, lean leaned: Float) -> [Contact] {
@@ -332,8 +404,7 @@ struct Climb: Equatable, Sendable {
         let dx = Double(swing), dy = Double(rise)
         let wide = Double(Tuning.bodyHalfWidth), long = Double(Tuning.bodyHalfLength)
         var first: Touch?
-        for index in 0..<(limbs.count + sideLimbs.count) {
-            let limb = index < limbs.count ? limbs[index] : sideLimbs[index - limbs.count]
+        for (index, limb) in grown.enumerated() where !broken.contains(index) {
             let halfWidth = Double(limb.halfWidth), radius = Double(limb.radius)
 
             // The body from the limb, skipping limbs whose bounds the move never enters.

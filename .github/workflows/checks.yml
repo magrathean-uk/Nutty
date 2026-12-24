@@ -87,7 +87,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/tv" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
 
   keyboard:
-    name: Press the Mac buttons from the keyboard
+    name: Play on a Mac
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -102,3 +102,5 @@ jobs:
           # Keyboard navigation, as in System Settings.
           defaults write -g AppleKeyboardUIMode -int 2
           Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys
+      - name: Play an endless run over two trees
+        run: TREES=2 Game/Tools/panel.sh "$RUNNER_TEMP/endless" --endless

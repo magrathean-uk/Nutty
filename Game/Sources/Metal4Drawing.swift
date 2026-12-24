@@ -2,20 +2,42 @@
 import MetalKit
 import MetalFX
 
+/// One line for every mesh a frame draws, written once and read by both stages.
+private final class PlaceList {
+    static let limit = 96
+    let buffer: MTLBuffer
+    var count = 0
+    init(_ device: MTLDevice) throws {
+        guard let buffer = device.makeBuffer(length: Self.limit * MemoryLayout<Placement>.stride, options: .storageModeShared)
+        else { throw Renderer.Failure.noBuffer }
+        buffer.label = "Places"
+        self.buffer = buffer
+    }
+    func add(_ place: Placement) -> MTLGPUAddress {
+        // More finds than this never lie within one view.
+        let offset = min(count, Self.limit - 1) * MemoryLayout<Placement>.stride
+        buffer.contents().storeBytes(of: place, toByteOffset: offset, as: Placement.self)
+        count += 1
+        return buffer.gpuAddress + UInt64(offset)
+    }
+}
+
 /// The command encoder snapshots the table at each draw. Mesh indices use
 /// byte offsets, while the base vertex remains an index in the full grid.
 @available(iOS 26, macOS 26, tvOS 27.2, *)
 private struct BoundDrawing: ForestDrawing {
     let encoder: MTL4RenderCommandEncoder
     let table: MTL4ArgumentTable
-    let constants: MTLGPUAddress
+    /// All zeros, the wind weight of a rigid mesh.
+    let still: MTLGPUAddress
+    let places: PlaceList
 
     func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state) }
     func depth(_ state: MTLDepthStencilState) { encoder.setDepthStencilState(state) }
-    func mesh(_ vertices: MTLBuffer, offset: Int, part: UInt32, wind: MTLBuffer?) {
+    func mesh(_ vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?) {
         table.setAddress(vertices.gpuAddress + UInt64(offset), index: 0)
-        table.setAddress(constants + UInt64(part) * 16, index: 2)
-        table.setAddress(wind?.gpuAddress ?? constants, index: 4)
+        table.setAddress(places.add(place), index: 2)
+        table.setAddress(wind?.gpuAddress ?? still, index: 4)
     }
     func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int) {
         encoder.drawIndexedPrimitives(primitiveType: .triangle, indexCount: count, indexType: type,
@@ -40,6 +62,7 @@ final class Metal4Drawing: ModernDrawing {
         let table: MTL4ArgumentTable
         let frame: MTLBuffer
         let attachments: MTLResidencySet
+        let places: PlaceList
         var scaling: ScaledImage?
         var destination: MTLTexture?
         var depth: MTLTexture?
@@ -51,6 +74,7 @@ final class Metal4Drawing: ModernDrawing {
             bindings.initializeBindings = true
             table = try device.makeArgumentTable(descriptor: bindings)
             attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+            places = try PlaceList(device)
             guard let allocator = device.makeCommandAllocator(),
                   let command = device.makeCommandBuffer(),
                   let frame = device.makeBuffer(length: MemoryLayout<ForestFrame>.stride, options: .storageModeShared)
@@ -67,6 +91,8 @@ final class Metal4Drawing: ModernDrawing {
     private var next = 0
     private let constants: MTLBuffer
     private let resident: MTLResidencySet
+    /// Metal 4 does not keep buffers alive. A tree that is let go waits until no frame can still use it.
+    private var trees: [(model: OakModel, set: MTLResidencySet, unusedFor: Int)] = []
     private let shadowMap: MTLTexture
     private var backedDepth: MTLTexture?
     private var effects: Effects?
@@ -76,13 +102,12 @@ final class Metal4Drawing: ModernDrawing {
         self.scene = scene
         let device = scene.device
         guard let queue = device.makeMTL4CommandQueue(),
-              let constants = device.makeBuffer(length: 3 * 16, options: .storageModeShared)
+              let constants = device.makeBuffer(length: 16, options: .storageModeShared)
         else { throw Renderer.Failure.noDevice }
         self.queue = queue
         self.constants = constants
         // Element zero doubles as the all-zero wind weight on rigid meshes.
         constants.contents().initializeMemory(as: UInt8.self, repeating: 0, count: constants.length)
-        for i in 1...2 { constants.contents().storeBytes(of: UInt32(i), toByteOffset: i * 16, as: UInt32.self) }
         slots = try (0..<3).map { _ in try Slot(device) }
         shadowMap = try scene.makeShadow()
         resident = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
@@ -93,11 +118,11 @@ final class Metal4Drawing: ModernDrawing {
         for texture in textures { resident.addAllocation(texture) }
         for slot in slots {
             resident.addAllocation(slot.frame)
+            resident.addAllocation(slot.places.buffer)
             for (index, texture) in textures.enumerated() {
                 slot.table.setTexture(texture.gpuResourceID, index: index)
             }
             slot.table.setAddress(slot.frame.gpuAddress, index: 1)
-            slot.table.setAddress(scene.radialSamples.gpuAddress, index: 3)
         }
         if allowScaling, MTLFXSpatialScalerDescriptor.supportsMetal4FX(device) {
             effects = try? Effects(scene)
@@ -105,6 +130,19 @@ final class Metal4Drawing: ModernDrawing {
         }
         resident.commit()
         queue.addResidencySet(resident)
+    }
+
+    private func attend(to models: [OakModel]) throws {
+        for model in models where !trees.contains(where: { $0.model === model }) {
+            let set = try scene.device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+            for buffer in model.buffers { set.addAllocation(buffer) }
+            set.commit()
+            queue.addResidencySet(set)
+            trees.append((model, set, 0))
+        }
+        for i in trees.indices { trees[i].unusedFor = models.contains { $0 === trees[i].model } ? 0 : trees[i].unusedFor + 1 }
+        for tree in trees where tree.unusedFor > slots.count { queue.removeResidencySet(tree.set) }
+        trees.removeAll { $0.unusedFor > slots.count }
     }
 
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable?,
@@ -144,6 +182,9 @@ final class Metal4Drawing: ModernDrawing {
 
         let frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
         slot.frame.contents().storeBytes(of: frame, as: ForestFrame.self)
+        try attend(to: scene.trees)
+        slot.places.count = 0
+        slot.table.setAddress(scene.radii(pose).gpuAddress, index: 3)
         do {
             let shadow = MTL4RenderPassDescriptor()
             shadow.depthAttachment.texture = shadowMap
@@ -225,7 +266,7 @@ final class Metal4Drawing: ModernDrawing {
         guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
         encoder.label = title
         encoder.setArgumentTable(slot.table, stages: [.vertex, .fragment])
-        return BoundDrawing(encoder: encoder, table: slot.table, constants: constants.gpuAddress)
+        return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places)
     }
 
     private func selectImage(target: MTLTexture, enabled: Bool) -> ScaledImage? {

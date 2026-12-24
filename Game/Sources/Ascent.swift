@@ -1,0 +1,308 @@
+import Foundation
+
+/// The way from the top of one tree to the trunk of the next. The simulation only counts its
+/// ticks. `Flight.swift` turns them into a picture.
+struct Crossing: Equatable, Sendable {
+    /// From the last grip on the old tree to the first on the new one, 1.4 s.
+    static let ticks = 168
+    /// Trunk to trunk, how far the squirrel drops, and where it lands above the new tree's foot.
+    static let distance: Float = 5.6, drop: Float = 2.0, landingHeight: Float = 1.7
+    /// Where it leaves the old bark. `landing` is on the new trunk, on the side that faces the
+    /// old one, so the angle and the feel of left and right carry over.
+    let launch, landing: Climb.Hold
+    var tick = 0
+    var progress: Float {Float(tick)/Float(Self.ticks)}
+}
+
+/// Losing the grip with a heart to spare: the claws drag down the bark towards the open side.
+struct Slip: Equatable, Sendable {
+    static let ticks = 108
+    let from, to: Climb.Hold
+    var tick = 0
+}
+
+/// What one tick brought, in order.
+enum RunEvent: Equatable, Sendable {
+    case contact(Contact)
+    case took(Find)
+    /// The last acorn of a trail. It is worth one more.
+    case trail(Int)
+    /// A square hit that cost a heart. The `.collision` contact comes just before it.
+    case hurt(heartsLeft: Int)
+    /// Back on the bark after a slip, steering again.
+    case recovered
+    /// The fireball went through this limb, an index into `course.boughs`.
+    case broke(Int)
+    case boost(Bool)
+    case leapt
+    case landed
+    case ended
+}
+
+/// A whole run: one practice oak, or tree after tree until the hearts are gone. Every tick
+/// depends only on the seed and the steering so far, so a run can be replayed.
+struct Ascent: Equatable, Sendable {
+    enum Kind: String, CaseIterable, Sendable {case practice, endless}
+    static let fullHearts = 3
+    /// Two seconds, so that the pace is back to normal before the row after next can be seen.
+    static let boostTicks = 240, boostPace: Float = 1.25
+
+    let kind: Kind
+    let seed: UInt32
+    /// The climb on the tree under the paws, or the one just left while in the air.
+    private(set) var climb: Climb
+    /// Trees left behind. The first one is number 0.
+    private(set) var tree = 0
+    private(set) var hearts = Ascent.fullHearts
+    private(set) var acorns = 0
+    private(set) var charged = false
+    private(set) var boostLeft = 0
+    /// The angle at which the last row of this tree was cleared, once known. The next tree
+    /// stands on that side.
+    private(set) var crossingAngle: Float?
+    /// Ids of the finds taken on this tree.
+    private(set) var taken: Set<Int> = []
+    private(set) var crossing: Crossing?
+    private(set) var slip: Slip?
+    private(set) var ticks = 0
+    /// When limbs of this tree broke and when it was reached, for the picture.
+    private(set) var breaks: [(limb: Int, tick: Int)] = []
+    private(set) var landedAt: Int?
+    /// Fresh height on the trees before this one.
+    private var climbed = 0.0
+    /// Where the climb on this tree began, and the highest bark reached on it.
+    private var entry: Float = 0, high: Float = 0
+    /// Each tree is grown once: the first for a retry, the next as soon as it can be seen.
+    private let first: Course
+    private var upcoming: Course?
+    /// Grown ahead of time away from the main thread. It is the same tree either way.
+    private var grown: (number: Int, course: Course)?
+
+    /// The size of a thing to pick up, all round its place on the bark.
+    private static let findSize: Float = 0.03
+    private static let landingSpeed: Float = 0.6
+    /// A slip goes this far down, further only when the way across asks for it. It ends this far
+    /// beyond the edge of the limb, in radians, and at least this far from any other.
+    private static let slipDrops: [Float] = [0.5, 0.8, 1.2]
+    private static let slipMargin: Float = 0.15, slipRoom: Float = 0.04
+    /// The boost ends early enough for the speed to be back to usual when its time is up.
+    private static let boostEase = Int((boostPace-1)*Climb.Tuning.climbSpeed
+        / Climb.Tuning.climbAcceleration*Climb.Tuning.ticksPerSecond)
+
+    init(_ kind: Kind = .practice, seed: UInt32 = 0) {
+        self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed).tree(0))
+    }
+    /// Starts on a given tree, so that the checks can place limbs and finds.
+    init(_ kind: Kind, seed: UInt32, first: Course) {
+        self.kind = kind
+        self.seed = seed
+        self.first = first
+        climb = Climb(course:first)
+    }
+    /// The next tree, once the squirrel is past the last limb of this one.
+    var next: Course? {upcoming}
+    /// Fresh metres of bark climbed. Falling, slipping and flying add nothing.
+    var metres: Double {climbed+Double(high)-Double(entry)}
+    var phase: RunPhase {climb.phase}
+
+    mutating func start() {
+        self = Ascent(kind,seed:seed,first:first)
+        climb.start()
+        climb.goesOn = kind == .endless
+    }
+    /// Hands over `Forest(seed:seed).tree(number)`, so that the climb never waits for it.
+    mutating func expect(_ course: Course, number: Int) {grown = (number,course)}
+    static func == (a: Ascent, b: Ascent) -> Bool {
+        a.kind == b.kind && a.seed == b.seed && a.ticks == b.ticks && a.tree == b.tree && a.hearts == b.hearts
+            && a.acorns == b.acorns && a.charged == b.charged && a.boostLeft == b.boostLeft && a.taken == b.taken
+            && a.crossing == b.crossing && a.slip == b.slip && a.climbed == b.climbed && a.high == b.high
+            && a.climb == b.climb && a.upcoming == b.upcoming
+    }
+    mutating func pause() {climb.pause()}
+    mutating func resume() {climb.resume()}
+
+    mutating func step(steer: Float) -> [RunEvent] {
+        guard phase == .climbing else {return []}
+        ticks += 1
+        if crossing != nil {return fly()}
+        var events: [RunEvent] = []
+        if boostLeft > 0 {
+            boostLeft -= 1
+            if boostLeft == 0 {events.append(.boost(false))}
+        }
+        let from = Climb.Hold(height:climb.height,angle:climb.angle)
+        let slipping = slip != nil
+        var contacts: [Contact] = []
+        if slipping {
+            events += slide()
+        } else {
+            climb.pace = boostLeft > Self.boostEase ? Self.boostPace : 1
+            climb.charged = charged
+            let broken = climb.broken.count
+            contacts = climb.step(steer:steer)
+            high = max(high,climb.height)
+            for contact in contacts {
+                events.append(contact == .finish && kind == .endless ? .leapt : .contact(contact))
+            }
+            if climb.broken.count > broken, let limb = climb.broken.last {
+                charged = false
+                breaks.append((limb,ticks))
+                events.append(.broke(limb))
+            }
+        }
+        guard kind == .endless else {
+            if phase != .climbing {events.append(.ended)}
+            return events
+        }
+        // Finds are swept up before a hit is counted, so that a hit also ends a boost just taken.
+        let found = gather(from:from)
+        let square = contacts.contains(.collision)
+        if square {
+            hearts -= 1
+            events.append(.hurt(heartsLeft:hearts))
+        }
+        events += found
+        if square {
+            if boostLeft > 0 {
+                boostLeft = 0
+                events.append(.boost(false))
+            }
+            climb.pace = 1
+            if hearts > 0 {
+                climb.catchHold()
+                slip = planSlip()
+            } else {
+                events.append(.ended)
+            }
+            return events
+        }
+        if crossingAngle == nil && climb.passed == climb.course.limbs.count {
+            crossingAngle = climb.angle
+            upcoming = grown?.number == tree+1 ? grown?.course : Forest(seed:seed).tree(tree+1)
+        }
+        if contacts.contains(.finish) {
+            crossing = Crossing(launch:.init(height:climb.height,angle:climb.angle),
+                                landing:.init(height:Crossing.landingHeight,angle:crossingAngle ?? climb.angle))
+        }
+        return events
+    }
+
+    // MARK: - Between the trees
+
+    private mutating func fly() -> [RunEvent] {
+        crossing?.tick += 1
+        guard let flight = crossing, flight.tick >= Crossing.ticks, let course = upcoming else {return []}
+        climbed = metres
+        entry = flight.landing.height
+        high = entry
+        tree += 1
+        taken = []
+        breaks = []
+        landedAt = ticks
+        crossing = nil
+        crossingAngle = nil
+        upcoming = nil
+        let clock = climb.ticks+Crossing.ticks
+        climb = Climb(course:course)
+        climb.land(at:flight.landing,speed:Self.landingSpeed,ticks:clock)
+        climb.goesOn = true
+        return [.landed]
+    }
+
+    // MARK: - Finds
+
+    private mutating func gather(from: Climb.Hold) -> [RunEvent] {
+        var events: [RunEvent] = []
+        let to = Climb.Hold(height:climb.height,angle:climb.angle)
+        let reach = Climb.Tuning.bodyHalfLength+Self.findSize
+        for find in climb.course.finds where find.height > min(from.height,to.height)-reach
+            && find.height < max(from.height,to.height)+reach && !taken.contains(find.id)
+            && Climb.sweeps(from:from,to:to,over:.init(height:find.height,angle:find.angle),margin:Self.findSize) {
+            taken.insert(find.id)
+            events.append(.took(find))
+            switch find.kind {
+            case .acorn:
+                acorns += 1
+                if find.trail >= 0 && climb.course.finds.allSatisfy({
+                    $0.kind != .acorn || $0.trail != find.trail || taken.contains($0.id)}) {
+                    acorns += 1
+                    events.append(.trail(find.trail))
+                }
+            case .heart:
+                if hearts < Self.fullHearts {hearts += 1} else {acorns += 1}
+            case .speed:
+                if boostLeft == 0 {events.append(.boost(true))}
+                boostLeft = Self.boostTicks
+            case .fireball:
+                if charged {acorns += 1} else {charged = true}
+            }
+        }
+        return events
+    }
+
+    // MARK: - Slips
+
+    private mutating func slide() -> [RunEvent] {
+        guard var fall = slip else {return []}
+        fall.tick += 1
+        let t = Float(fall.tick)/Float(Slip.ticks)
+        climb.slide(to:Self.along(fall.from,fall.to,t))
+        if fall.tick < Slip.ticks {
+            slip = fall
+            return []
+        }
+        slip = nil
+        return [.recovered]
+    }
+
+    /// Eased so that neither speed nor acceleration jumps at either end.
+    private static func along(_ from: Climb.Hold, _ to: Climb.Hold, _ t: Float) -> Climb.Hold {
+        if t >= 1 {return to}
+        let eased = t*t*t*(t*(t*6-15)+10)
+        return .init(height:from.height+(to.height-from.height)*eased,
+                     angle:from.angle+(to.angle-from.angle)*eased)
+    }
+
+    /// Down and across to open bark: preferably the nearer side of the limb that was hit, from
+    /// which straight up misses it. Where both sides are shut, the nearest other opening.
+    private func planSlip() -> Slip? {
+        guard let index = climb.hit else {return nil}
+        let limbs = climb.boughs, struck = climb.course.boughs[index]
+        let from = Climb.Hold(height:climb.height,angle:climb.angle)
+        let body = Climb.Tuning.bodyHalfWidth, long = Climb.Tuning.bodyHalfLength
+        // Start far enough under the lowest limb of this row to leave time to steer.
+        let row = limbs.filter {abs($0.height-struck.height) < 0.6}
+        let under = row.map {$0.height-$0.radius}.min()! - long - Self.slipDrops[0]
+        func sides(_ limb: Limb) -> [Float] {
+            let centre = from.angle+Climb.wrap(limb.angle-from.angle)
+            let reach = limb.halfWidth+body+Self.slipMargin
+            return [centre-reach,centre+reach].sorted {abs($0-from.angle) < abs($1-from.angle)}
+        }
+        let others = row.flatMap(sides).sorted {abs($0-from.angle) < abs($1-from.angle)}
+        for angle in sides(struck)+others {
+            for drop in Self.slipDrops {
+                let to = Climb.Hold(height:max(0,min(from.height-drop,under)),angle:angle)
+                let open = limbs.allSatisfy {limb in
+                    limb.height+limb.radius < to.height-long || limb.height-limb.radius > struck.height+0.4
+                        || abs(Climb.wrap(angle-limb.angle)) >= limb.halfWidth+body
+                            + (limb == struck ? Self.slipMargin-0.001 : Self.slipRoom)
+                }
+                if open && limbs.allSatisfy({$0 == struck || !Self.crosses(from,to,$0)}) {
+                    return Slip(from:from,to:to)
+                }
+            }
+        }
+        // Only a row with no opening at all gets here. Drop well under it, with time to look.
+        return Slip(from:from,to:.init(height:max(0,under-Self.slipDrops[2]),angle:from.angle))
+    }
+
+    /// Whether the slide would drag the body through this limb.
+    private static func crosses(_ from: Climb.Hold, _ to: Climb.Hold, _ limb: Limb) -> Bool {
+        (1...24).contains {
+            let place = along(from,to,Float($0)/24)
+            let x = max(0,abs(Climb.wrap(place.angle-limb.angle))-Climb.Tuning.bodyHalfWidth)/limb.halfWidth
+            let y = max(0,abs(place.height-limb.height)-Climb.Tuning.bodyHalfLength)/limb.radius
+            return x*x+y*y < 1
+        }
+    }
+}

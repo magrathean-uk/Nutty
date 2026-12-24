@@ -29,8 +29,9 @@ func grazeSteer(_ tick: Int) -> Float {
 
 /// Only used during opt-in frame trials. Runs are one-based so that a
 /// presentation can be matched to its route without another per-frame field.
+/// `endless` has no fixed route: `AuditDriver` steers it from the state of the run.
 enum AuditScenario: String {
-    case clean, mixed
+    case clean, mixed, endless
 
     enum Path: String {
         case clean, graze, impact

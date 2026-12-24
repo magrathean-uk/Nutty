@@ -6,6 +6,7 @@ out="${1:?supply a fresh absolute directory}"
 mkdir -p "$out"
 checks=PanelChecks
 if [[ ${2:-} == --keys ]]; then checks=FocusChecks; fi
+if [[ ${2:-} == --endless ]]; then checks=EndlessChecks; fi
 p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-panel.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 app="$p/Panel.app"
@@ -20,8 +21,8 @@ Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -O -swift-version 6 -j 3 -D PANEL_CHECK -parse-as-library \
     Sources/*.swift "Tests/$checks.swift" -o "$root/MacOS/Panel"
 unset AUDIT_SECONDS
-if [[ $checks == FocusChecks ]]; then
-  NUTTY_AUDIT_MUTE=1 "$root/MacOS/Panel"
+if [[ $checks != PanelChecks ]]; then
+  NUTTY_AUDIT_MUTE=1 "$root/MacOS/Panel" "$out"
   exit
 fi
 NUTTY_RECORD=1 NUTTY_RECORD_DIR="$out" NUTTY_AUDIT_MUTE=1 "$root/MacOS/Panel" "$out"

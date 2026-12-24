@@ -8,6 +8,8 @@ final class RemoteUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        // The old oak ends on its first branch, which the result test needs.
+        app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 60))
         return app
@@ -49,7 +51,9 @@ final class RemoteUI: XCTestCase {
     func testMenuPausesResumesAndLeavesFromResult() throws {
         let app = try XCTUnwrap(openPaused(), "Menu never paused a run"), remote = XCUIRemote.shared
         remote.press(.menu)
-        XCTAssertTrue(app.buttons["Climb again"].waitForExistence(timeout: 10))
+        // A hosted simulator draws so few frames that three seconds of play can take half a minute.
+        XCTAssertTrue(app.buttons["Climb again"].waitForExistence(timeout: 45),
+                      "No result. On screen: \((app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex).map(\.label))")
         XCTAssertEqual(app.state, .runningForeground)
         remote.press(.menu)
         XCTAssertTrue(leaves(app))

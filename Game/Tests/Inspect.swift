@@ -81,8 +81,80 @@ struct Inspect {
                 return ViewPose(run:run)
             }
         }
+        if ProcessInfo.processInfo.environment["LEAP_VIEWS"] == "1" {
+            // The end of one tree, twelve moments of the leap and the first grip on the next.
+            let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
+            let from = Climb.Hold(height:old.length,angle:0.5), to = Climb.Hold(height:Crossing.landingHeight,angle:0.2)
+            let began = CACurrentMediaTime()
+            let first = try OakModel(gpu,bark:Bark(renderer.bark,course:old))
+            print("One tree built in",CACurrentMediaTime()-began,"s,",first.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
+            renderer.keep([old,new],adding:first)
+            renderer.keep([old,new],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:new)))
+            func pose(_ height: Float, _ course: Course) -> ViewPose {
+                var p = ViewPose(height:height,angle:from.angle,stride:height/0.42,time:height/1.5)
+                p.course = course
+                p.boughs = course.boughs
+                p.finds = course.finds
+                return p
+            }
+            views = []
+            for back:Float in [2.4,0.9,0.3] {
+                var p = pose(old.length-back,old)
+                p.next = (new,to.angle,back < 1 ? 1 : 0)
+                views.append(p)
+            }
+            for i in 0...11 {
+                var p = pose(old.length,old)
+                p.next = (new,to.angle,1)
+                p.crossing = (Crossing(launch:from,landing:to),Float(i)/11)
+                views.append(p)
+            }
+            views.append(pose(2.3,new))
+        }
+        if ProcessInfo.processInfo.environment["WOOD_VIEWS"] == "1" {
+            // One still from each of the first twelve trees of a wood.
+            let forest = Forest(seed:7)
+            views = []
+            for number in 0..<12 {
+                let course = forest.tree(number)
+                renderer.keep([course]+views.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                var p = ViewPose(height:6.2,angle:Float(number)*1.9,stride:6.2/0.42,time:Float(number)*3)
+                p.course = course
+                p.boughs = course.boughs
+                p.finds = course.finds
+                p.light = Daylight(hour:Daylight.hour(tree:number,height:p.height,length:course.length))
+                (p.tree,p.wood) = (number,forest.seed)
+                p.light = p.light.under(rain:p.sky.x)
+                print("Tree",number,"rain, wet, autumn",p.sky)
+                views.append(p)
+            }
+        }
+        if ProcessInfo.processInfo.environment["FIND_VIEWS"] == "1" {
+            // Each kind of find from 1.2 m and from 0.35 m below, then a limb that has just burst.
+            views = []
+            let kinds = Find.Kind.allCases
+            var course = Course(length:Course.length,limbs:Course.limbs,sideLimbs:Course.sideLimbs)
+            course.seed = 5
+            course.finds = kinds.enumerated().map {Find(id:$0.offset,kind:$0.element,height:9.2+Float($0.offset)*0.12,angle:-0.21+Float($0.offset)*0.14)}
+            renderer.keep([course],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+            for back:Float in [1.2,0.35] {
+                var p = ViewPose(height:9.2-back,angle:0,stride:22,time:3)
+                p.course = course
+                p.boughs = course.boughs
+                p.finds = course.finds
+                views.append(p)
+            }
+            for age:Float in [0.05,0.25,0.6] {
+                var p = ViewPose(height:3.1+age*1.5,angle:0.1,stride:7,time:3)
+                p.course = course
+                p.broken = [(0,age)]
+                views.append(p)
+            }
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
+        // Any of the views from behind the squirrel.
+        let behind = ProcessInfo.processInfo.environment["VIEW_BEHIND"] == "1"
         for i in 0..<n {
             try autoreleasepool {
                 var pose = views[i % views.count]
@@ -92,6 +164,7 @@ struct Inspect {
                     pose.stride = pose.height / 0.42
                     pose.time = Float(i)/60
                 }
+                if behind {pose.chase = 1}
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(width)/Float(height))
                 cmd.commit()
                 cmd.waitUntilCompleted()

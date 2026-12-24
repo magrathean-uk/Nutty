@@ -2,7 +2,9 @@ import Foundation
 import QuartzCore
 
 /// Checks the parts of `FrameCapture` that need no display. Build with
-/// Sources/{World,Climb,SampleRun,FrameAudit,FrameCapture}.swift and -parse-as-library.
+/// Sources/{World,Climb,Ascent,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift
+/// and -parse-as-library. Given the summary.txt of an endless capture, with its frames.csv on
+/// stdin, it replays every run instead and compares each frame with it.
 @main
 struct CaptureChecks {
     static func check(_ passed: Bool, _ what: String, line: UInt = #line) {
@@ -10,7 +12,12 @@ struct CaptureChecks {
     }
 
     @MainActor static func main() throws {
+        if CommandLine.arguments.count == 2 {
+            try replay(CommandLine.arguments[1])
+            return
+        }
         settings()
+        endlessDriver()
         try interruptedAudit()
         traceChecks()
         for rate in [FrameAudit.Rate.sixty, .oneTwenty] {
@@ -57,7 +64,11 @@ struct CaptureChecks {
             == .init(seconds: 20, rate: .oneTwenty, folder: "/tmp/a"), "all")
         check(read(["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"mixed","AUDIT_PIXELS":"1206x2622"]) ==
               .init(seconds:60,rate:.sixty,folder:nil,scenario:.mixed,phonePixels:true),"mixed at phone pixels")
-        for bad in [["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"easy"],["AUDIT_SECONDS":"60","AUDIT_PIXELS":"same"],
+        check(read(["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"endless"]) ==
+              .init(seconds:60,rate:.sixty,folder:nil,scenario:.endless,seed:20_261_224),"endless default seed")
+        check(read(["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"endless","AUDIT_SEED":"7"])?.seed == 7,"chosen seed")
+        for bad in [["AUDIT_SECONDS":"60","AUDIT_SCENARIO":"easy"],["AUDIT_SECONDS":"60","AUDIT_SEED":"0"],
+                    ["AUDIT_SECONDS":"60","AUDIT_SEED":"oak"],["AUDIT_SECONDS":"60","AUDIT_PIXELS":"same"],
                     ["AUDIT_SECONDS": ""], ["AUDIT_SECONDS": "0"], ["AUDIT_SECONDS": "1201"], ["AUDIT_SECONDS": "5.5"],
                     ["AUDIT_SECONDS": "5", "AUDIT_HZ": "90"], ["AUDIT_SECONDS": "5", "AUDIT_DIR": "here"]] {
             guard case .failure? = FrameCapture.Settings.read(bad) else { preconditionFailure("accepted \(bad)") }
@@ -82,6 +93,91 @@ struct CaptureChecks {
             check(!path.matches(tick:path.terminalTick,grazes:grazes,phase:.climbing), "unfinished")
         }
         print("Verified clean, graze and recovery, impact, immediate retry and the next cycle")
+    }
+
+    /// An audit is only worth comparing if a seed repeats its run, and only covers the game if
+    /// the driver gets far, is sometimes hit and always goes on to another run.
+    static func endlessDriver() {
+        var seed = FrameCapture.Settings.defaultSeed, trees = 0, hits = 0
+        let runs = 12
+        for number in 1...runs {
+            var run = Ascent(.endless, seed: seed), again = run
+            run.start()
+            again.start()
+            while run.phase == .climbing && run.ticks < 120 * 900 {
+                for event in run.step(steer: AuditDriver.steer(run)) {
+                    if case .hurt = event { hits += 1 }
+                }
+                if number == 1 {
+                    _ = again.step(steer: AuditDriver.steer(again))
+                    check(again == run, "a seed repeats its run")
+                }
+            }
+            check(run.phase == .impact, "every run ends, so the next one starts")
+            trees += run.tree + 1
+            let next = AuditDriver.seed(after: seed)
+            check(next != seed && next > 0, "a new seed")
+            seed = next
+        }
+        check(trees >= 5 * runs, "five trees on average, got \(trees) in \(runs) runs")
+        check(hits > runs, "the audit must measure hits and slips")
+        print("Verified", runs, "endless runs:", trees, "trees,", hits, "hits")
+    }
+
+    /// The simulation behind an endless capture, tick by tick, against what each frame logged.
+    static func replay(_ path: String) throws {
+        struct Tick { var height: Float; var place: String; var tree: Int; var landed: Bool }
+        let summary = try String(contentsOfFile: path, encoding: .utf8)
+        check(summary.hasPrefix("COMPLETE\n") && summary.contains("\nscenario endless,"), "a complete endless capture")
+        let lines = summary.split(separator: "\n").map { $0.split(separator: " ").map(String.init) }
+        var seed = UInt32(lines.first { $0.first == "seed" }![1])!
+        var runs: [[Tick]] = []
+        var hits = 0, leaps = 0, finds = 0
+        for line in lines where line.count == 7 && line[0] == "run" && line[2] == "seed" {
+            check(Int(line[1]) == runs.count + 1 && UInt32(line[3]) == seed, "seed of run \(line[1])")
+            var run = Ascent(.endless, seed: seed)
+            run.start()
+            var ticks = [Tick(height: 0, place: "bark", tree: 0, landed: false)]
+            for _ in 0..<Int(line[5])! {
+                check(run.phase == .climbing, "run \(line[1]) ended early")
+                for event in run.step(steer: AuditDriver.steer(run)) {
+                    switch event {
+                    case .hurt: hits += 1
+                    case .leapt: leaps += 1
+                    case .took: finds += 1
+                    default: break
+                    }
+                }
+                ticks.append(Tick(height: run.climb.height,
+                                  place: run.crossing != nil ? "air" : run.slip != nil ? "slip" : "bark", tree: run.tree,
+                                  landed: run.landedAt.map { run.ticks - $0 < FrameCapture.landingTicks } ?? false))
+            }
+            check(line[6] == (run.phase == .climbing ? "open" : "ended"), "end of run \(line[1])")
+            runs.append(ticks)
+            seed = AuditDriver.seed(after: seed)
+        }
+        let outcome = lines.first { $0.first == "scenario" }!.joined(separator: " ")
+        check(outcome.contains("hits \(hits),") && outcome.contains("leaps \(leaps),")
+              && outcome.hasSuffix("finds \(finds)"), "hits, leaps and finds")
+        let fields = readLine()!.split(separator: ",")
+        check(fields.count == 25 && fields[5] == "tick" && fields[15] == "metres" && fields[20] == "simulation_step"
+              && fields[22] == "state", "columns")
+        var checked = 0
+        while let record = readLine() {
+            let r = record.split(separator: ",", omittingEmptySubsequences: false)
+            check(r.count == 25, "row")
+            let ticks = runs[Int(r[4])! - 1], step = Int(r[20])!
+            let now = ticks[step], before = ticks[max(0, step - 1)], height = Float(r[15])!
+            check(r[22] == now.place && Int(r[23]) == now.tree && (r[24] == "1") == now.landed,
+                  "state of frame \(r[0])")
+            // A landing is on another tree, with nothing to blend from.
+            let from = before.tree == now.tree ? before.height : now.height
+            check(height >= min(from, now.height) - 0.0001 && height <= max(from, now.height) + 0.0001,
+                  "height of frame \(r[0])")
+            checked += 1
+        }
+        check(checked > 0, "no frames")
+        print("Replayed", runs.count, "endless runs and", checked, "frames with their state, tree and height")
     }
 
     static func warmup(_ rate: FrameAudit.Rate) {
@@ -139,5 +235,10 @@ struct CaptureChecks {
         check(lines[3] == "7,10.5,,,2,30.25,1.5,0.5,,1,1,99,1206,2622,10.25,3.5,,,,,31,30.125", "no callback")
         let columns = lines.map { $0.split(separator: ",", omittingEmptySubsequences: false).count }
         check(Set(columns) == [22], "columns")
+        var air = row(10.625, 3.5)
+        (air.place, air.tree, air.landed) = (.air, 2, true)
+        let endless = FrameCapture.csv([air], endless: true).split(separator: "\n")
+        check(endless[1].hasSuffix(",31,30.125,air,2,1") && Set(endless.map {
+            $0.split(separator: ",", omittingEmptySubsequences: false).count }) == [25], "endless columns")
     }
 }

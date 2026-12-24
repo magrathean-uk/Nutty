@@ -91,6 +91,101 @@ def clocks(frames, intervals, offsets, hz):
             *distribution(delivery)[1:3],*distribution(margin)[1:3]]
 
 
+# The first run of an endless audit unless AUDIT_SEED says otherwise, and how each
+# later seed follows from the last. Kept apart from the app's code to check it.
+def next_seed(seed):
+    return max(1, (seed*1664525 + 1013904223) % 2**32)
+
+
+def endless_runs(report):
+    """Runs, limb heights and tree notes from the summary of an endless audit."""
+    outcome = re.search(r"^scenario endless, runs ended (\d+), hits (\d+), trees (\d+), leaps (\d+), finds (\d+)$",
+                        report, re.M)
+    require(outcome, "Invalid endless outcome")
+    seed = int(re.search(r"^seed (\d+)$", report, re.M)[1])
+    runs = {}
+    for number, used, ticks, end in re.findall(r"^run (\d+) seed (\d+) ticks (\d+) (ended|open)$", report, re.M):
+        require(int(number) == len(runs)+1 and int(used) == seed, "Wrong run or seed")
+        require(all(r["ended"] for r in runs.values()), "A run followed one that had not ended")
+        runs[int(number)] = {"ticks": int(ticks), "ended": end == "ended"}
+        seed = next_seed(seed)
+    require(runs and len(runs) == int(re.search(r"climbs started (\d+)", report)[1]), "Missing runs")
+    require(sum(r["ended"] for r in runs.values()) == int(outcome[1]), "Ended runs disagree")
+    limbs = {(int(r), int(t)): [float(x) for x in m.split(",")]
+             for r, t, m in re.findall(r"^limbs run (\d+) tree (\d+) m ([0-9.,]+)$", report, re.M)}
+    require(len(limbs) == int(outcome[3]), "Trees disagree")
+    notes = {}
+    for r, n, built, spare in re.findall(r"^tree run (\d+) number (\d+) built_ms (\S+) spare_s (\S+)$", report, re.M):
+        require(built == "-" or float(built) >= 0, "Impossible build time")
+        notes[int(r), int(n)] = built, spare
+    return runs, limbs, notes
+
+
+def verify_place(row, scene, previous, limbs, notes):
+    """Where the squirrel was must follow from frame to frame."""
+    state, tree, landed = row["state"], int(row["tree"]), row["after_landing"]
+    run, tick = scene
+    require(state in ("bark", "air", "slip") and landed in ("0", "1"), "Unknown state")
+    require((run, tree) in limbs, "Frame on a tree that was never reached")
+    require(landed == "0" or tree > 0, "Landed without a leap")
+    if tick == 0:
+        require((state, tree, landed) == ("bark", 0, "0"), "A run must start on the first tree")
+    elif previous and previous[0] == run and tree != previous[1]:
+        require(tree == previous[1]+1 and previous[2] == "air" and state == "bark" and landed == "1",
+                "A tree was changed without a leap")
+    if tree:
+        require(notes.get((run, tree), ("", "unneeded"))[1] != "unneeded", "A leap without its tree record")
+    return run, tree, state
+
+
+def verify_places(report, frames, stamps, edges, hz):
+    """Slots, misses and costs in the air and after landing, counted as for near passes."""
+    slots = len(edges)-1
+    for name, test in (("AIR", lambda f: f["state"] == "air"),
+                       ("AFTER_LANDING", lambda f: f["after_landing"] == "1")):
+        met, marked = [False]*slots, [False]*slots
+        newest, last_time, before, next_slot = (-1, -1), None, False, 0
+        for t, index, scene, _ in sorted(stamps):
+            n = bisect.bisect_right(edges, t)-1
+            same, stale = t == last_time, scene <= newest
+            last_time = t
+            newest = max(scene, newest)
+            if same or stale:
+                continue
+            flag = test(frames[index])
+            while next_slot < min(n, slots):
+                marked[next_slot] = flag or before
+                next_slot += 1
+            if next_slot == n and n < slots:
+                met[n], marked[n] = True, flag
+                next_slot += 1
+            before = flag
+        for n in range(next_slot, slots):
+            marked[n] = before
+        block = re.search(fr"^{name} (.*)\n((?:  .*\n)*)", report, re.M)
+        require(block, "Missing "+name)
+        if not any(marked):
+            require(block[1] == "none", name+" should be empty")
+            continue
+        totals = re.match(r"slots (\d+) missed (\d+) ", block[1])
+        require(totals and (int(totals[1]), int(totals[2]))
+                == (sum(marked), sum(m and not hit for m, hit in zip(marked, met))), name+" slot totals disagree")
+        costs = defaultdict(list)
+        for frame in frames:
+            t = float(frame["presented_s"] or 0) or float(frame["submitted_s"])
+            if edges[0] <= t < edges[-1] and test(frame):
+                for key in ("draw_cpu_ms", "gpu_ms"):
+                    if frame[key] and float(frame[key]) > 0:
+                        costs[key].append(float(frame[key]))
+        for key in ("draw_cpu_ms", "gpu_ms"):
+            printed = re.search(fr"  {key} (?:none|n (\d+) p50 (\S+) p95 (\S+) p99 (\S+) max (\S+))", block[2])
+            require(printed and bool(costs[key]) == bool(printed[1]), name+" lacks "+key)
+            if costs[key]:
+                require(all(abs(a-float(b)) < .00052 for a, b in zip(distribution(costs[key]), printed.groups())),
+                        name+" distribution disagrees for "+key)
+        print(f"Verified {name.lower()}: {block[1].split(' adjacent')[0]}")
+
+
 def write_pacing(path, frames, intervals, slots, hz, end_tick):
     """Gaps end at the new scene. Summarise by time, bough, retry and run.
 
@@ -104,14 +199,18 @@ def write_pacing(path, frames, intervals, slots, hz, end_tick):
         frame = frames[index]
         run, tick = int(frame["run"]), float(frame["tick"])
         finish = end_tick(run)
-        labels = ["all", f"minute_{1+step//(60*hz):02}", "near" if near else "away", classes[finish]]
+        endless = "state" in frame
+        labels = ["all", f"minute_{1+step//(60*hz):02}", "near" if near else "away",
+                  frame["state"] if endless else classes[finish]]
+        if endless and frame["after_landing"] == "1":
+            labels.append("after_landing")
         if len(slots)>=300*hz and step>=len(slots)-300*hz:
             labels.append("last_5_min")
         if run!=prior_run:
             labels.append("retry_transition")
-        if run>1 and tick < 12:
+        if not endless and run>1 and tick < 12:
             labels.append("after_"+classes[end_tick(run-1)])
-        if tick > finish-12:
+        if not endless and tick > finish-12:
             labels.append("before_"+classes[finish])
         for label in labels:
             groups[label].append(offset)
@@ -164,7 +263,7 @@ def target_report(metrics, nearest, slots, hz, worst, adjacent, mode):
     test("slots_missed",missing if full else None,whole)
     test("worst_rolling_minute",worst,minute)
     test("adjacent_misses",adjacent,0)
-    sections = ("all","near","last_5_min")
+    sections = ("all","near","last_5_min") + (("air","landing") if mode=="endless" else ())
     for field,limit in (("draw_cpu_ms",cpu_limit),("gpu_ms",gpu_limit)):
         def p95(key):
             data = metrics.get(key, {})
@@ -183,7 +282,7 @@ def target_report(metrics, nearest, slots, hz, worst, adjacent, mode):
             worst_pass = max(known,key=known.get)
             test(worst_pass+"_"+field+"_p95",known[worst_pass],limit)
     status = {row[-1] for row in rows}
-    if not full or mode!="mixed":
+    if not full or mode not in ("mixed","endless"):
         result = "DIAGNOSTIC"
     elif "over" in status:
         result = "OUTSIDE"
@@ -210,9 +309,19 @@ def analyse(folder, output, pacing=None, targets=None):
     require(len(heights)==4 and heights==sorted(set(heights)), "Unexpected course")
     scenario = re.search(r"scenario (\w+), completed clean (\d+), recovered (\d+), impacts (\d+)", report)
     mode = scenario[1] if scenario else "clean"
-    require(mode in {"clean","mixed"}, "Invalid audit scenario")
+    endless = re.search(r"^scenario endless,", report, re.M) is not None
+    if endless:
+        mode = "endless"
+        runs, limbs, notes = endless_runs(report)
+    require(mode in {"clean","mixed","endless"}, "Invalid audit scenario")
     def end_tick(run):
+        if endless:
+            require(run in runs, "Frame from an unknown run")
+            return runs[run]["ticks"]
         return (1500,1518,328,1500)[(run-1)%4] if mode=="mixed" else 1500
+    def endpoint(run):
+        # A run still going when the capture closed has no last pose to land on.
+        return end_tick(run) if not endless or runs[run]["ended"] else end_tick(run)+1
     if scenario:
         started = int(re.search(r"climbs started (\d+)",report)[1])
         completed = [int(n) for n in scenario.groups()[1:]]
@@ -249,20 +358,30 @@ def analyse(folder, output, pacing=None, targets=None):
         start_time = start
         scene = int(row["run"]), float(row["tick"])
         require(scene[0] > 0 and math.isfinite(scene[1]) and 0 <= scene[1] <= end_tick(scene[0]), "Impossible tick")
-        verify_pose(row,end_tick(scene[0]))
+        verify_pose(row,endpoint(scene[0]))
         if index and scene[0]!=previous_run:
             require(previous_tick == end_tick(previous_run) and scene == (previous_run+1,0), "Wrong retry")
         previous_run, previous_tick = scene
+        if endless:
+            place = verify_place(row,scene,place if index else None,limbs,notes)
         near = row["near_branch"]=="1"
         group = None
         if row.get("metres"):
             height = float(row["metres"])
-            require(math.isfinite(height) and 0 <= height <= 18, "Invalid height")
+            airborne = endless and row["state"]=="air"
+            require(math.isfinite(height) and (airborne or 0 <= height <= (40 if endless else 18)), "Invalid height")
+            if endless:
+                heights = limbs[scene[0],int(row["tree"])]
             delta = [abs(height-b) for b in heights]
             distance = min(delta)
-            require(abs(distance-0.6)<.00001 or near == (distance<=.6), "A near pass was mislabelled")
+            if airborne:
+                require(not near, "A near pass in the air")
+            else:
+                require(abs(distance-0.6)<.00001 or near == (distance<=.6), "A near pass was mislabelled")
             if near:
                 group = "run_%03d_pass_%02d" % (scene[0],delta.index(distance)+1)
+                if endless:
+                    group = "run_%03d_tree_%02d_pass_%02d" % (scene[0],int(row["tree"]),delta.index(distance)+1)
         elif near:
             if last_near != scene[0]:
                 passes[scene[0]] += 1
@@ -285,6 +404,11 @@ def analyse(folder, output, pacing=None, targets=None):
         if near:
             buckets.extend(["near", group])
             nearest[group].append(n)
+        if endless:
+            if row["state"]=="air":
+                buckets.append("air")
+            if row["after_landing"]=="1":
+                buckets.append("landing")
         for bucket in buckets:
             dest = metrics[bucket]
             for key in ("draw_cpu_ms", "drawable_wait_ms", "gpu_ms"):
@@ -301,7 +425,7 @@ def analyse(folder, output, pacing=None, targets=None):
                     dest["commit_to_screen_ms"].append((shown-submitted)*1000)
             dest["footprint_MiB"].append(float(row["footprint_bytes"])/1048576)
     newest, last_time, prev, prev_group = (-1, -1), None, None, None
-    intervals, prior_run, prior_index = [], None, None
+    intervals, prior_run, prior_index, prev_index = [], None, None, None
     for t, index, scene, group in sorted(stamps):
         n = bisect.bisect_right(edges,t)-1
         valid = 0 <= n < slots
@@ -319,10 +443,16 @@ def analyse(folder, output, pacing=None, targets=None):
                         intervals.append((n,index,gap,bool(group or prev_group),prior_run,prior_index))
                     if seconds>=300 and n>=slots-hz*300:
                         gap_groups["last_5_min"].append(gap)
+                    if endless:
+                        pair = (frames[index], frames[prev_index])
+                        if any(f["state"]=="air" for f in pair):
+                            gap_groups["air"].append(gap)
+                        if any(f["after_landing"]=="1" for f in pair):
+                            gap_groups["landing"].append(gap)
                     if group or prev_group:
                         gap_groups["near"].append(gap)
                         gap_groups[group or prev_group].append(gap)
-            prev, prev_group, prior_run, prior_index = t, group, scene[0], index
+            prev, prev_group, prior_run, prior_index, prev_index = t, group, scene[0], index, index
         newest = max(scene,newest)
         last_time = t
 
@@ -343,6 +473,8 @@ def analyse(folder, output, pacing=None, targets=None):
         total = [0]+list(accumulate(1-s for s in per_slot))
         worst = max(b-a for a,b in zip(total,total[60*hz:]))
         require(worst==int(re.search(r"worst minute from slot \d+ missed (\d+)",report)[1]),"Worst minute disagrees")
+    if endless:
+        verify_places(report,frames,stamps,edges,hz)
     print(f"Verified {slots} slots, {missed} misses, {adjacent} adjacent, worst minute {worst}, missing GPU {no_evidence}")
     print("Draw to screen ms, n / p50 / p95 / p99 / max",distribution(metrics["all"]["draw_to_screen_ms"]))
     if targets:

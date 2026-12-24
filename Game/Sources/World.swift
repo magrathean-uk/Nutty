@@ -10,9 +10,49 @@ struct Limb: Equatable, Sendable {
     let radius: Float
 }
 
-enum Course {
-    static let length: Float = 18
+/// Something to pick up on the way, resting on the bark. Contact is enough to take it.
+struct Find: Equatable, Sendable {
+    enum Kind: Int, Sendable, CaseIterable {case acorn, heart, speed, fireball}
+    /// Counted from the foot of its own tree.
+    let id: Int
+    let kind: Kind
+    let height: Float
+    let angle: Float
+    /// Acorns of one trail share a number. Taking all of them earns one more.
+    var trail: Int = -1
+}
+
+/// One tree to climb: where its limbs are, what lies on the bark and where the climb ends.
+/// Heights are metres above the foot of this tree. Every trunk has the same nominal radius.
+struct Course: Equatable, Sendable {
+    enum Top: Equatable, Sendable {
+        /// The trunk goes on into a leafy crown. Reaching `length` is the finish.
+        case crown
+        /// The trunk is broken off just above `length`, and the squirrel leaps on from there.
+        case broken
+    }
+    let length: Float
+    /// Ordered by height. Side limbs share the height of one of these.
+    let limbs: [Limb]
+    let sideLimbs: [Limb]
+    var finds: [Find] = []
+    var top = Top.crown
+    /// Turns the bark round the trunk in radians, so that two trees do not show the same scars.
+    var barkTurn: Float = 0
+    /// Picks the shapes of the outer boughs, the twigs and the trees around.
+    var seed: UInt32 = 0
+    /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.
+    var tone: SIMD4<Float> {
+        let tones: [SIMD4<Float>] = [[1.16,0.99,0.80,0],[0.90,0.98,1.10,0],[1,1,1,0],[1.32,1.29,1.22,0],
+                                     [0.70,0.69,0.68,0],[0.94,1.10,0.80,0]]
+        return seed == 0 ? [1,1,1,0] : tones[Int(seed/7%6)]
+    }
+    var boughs: [Limb] {limbs+sideLimbs}
+
     static let radius: Float = 0.30
+    /// The old oak, kept as it is for practice, records and measurements.
+    static let practice = Course(length: length, limbs: limbs, sideLimbs: sideLimbs)
+    static let length: Float = 18
     static let limbs: [Limb] = [
         .init(height: 3.6, angle: 0.22, halfWidth: 0.51, radius: 0.136),
         .init(height: 7.6, angle: -0.58, halfWidth: 0.62, radius: 0.155),

@@ -14,10 +14,12 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
     var panel: NSPanel!
     var steps: [(String, () -> Void, () -> Bool)] = []
     var deadline = 0.0
+    /// The settings menu while it is open.
+    var menu: NSMenu?
 
     static func main() {
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        for key in ["bestMetres","highRate","telemetry","dragOnly"] {UserDefaults.standard.removeObject(forKey:key)}
+        for key in ["bestMetres","highRate","telemetry","dragOnly","kind","behind"] {UserDefaults.standard.removeObject(forKey:key)}
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let runner = FocusChecks()
@@ -49,7 +51,10 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
         panel.contentView = NSHostingView(rootView:ForestView(session:session,capturedSurface:nil))
         panel.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(opened),name:NSMenu.didBeginTrackingNotification,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(closed),name:NSMenu.didEndTrackingNotification,object:nil)
         let session = session
+        session.kind = .practice
         steps = [
             ("load",{},{session.loaded}),
             ("Space starts with nothing tabbed to",space,{session.phase == .climbing}),
@@ -57,7 +62,8 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
             // The main button may have the focus first, and more than one can follow it.
             ("Tab",tab,{true}),
             ("Tab reaches a button at the top",{[weak self] in if !session.buttonFocused {self?.tab()}},{session.buttonFocused}),
-            ("Space presses it",space,{session.telemetry || session.highRate}),
+            ("Space opens its menu",space,{[weak self] in self?.menu != nil}),
+            ("the menu closes",{[weak self] in self?.menu?.cancelTracking()},{[weak self] in self?.menu == nil}),
             ("the climb did not resume",{},{session.phase == .paused}),
             ("Return resumes",{[weak self] in self?.press(36,"\r")},{session.phase == .climbing}),
             ("Space pauses while a hidden button had the focus",space,{session.phase == .paused}),
@@ -65,6 +71,9 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
         ]
         next()
     }
+
+    @objc func opened(_ note: Notification) {menu = note.object as? NSMenu}
+    @objc func closed(_ note: Notification) {menu = nil}
 
     func next() {
         guard !steps.isEmpty else {

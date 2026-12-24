@@ -2,17 +2,17 @@
 
 **Run straight up a tree. Dodge the branches. See how high you get.**
 
-First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
+First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
-![Four forks on the practice oak](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg)
+![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Endless-day.jpg)
 
 **Playable prototype.** Open [Nutty.xcodeproj](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 17 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md).
 
-**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--the-old-oak) · [Development status](#first-climb-checkpoint) · [Full plan](#12-development-plan).
+**To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--how-to-play-build-and-check-it) · [Development status](#development-checkpoint) · [Full plan](#12-development-plan).
 
 **Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). See [rights and credits](#rights-and-acknowledgements).
 
-**See the climb.** [Watch the breeze and the first run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/README.md) · [First fork](https://github.com/magrathean-uk/Nutty/blob/main/Captures/First-branch.jpg) · [Compare the wrist](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md) · [Inspect the approach](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) shows a separate visual target.
+**See the climb.** [Watch the endless climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Endless.mp4) · [Watch the breeze and the first run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/README.md) · [First fork](https://github.com/magrathean-uk/Nutty/blob/main/Captures/First-branch.jpg) · [Compare the wrist](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md) · [Inspect the approach](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) shows a separate visual target.
 
 **8K source library.** The [second AIRR study](#nine-sections-of-a-climbing-oak) supplies nine different 2 m sections with varying patches of moss and lichen. The app bundles smaller maps for the 18 m trunk. Keep the [first A/B test](#oak-at-8k) and the [publisher originals](#13-source-assets-for-the-one-tree-proof) as references.
 
@@ -22,23 +22,25 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **[Watch the clear climb, scrape and impact](#watch-the-approach).** The [24 December CPU study](#one-oak-from-the-squirrels-viewpoint) also includes two views rendered at 4,020 × 8,740, wrist comparisons and steering results for a second set of 4,096 layouts. These offline studies leave the playable build unchanged.
 
-**What comes next.** The [development plan](#12-development-plan) has the order, the first piece of work, a verdict on every idea and the open decisions. The [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
+**What comes next.** The [development plan](#12-development-plan) has the order, what was tested, a verdict on every idea and the open decisions. The [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
 
 ## What works today
 
 The project uses Swift 6 with strict concurrency checks. The renderer selects Metal 4 on supported hardware and keeps the original Metal path available. Native resolution is the default. [Compare frames, memory and timings on the M3 Pro](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md).
 
-One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second clean climb. Wind bends the outer branches and leaves, moving their shadows and changing the rustle. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the new tree and sky checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) · [Earlier interface tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) · [When a turn takes effect](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) · [How the tilt check works](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) · [What the sound engine plays](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). Physical iPhone and Apple TV performance still need measuring. The features below remain in the plan.
+**Two climbs.** The endless climb goes from tree to tree until three hearts are gone. Every tree after the first is grown from a seed and tested before you meet it. Acorn trails, hearts, a short boost and a charge that breaks one branch lie on the bark. At each top the squirrel leaps to the next tree by itself. The practice oak keeps the same 18 metres, four forks and 12.5-second clean climb for learning and for repeatable tests. [Rules and controls](#nutty--how-to-play-build-and-check-it).
 
-## After the first phone playtest
+**The hour, the weather and the view.** The endless climb starts in the morning, goes through a night and comes out at dawn. Showers pass over, and some oaks are in autumn leaf. Look through the squirrel's eyes, or watch it from behind.
 
-**Plan only.** The phone still has the first 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](#04-nutty), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
+**The wood.** Wind bends the outer branches, the leaves swing on their own stalks and the fur moves with them. The shadows and the rustle follow. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the tree and sky checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) · [Earlier interface tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) · [When a turn takes effect](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) · [How the tilt check works](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) · [What the sound engine plays](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md).
 
-- **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](#01-the-squirrel-game-from-early-ios).
-- **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](#16-fur-wind-and-woodland-variety) before expanding the forest.
-- **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](#06-making-the-woodland-look-real).
-- **Match the screen.** Draw at native resolution first. Try [MetalFX Temporal](#15-effects-and-immersion) if the phone cannot hold it. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](#05-native-iphone-and-metal-plan) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
-- **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](#12-development-plan).
+**What nobody knows yet.** Whether it is fun, and how it runs on a phone. Physical iPhone and Apple TV performance still need measuring.
+
+## What comes after the phone test
+
+- **Different trees.** [Three very different oaks](#16-fur-wind-and-woodland-variety), then pine and birch, each asking for another line.
+- **Weather and wildlife.** [Rain that changes the grip, frost and snow](#09-weather-and-seasons). [Quiet encounters](#10-wildlife-at-the-edge-of-the-climb) off the racing line.
+- **Match the screen.** Native resolution first, a steady 60, then [80 as the first faster iPhone trial](#05-native-iphone-and-metal-plan). [MetalFX Temporal](#15-effects-and-immersion) only if the phone cannot hold it.
 
 ## Read in any order
 
@@ -98,7 +100,7 @@ The squirrel ran by itself. Tilting steered around the bark. The animal stayed i
 
 ### What the phone trial leaves out
 
-**23 December 2026.** The [installed Nutty trial](#nutty--the-old-oak) already has automatic climbing, all-round tilt, working pause and retry, sound, a local best and a touch alternative. It ends on its first oak. Here is what a returning player may be remembering. The last column gives design suggestions for [Nutty](#04-nutty).
+**23 December 2026.** The [installed Nutty trial](#nutty--how-to-play-build-and-check-it) already has automatic climbing, all-round tilt, working pause and retry, sound, a local best and a touch alternative. It ends on its first oak. Here is what a returning player may be remembering. The last column gives design suggestions for [Nutty](#04-nutty).
 
 | What players had in *Nuts!* | Evidence and limits | What would help Nutty |
 | --- | --- | --- |
@@ -367,7 +369,7 @@ Follow the [development plan](#12-development-plan). Consult the [Metal tests](#
 
 **Look up. Run. Dodge the next branch.** You are a red squirrel sprinting up a trunk. The bark races down past your forepaws. A thick limb juts out on the left. Steer right, skim its edge, then cut back through the next opening. Most of the run should feel exactly this simple.
 
-**Phone feedback · 23 December 2026 · plan only.** Make the main climb endless. Keep the [18 m oak](#nutty--the-old-oak) as a repeatable practice course and performance test. The current app stops there. All changes below are proposals. The [historical comparison](#01-the-squirrel-game-from-early-ios) separates the early iOS game from the ideas here.
+**Phone feedback · 23 December 2026 · plan only.** Make the main climb endless. Keep the [18 m oak](#nutty--how-to-play-build-and-check-it) as a repeatable practice course and performance test. The current app stops there. All changes below are proposals. The [historical comparison](#01-the-squirrel-game-from-early-ios) separates the early iOS game from the ideas here.
 
 ### The run
 
@@ -497,7 +499,7 @@ The useful result is a player correcting the turn on their next full climb. Comp
 
 **Can the player see the gap and tilt through it at speed?** Prioritise a steady response and detailed bark at native resolution. Try MetalFX Temporal only if the phone cannot hold that. Aim near 90 fps where the screen allows it. Compare 60 and 80 fps on the same dry oak on iPhone ProMotion. Keep 120 optional. The [development plan](#12-development-plan) sets the exact route and pass criteria. Camera changes, landings and the full forest below describe later work.
 
-Budgets and trial sizes below are proposals. The [prototype log](#first-climb-checkpoint) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](#02-why-the-forest-in-the-film-feels-real) hides much of the animal and has access to future frames. Neither assumption works during play.
+Budgets and trial sizes below are proposals. The [prototype log](#development-checkpoint) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](#02-why-the-forest-in-the-film-feels-real) hides much of the animal and has access to future frames. Neither assumption works during play.
 
 The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses MetalKit on mobile. Camera rays intersect the surrounding crown 36 m from its centre. The sun stays at infinity and clouds drift overhead. The shader bends the outer wood and leaves. Close shadows follow the near wood and 16 light maps supply moving leaf shade. On Mac, CAMetalDisplayLink supplies the drawable and an estimated presentation time. The view can change the interpolation time by at most 1.875 ms while keeping both endpoints fixed. The input queue uses 120 Hz deadlines independently. [Compare presentation methods](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ViewPulse/README.md) and [trace how a turn reaches the screen](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ClockBase/README.md).
 
@@ -859,7 +861,7 @@ Start with the vertical scramble at 25.33 s. Borrow the relief and backlight tes
 
 **A turn begins with the next foothold.** The front paws change line, the shoulders follow and the hind feet push round the trunk. On a near miss the body clears the branch even if the outer fur brushes it. Watch the same turn from the side to check that the paws carry the weight.
 
-The [first oak](#nutty--the-old-oak) already has fixed steps, swept hits and planted forepaws. The full body, flight and weather model below remains a proposal. The numbers are calibration examples and test tolerances.
+The [first oak](#nutty--how-to-play-build-and-check-it) already has fixed steps, swept hits and planted forepaws. The full body, flight and weather model below remains a proposal. The numbers are calibration examples and test tolerances.
 
 **[First playable](#12-development-plan).** Begin with a swept body on one dry, rooted oak. Establish the tilt response and last safe turn before adding four physical supports, loaded forepaws, fixed bone lengths and replanting for the picture test. The solid collar stays attached. A scrape has a physical cause. Run the same tick inputs at 60 and 120 fps and compare strike ticks, grip anchors and height. Keep that course unchanged as the control for the [endless game](#04-nutty).
 
@@ -1300,18 +1302,18 @@ Run the same test for each animal in a suitable season and in a condition where 
 
 **Use Swift and a small custom Metal renderer for iPhone, Apple silicon Mac and Apple TV.** Start on iPhone. The aim is the most convincing moving picture the hardware can sustain. Unreal Engine 5.9 is the strongest alternative for building and lighting scenes quickly. Unity remains an option if editing lots of routes becomes the main cost. Android is outside scope.
 
-The [playable build](#nutty--the-old-oak) uses Swift 6, SwiftUI, MetalKit and Metal Shading Language. Its [renderer comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers the original Metal queue, native Metal 4 and Metal 4 with spatial scaling. Earlier measurements in this guide refer to the corresponding archived builds.
+The [playable build](#nutty--how-to-play-build-and-check-it) uses Swift 6, SwiftUI, MetalKit and Metal Shading Language. Its [renderer comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers the original Metal queue, native Metal 4 and Metal 4 with spatial scaling. Earlier measurements in this guide refer to the corresponding archived builds.
 
 ### Versions checked on 22–23 December 2026
 
-Nutty builds with Xcode 27.3 and the bundled 27.3 SDKs. XcodeGen 2.49.1 regenerates the checked-in project. The app has no third-party package dependencies. The alternative engine and art tool versions below are research notes from 22 December. The [first build](#nutty--the-old-oak) uses Swift, MetalKit, Metal shaders and SwiftUI. Record exact versions for each comparison. Check the linked channels again before upgrades. Keep the app’s deployment target separate from the SDK used to build it.
+Nutty builds with Xcode 27.3 and the bundled 27.3 SDKs. XcodeGen 2.49.1 regenerates the checked-in project. The app has no third-party package dependencies. The alternative engine and art tool versions below are research notes from 22 December. The [first build](#nutty--how-to-play-build-and-check-it) uses Swift, MetalKit, Metal shaders and SwiftUI. Record exact versions for each comparison. Check the linked channels again before upgrades. Keep the app’s deployment target separate from the SDK used to build it.
 
 | Component | Verified version or channel | Decision |
 | --- | --- | --- |
 | Developer tools | [Xcode 27.3, 27C47](https://developer.apple.com/news/releases/release-20261214h/) with the [iOS 27.3 SDK](https://developer.apple.com/xcode/system-requirements/) | Matches the selected tools on this Mac, which reports macOS 27.3. Use Xcode Instruments, GPU capture and Metal HUD. No installation needed for this plan. |
 | CPU language | [Apple Swift 6.4.4](https://forums.swift.org/t/announcing-swift-6-4-4/91745), Swift 6 language mode | Local compiler also reports 6.4.4. One language for the app, input, course, fixed-step physics, sound events and render orchestration. |
 | GPU | [Metal 4](https://developer.apple.com/videos/play/wwdc2025/205/) and [Metal Shading Language 4.1](https://developer.apple.com/documentation/metal/mtllanguageversion/version4_1) | The local Metal compiler reports 32023.928. That is a tool build number. The shader language revision is 4.1. Test the [specific GPU features](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) before relying on them. |
-| Test OS | [iOS 27.3.1, 24C101](https://developer.apple.com/news/releases/release-20261221k/) | Dated release reference. The [23 December installation](#first-climb-checkpoint) is separate. Record the actual OS with each timed phone trial. Keep the shipping minimum open. |
+| Test OS | [iOS 27.3.1, 24C101](https://developer.apple.com/news/releases/release-20261221k/) | Dated release reference. The [23 December installation](#development-checkpoint) is separate. Record the actual OS with each timed phone trial. Keep the shipping minimum open. |
 | Apple frameworks | MetalKit, QuartzCore, Core Motion, AVFAudio, UIKit and SwiftUI from iOS SDK 27.3 | Use their SDK versions. No separate engine, input or sound package to pin. |
 | Offline art | [Blender 5.3.1 stable and 5.2.6 LTS](https://builder.blender.org/download/daily/) | Use the current stable 5.3.1 for the original model, UV work, rig and Cycles comparisons. 5.2.6 is the alternative for a longer support window. Freeze one before authoring. Blender is a proposed tool. |
 
@@ -1373,15 +1375,19 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 **24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next.** Let the climb go past 18 m. [The first piece](#the-first-piece) is small, changes nothing on the practice oak and can start at once. New game work starts when the owner says so.
+**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day and has only been played by scripts on a Mac.
 
 ### What you can play today
 
-One dry oak in daylight, 18 m high, with four forks on the front route and twelve solid limbs in all. The squirrel climbs by itself. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. A square hit ends the run. A clean run takes 12.5 s and stops at the crown. One best height is kept. Wind moves the outer wood, the leaves, the shade and the sound, and never the collision.
+**The endless climb.** Tree after tree, each grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
 
-It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1). The current build has it and has not been on a phone yet.
+**The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown.
 
-**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together.
+Both keep their own best. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. Wind moves the outer wood, the leaves, the hair, the shade and the sound, and never the collision.
+
+It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
+
+**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
 ### What the evidence says
 
@@ -1403,47 +1409,43 @@ The [CPU study](#one-oak-from-the-squirrels-viewpoint) finished on 24 December. 
 
 ### The order
 
-Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play. A step is done when the row says so and the existing checks still pass.
+Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play.
 
-| Step | What the player gets | Done when |
+| Step | What the player gets | State |
 | --- | --- | --- |
-| **A1 · Past the finish** | A longer oak beside the practice oak. The run no longer stops at 18 m. | [See below](#the-first-piece). |
-| **A2 · Hearts and acorns** | Three hearts, a catch and recovery after a hit, curved acorn trails, the previous best as a mark beside the height. | A hit costs exactly one heart. There is always a way on. Skipping a trail is a real choice. |
-| **A3 · The next tree** | A second oak, one broad bough across to it and one short automatic leap with a lower branch to catch. | The landing is visible before the choice. Steering works at once after it. No loading, no cut, no lost metres. |
-| **A4 · No end** | Linked trees made from tested layouts, with Speed and Fireball. | [A minute without pickups, 10,000 joins, 1,000 crossings](#how-to-reject-a-bad-endless-run). |
-| **B1 · One real fork** | The first fork gets a shaped trunk, raised bark edges, a split grain, a clean underside and a shadow under each paw. | It reads in plain grey, and the opening is easier to see than today, measured at the same poses. |
-| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs press down and spring back. | Three neighbouring leaves peak at different times over 20 s. No loop shows at the old 5.56 s. |
-| **B3 · All forks** | The accepted fork on every tree in the run. | No repeated outline in one climb, no hitch at a crossing. |
-| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | [The phone list](#what-only-a-phone-can-show). |
-| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Each tree changes the line you take. |
-| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | [Weather pairs](#09-weather-and-seasons) and [wildlife checks](#10-wildlife-at-the-edge-of-the-climb) with the same outcomes for the same steering. |
-| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Hardware checks pass. Nothing goes to Apple without the owner's word. |
+| **A1 · Past the finish** | A second climb beside the practice oak that does not stop at 18 m. | Built. The practice oak still gives the same 6,157 contact and 1,039 course results. |
+| **A2 · Hearts and acorns** | Three hearts, recovery after a hit, curved acorn trails, the best mark beside the height, a count-in after a pause. | Built. A hit costs exactly one heart. |
+| **A3 · The next tree** | One short automatic leap to another oak. | Built, straight off the broken top instead of along a bough. No loading and no cut. |
+| **A4 · No end** | Linked trees made from tested layouts, with a boost and a charge. | Built. [What was tested](#what-was-tested). |
+| **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
+| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
+| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order. Trees do not yet look very different at a glance. |
+| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Every oak has its own colour and shape, but all are oaks and all stand straight. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only. Grip, snow and [wildlife](#10-wildlife-at-the-edge-of-the-climb) are open. [Weather pairs](#09-weather-and-seasons) still apply. |
+| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Open. Nothing goes to Apple without the owner's word. |
 
-**Order.** A1 first, then A2 and B1 together, then A3. C follows every step. D to F wait until the endless climb is worth a second go.
+**Order.** C first. What the owner finds on the phone comes before D, E and F.
 
-#### The first piece
+#### What was tested
 
-**A1a · Make the course a value.** `Climb` reads its length, radius and limbs from the global `Course`. Give it a course to climb instead, and keep the practice oak as the only one. Give every limb a stable number. Nothing changes on screen. *Done when all 1,039 course checks, 6,157 contact checks and 7,920 replays print the same figures as before.*
-
-**A1b · Climb on.** Add a second course: the practice oak, then new wood above it with four more rows of limbs from the tested layout rule. Offer it on the start screen next to the practice oak, with system buttons, and keep its best apart. The bark map, the trunk grid and the sky are built for 18 m, so this step runs the nine sections already in the game a second time, turned round the trunk, with the bark blended over the new join. *Done when a scripted run and a tilt run pass 18 m without a stop, a stall or a visible seam on Mac and in the iPhone simulator, and the practice oak still gives the same pictures.*
-
-Code that takes 18 m or the one course for granted, besides `Climb`: the list of boughs at the top of `Oak.swift`, its bark map, trunk grid, texture coordinates and moss rows; `upperEye` in `Renderer.swift`; the near-branch heights in `FrameCapture.swift`; and the words on the start screen. Ten of the test programs read `Course` too.
-
-These come from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11). Its other points belong to later steps:
-
-| Found in the code | Step |
+| Question | Answer on this Mac, 24 December |
 | --- | --- |
-| The run ends at `Course.length`, and every move is clamped to it. | A1a |
-| `Course.radius` is one number for physics, camera, drawing and sound. | A1a, then a changing radius in A3 |
-| Every tick tests every limb. `passed` and `scraped` are places in that list. | A1a for the numbers, A4 for a moving window |
-| Height is a 32-bit float from the ground. After 1,000 trees it could only move in 2 mm steps. | A3: height within each tree, the total in a `Double` |
-| One bark map and one trunk grid for 0 to 18 m. The sky is a 36 m sphere round the base. | A1b for the wood, A3 for the sky |
-| One best height. Recordings stop at 20 s. | A1b |
+| Can every tree be climbed? | Yes. 10,000 grown trees were each finished by a simple driver from the angle at which it left the tree before. Neutral steering or a full turn held all the way never got to the top. |
+| Is there time to react? | From the moment a row comes into view until the last useful turn there are at least 1.108 s, and 1.375 s in the middle of the range. A boost only starts well below a row and ends before the row after next comes into view. |
+| Does a long run drift? | 1,000 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
+| Does the same seed give the same run? | Yes, tick for tick, and a recording of an endless run can be replayed and is checked against the rules. |
+| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 8.5 cm to wood, and passes 40 cm over the broken top. |
+| Does a new tree cost a frame? | A tree is grown and built in the background in about 50 ms, long before it is needed. In a live run over four trees one frame in 5,448 took longer than 25 ms, with other work running on the Mac. |
+
+What the code took for granted before is settled too: a limb has a number, the bark map turns with each tree, two trees can stand in one scene, and the sky glides on during a leap. These came from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11).
 
 ### What only a phone can show
 
 The code is in place for all of these. Each needs a minute with the real thing.
 
+- The endless climb: is it fun for five minutes, is the first heart lost for a fair reason, and does the leap feel good or make you queasy?
+- Frame rate and heat over ten minutes of the endless climb. At 1,206 × 2,622 the new picture takes the Mac's GPU a third longer per frame than before, 1.86 ms instead of 1.40 ms at p95, and 2.11 ms from behind.
 - Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
 - The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
 - Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
@@ -1453,45 +1455,45 @@ The code is in place for all of these. Each needs a minute with the real thing.
 
 ### Every other idea on record
 
-Nothing here is lost. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
+Nothing here is lost. **Built** means it is in the game. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
 
 | Idea | Verdict | Why |
 | --- | --- | --- |
-| [Three hearts, recovery, acorn trails, best mark](#04-nutty) | Keep · A2 | They make a longer climb worth it. |
-| [Speed and Fireball](#04-nutty) | Keep · A4 | They need hearts, warning times and a branch that can split. |
+| [Three hearts, recovery, acorn trails, best mark](#04-nutty) | Built · A2 | They make a longer climb worth it. |
+| [Speed and Fireball](#04-nutty) | Built · A4 | Winged seeds give two seconds of speed. An ember breaks the next branch you would have hit. |
 | [Shield](#04-nutty) | Drop | Hearts and Fireball already do this. |
 | [Three paces](#04-nutty) | Later · D | One pace has to be fun first. |
-| [Practise the fork you missed](#practise-the-fork-you-missed) | Later · A4 | Useful once a run is long. Instant retry covers 18 m. |
-| System buttons on the start, pause and result screens | Keep · A1b | The owner wants native controls. Today they are drawn by hand. The start screen gets a second choice in that step anyway. |
-| [Count-in after a pause](#04-nutty) | Keep · A2 | Small, and a paused long run is worth protecting. |
+| [Practise the fork you missed](#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
+| System buttons on the start, pause and result screens | Built | The owner wants native controls. |
+| [Count-in after a pause](#04-nutty) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](#04-nutty) | Drop | No use for them in this game. |
-| [Result screen with cause, trees and acorns](#04-nutty) | Later · A3 | It follows the things it reports. |
-| [A mirrored route](#04-nutty) | Keep · A1b | A cheap way to see whether people favour one side. |
+| [Result screen with trees and acorns](#04-nutty) | Built · A3 | It does not name the cause yet. |
+| [A mirrored route](#04-nutty) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](#14-research-notes-for-the-oak) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Later · D | A whole animated squirrel. First person comes first. |
-| [Changing trunk shape, flexible limbs, physical leap](#07-weight-grip-and-flight) | Keep · A3 | Only what one crossing needs. |
+| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | 21 cm of squirrel with a tail that lags behind the turns. Through its eyes stays the default. |
+| [Changing trunk shape, flexible limbs, physical leap](#07-weight-grip-and-flight) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](#07-weight-grip-and-flight) | Later · E | The simple model plays well on dry wood. |
-| [Branch breaks](#07-weight-grip-and-flight) | Later · A4 | Arrives with Fireball, on prepared wood only. |
+| [Branch breaks](#07-weight-grip-and-flight) | Built · A4 | The limb goes and ten pieces fly. |
 | [Wind that pushes the squirrel](#09-weather-and-seasons) | Later · E | Until then wind stays decoration. |
-| [Seasons, rain, snow, night](#09-weather-and-seasons) | Later · E | One surface record drives them all. The order of its steps is worked out. |
+| [Seasons, rain, snow, night](#09-weather-and-seasons) | Partly built · E | Night, showers and autumn trees are in and change nothing about the grip. Snow is open. |
 | [Robin, bee, second squirrel, marten](#10-wildlife-at-the-edge-of-the-climb) | Later · E | Start with the robin, away from the line. |
 | Hawk as a threat | Drop | It belongs to [the film](#02-why-the-forest-in-the-film-feels-real). |
-| [Shaped fork, relief, contact shadows](#06-making-the-woodland-look-real) | Keep · B1 | The owner found the wood flat. |
-| [Leaves that move apart, one gust](#06-making-the-woodland-look-real) | Keep · B2 | The owner saw the leaves move together. |
-| [Hair that parts in the wind](#16-fur-wind-and-woodland-variety) | Keep · B2 | By bending the hairs already drawn. |
+| [Shaped fork, relief, contact shadows](#06-making-the-woodland-look-real) | Built · B1 | The owner found the wood flat. |
+| [Leaves that move apart, one gust](#06-making-the-woodland-look-real) | Built · B2 | The owner saw the leaves move together. |
+| [Hair that parts in the wind](#16-fur-wind-and-woodland-variety) | Built · B2 | By bending the hairs already drawn. |
 | Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
-| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Keep · A3 | The next tree has to read at a distance. |
-| [The sky opening at a crossing](#15-effects-and-immersion) | Later · A4 | With several crossings to compare. |
+| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Later · D | The next tree comes out of the haze without them. |
+| [The sky opening at a crossing](#15-effects-and-immersion) | Later · D | With several crossings to compare. |
 | [Close-up of the hollow with an acorn](#06-making-the-woodland-look-real) | Drop | It is off the climb. |
-| [Wet fur](#16-fur-wind-and-woodland-variety) | Later · E | Needs rain. |
+| [Wet fur](#16-fur-wind-and-woodland-variety) | Built · E | Darker streaks and beads of water in the coat. |
 | [Bark shadow table](#14-research-notes-for-the-oak) | Later · after B1 | 16 directions, one patch, on the phone. |
-| [Woodland library: 72 branches, 96 leaves, 48 coats](#woodland-04--paws-branches-and-leaves) | Keep · B1 to B3 | Shapes to model from. None is ready to drop in. |
+| [Woodland library: 72 branches, 96 leaves, 48 coats](#woodland-04--paws-branches-and-leaves) | Keep · D | Shapes to model from. None is ready to drop in. |
 | [Own scans of a real fork and own recordings](#13-source-assets-for-the-one-tree-proof) | Later · after B1 | Only if the modelled fork falls short. |
 | [Alternative wood and claw mix](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) | Keep · C | Ready. Needs one listen on the phone. |
-| [Sounds for catch, pickup, break and flight](#08-woodland-sound-day-and-night) | Keep · A2 to A4 | Each arrives with its feature. |
-| [Night and dawn sound, sound placed in space](#08-woodland-sound-day-and-night) | Later · E | Stereo from the side of the branch works now. |
-| [Taps for a catch and a landing](#15-effects-and-immersion) | Later · A3 | Never during a turn, where they could disturb the tilt. |
+| [Sounds for catch, pickup, break and flight](#08-woodland-sound-day-and-night) | Built · A2 to A4 | Each arrived with its feature. |
+| [Night and dawn sound, sound placed in space](#08-woodland-sound-day-and-night) | Partly built · E | The birds stop at night and rain is heard. Stereo from the side of the branch stays as it is. |
+| [Taps for a hit, a landing and a break](#15-effects-and-immersion) | Built · A3 | Never for a graze, where they could disturb the tilt. |
 | Music | Later · after D | Nobody has asked for it, and it would cover the wood. |
 | [Steady 60, then 80, 120 optional](#05-native-iphone-and-metal-plan) | Keep · C | 80 comes before 120 because it costs less heat. |
 | [MetalFX Temporal](#15-effects-and-immersion) | Later · C | Only if the phone cannot hold native resolution. |
@@ -1509,8 +1511,9 @@ Nothing here is lost. **Keep** means it has a step above. **Later** means it wai
 
 | Question | Recommendation |
 | --- | --- |
-| Start with the longer climb, or with the look of the wood? | The longer climb. The first piece is ready, and B1 follows as soon as A1 plays. |
-| Put the new build on the iPhone? | Yes, as soon as the phone is on its cable or on the same network as the Mac. It is a direct install and nothing goes to Apple. |
+| Through its eyes or from behind, which should be the first thing a new player sees? | Its eyes, until you have tried both on the phone. |
+| Is the endless climb fun? | Play it for five minutes on the phone. Say what annoys you first. That decides what comes next. |
+| Which comes after the phone test, new kinds of trees or weather that changes the grip? | New trees. They change the line you take. |
 | Test with ten strangers, as this chapter used to ask? | No. The owner plays each step, and a few friends try the first fork without help. |
 | Close the AIRR day? | Yes. Keep the inputs, drop the job. |
 | Swap in the alternative wood and claw sounds? | Decide by ear on the phone. |
@@ -1586,7 +1589,7 @@ Record **phone, OS, build, asset digest, mode, dimensions, evidence clips, slot 
 
 **The first oak uses Green Sanctuary and two oak leaf scans.** The branch bases meet the collision surfaces. Older brown leaves appear among the green ones. A full autumn canopy and animal ambience are later work.
 
-Collected on 22 December 2026. The working archive’s `Assets/` directory contains 33 original files totalling **2,940.6 MiB**. This is source storage. The game’s eventual memory and installation budgets must be measured separately. The [game](#nutty--the-old-oak) contains the derived textures, geometry code and cut audio separately.
+Collected on 22 December 2026. The working archive’s `Assets/` directory contains 33 original files totalling **2,940.6 MiB**. This is source storage. The game’s eventual memory and installation budgets must be measured separately. The [game](#nutty--how-to-play-build-and-check-it) contains the derived textures, geometry code and cut audio separately.
 
 **Storage decision · 23 December 2026.** [No fixed installed size target](#16-fur-wind-and-woodland-variety). Keep the best available master, then compare lighter runtime formats at climbing speed. The current 17 game resources total 78.35 MB. Track download size, installed size, resident memory and frame time independently.
 
@@ -1688,7 +1691,7 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 
 **Wind and variety.** The next [woodland library](#woodland-04--paws-branches-and-leaves) pairs colour with geometry, directional or mechanical attributes and reproducible seeds. Judge new fork shapes in plain grey, then repeat with bark. Judge the groom at rest, in opposite gusts and after a brush. Compare dry and green leaf clusters under the same backlight. Keep changing motion and local lighting out of the base colour.
 
-**The second run now covers the course.** Nine independently varied sections share their boundary data. The old four-metre brightness repeat fell from 1.000 to 0.00034 in the downsampled comparison. The [second study](#nine-sections-of-a-climbing-oak) explains the sampling limits and transfer checks. The [runtime bake](#nutty--the-old-oak) retains the overall pattern. Check for recognisable small marks in the moving game as well.
+**The second run now covers the course.** Nine independently varied sections share their boundary data. The old four-metre brightness repeat fell from 1.000 to 0.00034 in the downsampled comparison. The [second study](#nine-sections-of-a-climbing-oak) explains the sampling limits and transfer checks. The [runtime bake](#nutty--how-to-play-build-and-check-it) retains the overall pattern. Check for recognisable small marks in the moving game as well.
 
 **The first AIRR run produced two test layouts.** The [8K oak study](#oak-at-8k) records the input resolution, local join repair, comparison sizes and remaining repeats. A two-metre scan repeated over 18 m gives nine chances to recognise the same scar. The player can circle the trunk, so every angle and every change of light matters. Use the compute for generating and comparing material variants offline. The phone, Mac and Apple TV should run independently of it.
 
@@ -1822,7 +1825,7 @@ The separate **Exa Ultra** investigation reported 145 searches and returned 55 d
 
 ## 15 Effects and immersion
 
-**Discussion notes · 23 December 2026.** The goal is one convincing near miss and one landing on the [endless route](#04-nutty). Keep the gap unmistakable at speed. These are experiments for the next build. The phone still has the [first oak](#nutty--the-old-oak).
+**Discussion notes · 23 December 2026.** The goal is one convincing near miss and one landing on the [endless route](#04-nutty). Keep the gap unmistakable at speed. These are experiments for the next build. The phone still has the [first oak](#nutty--how-to-play-build-and-check-it).
 
 ### The moment to aim for
 
@@ -2027,7 +2030,7 @@ All 30 PNGs were decoded at their expected dimensions and bit depth. Reduced pix
 
 **The full 18 m can now use a different 8K square for every 2 m of height.** Start at the lower edge of Oak-01. Each image faces up the tree, so its top meets the bottom of the next image. For a flat sheet put Oak-09 at the top and Oak-01 at the bottom. Wrap horizontally. Do not shuffle the panels.
 
-[Check the four-metre join at 4,608 × 8,192](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-8K.jpg) or [open a small preview](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-preview.jpg). The centre of the image crosses Oak-02 to Oak-03. This is a flat material study under raking light. The [game](#nutty--the-old-oak) uses the same variant family on moving geometry.
+[Check the four-metre join at 4,608 × 8,192](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-8K.jpg) or [open a small preview](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-preview.jpg). The centre of the image crosses Oak-02 to Oak-03. This is a flat material study under raking light. The [game](#nutty--how-to-play-build-and-check-it) uses the same variant family on moving geometry.
 
 ### Files per section
 
@@ -2302,13 +2305,27 @@ The [checksums](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-
 
 ---
 
-## Nutty · the old oak
+## Nutty · how to play, build and check it
 
-Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release to stay on that side. A graze slows you down. A square hit ends the attempt. Best height stays on the device.
+The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen offers two climbs, and each keeps its own best on the device.
 
-[Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#first-climb-checkpoint)
+- **Climb on.** The endless climb. Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
+- **The old oak.** The practice climb. The same 18 metres every time. A square hit ends the attempt.
 
-[Watch the breeze and climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) · [Circle left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4)
+| On the bark in the endless climb | What it does |
+| --- | --- |
+| Acorn | Counts one. The last acorn of a full trail counts two. A trail runs along the bark beside the easy line. |
+| Heart | Gives back one lost heart. With all three it counts as an acorn. |
+| Winged seeds | A quarter faster for two seconds. |
+| Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
+
+The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer until the twelfth tree. The day moves on as you climb: morning on the first tree, dusk on the seventh, night on the ninth and dawn on the twelfth. From the third tree on a shower can pass over, and about one tree in five is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
+
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. Steering and rules are the same in both.
+
+[Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#development-checkpoint)
+
+[Watch the endless climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Endless.mp4) · [Watch the breeze and climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) · [Circle left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4)
 
 Leave the squirrel still at Start to see the wood and foliage move. Pause holds the wind. Reduce Motion stops the wind and collision impulse. Steering still turns the view and changes which parts of the crown are visible.
 
@@ -2320,7 +2337,9 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 | Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to the buttons at the top and Space presses them. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
-**First route.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
+After a pause the endless climb counts 3, 2, 1 before it goes on.
+
+**First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
 **Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
@@ -2351,7 +2370,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | Command | Result |
 | --- | --- |
 | `GRAPHICS_FRAMES=300 Tools/graphics-check.sh /tmp/nutty-graphics` | Compare GPU and CPU times for identical poses, check concurrent draws and resizing, and save three PNGs. Requires macOS 27, Metal 4 and MetalFX Spatial support. |
-| `Tools/test.sh` | Motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
+| `Tools/test.sh` | Rules of the endless climb, 10,000 grown trees, the path of the leap, motion delivery, control replays, recovery windows, audit logic, contact math, paw placement on Metal, material agreement, moss root placement, sound and bypass searches. |
 | `Tools/inspect.sh /tmp/nutty-sky --forest` | Test the world-space sky in both turn directions, after a full turn, 10 m higher and with the camera still. For landscape set `FRAME_WIDTH=1024 FRAME_HEIGHT=576`. |
 | `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure serial offscreen rendering at 1,206 × 2,622. Set `NUTTY_METAL=4` or `NUTTY_METAL=legacy` to compare queues. Keep MetalFX off. The log names the actual renderer and shader library. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
 | `FOREST_PACKAGE="/path/to/current/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
@@ -2371,6 +2390,9 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
+| `TREES=3 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, over three leaps and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
+| `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_BOTH=1` to see every second tree from behind. |
+| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` one still from each of twelve trees, from morning through a night to dawn. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
@@ -2389,7 +2411,7 @@ gzip -cd ../Captures/Measurements/Wind/Pace60/pace.csv.gz | "$out/passes" > "$ou
 
 Recording is off by default. To collect one play session locally, set `NUTTY_RECORD=1` in the launch environment. Each finished or failed run writes a separate CSV in `Nutty-Steering` under the app's Documents folder on iOS or its Caches folder on Mac and tvOS. On Mac, `NUTTY_RECORD_DIR` selects a different absolute output folder. Remove the launch setting to end collection.
 
-Rows contain relative times, the selected input, sample and delivery times when using tilt, the demand consumed at each tick, the resulting path and contact events. Pauses separate segments. Raw sensor axes and device identifiers stay out of the file. The exporter validates every tick against the current simulation before making a film. It omits pauses. Recordings from an older layout can fail validation.
+Rows contain relative times, the selected input, sample and delivery times when using tilt, the demand consumed at each tick, the resulting path and contact events. Pauses separate segments. Raw sensor axes and device identifiers stay out of the file. The exporter validates every tick against the current simulation before making a film. It omits pauses. Recordings from an older layout can fail validation. A recording of the endless climb begins with its seed. The seed and the demands are enough to repeat the whole run, and the exporter checks every tick of it in the same way.
 
 ```sh
 out=$(mktemp -d)
@@ -2407,6 +2429,8 @@ python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv
 ```
 
 Pass the path to a build made with `CODE_SIGNING_ALLOWED=NO`. A signed one runs in the App Sandbox and cannot write to your folder. `NUTTY_RECORD_DIR` has the same limit. The Mac tool opens one visible copy on the Mac's own display without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
+
+Set `AUDIT_SCENARIO=endless` to measure the endless climb. A driver steers from the state of the run, so each seed gives the same run again. It leaves about one branch in nine to a hit, so that slips and lost hearts are measured too. The report lists when each new tree was built and ready.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -2427,6 +2451,8 @@ For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200`
 
 The [nine 8K panel sets](#nine-sections-of-a-climbing-oak) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. [Only visible strips of the oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Strips/README.md) need colour draws. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies the distant canopy. Projecting it onto a 36 m sphere gives the player a changing view on the way up. Clouds drift separately. The sun keeps a fixed world direction. Twelve branch profiles support 23,907 leaves drawn from 14 scans. A travelling bend moves twigs together and each blade flutters on its own stem. Sixteen phases of shade follow the geometry across the trunk and paws. The close shadow projection follows the climb in whole pixels. [See the light and grip checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md). Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
 
+In the endless climb the mixer adds the finds, the slip, the breaking branch and the rush of the leap, all made from the same recordings. Rain is built from single drops, so that a heavier shower has more of them before it gets louder. Towards night the birds are filtered out of the forest and a quiet bed of wind, far twigs and crickets takes their place. These come from [WoodlandAudio.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/WoodlandAudio.swift) and nobody has listened to them on a phone.
+
 The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](#13-source-assets-for-the-one-tree-proof) records original files and credits.
 
 The [full run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4), [graze and recovery](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Close-pass.mp4) and [impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) uses a smaller first turn to keep the bough above the paws.
@@ -2437,7 +2463,36 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 
 ---
 
-## First climb checkpoint
+## Development checkpoint
+
+### 24 December 2026 · the endless climb
+
+Everything in the [development plan](#the-order) from A1 to B3 is built. It was made in one day by several Claude sessions and has been played by scripts on a Mac and in the iPhone simulator. **No person has played it, and it has not run on a phone.** [Rules and controls](#nutty--how-to-play-build-and-check-it).
+
+| Part | Where it lives |
+| --- | --- |
+| Rules of the endless climb: hearts, finds, slip, leap | [Ascent.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Ascent.swift), on top of [Climb.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Climb.swift), which now takes its course as a value |
+| Trees from a seed | [Forest.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.swift). Each tree is drawn row by row and tried with the real climb before it is used. |
+| Picture of the leap | [Flight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Flight.swift) |
+| Things on the bark, and the pieces of a broken branch | [FindModels.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FindModels.swift) |
+| Light through the day | [Daylight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Daylight.swift) |
+| Showers, wet bark, autumn trees, falling leaves | [Weather.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Weather.swift) |
+| The whole squirrel and the camera behind it | [Squirrel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.swift), [ChaseView.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/ChaseView.swift) |
+| Sounds of finds, slip, break, leap, rain and night | [WoodlandAudio.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/WoodlandAudio.swift) |
+| Several trees in one scene | `OakModel` and `Placement` in [Renderer.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift). A tree takes about 50 ms and 25 MB to build, in the background. |
+| Endless recordings and frame audits | [RunRecord.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/RunRecord.swift), [AuditDriver.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/AuditDriver.swift), [FrameCapture.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FrameCapture.swift) |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro, sound against the wall clock included | All passed. 1,039 course, 6,157 contact and 332 paw checks and 7,920 control replays as before. New: 246,065 rule checks with 1,000 leaps in one run, 10,000 grown trees, 363 checks of the leap and 31,230 sound checks. |
+| Release builds | iPhone, Mac and Apple TV, each with all 17 matching resources. |
+| Mac interface by script | Both climbs, pause, retry, drag, tilt and three replays. An endless run over four trees had one frame above 25 ms in 5,448, with other work on the Mac. |
+| iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
+| Hosted Mac | The suite without its wall-clock check, the three builds, the Apple TV remote, the Mac keys and an endless run. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | 1.86 ms at p95 against 1.40 ms before, and 2.11 ms from behind. |
+| Independent review | Eight findings, all fixed. |
+
+**Known weak spots.** From behind, the squirrel moves well but its legs are plain and its coat is flat, so its eyes stay the default view. The fork still pinches where a limb leaves the trunk. Rain is easier to see on the bark than in the air. The glowing ember does not light the bark around it. The dappled shade on the bark still sways in the old rhythm, a little out of step with the new leaves. Nobody has listened to the new sounds, which were judged from levels and spectra.
 
 ### 24 December 2026 · the review is settled
 
@@ -2471,7 +2526,7 @@ The project checks passed again, including 1,039 simulation cases, 6,157 contact
 
 ### Earlier wind build and phone installation
 
-**23 December 2026, 06:59 GMT.** [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Controls and build instructions](#nutty--the-old-oak) · [One-oak plan](#12-development-plan)
+**23 December 2026, 06:59 GMT.** [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Controls and build instructions](#nutty--how-to-play-build-and-check-it) · [One-oak plan](#12-development-plan)
 
 Press Space. Go left of the first fork, turn right, hold that line past the third and go left again for the fourth. Release the key to brake. Neutral steering ends at 3.36 m. The fixed finish is 18 m.
 
