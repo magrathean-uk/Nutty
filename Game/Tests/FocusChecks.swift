@@ -54,11 +54,14 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
             ("load",{},{session.loaded}),
             ("Space starts with nothing tabbed to",space,{session.phase == .climbing}),
             ("Space pauses",space,{session.phase == .paused}),
-            ("Tab reaches a button",tab,{session.buttonFocused}),
+            // The main button may have the focus first, and more than one can follow it.
+            ("Tab",tab,{true}),
+            ("Tab reaches a button at the top",{[weak self] in if !session.buttonFocused {self?.tab()}},{session.buttonFocused}),
             ("Space presses it",space,{session.telemetry || session.highRate}),
             ("the climb did not resume",{},{session.phase == .paused}),
             ("Return resumes",{[weak self] in self?.press(36,"\r")},{session.phase == .climbing}),
             ("Space pauses while a hidden button had the focus",space,{session.phase == .paused}),
+            ("Space resumes without another Tab",space,{session.phase == .climbing}),
         ]
         next()
     }
@@ -69,7 +72,7 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
             exit(0)
         }
         steps[0].1()
-        deadline = CACurrentMediaTime()+(steps.count == 8 ? 20 : 2)
+        deadline = CACurrentMediaTime()+(steps[0].0 == "load" ? 20 : 2)
         wait()
     }
     func wait() {

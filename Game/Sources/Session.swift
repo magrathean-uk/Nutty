@@ -256,7 +256,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     #if os(macOS)
     private var monitor: Any?
     var buttonFocused = false
-    private var spaceIsForButton = false
+    private var spaceIsForButton = false, tabbed = false
     #endif
 
     func attach(_ canvas: MTKView) {
@@ -305,10 +305,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 if event.type == .keyDown {self.hand.key(k,down:true,at:CACurrentMediaTime())}
                 return nil
             }
-            // With keyboard navigation on, Space presses the button that has the
-            // focus. During a climb the buttons are hidden and it still pauses.
+            // With keyboard navigation on, Space presses the button that Tab has
+            // reached. macOS gives one the focus by itself when a panel appears, and
+            // then Space still starts the climb. During a climb it always pauses.
+            if k == 48 && event.type == .keyDown && self.phase != .climbing {self.tabbed = true}
             if k == 49 {
-                if event.type == .keyDown {self.spaceIsForButton = self.buttonFocused && self.phase != .climbing}
+                if event.type == .keyDown {self.spaceIsForButton = self.tabbed && self.buttonFocused && self.phase != .climbing}
                 if self.spaceIsForButton {return event}
             }
             if [36,49,53].contains(k) {
@@ -448,6 +450,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
         #if os(iOS)
         primedFor = nil     // it has gone back to sleep during a pause
+        #elseif os(macOS)
+        tabbed = false
         #endif
         previous = run
         endingAt = nil

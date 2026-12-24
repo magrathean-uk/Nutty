@@ -59,11 +59,6 @@ jobs:
         env:
           # One engine check follows the wall clock and a hosted Mac cannot keep up.
           AUDIO_PROOF_PACED: skip
-      - name: Press the Mac buttons from the keyboard
-        run: |
-          # Keyboard navigation, as in System Settings.
-          defaults write -g AppleKeyboardUIMode -int 2
-          Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys
 
   remote:
     name: Press the Apple TV remote
@@ -90,3 +85,20 @@ jobs:
           set -o pipefail
           xcodebuild test -project Game/Nutty.xcodeproj -scheme NuttyTV -configuration Release -destination "id=$id" \
             -derivedDataPath "$RUNNER_TEMP/tv" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
+
+  keyboard:
+    name: Press the Mac buttons from the keyboard
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Game
+      - name: Install the Metal compiler
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Tab, Space and Return
+        run: |
+          # Keyboard navigation, as in System Settings.
+          defaults write -g AppleKeyboardUIMode -int 2
+          Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys

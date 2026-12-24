@@ -146,7 +146,7 @@ struct ForestView: View {
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
     #if os(macOS)
-    private enum Control {case rate, gauge}
+    private enum Control {case rate, gauge, start}
     @FocusState private var focus: Control?
     #endif
     private var playing: Bool { session.phase == .climbing }
@@ -303,6 +303,9 @@ struct ForestView: View {
                                     .foregroundStyle(pine).frame(maxWidth:readable(320),minHeight:readable(58))
                                     .background(accent,in:Capsule())
                             }.buttonStyle(.plain).padding(.top,readable(13))
+                            #if os(macOS)
+                            .focused($focus,equals:.start)
+                            #endif
                         } else {
                             ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
                         }
@@ -321,7 +324,8 @@ struct ForestView: View {
         .onChange(of: scene) { _, value in session.setActive(value == .active) }
         .onChange(of: reduceMotion, initial:true) { _, value in session.reduceMotion = value }
         #if os(macOS)
-        .onChange(of: focus) { _, value in session.buttonFocused = value != nil }
+        .defaultFocus($focus,.start)
+        .onChange(of: focus) { _, value in session.buttonFocused = value == .rate || value == .gauge }
         #endif
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         #if os(iOS)
