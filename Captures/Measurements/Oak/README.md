@@ -1,6 +1,6 @@
 # First oak · local build checks
 
-[Play on Mac](../../../Builds/Nutty.app) · [Gameplay and controls](../../../Game/Gameplay.md) · [Current checkpoint](../../../Game/CHECKPOINT.md)
+[Build for Mac](../../../Builds/README.md) · [Gameplay and controls](../../../Game/Gameplay.md) · [Current checkpoint](../../../Game/CHECKPOINT.md)
 
 This report covers the earlier package at `7a703bc`. The [newer Mac build](../Glide/README.md) uses the same art and shaders with revised input and view timing. The last change after the `bc1c185` gameplay checks preserved the colour of partially transparent leaves in the iOS and tvOS packages. The simulation, shaders, mesh, Mac resources and sound stayed the same. The [fresh builds](builds.txt) used Xcode 27.3 and Swift 6.4.4 in Swift 5 mode. The arm64 Mac app passed strict ad hoc signature verification, launched a window and [closed cleanly](launch.txt). The ZIP passed its integrity and checksum tests. The iOS, iOS Simulator and tvOS builds are unsigned. The only build warning on each target was the metadata tool skipping App Intents. This game has no App Intents.
 

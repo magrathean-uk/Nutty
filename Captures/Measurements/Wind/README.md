@@ -1,6 +1,6 @@
 # The oak in a breeze
 
-[Play on Mac](../../../Builds/Nutty.app) · [Watch the start and ascent](../../Breeze-and-climb.mp4) · [Compare the four main branches](../../Four-branches.jpg) · [Inspect the first approach at 8K](../../First-branch-8K.png)
+[Build for Mac](../../../Builds/README.md) · [Watch the start and ascent](../../Previews/Breeze-and-climb.mp4) · [Compare the four main branches](../../Four-branches.jpg) · [Inspect the first approach at 8K](../../../Materials/Inventory/README.md)
 
 Leave the squirrel still for four seconds. Watch the high forks against the bright sky, then the broken patches of shade across the bark. Start and steer round the tree. A gap in the crown should move across the view as the squirrel turns and open or close as it climbs. The sun keeps its compass direction. Pause or enable Reduce Motion to hold the wind still.
 
@@ -12,13 +12,13 @@ The twelve solid boughs have different lengths, bends, forks and side shoots. So
 
 The [new leaf sheet](../../../Game/Tools/leaves.sh) combines six green and eight older leaves from the [two oak scans](../../../13-Asset-register.md). Leaves vary in size, age, colour, tilt and light transmission. The current tree has 23,907 nearby leaves. Each stem moves with its twig. The blade can move independently. The prior mesh had more leaves and obscured some of the forks.
 
-The [breeze](../../../Game/Sources/Oak.swift) pushes the tips further than the heavier wood. It drives 16 phases of [moving shade](shade.txt) across bark and paws. The local speed of the bend changes the sound of the forest and passing air. Directional cues still come from the branch being passed. The visible breeze continues at Start, on the result screen and across retries. The [film](../../Breeze-and-climb.mp4) includes the forest bed over the four-second lead. In the app the audio starts with play.
+The [breeze](../../../Game/Sources/Oak.swift) pushes the tips further than the heavier wood. It drives 16 phases of [moving shade](shade.txt) across bark and paws. The local speed of the bend changes the sound of the forest and passing air. Directional cues still come from the branch being passed. The visible breeze continues at Start, on the result screen and across retries. The [film](../../Previews/Breeze-and-climb.mp4) includes the forest bed over the four-second lead. In the app the audio starts with play.
 
 The [sky shader](../../../Game/Sources/Forest.metal) uses the same view as the wood. The earlier panorama responded to the camera angle but had no depth. The new crown sits on a 36 m sphere with its centre five metres above the start. The cloud pattern drifts independently. This remains a distant photographic layer. The nearest branches are three-dimensional. The light is fixed at daytime. Wind bends the tree using repeating waves. It does not push the squirrel, alter traction or move the collision surfaces.
 
 ## Two ways round the oak
 
-[Turn left](../../Turn-Left.mp4) · [Turn right](../../Turn-Right.mp4) · [Tilt inputs](../../../Game/Tests/OrbitChecks.swift) · [Test results](Turns/check.txt)
+[Turn left](../../Previews/Turn-Left.mp4) · [Turn right](../../Previews/Turn-Right.mp4) · [Tilt inputs](../../../Game/Tests/OrbitChecks.swift) · [Test results](Turns/check.txt)
 
 Both paths begin on the near face. The first goes around to the left by 360.54°, the second to the right by 360.41°. Each clears the four branch rows without scraping and reaches 18 m in 12.5 seconds. Follow the bright sky between the limbs as the far side comes into view.
 
@@ -96,7 +96,7 @@ The [continuous check](clearance.txt) bounds every moving triangle up to 40 cm a
 
 ## What shipped locally
 
-[Build record](builds.txt) for `3b992c7` · [Asset hashes](resources.sha256) · [Mac archive](../../../Builds/Nutty-Mac.zip) · [Controls](../../../Game/Gameplay.md) · [Earlier interface checks](../Glide/README.md)
+[Build record](builds.txt) for `3b992c7` · [Asset hashes](resources.sha256) · [Mac archive](../../../Builds/README.md) · [Controls](../../../Game/Gameplay.md) · [Earlier interface checks](../Glide/README.md)
 
 All 17 source assets matched in Release builds for Mac, iPhone, iOS Simulator and Apple TV. [Reading all twelve leaf levels](leaf.txt) on Mac found no differing pixels in any of the four packaged textures. A [deliberately repacked control](leaf-control.txt) failed both file and pixel comparisons. The Mac app is signed locally. A [hidden launch](launch.txt) completed without taking focus and the test process exited normally. The initial mobile comparison builds were unsigned. At 06:59 GMT a separately signed Release build was installed and verified on an iPhone 17 Pro Max. It matched all 17 resources. Physical play and timing remain untested.
 

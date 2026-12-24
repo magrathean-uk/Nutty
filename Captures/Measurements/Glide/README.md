@@ -1,6 +1,6 @@
 # First oak · control and clock baseline
 
-[Current tree and package checks](../Wind/README.md) · [Current Mac app](../../../Builds/Nutty.app) · [Controls](../../../Game/Gameplay.md) · [Handover](../../../Game/CHECKPOINT.md)
+[Current tree and package checks](../Wind/README.md) · [Current Mac app](../../../Builds/README.md) · [Controls](../../../Game/Gameplay.md) · [Handover](../../../Game/CHECKPOINT.md)
 
 **Local revision `8624c0e`.** The input queue now respects which keys, stick samples, drag changes and remote moves had arrived at each physics step. The Mac view uses the display link’s prediction to smooth small variations between callbacks. Each draw records the original and displayed simulation positions during an audit. The tree, paws, contact solver, sound mix and route match the [earlier art checks](../Oak/README.md).
 

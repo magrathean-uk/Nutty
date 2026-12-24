@@ -4,7 +4,7 @@ Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release 
 
 [Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
-[Watch the breeze and climb](../Captures/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Turn-Left.mp4) · [Circle right](../Captures/Turn-Right.mp4)
+[Watch the breeze and climb](../Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](../Captures/Four-branches.jpg) · [Circle left](../Captures/Previews/Turn-Left.mp4) · [Circle right](../Captures/Previews/Turn-Right.mp4)
 
 Leave the squirrel still at Start to see the wood and foliage move. Pause holds the wind. Reduce Motion stops the wind and collision impulse. Steering still turns the view and changes which parts of the crown are visible.
 
@@ -123,7 +123,7 @@ The [nine 8K panel sets](../Materials/Climb-8K/README.md) supply colour, relief 
 
 The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](../Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](../13-Asset-register.md) records original files and credits.
 
-The [full run](../Captures/Full-climb.mp4), [graze and recovery](../Captures/Close-pass.mp4) and [impact](../Captures/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Captures/First-branch-8K.png) uses a smaller first turn to keep the bough above the paws.
+The [full run](../Captures/Previews/Full-climb.mp4), [graze and recovery](../Captures/Previews/Close-pass.mp4) and [impact](../Captures/Previews/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](../Materials/Inventory/README.md) uses a smaller first turn to keep the bough above the paws.
 
 For a Mac sampling comparison set `NUTTY_SAMPLES=2` or `NUTTY_SAMPLES=4` in the launch environment. The usual build uses a single sample. Sample count changes coverage along silhouettes. It does not change the number of simulation steps.
 
