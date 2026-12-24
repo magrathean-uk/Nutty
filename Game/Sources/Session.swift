@@ -520,9 +520,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if os(iOS) || PANEL_CHECK
         if tiltAvailable && !dragOnly && !controllerReady
             && !steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb) {
-            // Keep the tap and start with the first reading of an upright phone.
+            // Keep the latest tap and start with the first reading of an upright phone.
             tiltGuide = steering.preparation(at:CACurrentMediaTime())
-            startBy = tiltGuide == .missing ? nil : startBy ?? CACurrentMediaTime()+Self.patience
+            startBy = CACurrentMediaTime()+Self.patience
             warning = tiltGuide == .waking ? nil : tiltGuide.instruction
             return
         }
@@ -801,8 +801,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     action()
                     return
                 }
+                // A sensor that is waking up can report an error first, so that ends nothing yet.
                 if next == .upright {warning = next.instruction}
-                if next == .missing || now > startBy {
+                if now > startBy {
                     self.startBy = nil
                     warning = next == .upright ? next.instruction : MotionSteering.Preparation.missing.instruction
                 }

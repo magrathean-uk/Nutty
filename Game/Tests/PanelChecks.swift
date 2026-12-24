@@ -22,6 +22,7 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
     var neutral = 3.0, turnAngle = 0.0, lastSensor = 0.0
     var sending = false
     var savedSteady:Double?
+    var stumbled = false
     var sessionChanges = 0, counterChanges = 0, measurements = 0
     var observers = Set<AnyCancellable>()
     let inputs: [(Float,CGFloat)] = [(0.75,-56),(1.81,0),(4.11,56),(6.09,0),(12.37,-56),(14.34,0)]
@@ -179,12 +180,17 @@ final class PanelChecks: NSObject, NSApplicationDelegate {
             }
         case 10:
             if session.phase != .ready {fail("Started with no reading")}
+            // The sensor is still asleep at the tap, and its first word is an error.
+            if dt>0.15 && !stumbled {
+                stumbled = true
+                session.testGravity(.nan,at:now)
+            }
             if dt>0.3 {
                 sending = true
                 advance()
             }
         case 11:
-            // The sensor was still asleep at the tap. Its first readings start the climb.
+            // Its first good readings start the climb.
             if dt>0.4 {fail("The early tap was forgotten")}
             if session.phase == .climbing {advance()}
         case 12:

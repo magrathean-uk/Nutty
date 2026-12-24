@@ -19,8 +19,9 @@ struct Tilt {
     static let sameHold = 20.0
     var ready: Bool {isUpright && !recent.isEmpty}
 
-    /// The middle of the last second, by time. The jolt of the thumb and a lean that has only just
-    /// begun are short, so they do not move it, however far they go.
+    /// The mean of the middle half of the last second, by time. The jolt of the thumb and a lean that
+    /// has only just begun lie in the outer quarters, however far they go. A hand that swings to and
+    /// fro is neutral half way, which the single middle reading would miss.
     private var usual: Double? {
         guard isUpright, let latest = recent.last else {return nil}
         // Unwrap around the last attitude. A gap in the readings counts as one ordinary sample.
@@ -30,13 +31,14 @@ struct Tilt {
             return (Self.wrap(item.angle-latest.angle),min(0.04,max(0.001,item.time-previous)))
         }
         held.sort {$0.angle < $1.angle}
-        let half = held.reduce(0) {$0+$1.weight}/2
-        var sum = 0.0
+        let quarter = held.reduce(0) {$0+$1.weight}/4
+        var passed = 0.0, sum = 0.0
         for item in held {
-            sum += item.weight
-            if sum >= half {return Self.wrap(latest.angle+item.angle)}
+            let inside = min(passed+item.weight,3*quarter)-max(passed,quarter)
+            if inside > 0 {sum += item.angle*inside}
+            passed += item.weight
         }
-        return latest.angle
+        return Self.wrap(latest.angle+sum/(2*quarter))
     }
     /// The phone has rested within three degrees of `angle` for most of the last second.
     private func rested(at angle: Double) -> Bool {

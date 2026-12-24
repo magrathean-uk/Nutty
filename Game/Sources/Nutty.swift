@@ -277,7 +277,7 @@ struct ForestView: View {
     private var endless: Bool { session.kind == .endless }
     private var endlessResult: Bool { endless && cover == .impact }
     private var heading: String {
-        if cover == .ready || endlessResult {return "ONE OAK AFTER ANOTHER"}
+        if cover == .ready || endlessResult {return endless ? "ONE OAK AFTER ANOTHER" : "THE OLD OAK     18 M"}
         let height = String(format:"%.1f M",coverHeight)
         return session.bestShown < 0.05 ? height : height+String(format:"     BEST %.1f M",session.bestShown)
     }

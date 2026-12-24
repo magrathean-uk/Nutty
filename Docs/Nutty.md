@@ -2490,16 +2490,16 @@ The owner played the build on the phone. Everything worked. Two of the points ra
 
 | What changed | Where |
 | --- | --- |
-| A tap on Start always starts. Neutral is the middle of how the phone was held over the last second, so a jolt of the thumb or a lean that has just begun does not move it. | `usual` in [Tilt.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Tilt.swift) |
+| A tap on Start always starts. Neutral is the usual hold of the last second, so a jolt of the thumb or a lean that has just begun does not move it. | `usual` in [Tilt.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Tilt.swift) |
 | On the way into the climb and during the count-in it goes on looking for the usual hold and steers nothing. | `settling` in Tilt.swift, `pauseBeforeClimb` in [Session.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Session.swift) |
 | A quick retry keeps the last neutral. A phone that has rested in another position for most of a second gets a new one. | `calibrate` in Tilt.swift |
 | Start climb and Options are the only buttons before a climb. The view, tilt or drag, 120 Hz and the frame counter are in Options. The practice oak is left to tests. | [Nutty.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Nutty.swift) |
 
 | Check | Result |
 | --- | --- |
-| Starts by tilt with a restless hand | 280 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. |
+| Starts by tilt with a restless hand | 360 made-up starts at 30, 60, 100 and 120 readings a second: a jolt, a tremor, a hand that swings to and fro, a lean begun just before the tap, a phone still being raised. None had to wait. None steered once the phone was back in its usual hold. |
 | Project suite on an M3 Pro | Passed. Three sound checks that run against the wall clock were late while other work held the Mac at a load above 100, and all 31,230 passed by themselves afterwards. |
-| Mac interface by script | Start, pause, retry and drag, a tap before the sensor had woken, a broken motion stream, a new grip after a pause and three exact replays. |
+| Mac interface by script | Start, pause, retry and drag, a tap before the sensor had woken, whose first word was an error, a broken motion stream, a new grip after a pause and three exact replays. |
 | iPhone 17e simulator, iOS 27.2 | Start with two buttons, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
 | Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
 
