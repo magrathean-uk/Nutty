@@ -68,4 +68,7 @@ if missing:
 target = ROOT / "Docs/Nutty.md"
 if "--check" in sys.argv[1:]:
     sys.exit(0 if target.read_text() == text else "Docs/Nutty.md is out of date. Run python3 Docs/combine.py")
-target.write_text(text)
+# Write beside the page first, so that a full disk cannot leave half of it.
+draft = target.with_suffix(".new")
+draft.write_text(text)
+draft.replace(target)
