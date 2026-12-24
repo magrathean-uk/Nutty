@@ -19,6 +19,8 @@ if [[ ${1:-all} != audio ]]; then
   magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -depth 8 "PNG24:$tmp/Canopy.png"
   Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/output/Canopy.ktx"
   Tools/leaves.sh "$tmp/output/Leaf.png"
+  # The scanned leaves come from Tools/leaf-atlas.sh. The light on the bark needs their outlines.
+  cp "$o"/Leaf{Colour,Relief}.ktx "$tmp/output/"
   Tools/dapple.sh "$tmp/output" "$tmp/output/Dapple.bin"
   cp "$tmp/output/"* "$o/"
 fi

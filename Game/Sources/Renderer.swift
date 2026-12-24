@@ -559,7 +559,8 @@ extension ScenePart {
 final class OakModel: @unchecked Sendable {
     let bark: Bark
     let radialSamples: MTLBuffer
-    fileprivate let wood, leaves: GpuMesh
+    fileprivate let wood: GpuMesh
+    fileprivate let leaves: LeafMesh
     fileprivate let strips: TrunkStrips
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
@@ -592,8 +593,7 @@ final class OakModel: @unchecked Sendable {
         #endif
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood))
-        leaves = try GpuMesh(device, grove.leaves, label: "Canopy", batchSize:192, wind:grove.leafWind,
-                             limbs:grove.limbRanges.map(\.leaves))
+        leaves = try LeafMesh(device, grove)
     }
 
     var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers}
@@ -1025,13 +1025,17 @@ final class Renderer {
             squirrel.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown,
                           eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:near ? nil : main)
         }
-        if !near { foliage.draw(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,colour:main) }
+        if !near { foliage.draw(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
+                                  eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main) }
+        else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
+                             eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
         drawFinds(encoder,pose:pose)
         guard let (model,place) = other, !near || pose.crossing != nil else {return}
         // Its trunk faces the eye from the side, so every strip may be in view.
         model.strips.draw(encoder,from:0,to:model.trunkTop,eye:.zero,shadow:true,place:place)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [])
-        if !near {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],colour:main)}
+        if !near {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],
+                               eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main)}
     }
 
     private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {

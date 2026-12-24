@@ -47,9 +47,27 @@ struct CostChecks {
         pass.depthAttachment.clearDepth = 1
         pass.depthAttachment.storeAction = .dontCare
 
+        // COST_VIEW=behind looks from behind the squirrel. COST_VIEW=leap hangs between two trees,
+        // where two crowns are in view, once through the leap in every 96 ticks.
+        let view = env["COST_VIEW"] ?? ""
+        let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
+        if view == "leap" {
+            renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:old)))
+            renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:new)))
+        }
+        func pose(_ state: Climb, _ tick: Int) -> ViewPose {
+            var p = ViewPose(run:state)
+            if view == "behind" {p.chase = 1}
+            guard view == "leap" else {return p}
+            p = ViewPose(height:old.length,angle:0.5,stride:old.length/0.42,time:Float(tick)/120)
+            (p.course,p.boughs,p.finds,p.next) = (old,old.boughs,old.finds,(new,0.2,1))
+            p.crossing = (Crossing(launch:.init(height:old.length,angle:0.5),landing:.init(height:Crossing.landingHeight,angle:0.2)),
+                          Float(tick%96)/95)
+            return p
+        }
         func render(_ state: Climb, _ lap: Int, _ tick: Int) throws -> Measurement {
             try autoreleasepool {
-                let cmd = try renderer.encode(ViewPose(run:state),into:pass,aspect:Float(w)/Float(h))
+                let cmd = try renderer.encode(pose(state,tick),into:pass,aspect:Float(w)/Float(h))
                 cmd.commit()
                 cmd.waitUntilCompleted()
                 if let error = cmd.error {throw error}
