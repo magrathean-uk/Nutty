@@ -1,0 +1,5 @@
+sample,probe_pairs,quantity,original_mean_absolute_change,remapped_mean_absolute_change
+297,104,red_albedo,0.09423922,0.03224098
+297,104,green_albedo,0.01583408,0.00722690
+297,104,blue_albedo,0.00508036,0.00263626
+297,104,four_row_linear_luminance,0.007983498236136215,0.005395393840760628

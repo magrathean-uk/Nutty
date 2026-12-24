@@ -1,5 +1,7 @@
 # AIRR 05 readiness
 
+**24 December 2026.** The [Linux CPU results](CPU-2026-12-24/README.md) supersede the partial still count below. Both 4,020 × 8,740 views are complete. The 23 December record preserves the state at handover. A phone benchmark and a new AIRR run remain open.
+
 **23 December 2026 · Planning only.** The next decision is whether a moving fork is believable and fair on a phone. The public replay study is usable now. The expanded experiment has private prototypes and several measurements. Its submission package, GPU validation and return procedure remain open. No new upload to AIRR, scheduler receipt, launch time or download date exists.
 
 [Use the master prompt](../../MASTER-PROMPT.md) · [Read the proposed first day](Day-plan.md) · [See the whole programme](Programme.md) · [Inspect the public evidence](README.md)

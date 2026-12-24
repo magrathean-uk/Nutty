@@ -20,6 +20,8 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **[Compare the woodland studies](Materials/Woodland-04/Compare.html).** Open the HTML locally after cloning. The [woodland library](Materials/Woodland-04/README.md) includes 48 fur sets with five guide poses, 72 closed branch meshes with separate bark and growth maps, and 96 leaf variants in 12 atlases. [See how the Mac and AIRR results compare](Materials/Woodland-04/Review/README.md). The playable prototype still uses its original resources.
 
+**[See the first-person CPU renders](Materials/AIRR-05/CPU-2026-12-24/README.md).** The 24 December collection includes two views rendered at 4,020 × 8,740, wrist comparisons and steering results for a second set of 4,096 layouts. These offline studies leave the playable build unchanged.
+
 **Plan the next study.** Use the [master prompt](MASTER-PROMPT.md) to pick up the work. [Readiness and local findings](Materials/AIRR-05/Readiness.md) · [One proposed AIRR day](Materials/AIRR-05/Day-plan.md) · [Full research programme](Materials/AIRR-05/Programme.md). The next study is in planning. No new AIRR job has been submitted.
 
 ## What works today
