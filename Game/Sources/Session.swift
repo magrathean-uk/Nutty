@@ -411,7 +411,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         readDisplay()
         setCadence()
         DispatchQueue.global(qos:.userInitiated).async { [weak self,weak canvas] in
-            let result = Result { try Renderer(device:gpu) }
+            let result = Result {
+                let r = try Renderer(device:gpu)
+                // Both first trees stay, so that a retry never waits.
+                r.keep([.practice,Forest.opening],adding:try OakModel(gpu,bark:Bark(r.bark,course:Forest.opening)))
+                return r
+            }
             DispatchQueue.main.async {
                 guard let self = self, self.view === canvas else {return}
                 switch result {
@@ -426,13 +431,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                         return
                     }
                     self.render = r
-                    // Both first trees stay, so that a retry never waits.
-                    do {
-                        r.keep([.practice,Forest.opening],adding:try OakModel(gpu,bark:Bark(r.bark,course:Forest.opening)))
-                    } catch {
-                        self.failure = "Could not prepare the trees. " + String(describing:error)
-                        return
-                    }
                     self.presentation = presentation
                     #if !PRESENTATION_TEST
                     self.capture?.driver += ", \(presentation.driver), colour samples \(r.samples)"
@@ -524,7 +522,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         startBy = nil
         #endif
         goesOnAt = nil
-        glideFrom = nil
         if phase == .paused {
             run.resume()
             recording?.resume()
@@ -537,6 +534,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #if !PRESENTATION_TEST
             if let capture, capture.running {seed = capture.nextSeed}
             #endif
+            glideFrom = nil
             if phase == .ready && hasMenu && !reduceMotion {
                 // The climb waits until the camera has come round behind the squirrel.
                 glideFrom = CACurrentMediaTime()
@@ -857,10 +855,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if let start = goesOnAt {
             let left = max(0,Int(((start-now)/Self.countStep).rounded(.up)))
             if left != countIn && glideFrom == nil {countIn = left}
-            if left == 0 {goesOnAt = nil} else {delta = 0}
-            // Nothing climbs yet, but the readings of the hand must not pile up.
-            _ = steering.reading(at:now)
-            _ = hand.reading(at:now)
+            if left == 0 {
+                // The ticks of this frame take their own readings, some from before now.
+                goesOnAt = nil
+            } else {
+                // Nothing climbs yet, but the readings of the hand must not pile up.
+                delta = 0
+                _ = steering.reading(at:now)
+                _ = hand.reading(at:now)
+            }
         }
         if phase == .climbing {
             let bark = render.model(run.climb.course)?.bark ?? render.bark

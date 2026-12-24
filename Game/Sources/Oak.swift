@@ -832,7 +832,7 @@ struct Grove {
                 let fall = min(1,max(0,(arc[j]-0.018)/0.057))
                 let weight = 1 - fall*fall*(3-2*fall)
                 let q = max(0.28, 1-arc[j]/length)
-                let rootUV = SIMD2<Float>(0.5+(limb.angle+da*q+bark.course.barkTurn)/turn,1-(limb.height+dy*q)/18)
+                let rootUV = SIMD2<Float>(0.5+(limb.angle+da*q+bark.course.barkTurn)/turn,1-Bark.scan(limb.height+dy*q)/18)
                 let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])/18)
                 let ao = 1-(1-occlusion)*weight
                 wood.vertices[index(j,k)] = OakVertex(path[j],n,tubeUV,material:1+0.25*weight,

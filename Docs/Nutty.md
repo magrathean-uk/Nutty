@@ -2489,7 +2489,7 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 
 | Check | Result |
 | --- | --- |
-| Project suite on an M3 Pro | Passed, except that one check of the sound engine against the wall clock came late while other work loaded the Mac. The sound code is unchanged since it last passed. |
+| Project suite on an M3 Pro | Passed. One check of the sound engine against the wall clock came late while other work loaded the Mac, and passed when it was run again. |
 | Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
 | Mac interface by script | Start screen, way into the climb, one leap, last heart and retry: 6,365 frames, none above 25 ms. The practice oak with three replays. |
 | iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. |
