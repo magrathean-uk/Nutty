@@ -684,7 +684,13 @@ final class Renderer {
         cloud.label = "High cloud"
         noise.withUnsafeBytes { cloud.replace(region:MTLRegionMake2D(0,0,128,128),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:128) }
         cloudNoise = cloud
-        let requested = colourSamples ?? Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "1") ?? 1
+        // Four samples smooth leaves, twigs, claws and hair for about an eighth more time.
+        #if targetEnvironment(simulator)
+        let usual = 1
+        #else
+        let usual = 4
+        #endif
+        let requested = colourSamples ?? Int(ProcessInfo.processInfo.environment["NUTTY_SAMPLES"] ?? "") ?? usual
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
         self.samples = sampleCount
@@ -909,9 +915,9 @@ final class Renderer {
 
     /// Resolve into the original full-resolution colour attachment.
     /// The per-sample colour and depth live only inside the render pass.
-    private func antialiased(_ pass: MTLRenderPassDescriptor) throws -> MTLRenderPassDescriptor {
-        if samples == 1 {return pass}
-        guard let target = pass.colorAttachments[0].texture else {throw Failure.encoding}
+    /// Nothing with a single sample.
+    func layers(for target: MTLTexture) throws -> (colour: MTLTexture, depth: MTLTexture)? {
+        if samples == 1 {return nil}
         if aaColour?.width != target.width || aaColour?.height != target.height {
             func temporary(_ format: MTLPixelFormat) -> MTLTexture? {
                 let desc = MTLTextureDescriptor()
@@ -928,14 +934,19 @@ final class Renderer {
             aaDepth = temporary(.depth32Float)
         }
         guard let aaColour, let aaDepth else {throw Failure.noBuffer}
+        return (aaColour,aaDepth)
+    }
+    private func antialiased(_ pass: MTLRenderPassDescriptor) throws -> MTLRenderPassDescriptor {
+        guard let target = pass.colorAttachments[0].texture else {throw Failure.encoding}
+        guard let layers = try layers(for:target) else {return pass}
         let ms = MTLRenderPassDescriptor()
         let attachment = ms.colorAttachments[0]!
-        attachment.texture = aaColour
+        attachment.texture = layers.colour
         attachment.resolveTexture = target
         attachment.clearColor = pass.colorAttachments[0].clearColor
         attachment.loadAction = .clear
         attachment.storeAction = .multisampleResolve
-        ms.depthAttachment.texture = aaDepth
+        ms.depthAttachment.texture = layers.depth
         ms.depthAttachment.loadAction = .clear
         ms.depthAttachment.storeAction = .dontCare
         ms.depthAttachment.clearDepth = 1

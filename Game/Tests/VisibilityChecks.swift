@@ -12,8 +12,9 @@ struct VisibilityChecks {
         let height = Int(env["FRAME_HEIGHT"] ?? "") ?? 850
         let aspect = Float(width)/Float(height)
         guard let gpu = MTLCreateSystemDefaultDevice() else {throw Renderer.Failure.noDevice}
-        let renderer = try Renderer(device:gpu)
-        let reference = env["CHECK_ROUTES"] == "1" ? try Renderer(device:gpu) : nil
+        // Marked pixels must not blend with their neighbours.
+        let renderer = try Renderer(device:gpu,colourSamples:1)
+        let reference = env["CHECK_ROUTES"] == "1" ? try Renderer(device:gpu,colourSamples:1) : nil
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:Renderer.colourFormat,
                                                          width:width,height:height,mipmapped:false)
         d.usage = [.renderTarget]

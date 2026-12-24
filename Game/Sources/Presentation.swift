@@ -77,7 +77,7 @@ final class Presentation {
         scaling = Scaling(rawValue: environment["NUTTY_METALFX"] ?? "") ?? .off
         #if !targetEnvironment(simulator)
         if #available(macOS 26, iOS 26, tvOS 27.2, *), scene.device.supportsFamily(.metal4),
-           environment["NUTTY_METAL"] != "legacy", scene.samples == 1 {
+           environment["NUTTY_METAL"] != "legacy" {
             do { modern = try Metal4Drawing(scene, allowScaling: scaling != .off) }
             catch {
                 if requireModern { throw error }

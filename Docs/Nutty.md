@@ -614,7 +614,7 @@ Use independent random sequences for simulation, decorative effects and sound va
 
 #### Which anti-aliasing method earns its cost?
 
-Use [the phone comparison](#15-effects-and-immersion). Measure native 1× first and keep it if it holds the target rate. If it does not, try MetalFX Temporal with a single-sample scene. Avoid additional temporal AA and MSAA on that path. Reserve up to 2× MSAA for the native or spatial fallback if it improves leaf edges. Retain the earlier 4× Mac measurements as history.
+Use [the phone comparison](#15-effects-and-immersion). Native 1× with four samples is the default since 24 December 2026. Measure it first and keep it if it holds the target rate. If it does not, go down to two samples or one, then try MetalFX Temporal with a single-sample scene. Avoid additional temporal AA and MSAA on that path.
 
 Compare the following at matched total GPU time on the same turn. Check scaler availability, supported formats, content dimensions and ratios on each OS and GPU before selecting a path. Keep an ordinary resolved Metal output available if a scaler is unsupported.
 
@@ -1869,7 +1869,7 @@ Three things have to agree for that to work. The light must touch the same wood 
 
 Three defects have different fixes. Jagged silhouettes need better edge coverage. Bark that sparkles on the move needs filtered colour, normals and roughness at the correct scale. A smooth-looking cylinder needs shape and light.
 
-[The renderer](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift) defaults to one sample and sRGB output. Its optional 2× and 4× MSAA paths use temporary tile storage and [alpha-to-coverage](https://developer.apple.com/documentation/metal/mtlrenderpipelinedescriptor/isalphatocoverageenabled) for cutout edges, including leaves and moss. [Apple’s tile architecture](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering) can keep the individual samples on chip and [resolve the finished colour](https://developer.apple.com/documentation/metal/improving-edge-rendering-quality-with-multisample-antialiasing-msaa) once. Extra samples still cost time.
+[The renderer](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift) draws with four samples per pixel and sRGB output, on both the Metal and the Metal 4 path. `NUTTY_SAMPLES=1` or `2` asks for fewer, and the simulator uses one. The samples use temporary tile storage and [alpha-to-coverage](https://developer.apple.com/documentation/metal/mtlrenderpipelinedescriptor/isalphatocoverageenabled) for cutout edges, including leaves and moss. [Apple’s tile architecture](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering) can keep the individual samples on chip and [resolve the finished colour](https://developer.apple.com/documentation/metal/improving-edge-rendering-quality-with-multisample-antialiasing-msaa) once. Extra samples still cost time.
 
 | Earlier Mac comparison | 1× | 2× MSAA | 4× MSAA |
 | --- | ---: | ---: | ---: |
@@ -1879,7 +1879,9 @@ Three defects have different fixes. Jagged silhouettes need better edge coverage
 
 Lower is better. These values measure error in the change between adjacent frames against a high-resolution reference. Rechecked [60](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/Motion60/comparison.csv) and [120](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/Motion120/comparison.csv) from their raw records. Each uses five clips and 315 frame pairs per setting. The upper region includes sky and wood as well as leaves. At 60 steps/s, 4× cut whole-picture error by 19.7% and upper-region error by 31.5% relative to 1×. This [earlier oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/README.md) predates the moving canopy. The numbers measure neither frame rate nor perceived realism.
 
-**First phone choice to test.** Draw at native 1× with one sample per pixel. If the phone cannot hold the target rate, compare MetalFX Temporal with it during the same turn. Keep 2× MSAA with alpha-to-coverage as an option on the spatial or native fallback. Leave 4× out of the phone trial. Preserve leaf coverage in smaller texture levels. Compare the shader’s current 4× anisotropic filter with a higher setting on oblique bark. Soften tiny specular highlights as the surface recedes. Review the result during a fast reversal.
+**Four samples, since 24 December 2026.** On the M3 Pro at 1,206 × 2,622 the whole frame took 1.68 ms with one sample, 1.83 ms with two and 1.90 ms with four, at the median. Leaves, twigs, claws and single hairs gain clearly. The owner wants the best picture, so four is the default. The phone has not measured it yet.
+
+**First phone choice to test.** Draw at native 1× with four samples per pixel. If the phone cannot hold the target rate, go to two samples, then to one, and only then compare MetalFX Temporal with it during the same turn. Preserve leaf coverage in smaller texture levels. Compare the shader’s current 4× anisotropic filter with a higher setting on oblique bark. Soften tiny specular highlights as the surface recedes. Review the result during a fast reversal.
 
 **What about FXAA and TAA?** FXAA smooths high-contrast edges in the finished image. It can soften claw tips and cannot see what flickered a frame ago. Temporal AA (TAA) combines samples from successive frames. It can steady finer detail, but the history needs to follow each moving surface. Test the temporal scaler below as its own path, starting with one geometry sample, without stacking a second temporal filter.
 

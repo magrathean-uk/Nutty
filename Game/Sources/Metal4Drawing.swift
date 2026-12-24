@@ -208,6 +208,13 @@ final class Metal4Drawing: ModernDrawing {
             view.colorAttachments[0].clearColor = pass.colorAttachments[0].clearColor
             view.colorAttachments[0].storeAction = .store
             view.depthAttachment.texture = depthTarget
+            if let layers = try scene.layers(for:colourTarget) {
+                // The samples live only within the pass, so they need no residency.
+                view.colorAttachments[0].texture = layers.colour
+                view.colorAttachments[0].resolveTexture = colourTarget
+                view.colorAttachments[0].storeAction = .multisampleResolve
+                view.depthAttachment.texture = layers.depth
+            }
             view.depthAttachment.clearDepth = 1
             view.depthAttachment.loadAction = .clear
             view.depthAttachment.storeAction = .dontCare
