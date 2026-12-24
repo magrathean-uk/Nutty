@@ -35,7 +35,8 @@ final class WoodlandAudio {
         conductor.queue.async { [conductor] in conductor.pause() }
     }
 
-    /// Fades out quickly and releases the audio engine. `start()` works again afterwards.
+    /// Fades the woodland quickly, lets a collision or summit sound finish, then releases
+    /// the audio engine. `start()` works again afterwards.
     func stop() {
         conductor.move(.still)
         conductor.queue.async { [conductor] in conductor.stop() }
@@ -564,7 +565,7 @@ private final class Conductor: @unchecked Sendable {
         }
 
         let running = state == .running
-        let holdingTail = state == .pausing && now < tailUntil
+        let holdingTail = !running && now < tailUntil
         levels.advance(dt, running: running, ducked: now < duckUntil,
                        contactsOpen: running || holdingTail, air: passage.withLock { $0 })
         graph?.setLevels(levels)
