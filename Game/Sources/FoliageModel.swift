@@ -19,7 +19,7 @@ struct LeafMesh {
         var list = Self.lit(grove.leaves.vertices), sway = grove.leafWind
         let total = list.count
         // The longest blade, grown as it is far away, then branch and blade in the strongest gust.
-        let allowance = OakBreeze.extent+0.22
+        let allowance = OakBreeze.extent+0.27
         var pieces = [Piece](), first = 0
         for (limb,end) in (grove.limbRanges.map(\.leaves)+[total]).enumerated() {
             while first < end {
@@ -194,9 +194,9 @@ final class FoliageModel: ScenePart {
 
 /// Where one level of detail gives way to the next, in metres. Leaves.h fades by the same numbers.
 enum LeafLevels {
-    static let near: Float = 2.6, middle: Float = 6
+    static let near: Float = 2.2, middle: Float = 5
     /// From here on half of the leaves stand for all.
-    static let far: Float = 9.5
+    static let far: Float = 7.2
     /// The furthest leaf that throws a shadow of its own.
     static let shadow: Float = 2.3
 }

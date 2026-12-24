@@ -12,6 +12,11 @@ struct Dapple {
     static let sun = OakSun.direction, a = OakSun.across, b = OakSun.vertical
     static let step = OakSun.scale
     static let tau = Float.pi*2
+    /// Which bands make one screen of leaves, and how far up the ray it stands, in metres.
+    static let screens:[(bands:Range<Int>,depth:Float)] = [(0..<2,3),(2..<9,11)]
+    /// Leaves that the shade goes without. Blades in a real crown lie closer over each other than these do,
+    /// and leave more small holes.
+    static let spared:Float = 0.42
     // Distance along the light ray from the point nearest the trunk axis.
     // The inner exclusion leaves every receiver up to 0.50 m in radius
     // in front of the baked shadow's rear boundary.
@@ -69,33 +74,40 @@ struct Dapple {
         simd_dot(p,sun) - simd_dot(p,b)*sun.y/b.y
     }
 
-    /// A separable sliding box with unclipped zero outside the strip.
-    /// Three repetitions approximate the spread of an extended sun.
-    static func blur(_ input:[Float],_ radius:Int) -> [Float] {
-        if radius<1 {return input}
-        var data = input, scratch = [Float](repeating:0,count:w*h)
-        let inv = 1/Float(2*radius+1)
-        for _ in 0..<3 {
-            for y in 0..<h {
-                var sum:Float = 0
-                let row = y*w
-                for x in -radius..<w {
-                    if x+radius<w { sum += data[row+x+radius] }
-                    if x>radius { sum -= data[row+x-radius-1] }
-                    if x>=0 {scratch[row+x]=sum*inv}
-                }
-            }
-            for x in 0..<w {
-                var sum:Float = 0
-                for y in -radius..<h {
-                    if y+radius<h {sum += scratch[(y+radius)*w+x]}
-                    if y>radius {sum -= scratch[(y-radius-1)*w+x]}
-                    if y>=0 {data[y*w+x]=max(0,min(1,sum*inv))}
+    /// The sun is a disc, so each small gap throws a round picture of it. A blur that fades like a
+    /// bell would lose that. Each row of the disc is one sliding sum. Above and below the strip there is nothing.
+    static func disc(_ input:[Float],_ radius:Float,flat:Float = 1) -> [Float] {
+        if radius<0.8 {return input}
+        let r = Int((radius*flat).rounded(.up))
+        var half = [Int](), area:Float = 0
+        for dy in -r...r {
+            let x = Int((max(0,radius*radius-Float(dy*dy)/(flat*flat)).squareRoot()).rounded())
+            half.append(x)
+            area += Float(2*x+1)
+        }
+        var data = [Float](repeating:0,count:w*h), sums = [Float](repeating:0,count:w+1)
+        for y in 0..<h {
+            for x in 0..<w {sums[x+1] = sums[x]+input[y*w+x]}
+            if sums[w]==0 {continue}
+            for dy in -r...r where y+dy>=0 && y+dy<h {
+                let wide = half[dy+r], row = (y+dy)*w
+                for x in 0..<w {
+                    // Beyond the sides the strip goes on as its own mirror image, not as open sky.
+                    let a = max(0,x-wide), b = min(w,x+wide+1)
+                    data[row+x] += (sums[b]-sums[a])*Float(2*wide+1)/Float(b-a)
                 }
             }
         }
-        return data
+        return data.map {min(1,$0/area)}
     }
+
+    /// The sun stands so high that on an upright trunk a round spot is drawn out to nearly three times
+    /// its width. The bark leans and rolls enough to break that, but the pattern lies on a smooth
+    /// tube. So what falls from further up is pressed together by this much, across and upwards, and the discs with it.
+    static let pressed = V(0.72,0.55)
+    /// Crowns further up the ray: this oak again, turned, one over the other until they fill the strip.
+    /// Only the leaves in the first two bands are kept at their true place, where one can see them.
+    static let crowns:[(shift:Float,turn:Float)] = (0..<16).map {(-4.7+0.6*Float($0),2.4*Float($0))}
 
     static func slice(_ index:Int, leaves:[OakVertex], weights:[OakBreeze.Weight], alpha:Alpha) -> [UInt8] {
         let phase = Float(index)*tau/Float(OakSun.slices)
@@ -103,17 +115,28 @@ struct Dapple {
         var layers = Array(repeating:[Float](repeating:0,count:w*h),count:bands.count-1)
         var cards = [Int](repeating:0,count:layers.count)
         let offsets = [V(0.25,0.25),V(0.75,0.25),V(0.25,0.75),V(0.75,0.75)]
+        for crown in 0...crowns.count {
+        let spin = simd_quatf(angle:crown>0 ? crowns[crown-1].turn : 0,axis:P(0,1,0))
         for (record,weight) in zip(leaves,weights) {
-            let leaf = LeafRecord(record)
-            guard leaf.cell<LeafRecord.shoot else {continue}
-            let twig = leaf.anchor+OakBreeze.offset(weight,time)
+            var leaf = LeafRecord(record)
+            let lot = leaf.own*13.7+leaf.chance*7.1
+            guard leaf.cell<LeafRecord.shoot,lot-floor(lot)>=spared else {continue}
+            // They all sway with the same twigs.
+            let sway = OakBreeze.offset(weight,time)
+            if crown>0 {
+                leaf.anchor = spin.act(leaf.anchor)
+                leaf.pose = spin*leaf.pose
+            }
+            let twig = leaf.anchor+sway
             let range = distance(twig+leaf.pose.act([0,leaf.length*0.5,0]))
-            guard range>=bands[0],let next = bands.firstIndex(where: {$0>range}) else {continue}
+            guard range>=bands[0],let next = bands.firstIndex(where: {$0>range}),(next<3) == (crown==0) else {continue}
             // The leaf as it is drawn close by: the same strip, folded and curled.
             let corners = (0..<LeafShape.corners).map { i -> (at: V, uv: V) in
                 let (at,uv,lever) = LeafShape.corner(leaf,i)
                 let p = twig+leaf.pose.act([at.x,at.y,at.z])+OakBreeze.tip(leaf,along:at.w,lever:lever,weight:weight,phase:phase)
-                return (project(p),uv)
+                var spot = project(p)
+                if crown>0 {spot = (spot-project(P(0,9,0)))*pressed+V(Float(w),Float(h))*0.5+V(0,crowns[crown-1].shift*step)}
+                return (spot,uv)
             }
             guard corners.contains(where:{$0.at.x>=0 && $0.at.x<Float(w) && $0.at.y>=0 && $0.at.y<Float(h)}) else {continue}
             cards[next-1] += 1
@@ -143,23 +166,32 @@ struct Dapple {
                             if cover>0 {
                                 let k = y*w+x
                                 let old = layers[next-1][k]
-                                layers[next-1][k] = old+(1-old)*cover*0.25*0.60
+                                layers[next-1][k] = old+(1-old)*cover*0.25*0.85
                             }
                         }
                     }
                 }
             }
         }
+        }
         var result = [Float](repeating:1,count:w*h)
-        for z in layers.indices where cards[z]>0 {
-            // A circular source of angular diameter 0.0093 rad has a
-            // projected standard deviation of diameter * range / 4.
-            let depth = (bands[z]+bands[z+1])*0.5
-            // The edges of the leaves scatter as well, so the spots are a little softer than that.
-            let sigma = depth*step*0.0093*0.42
-            let r = Int((sqrt(sigma*sigma+0.25)-0.5).rounded())
-            let soft = blur(layers[z],r)
+        // The layers of one group make one screen with holes in it. Only then does the sun shine through:
+        // each hole, however ragged, throws a round picture of the sun, larger the further up it is.
+        // A blur of each layer on its own would fill the small holes first.
+        for (group,depth) in screens where group.contains(where:{cards[$0]>0}) {
+            var screen = [Float](repeating:1,count:w*h)
+            for z in group {for j in screen.indices {screen[j] *= 1-layers[z][j]}}
+            // The disc of the sun is 0.0093 rad across.
+            let soft = disc(disc(screen.map {1-$0},depth*step*0.0093*0.5*pressed.x,flat:pressed.y/pressed.x),1.6)
             for j in result.indices {result[j] *= 1-soft[j]}
+        }
+        // Light that leaves pass on fills the shade, and the eye judges a patch by what lies round it:
+        // under a thick bough a small gap is bright, in a clearing a few leaves are dark. So each place
+        // is set against the light within a span or so. Without this the trunk is all sun or all shade.
+        let round = disc(result,34)
+        for j in result.indices {
+            let from = 0.02+0.42*round[j], x = max(0,min(1,(result[j]-from)/(0.10+0.50*round[j])))
+            result[j] = 0.05+0.95*x*x*(3-2*x)
         }
         if index==0 {print("Projected leaves by depth",cards)}
         return result.map {UInt8(clamping:Int(($0*255).rounded()))}

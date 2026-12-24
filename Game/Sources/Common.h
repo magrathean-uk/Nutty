@@ -117,22 +117,21 @@ inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
 
 // The distant wood sets the broad shade. The actual oak crown has its
 // own transmission at the point where the sun ray crosses the leaves.
-// The volume wraps in time and fades beyond the near-trunk receivers.
+// The volume wraps in time. Beside the trunk it goes on as its own mirror image, over the branches.
 inline float underCrown(float3 p,constant Frame& f,texture2d<float> sky,texture3d<float> field) {
     float3 L=f.light.xyz;
     float3 planar=p-L*p.y/max(.1f,L.y);
     float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
     float mask=sky.sample(soft,lightUV,level(3.7f)).g;
-    float broad=.18f+.82f*smoothstep(.07f,.64f,mask);
+    float broad=.55f+.45f*smoothstep(.07f,.64f,mask);
     // The shade was worked out for the first 18 m. Higher up it runs back and forth.
     float high=fmod(abs(p.y),36.f);
     float3 q=float3(p.x,high>18.f ? 36.f-high : high,p.z);
     float2 uv=float2(dot(q,f.sunX.xyz)+.5f,dot(q,f.sunY.xyz)+f.sunY.w);
-    float coverage=1.f-smoothstep(.1764f,.25f,dot(p.xz,p.xz));
-    constexpr sampler sun(coord::normalized,s_address::clamp_to_edge,t_address::clamp_to_edge,
+    constexpr sampler sun(coord::normalized,s_address::mirrored_repeat,t_address::clamp_to_edge,
                           r_address::repeat,filter::linear);
     float light=field.sample(sun,float3(uv,f.sunX.w),level(0)).r;
-    return broad*mix(1.f,light,coverage);
+    return broad*light;
 }
 float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
     float det=tx.x*ty.y-ty.x*tx.y;
