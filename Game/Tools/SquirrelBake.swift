@@ -943,9 +943,13 @@ func sculpt(_ model: inout Model, coarse: Float) {
     }
     // The broad leathery nose.
     let nose = V(0.064,-0.248,0.618)
+    // Set a little against the tilt of the head, as on the icon.
+    let noseRoll: Float = 0.13
     model.shape(64,44,skin:headBone,look:{_,_,p in
         let h = V(-p.x,p.z,p.y)
-        let local = (h-V(-Rig.headOrigin.x,Rig.headOrigin.z,Rig.headOrigin.y))/U-nose
+        let set = (h-V(-Rig.headOrigin.x,Rig.headOrigin.z,Rig.headOrigin.y))/U-nose
+        // Back to how it was sculpted, so that the dark lies in the nostrils.
+        let local = V(set.x*cos(noseRoll)+set.y*sin(noseRoll),set.y*cos(noseRoll)-set.x*sin(noseRoll),set.z)
         var colour = mix(rgb(138,60,42),rgb(182,92,66),ramp(-0.05,0.09,local.y))
         for s: Float in [-1,1] {
             let q = V2(local.x-s*0.104,local.y+0.040)
@@ -963,9 +967,7 @@ func sculpt(_ model: inout Model, coarse: Float) {
             let d = simd_length(V2(o.x*0.8+o.y*s*0.6,(o.y*0.8-o.x*s*0.6)*2.2))
             q.z -= 0.018*ramp(0.058,0.018,d)*ramp(0,0.05,q.z)
         }
-        // Set a little against the tilt of the head, as on the icon.
-        let roll: Float = 0.13
-        return Rig.body(fromHead:nose+V(q.x*cos(roll)-q.y*sin(roll),q.x*sin(roll)+q.y*cos(roll),q.z))
+        return Rig.body(fromHead:nose+V(q.x*cos(noseRoll)-q.y*sin(noseRoll),q.x*sin(noseRoll)+q.y*cos(noseRoll),q.z))
     }
     // The soft lower lip: a smooth roll laid along the foot of the opening, from corner to corner.
     let rim = (Array(mouthShape[12...])+[mouthShape[0]]).map { q -> V in

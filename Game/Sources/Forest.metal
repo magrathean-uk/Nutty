@@ -863,7 +863,7 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     return o;
 }
 
-fragment half4 squirrelFur(SquirrelRaster i [[stage_in]]) {
+fragment half4 squirrelFur(SquirrelRaster i [[stage_in]],constant Frame& f [[buffer(1)]]) {
     float len=i.coat.z, h=i.coat.x;
     if(len<.00045f)discard_fragment();
     float3 rn=normalize(i.restNormal), rf=normalize(i.restFlow);
@@ -886,7 +886,7 @@ fragment half4 squirrelFur(SquirrelRaster i [[stage_in]]) {
     squirrelArrive(i.clip,i.shown);
     // The light was worked out at the corners. Roots lie in their own shade and tips catch it.
     float tone=mix(.78f+.44f*one,1.f,far*.8f)*mix(mix(.90f,.66f,brush),mix(1.14f,1.36f,brush),h*(1.f-.5f*far));
-    float3 c=mix(i.colour*tone,float3(.016f,.005f,.002f),squirrelLash(i.rest));
+    float3 c=mix(i.colour*tone,float3(.016f,.005f,.002f),squirrelLash(i.rest)*(1.f-.65f*squirrelBlink(f.eyeTime.w)));
     return half4(half3(c),1);
 }
 

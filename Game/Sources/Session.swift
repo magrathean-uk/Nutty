@@ -538,7 +538,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             if phase == .ready && hasMenu && !reduceMotion {
                 // The climb waits until the camera has come round behind the squirrel.
                 glideFrom = CACurrentMediaTime()
-                goesOnAt = glideFrom!+Double(MenuView.glide)
+                goesOnAt = glideFrom!+Double(MenuView.glide)+(behind ? 0 : 0.2)
             }
             run = Ascent(kind,seed:seed)
             run.start()

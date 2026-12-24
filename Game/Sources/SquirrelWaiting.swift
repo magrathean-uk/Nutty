@@ -84,7 +84,7 @@ extension Squirrel {
         // reaches up behind the head.
         for s: Float in [-1,1] {
             let high = s > 0
-            let place = high ? seen(-1.06-0.16*glance,0.66+0.16*glance,lift:0,least:0.62,fixed:true) : seen(-0.62,-1.14,lift:0.20,least:0.55)
+            let place = high ? seen(-1.06,0.66+0.10*glance,lift:0,least:0.62,fixed:true) : seen(-0.62,-1.14,lift:0.20,least:0.55)
             let palm = at(place)
             let up = simd_normalize(way(high ? V(0.10,0.30,0.95) : V(0.22,0.42,0.88)))
             var along = way(high ? V(-0.75,0.42,0.50) : V(-1,-0.04,-0.42))
