@@ -70,9 +70,11 @@ struct Tissue { float3 top, under, through; float rough; };
 inline Tissue tissue(float3 scan,float vein,float rim,bool dry,float age,float own,float turn,float2 spot,bool close=false) {
     Tissue t;
     if(dry) {
-        t.top=scan*float3(.40f,.42f,.50f);
-        t.under=scan*float3(.46f,.52f,.66f);
-        t.through=scan*float3(.20f,.20f,.22f)*(1.f-.5f*vein);
+        // The scans were lit warm. On a green tree they would glow like paper.
+        scan=mix(float3(dot(scan,float3(.3f,.6f,.1f))),scan,.55f);
+        t.top=scan*float3(.25f,.265f,.33f)*(.75f+.5f*own);
+        t.under=scan*float3(.30f,.35f,.46f);
+        t.through=scan*float3(.13f,.125f,.13f)*(1.f-.5f*vein);
         t.rough=.72f;
         return t;
     }
@@ -81,11 +83,11 @@ inline Tissue tissue(float3 scan,float vein,float rim,bool dry,float age,float o
     float net=share.g*share.g;
     share*=mix(1.f,net,.75f);
     float shift=own-.5f;
-    float3 top=mix(float3(.150f,.215f,.040f),float3(.027f,.058f,.013f),smoothstep(0.f,.75f,age));
+    float3 top=mix(float3(.122f,.174f,.038f),float3(.0235f,.0475f,.0135f),smoothstep(0.f,.75f,age));
     top*=float3(1.f+.22f*shift,1.f+.16f*shift,1.f-.3f*shift);
-    float3 through=mix(float3(.112f,.172f,.022f),float3(.037f,.080f,.013f),smoothstep(0.f,.85f,age));
+    float3 through=mix(float3(.090f,.140f,.021f),float3(.031f,.0605f,.0125f),smoothstep(0.f,.85f,age));
     through*=float3(1.f+.34f*shift,1.f+.22f*shift,1.f);
-    float3 under=mix(float3(.17f,.22f,.075f),float3(.105f,.145f,.070f),age);
+    float3 under=mix(float3(.145f,.195f,.075f),float3(.082f,.122f,.066f),age);
     if(turn>0.f) {
         // The green goes from the rim inwards and stays longest beside the veins.
         // Blotches break the line between the colours.
@@ -168,8 +170,8 @@ inline float3 leafLit(Tissue t,float3 N,float3 V,float lit,float open,float wet,
     float3 R=reflect(-V,F);
     float up=smoothstep(-.15f,.75f,R.y);
     // What a blade mirrors is the crown over it, and the open sky only through the gaps.
-    float3 over=high*mix(float3(.34f,.44f,.26f),float3(1.05f),open*open);
-    c+=mix(low*.35f,over,up)*open*(shine+(above ? .26f : .08f)*edge)*(1.f-.55f*rough+.5f*wet);
+    float3 over=high*mix(float3(.32f,.42f,.24f),float3(.80f,.86f,.80f),open*open);
+    c+=mix(low*.35f,over,up)*open*(shine*.8f+(above ? .19f : .07f)*edge)*(1.f-.55f*rough+.5f*wet);
     return c;
 }
 // The air between, the forest floor and the glow round the sun, as scenePixel has them.
@@ -206,7 +208,7 @@ inline float farShade(float3 own,constant Frame& f,texture2d<float> sky) {
 // One corner of a leaf that holds on at `foot`: `u` and `v` in its cell, `rib` where the midrib lies.
 struct Bent { float3 p, n, side; float lever; };
 inline Bent bent(Leaf l,float4 head,float foot0,float u,float v,float rib,float fine,float folded,
-                 float3 foot,float4 weight,constant Frame& f) {
+                 float3 foot,float4 weight,constant Frame& f,float loose=1.f) {
     Bent b;
     float size=l.length/(head.y-head.x), t=(head.y-v)/(head.y-head.x);
     float lever=(u-rib)*.75f*size, wide=abs(lever);
@@ -221,7 +223,7 @@ inline Bent bent(Leaf l,float4 head,float foot0,float u,float v,float rib,float 
     float3 own=float3(x*c-z*s,t*l.length,x*s+z*c);
     slope=float3(slope.x*c-slope.z*s,slope.y,slope.x*s+slope.z*c);
     float3 up=turned(l.turn,float3(0,0,1));
-    float4 swing=leafSwing(l,up,weight,f.breeze.x/1.13f);
+    float4 swing=loose>0.f ? leafSwing(l,up,weight,f.breeze.x/1.13f)*loose : float4(0);
     b.p=foot+turned(l.turn,own)+swing.xyz*t+up*(lever*swing.w*min(1.f,4.f*t));
     // Water weighs the tip down.
     b.p.y-=.10f*f.weather.y*l.length*t*t;
@@ -246,9 +248,10 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float autumn=turning(at.tone.w,l.own,l.chance);
     float3 p,n,side;
     // Half of the leaves shrink away and the others grow by as much, so that the crown stays as full.
-    float thin=stage==2 ? smoothstep(6.8f,9.4f,far) : 0.f;
+    // Still further off they grow a little more, as a crown seen whole closes up.
+    float thin=stage==2 ? smoothstep(4.9f,7.1f,far) : 0.f;
     if(l.passing && thin>=1.f)return o;
-    if(l.cell<48)l.length*=l.passing ? 1.f-thin : 1.f+.38f*thin;
+    if(l.cell<48)l.length*=l.passing ? 1.f-thin : 1.f+.48f*thin+.26f*smoothstep(7.5f,12.f,far);
     if(l.cell>=48) {
         // The shoot: a bent ribbon that faces the eye, thick where it starts from a node. The last
         // one ends in a bud.
@@ -287,8 +290,8 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
         float4 head=shape[0];
         float foot0=shape[5].y, u, v, rib;
         // The finer shape has died away before the coarser one takes over.
-        float fine=stage==0 ? 1.f-smoothstep(1.7f,2.6f,far) : 0.f;
-        float folded=stage<2 ? 1.f-smoothstep(4.4f,6.f,far) : 0.f;
+        float fine=stage==0 ? 1.f-smoothstep(1.4f,2.2f,far) : 0.f;
+        float folded=stage<2 ? 1.f-smoothstep(3.6f,5.f,far) : 0.f;
         if(stage==0) {
             if(corner>=15)return o;
             float4 row=shape[1+corner/3];
@@ -302,7 +305,9 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
             u=corner&1 ? head.w : head.z;v=corner<2 ? head.x : head.y;
             rib=corner<2 ? shape[1].y : foot0;
         }
-        Bent b=bent(l,head,foot0,u,v,rib,fine,folded,foot,weight,f);
+        // Far away a blade's own flutter is about a pixel. There it goes with its twig alone.
+        float loose=stage==2 ? 1.f-smoothstep(6.5f,9.f,far) : 1.f;
+        Bent b=bent(l,head,foot0,u,v,rib,fine,folded,foot,weight,f,loose);
         p=b.p;n=b.n;side=b.side;
         o.uv=(float2(l.cell%8,l.cell/8)+float2(u,v))/float2(8,6);
         o.crease=half2(half(b.lever*100.f),half(l.fold*folded));
@@ -359,7 +364,7 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
         float along=min(t*4.f,3.999f);
         uint k=uint(along);
         float rib=mix(shape[1+k].y,shape[2+k].y,along-float(k));
-        float fine=1.f-smoothstep(1.7f,2.6f,far), folded=1.f-smoothstep(4.4f,6.f,far);
+        float fine=1.f-smoothstep(1.4f,2.2f,far), folded=1.f-smoothstep(3.6f,5.f,far);
         p=bent(l,head,shape[5].y,u,mix(head.x,head.y,t),rib,fine,folded,foot,weight,f).p;
         p=foot+(p-foot)*shown;
     }
@@ -413,7 +418,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
     // The two halves meet in a rounded gutter, a millimetre wide.
     N=normalize(N-T*(i.crease.y*lever/(abs(lever)+.0007f)));
     float2 bump=r.xy*2.f-1.f;
-    N=normalize(N+(T*bump.x+cross(N,T)*bump.y)*(close ? 1.15f : .7f));
+    N=normalize(N+(T*bump.x+cross(N,T)*bump.y)*(close ? 1.6f : .8f));
     if(close) {
         // The leaf above throws its outline on this one: the same scan, turned, larger and soft.
         // The thinner the crown above, the less of it.
@@ -430,6 +435,12 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         open*=1.f-.3f*r.z*(dot(N,V)>0 ? 1.f : .3f);
     }
     Tissue t=tissue(colour.rgb,r.z,r.w,i.kind.x>.5h,i.kind.y,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)),close);
+    // Each tree has a green of its own, out of the number that its bark colour is.
+    if(i.kind.x<.5h) {
+        float tree=fract(dot(at.tone.xyz,float3(37.1f,91.7f,53.3f)))-.5f, still=1.f-smoothstep(.1f,.4f,float(i.kind.w));
+        float3 tint=1.f+still*tree*float3(.34f,.06f,-.30f);
+        t.top*=tint;t.under*=tint;t.through*=tint;
+    }
     c=leafLit(t,N,V,lit,open,wet,f);
     return half4(half3(finishLight(leafAir(c,p,V,f),f.ground.w)),half(cover));
 }

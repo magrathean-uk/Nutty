@@ -310,7 +310,10 @@ extension Grove {
         let twig = simd_normalize(end-start)
         // A short piece of twig carries fewer, or its sprays would close into a ball.
         let room = min(1.35,max(0.35,simd_distance(start,end)/0.16))
-        let shoots = max(1,Int(Float(count)*0.142*room+own.next()))
+        // The trees one leaps to are seen whole against the sky, so the middle of their crown is fuller.
+        let inside = 1-min(1,max(0,(hypotf(start.x,start.z)-1.2)/2.6))
+        let thick: Float = bark.course.top == .broken ? 0.26+0.12*inside : 0.205
+        let shoots = max(1,Int(Float(count)*thick*room+own.next()))
         let first: Float = own.next()<0.5 ? -1 : 1
         for i in 0..<shoots {
             let t = (Float(i)+own.next())/Float(shoots)
@@ -334,7 +337,7 @@ extension Grove {
             if radius<1.4 {aim = simd_normalize(aim+out*max(0,0.45-simd_dot(aim,out)))}
             // From single tufts to full sprays that lie over their neighbours.
             let r = own.next()
-            let long = min(0.05+0.57*r*(0.35+0.65*r),max(0.045,(radius-0.72)*0.42))
+            let long = min(0.05+(bark.course.top == .broken ? 0.80 : 0.62)*r*(0.35+0.65*r),max(0.045,(radius-0.72)*0.42))
             // A late flush is soft and pale. The rest have hardened through the summer.
             let flush = own.next()<0.07
             let age = flush ? 0.08+0.2*own.next() : 0.42+0.3*family+0.2*own.next()
@@ -386,7 +389,7 @@ extension Grove {
             way = LeafShape.heading(stem,1)
             if last {
                 // The tuft at the end: a fan that lies in the layer, the large ones to the sides.
-                let fan = 3+Int(own.next()*3)
+                let fan = 2+Int(own.next()*4)
                 for k in 0..<fan {
                     let x = (Float(k)+0.2+0.6*own.next())/Float(fan)*2-1
                     leaf(on:stem,at:1-0.035*abs(x),open:abs(x)*1.45,hand:x<0 ? -1 : 1,share:0.75*(1-abs(x)),spray,&own)
@@ -412,19 +415,19 @@ extension Grove {
     private mutating func leaf(on stem: LeafRecord,at t: Float,open: Float,hand: Float,share: Float,_ spray: Spray,_ own: inout CanopySeed) {
         let anchor = LeafShape.stem(stem,t), way = LeafShape.heading(stem,t)
         let side = simd_normalize(simd_cross(spray.level,way))
-        let tilt = 0.5*(own.next()-0.5)
+        let tilt = 1.0*(own.next()-0.5), hang = own.next()
         let flat: V = way*cos(open)+side*(hand*sin(open))
-        let along = simd_normalize(flat+spray.level*tilt-up*0.12)
+        let along = simd_normalize(flat+spray.level*tilt-up*(0.05+0.65*hang*hang))
         // Blades turn their faces to the light, some more than others.
         let askew = V(own.next()-0.5,own.next()-0.5,own.next()-0.5)
-        let light: V = spray.level+OakSun.direction*0.2+askew*1.05
+        let light: V = spray.level+OakSun.direction*0.2+askew*1.9
         var normal = light-along*simd_dot(light,along)
         if simd_length(normal)<0.15 {normal = simd_cross(along,side)}
         normal = simd_normalize(normal)
         let dry = own.next()<spray.dry
         var leaf = LeafRecord()
         leaf.cell = Int(own.next()*24)+(dry ? LeafRecord.green : 0)
-        leaf.length = min(0.15,spray.size*(1.14-0.45*share)*(0.72+0.5*own.next())*LeafShape.scanned(leaf.cell)/0.108)
+        leaf.length = min(0.15,spray.size*(1.14-0.45*share)*(0.56+0.66*own.next())*LeafShape.scanned(leaf.cell)/0.108)
         leaf.anchor = anchor
         leaf.pose = simd_quatf(simd_float3x3(columns:(simd_cross(along,normal),along,normal)))
         leaf.fold = (dry ? 0.25 : 0.10)+0.34*own.next()*own.next()+0.05*(1-spray.age)
