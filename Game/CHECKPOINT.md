@@ -17,9 +17,17 @@ Everything in the [development plan](../12-Development-plan.md#the-order) from A
 | Several trees in one scene | `OakModel` and `Placement` in [Renderer.swift](Sources/Renderer.swift). A tree takes about 50 ms and 25 MB to build, in the background. |
 | Endless recordings and frame audits | [RunRecord.swift](Sources/RunRecord.swift), [AuditDriver.swift](Sources/AuditDriver.swift), [FrameCapture.swift](Sources/FrameCapture.swift) |
 
-@@CHECKS@@
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro, sound against the wall clock included | All passed. 1,039 course, 6,157 contact and 332 paw checks and 7,920 control replays as before. New: 246,065 rule checks with 1,000 leaps in one run, 10,000 grown trees, 363 checks of the leap and 31,230 sound checks. |
+| Release builds | iPhone, Mac and Apple TV, each with all 17 matching resources. |
+| Mac interface by script | Both climbs, pause, retry, drag, tilt and three replays. An endless run over four trees had one frame above 25 ms in 5,448, with other work on the Mac. |
+| iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. The start button fits at the largest text size. |
+| Hosted Mac | The suite without its wall-clock check, the three builds, the Apple TV remote, the Mac keys and an endless run. |
+| Picture on the Mac's GPU, 1,206 × 2,622 | 1.86 ms at p95 against 1.40 ms before, and 2.11 ms from behind. |
+| Independent review | Eight findings, all fixed. |
 
-**Known weak spots.** The fork still pinches where a limb leaves the trunk. Rain is easier to see on the bark than in the air. The glowing ember does not light the bark around it. The dappled shade on the bark still sways in the old rhythm, a little out of step with the new leaves. Nobody has listened to the new sounds, which were judged from levels and spectra.
+**Known weak spots.** From behind, the squirrel moves well but its legs are plain and its coat is flat, so its eyes stay the default view. The fork still pinches where a limb leaves the trunk. Rain is easier to see on the bark than in the air. The glowing ember does not light the bark around it. The dappled shade on the bark still sways in the old rhythm, a little out of step with the new leaves. Nobody has listened to the new sounds, which were judged from levels and spectra.
 
 ## 24 December 2026 · the review is settled
 

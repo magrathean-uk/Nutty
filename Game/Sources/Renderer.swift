@@ -919,7 +919,9 @@ final class Renderer {
     private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
         guard pose.crossing == nil, let own = model(pose.course) else {return}
         let bark = own.bark
-        for find in pose.finds where (-0.25...4.2).contains(find.height-pose.height) {
+        // From behind, the bark below the squirrel is in view too.
+        let lowest: Float = pose.chase > 0 ? -0.8 : -0.25
+        for find in pose.finds where (lowest...4.2).contains(find.height-pose.height) {
             let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
             finds[find.kind.rawValue].draw(encoder,place:Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0]))
         }
