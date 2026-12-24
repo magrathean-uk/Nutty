@@ -1,40 +1,36 @@
 import Foundation
 import simd
 
-private typealias V = SIMD3<Float>
-private let up = V(0, 1, 0)
-private let turn = Float.pi * 2
+/// The oaks round about: where they stand and which of their storeys are in view. Every trunk of the
+/// climb is as tall as a mast, so its neighbours are too. They are built of storeys of one height
+/// that stand on top of each other, and the same ring stands round every tree of the climb.
+enum FarOaks {
+    typealias V = SIMD3<Float>
+    /// Tools/farwood.py grows its meshes to this height.
+    static let storey: Float = 8
+    /// After so many metres the wood repeats, in the ring and in the picture behind it.
+    static let period: Float = 16
 
-/// The trees round about.
-extension Grove {
-    mutating func growNeighbours() {
-        let course = bark.course
-        // Branches on the surrounding trees start on actual stem rings.
-        // A bent trunk with six growth nodes replaces the old straight pole.
-        for i in 0..<14 {
-            let a = Float(i)*2.4 + 0.19*(random.next()-0.5)
-            let r = Course.radial(a), lateral = Course.tangent(a)
-            // Where the squirrel leaps on, leave the space around the trunk open.
-            let base = r * ((course.top == .crown ? 4.6 : 8.4) + 6.5*random.next())
-            // They stand on the same floor and grow as tall as the tree in the middle.
-            let tall = max(1,course.length/18), count = Int((6*tall).rounded())
-            let h = (14 + 11*random.next())*tall
-            let width = 0.15 + random.next()*0.26
-            let floor = base-up*course.ground
-            var nodes = [floor,floor+up*0.16,floor+up*0.55], widths = [width*1.9,width*1.35,width*1.08]
-            for j in 0..<count {
-                let t = Float(j)/Float(count-1)
-                let level = max(h*0.36/tall,h*(0.36/tall+(1-0.36/tall)*t))
-                let lean = r*(0.28+0.79*t*t) + lateral*(sin(a+t*4)*0.41)
-                nodes.append(base + up*level + lean)
-                widths.append(width*(0.77-0.62*t))
-            }
-            tube(points:nodes,widths:widths,sides:12,elevation:-course.ground,shade:0.68)
-            for j in 3..<nodes.count {
-                let start = nodes[j]
-                let direction = Course.radial(a+Float(j)*2.39+random.next()) + up*(0.25+random.next()*0.84)
-                bough(start,direction,min(0.076,widths[j]*0.81),1.4+1.21*random.next(),1,start.y,j%2==0 ? 1 : -1)
-            }
-        }
+    struct Oak {
+        /// Its foot, measured from the trunk of the climb.
+        let x, z: Float
+        let girth, size, turn: Float
+        /// How far its joints lie above those of the first, and its top above that of the climb.
+        let offset, top: Float
+        let number: Int
     }
+
+    /// The first stands well outside the longest limb of the climb and behind the next tree of a leap.
+    static let ring: [Oak] = {
+        var random = CanopySeed(seed:0x51f0a6c3)
+        return (0..<18).map { i in
+            // Nine close ones, then a looser round behind their gaps.
+            let near = i < 9, step = 2*Float.pi/9
+            let a = Float(i)*step+0.6*step*(random.next()-0.5)+(near ? 0 : 0.3)
+            let far = near ? 8.6+2.6*random.next() : 12.5+6*random.next()
+            let old = random.next()
+            return Oak(x:sin(a)*far,z:cos(a)*far,girth:0.21+0.25*old*old,size:0.82+0.3*random.next(),
+                       turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i)
+        }
+    }()
 }

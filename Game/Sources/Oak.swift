@@ -568,7 +568,6 @@ struct Grove {
             }
             tube(points:points,widths:widths,sides:40,elevation:from,shade:0.8)
         }
-        growNeighbours()
         precondition(wood.vertices.count == woodWind.count && leaves.vertices.count == leafWind.count)
     }
 
