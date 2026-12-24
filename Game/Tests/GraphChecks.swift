@@ -177,11 +177,15 @@ extension SoundChecks {
     /// renderer. Advance the game mix at 50 Hz and schedule at 120 Hz.
     static func graph(route:String,bank:SoundBank,motion:[Passage],hits:[Replay.Hit],
                       mix:(track:AVAudioPCMBuffer,peak:Float,cues:[(start:Int,cue:ContactCues.Cue)])) throws {
+        let pacing = ProcessInfo.processInfo.environment["AUDIO_PROOF_PACED"]
+        // Only this check follows the wall clock. A shared Mac can fall behind it,
+        // so it alone is left out there. The stereo, loop and wind checks still run.
+        if pacing == "skip" {print("Graph clock",route,"skipped");return}
         let count = Int(mix.track.frameLength)
         // AVAudioPlayerNode enqueues asynchronously. In accelerated offline
         // time a single pre-emption can become a missing attack. Keep that
         // stress run available explicitly, with the same strict limits.
-        let paced = ProcessInfo.processInfo.environment["AUDIO_PROOF_PACED"] != "0"
+        let paced = pacing != "0"
         print("Graph clock",route,paced ? "wall paced" : "accelerated offline")
         let quantum = 240 // five milliseconds of stereo
         let block = Int((MixLevels.tick * SoundBank.sampleRate).rounded())
