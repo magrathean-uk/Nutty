@@ -47,6 +47,9 @@ struct VisibilityChecks {
         }
 
         print(gpu.name,width,height)
+        // The very first picture of a renderer differs from every later one of the same pose in a
+        // dozen bytes, whatever is left out. Culling is judged from the second on.
+        _ = try frame(ViewPose(height:0,angle:0,stride:0,time:0),all:true)
         var pixels = 0, biggest = 0, cost = [[Double](),[Double]()]
         let pairs = Int(env["CHECK_PAIRS"] ?? "") ?? 120
         for i in 0..<pairs {
