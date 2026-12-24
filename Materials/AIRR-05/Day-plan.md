@@ -1,5 +1,7 @@
 # A day of offline work for the practice oak
 
+**24 December 2026 · Not going ahead as written.** The [CPU study](CPU-2026-12-24/README.md) did nearly all of this on a Linux worker: the replays, twelve views, a shadow bake of all nine sections, the hair refinement, the ranking of shapes, 4,096 layouts, shelter, sound timing, three films and two large stills. GPU speed, a wrist fitted to the skin and the loading test are left. Nothing in the [development plan](../../12-Development-plan.md) waits for them. The plan below is kept for its inputs, limits and recovery steps.
+
 **Make the contact believable at speed.** Look up at the first fork. The paw should plant on a ridge, the tips of the hairs should bend towards the shelter of the trunk, and the sound should change the instant the shoulder brushes past. The player must still see how to steer.
 
 [Local results and films](README.md) · [Data and coordinate system](Format.md) · [Candidate source files](sources.csv) · [Game milestones](../../12-Development-plan.md)

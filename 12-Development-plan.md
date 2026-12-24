@@ -1,56 +1,158 @@
 # 12 · Development plan
 
-**First phone feedback · 23 December 2026.** The installed trial ends after 18 m. Keep it as a fixed test. The planned [main run](04-Nutty.md) continues through successive crowns until the player runs out of hearts. The next playable milestone is getting past the old finish, choosing an acorn trail, taking a recoverable hit and landing on another tree without a cut. Keep first-person tilt throughout.
+**24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next research decision.** Keep the 18 m course and the player’s steering unchanged. The [expanded route trial](Materials/AIRR-05/Readiness.md#what-changed-the-plan) lost more runs than it rescued when a policy released early. Test when people first recognise the last opening. In parallel, compare one fitted wrist and fork at the same recorded poses. Use the [master prompt](MASTER-PROMPT.md), [first allocation plan](Materials/AIRR-05/Day-plan.md) and [follow-on work](Materials/AIRR-05/Programme.md). The phone tests below decide what ships.
+**Next.** Let the climb go past 18 m. [The first piece](#the-first-piece) is small, changes nothing on the practice oak and can start at once. New game work starts when the owner says so.
 
-## Decisions from the phone trial · 23 December 2026
+## What you can play today
 
-| Priority | Plan | What still needs proving |
+One dry oak in daylight, 18 m high, with four forks on the front route and twelve solid limbs in all. The squirrel climbs by itself. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. A square hit ends the run. A clean run takes 12.5 s and stops at the crown. One best height is kept. Wind moves the outer wood, the leaves, the shade and the sound, and never the collision.
+
+It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1). The current build has it and has not been on a phone yet.
+
+**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together.
+
+## What the evidence says
+
+The [CPU study](Materials/AIRR-05/CPU-2026-12-24/README.md) finished on 24 December. Its tables were recomputed for this plan and agree with its page.
+
+| Result | What it changes |
+| --- | --- |
+| The offline tools put the camera, claws and wood where the game puts them. 9,372 poses and all 243,252 comparable Metal samples matched. | Keep them as the check for any change to the camera, paws or course. |
+| All 8,192 random layouts of the 18 m course could be finished, each by at least 73 of 512 scripted drivers. Holding neutral finished about 8% of them. | The layout rule is good enough for the endless climb. Throw away any layout that neutral can finish. |
+| Letting go of the last turn earlier or later changed the finish rate by at most 0.26 points, and every shift caused new losses. | Leave steering to the player. No release help. This line of research is closed. |
+| Approaching the first fork without steering, 10.8% of the wood in the nearer opening was visible 1.2 s before the hit, and never more than 43.7%. The other opening stayed out of sight. The round trunk hides them. Leaves and paws do not. | The first fork is the weakest view and the first thing a new player meets. Fix its shape and approach before adding decoration. |
+| All six refinement checks of the hair simulation failed. Changing the solver moved the tips further than adding groups of hairs did. | Drop the simulation, and the choice between 24 and 48 groups. Bend the hairs the game already draws and judge that by eye. |
+| By calculation, the full 8K trunk map gives only 0.24 to 0.30 texels per pixel under the paws. Shipping a larger trunk map is therefore not enough. | Make the close-up bark the game already has denser near the paws. |
+| At best, a shadow table with 16 directions had about half the error of one with 8, on blocks of 8 pixels. Storing the numbers more precisely gained almost nothing. | When bark shadows are tried, start with 16 directions on one patch. It is polish, after shape. |
+| 13 of the 72 modelled branches have a near twin, and all 13 are stubs. A mesh with 2.2 times the triangles left the outlines as they were. | Start from the 18 mm forks, sweeping and drooping limbs. Count the healed stubs as one shape. |
+| The CPU rebuilt all 396 woodland maps. 99.9955% of pixels match the GPU set exactly. | Map baking never needs a cluster again. |
+
+**What it does not show.** Nothing about a phone, a frame rate, a human player or how anything sounds. The pictures are not a target for the game either. The offline renderer skips the texture filtering, the moss and the blend where a branch joins the trunk. The hard lip in its stills is [not in the game](#the-hard-lip-is-not-in-the-game).
+
+## The order
+
+Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play. A step is done when the row says so and the existing checks still pass.
+
+| Step | What the player gets | Done when |
 | --- | --- | --- |
-| First offline job | [AIRR 03](Materials/AIRR-03/Results-9892536/README.md) returned three 8K directional fields for the first fork and panel join. Start at 36 mm. | All three full fields passed checks. Compare the same camera turn and the outline of the claw in the light. Keep the existing ambient term from darkening the relief twice. |
-| First art change | Shape one fork in three dimensions, seat the claws on the same ridges and let individual leaves turn in the wind. Try the [compact shadow data](14-Research-notes.md) on one patch. | The fork must read in plain grey. During a turn, shadows must stay on the correct side of the ridges and the safe gap must remain clear. |
-| Fur and wind | [Test one wrist in opposing gusts](16-Fur-and-forest.md), then in shelter. Let the tips part and settle while the paw stays planted. | A viewer should be able to tell which way the air moves. Check the same claw contacts and steering with the effect off and on. |
-| Variety and size | Compare six branch junctions, four outer growth patterns and three oak shapes. Use the [8K studies](Materials/Woodland-04/README.md) with [no fixed installed size target](16-Fur-and-forest.md). | Reject repeated silhouettes, a hidden gap or a hitch at the next landing. Measure installed size, live memory and timing separately. |
-| First phone comparison | [MetalFX Temporal](15-Effects-and-immersion.md) with one scene sample. Compare native 1×. Reserve at most 2× MSAA for a native or spatial fallback. Leave generated frames off during play. | Check the moving paw, backlit leaves, revealed bark and instant retry for trails or shimmer. |
-| Frame rate | Aim near 90 fps where supported. Try [80 on iPhone ProMotion](05-iOS-Metal.md), keep 60 as the steady fallback and leave 120 optional. Physics stays at 120 Hz. | Measure actual presentations, tilt response and heat on the iPhone 17 Pro Max. Keep the same gameplay outcomes across rates. |
+| **A1 · Past the finish** | A longer oak beside the practice oak. The run no longer stops at 18 m. | [See below](#the-first-piece). |
+| **A2 · Hearts and acorns** | Three hearts, a catch and recovery after a hit, curved acorn trails, the previous best as a mark beside the height. | A hit costs exactly one heart. There is always a way on. Skipping a trail is a real choice. |
+| **A3 · The next tree** | A second oak, one broad bough across to it and one short automatic leap with a lower branch to catch. | The landing is visible before the choice. Steering works at once after it. No loading, no cut, no lost metres. |
+| **A4 · No end** | Linked trees made from tested layouts, with Speed and Fireball. | [A minute without pickups, 10,000 joins, 1,000 crossings](#how-to-reject-a-bad-endless-run). |
+| **B1 · One real fork** | The first fork gets a shaped trunk, raised bark edges, a split grain, a clean underside and a shadow under each paw. | It reads in plain grey, and the opening is easier to see than today, measured at the same poses. |
+| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs press down and spring back. | Three neighbouring leaves peak at different times over 20 s. No loop shows at the old 5.56 s. |
+| **B3 · All forks** | The accepted fork on every tree in the run. | No repeated outline in one climb, no hitch at a crossing. |
+| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | [The phone list](#what-only-a-phone-can-show). |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Each tree changes the line you take. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | [Weather pairs](09-Weather-and-seasons.md) and [wildlife checks](10-Wildlife.md) with the same outcomes for the same steering. |
+| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Hardware checks pass. Nothing goes to Apple without the owner's word. |
 
-**Ideas for separate trials.** Try [the squirrel’s shadow and a fleck caught in its fur](15-Effects-and-immersion.md) on the first oak. Try opening the canopy at the first crossing. Consider [practising one missed fork](04-Nutty.md) once the instant restart works well. These suggestions can wait if they delay the first linked trees. The [original game comparison](01-Nuts-history.md) explains the priorities. Story stays later.
+**Order.** A1 first, then A2 and B1 together, then A3. C follows every step. D to F wait until the endless climb is worth a second go.
 
-**Phases 1A and 1B remain open.** The [playable prototype](Game/Gameplay.md) uses all [nine oak panels](Materials/Climb-8K/README.md). The [current checks](Game/CHECKPOINT.md) cover simulation, Mac rendering, [control replays](Captures/Measurements/Controls2/README.md), [wrist clearance](Captures/Measurements/Grips/README.md), [moving bark](Captures/Measurements/Relief/README.md) and the [audio engine](Captures/Measurements/Audio/README.md). The [latest build checks](Captures/Measurements/Wind/README.md) cover all twelve leaf texture levels on four targets. [Boughs and shade](Captures/Previews/Breeze-and-climb.mp4) now move in a light breeze. The surrounding forest changes with heading and height. Preserve the fixed dry contact surfaces until the steering and timing tests pass. The [previous checks](Captures/Measurements/Oak/README.md) caught a change in the iOS and tvOS packages. The [input queue](Captures/Measurements/Hand/README.md) now applies a turn only when it has reached the simulation. The simulator captures show an earlier version. First phone feedback is in. Measured tilt latency, structured playtests, an accepted picture and sustained device performance remain open.
+### The first piece
 
-## The 18 m control course
+**A1a · Make the course a value.** `Climb` reads its length, radius and limbs from the global `Course`. Give it a course to climb instead, and keep the practice oak as the only one. Give every limb a stable number. Nothing changes on screen. *Done when all 1,039 course checks, 6,157 contact checks and 7,920 replays print the same figures as before.*
 
-In portrait, hold the phone comfortably and tap to set neutral. Look straight up past the forepaws. The squirrel accelerates automatically. Tilt towards the open bark. Return to neutral to keep climbing on that side. No jump, forced spiral, camera switch or second tree. A scrape costs speed and the next paw regains purchase. A square impact ends the short attempt. Show supported height and one-tap retry. A clean climb reaches a sunlit finish on the same trunk.
+**A1b · Climb on.** Add a second course: the practice oak, then new wood above it with four more rows of limbs from the tested layout rule. Offer it on the start screen next to the practice oak, with system buttons, and keep its best apart. The bark map, the trunk grid and the sky are built for 18 m, so this step runs the nine sections already in the game a second time, turned round the trunk, with the bark blended over the new join. *Done when a scripted run and a tilt run pass 18 m without a stop, a stall or a visible seam on Mac and in the iPhone simulator, and the practice oak still gives the same pictures.*
 
-Start with **18 m of dry oak** and a **1.5 m/s** cruising speed. About 12 seconds of climbing at that speed. Use a short run-in and keep space above the last turn. A clean run including acceleration currently takes 12.5 seconds. Mark heights along the trunk. Score vertical gain.
+Code that takes 18 m or the one course for granted, besides `Climb`: the list of boughs at the top of `Oak.swift`, its bark map, trunk grid, texture coordinates and moss rows; `upperEye` in `Renderer.swift`; the near-branch heights in `FrameCapture.swift`; and the words on the start screen. Ten of the test programs read `Course` too.
 
-| Height | What the player sees | What it tests |
+These come from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11). Its other points belong to later steps:
+
+| Found in the code | Step |
+| --- | --- |
+| The run ends at `Course.length`, and every move is clamped to it. | A1a |
+| `Course.radius` is one number for physics, camera, drawing and sound. | A1a, then a changing radius in A3 |
+| Every tick tests every limb. `passed` and `scraped` are places in that list. | A1a for the numbers, A4 for a moving window |
+| Height is a 32-bit float from the ground. After 1,000 trees it could only move in 2 mm steps. | A3: height within each tree, the total in a `Double` |
+| One bark map and one trunk grid for 0 to 18 m. The sky is a 36 m sphere round the base. | A1b for the wood, A3 for the sky |
+| One best height. Recordings stop at 20 s. | A1b |
+
+## What only a phone can show
+
+The code is in place for all of these. Each needs a minute with the real thing.
+
+- Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
+- The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
+- Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
+- iPhone Duo, if one is at hand: lean left and right with it folded and open. ([23](https://github.com/magrathean-uk/Nutty/issues/23))
+- Apple TV with a controller: does a light push turn slowly, and does holding the stick keep turning? If not, host the game in a `GCEventViewController` and read the buttons from the controller while climbing. Reading the remote's own direction pad for gentler turns belongs to the same piece. ([3](https://github.com/magrathean-uk/Nutty/issues/3))
+- The sound of the wood on the phone's speaker, next to the [alternative mix](Captures/Previews/Breeze-mix.mp4).
+
+## Every other idea on record
+
+Nothing here is lost. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
+
+| Idea | Verdict | Why |
 | --- | --- | --- |
-| 0–3.6 m | A right-hand collar swells into the line. Daylight on the left. | Can a new player lean left without a tutorial arrow? |
-| 7.6 m | A second solid branch reaches in from the left. | Reversal, return to neutral and whether the paw masks the exit. |
-| 12 and 16 m | Pass the left limb on its right, then swing left of the last limb. A skilled player can hold the line from 7.6 to 12 m. | Turning back before the curve hides the opening, without a frame hitch. |
-| 18 m | Clear wood, height, immediate retry. | Does another run feel worth taking? Can the same input reproduce the result? |
+| [Three hearts, recovery, acorn trails, best mark](04-Nutty.md) | Keep · A2 | They make a longer climb worth it. |
+| [Speed and Fireball](04-Nutty.md) | Keep · A4 | They need hearts, warning times and a branch that can split. |
+| [Shield](04-Nutty.md) | Drop | Hearts and Fireball already do this. |
+| [Three paces](04-Nutty.md) | Later · D | One pace has to be fun first. |
+| [Practise the fork you missed](04-Nutty.md#practise-the-fork-you-missed) | Later · A4 | Useful once a run is long. Instant retry covers 18 m. |
+| System buttons on the start, pause and result screens | Keep · A1b | The owner wants native controls. Today they are drawn by hand. The start screen gets a second choice in that step anyway. |
+| [Count-in after a pause](04-Nutty.md) | Keep · A2 | Small, and a paused long run is worth protecting. |
+| [Challenges, lifetime figures, coats, friends' marks](04-Nutty.md) | Later · after D | They reward a game that already holds people. |
+| [Story, shop, paid retries, boosts](04-Nutty.md) | Drop | No use for them in this game. |
+| [Result screen with cause, trees and acorns](04-Nutty.md) | Later · A3 | It follows the things it reports. |
+| [A mirrored route](04-Nutty.md) | Keep · A1b | A cheap way to see whether people favour one side. |
+| [Tilt by position instead of by rate](14-Research-notes.md) | Later · C | Only if players overshoot on the phone. |
+| [View from behind, full animal and tail](05-iOS-Metal.md) | Later · D | A whole animated squirrel. First person comes first. |
+| [Changing trunk shape, flexible limbs, physical leap](07-Physics.md) | Keep · A3 | Only what one crossing needs. |
+| [Four-foot contact solver, grip and slip](07-Physics.md) | Later · E | The simple model plays well on dry wood. |
+| [Branch breaks](07-Physics.md) | Later · A4 | Arrives with Fireball, on prepared wood only. |
+| [Wind that pushes the squirrel](09-Weather-and-seasons.md) | Later · E | Until then wind stays decoration. |
+| [Seasons, rain, snow, night](09-Weather-and-seasons.md) | Later · E | One surface record drives them all. The order of its steps is worked out. |
+| [Robin, bee, second squirrel, marten](10-Wildlife.md) | Later · E | Start with the robin, away from the line. |
+| Hawk as a threat | Drop | It belongs to [the film](02-Squirrel-View.md). |
+| [Shaped fork, relief, contact shadows](06-Photorealism.md) | Keep · B1 | The owner found the wood flat. |
+| [Leaves that move apart, one gust](06-Photorealism.md) | Keep · B2 | The owner saw the leaves move together. |
+| [Hair that parts in the wind](16-Fur-and-forest.md) | Keep · B2 | By bending the hairs already drawn. |
+| Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
+| [Near twigs, separate crowns and haze behind them](06-Photorealism.md) | Keep · A3 | The next tree has to read at a distance. |
+| [The sky opening at a crossing](15-Effects-and-immersion.md) | Later · A4 | With several crossings to compare. |
+| [Close-up of the hollow with an acorn](06-Photorealism.md) | Drop | It is off the climb. |
+| [Wet fur](16-Fur-and-forest.md) | Later · E | Needs rain. |
+| [Bark shadow table](14-Research-notes.md) | Later · after B1 | 16 directions, one patch, on the phone. |
+| [Woodland library: 72 branches, 96 leaves, 48 coats](Materials/Woodland-04/README.md) | Keep · B1 to B3 | Shapes to model from. None is ready to drop in. |
+| [Own scans of a real fork and own recordings](13-Asset-register.md) | Later · after B1 | Only if the modelled fork falls short. |
+| [Alternative wood and claw mix](Materials/Wind-Foley/README.md) | Keep · C | Ready. Needs one listen on the phone. |
+| [Sounds for catch, pickup, break and flight](08-Woodland-sound.md) | Keep · A2 to A4 | Each arrives with its feature. |
+| [Night and dawn sound, sound placed in space](08-Woodland-sound.md) | Later · E | Stereo from the side of the branch works now. |
+| [Taps for a catch and a landing](15-Effects-and-immersion.md) | Later · A3 | Never during a turn, where they could disturb the tilt. |
+| Music | Later · after D | Nobody has asked for it, and it would cover the wood. |
+| [Steady 60, then 80, 120 optional](05-iOS-Metal.md) | Keep · C | 80 comes before 120 because it costs less heat. |
+| [MetalFX Temporal](15-Effects-and-immersion.md) | Later · C | Only if the phone cannot hold native resolution. |
+| [Spatial scaling, light MSAA](15-Effects-and-immersion.md) | Keep as they are | Developer switches. Scaling cost more than it saved on the Mac. |
+| [Ray tracing, generated frames](15-Effects-and-immersion.md) | Drop | Heat, and frames that ignore the tilt. |
+| [Body shadow, a fleck in the fur, bright glints](15-Effects-and-immersion.md) | Later · after B2 | Polish. |
+| [Unreal, Unity, Godot, RealityKit](11-Engine-and-tools.md) | Drop | The Metal game works on three platforms. |
+| [A C++ core for other platforms](11-Engine-and-tools.md) | Drop | No other platform is planned. |
+| [Web version with OpenGame](03-OpenGame.md) | Drop | It would test nothing this game needs. |
+| [What *Nuts!* did in 2011](01-Nuts-history.md) | Keep | Trails, hearts, powers and rival marks came from there. The art and code are our own. |
+| [One day on AIRR](Materials/AIRR-05/Day-plan.md) | Drop as written | The CPU study did nearly all of it. Only GPU speed, a fitted wrist and the loading test are left, and nothing playable waits for them. |
+| [Six larger research studies](Materials/AIRR-05/Programme.md) | Later | Take one only when a step above gets stuck. |
 
-Author broad collars and visible exits in three dimensions. Leave the circumference open. Someone who wraps round to a clear side should genuinely get through. Tune coverage and starting headings until holding neutral, full left or full right cannot trivially solve the whole sequence. Mirror the route for testing. Place one dodge across the angular join. Keep the same single oak for a glancing scrape, a full hit and a clean pass. Loop retries for stress testing without inventing an infinitely tall tree.
+## Decisions for the owner
 
-## Order and exit decisions
+| Question | Recommendation |
+| --- | --- |
+| Start with the longer climb, or with the look of the wood? | The longer climb. The first piece is ready, and B1 follows as soon as A1 plays. |
+| Put the new build on the iPhone? | Yes, as soon as the phone is on its cable or on the same network as the Mac. It is a direct install and nothing goes to Apple. |
+| Test with ten strangers, as this chapter used to ask? | No. The owner plays each step, and a few friends try the first fork without help. |
+| Close the AIRR day? | Yes. Keep the inputs, drop the job. |
+| Swap in the alternative wood and claw sounds? | Decide by ear on the phone. |
 
-| Phase | Deliverable | Evidence needed to move on |
-| --- | --- | --- |
-| 0 · Research | Select the [engine](11-Engine-and-tools.md), review the [film](02-Squirrel-View.md), gather [material sources](13-Asset-register.md) and freeze this course. | Sources, usage terms, missing original work and measurements to take are explicit. |
-| 1A · Feel | One grey oak, solid collars, body sweep, fixed simulation, first-person tilt, height, pause, retry and recorded inputs. | Left, right, consecutive reversals and the seam all work on a phone. Run the fairness and comfort checks below. If people turn the wrong way, fix the view or tilt before adding art. |
-| 1B · Look and weight | Finish one bend to photographic quality first. Then apply it to all four passes. Add visible forelimbs with wind-responsive fur, a coherent body shadow, four-foot support, contact audio, a sunlit canopy and parallax. | A planted claw stays on its ridge. The silhouette and shadow describe the same solid wood. Review matched moving clips and stills. Keep the landing, hollow and chase studies outside this test. |
-| 1C · Prove 60 | Run the complete 1B climb on a named phone, with sound, from cold start through repeated warm attempts. | Pass **both** the picture and cadence tests below on the same settings. Repeat the human test on final art. Fix repeatable stalls, unreadable collars or flat wood here. |
-| 1D · Adaptive refresh | Compare 80 with the 60 baseline on ProMotion, then [adaptive play](05-iOS-Metal.md). Check 90 where the display supports it. Use matching quality first. Treat 120 as optional. | Separate each result. Measure transitions, tilt latency, heat and clarity. Qualify 60 as the fallback. The main game should choose its rate from the display and sustainable performance. |
-| 2A · Collect and recover | Continue beyond 18 m on a longer oak. Try curved acorn trails, three hearts, recovery, a previous-best marker and quick retry. Keep the original course available separately. | The 18 m mark passes without a stop. An unprotected solid hit costs one heart. A clean exit always exists. The player can describe why they chose or skipped a trail. |
-| 2B · Cross the first crown | Prepare a second oak, one broad connection and one short automatic jump with lower support. Test the climb over each connection. | See the destination, feel the landing and steer immediately afterwards. No load screen, reset, free metres, forced camera turn or missed presentation at the join. |
-| 2C · Keep going | Generate linked sections from tested shapes. Add separate Speed and Fireball pickups. Put the accepted close bark and wind on both trees. | Pass the first-minute and long-run checks below. Repeat the visual, input and sustained timing trials on the real endless path. |
-| 3 · Vary the route | Add pine, birch and three paces. Test a single optional skill challenge. Try the chase view and full tail after first person works. | Repeat [warning tests](04-Nutty.md), camera changes, mirrored routes and matched hits. Compare voluntary retries. Keep change of tree readable in both views. |
-| 4 · Living wood | Dry day to night, rain and drying, wind, autumn leaves, snow and thaw. Add a single quiet wildlife reaction only after the surface and sound tests pass. | [Weather pairs](09-Weather-and-seasons.md) and [wildlife checks](10-Wildlife.md) pass with the [physical](07-Physics.md) and [audible](08-Woodland-sound.md) changes intact. Repeat the worst warm run. |
-| 5 · Apple hardware | Qualify additional iPhones, Apple silicon Mac and Apple TV. Check TV latency, landscape framing, gamepad, keyboard, remote, audio routes, accessibility, memory and power. | Apply [the per-platform tests](11-Engine-and-tools.md). Keep a matrix of device, OS, visual setting and sustained rate. Set minimum support from passes. |
+## The hard lip is not in the game
 
-**Order of work.** Keep the fixed oak available for 1A–1D. In parallel with the art comparison, prototype the second tree using existing assets. Use the accepted fork on the first linked pair before expanding the forest. After 1C check landscape framing and controls on Mac and Apple TV. Keep iPhone as the first physical target. Defer story, a shop, paid retries, online rankings and permanent boosts.
+The same three moments, drawn by the game above and by the CPU renderer below. Samples 297, 1872 and 3443 of the [replay packet](Materials/AIRR-05/Format.md).
+
+![Above: the game. The branch grows out of the trunk without a ledge. Below: the offline renderer. A pale ledge runs along the foot of the branch.](Captures/Same-poses.jpg)
+
+The shapes agree. The ledge at the foot of the branch exists only below, because the CPU renderer leaves out the blend between the two pieces of bark. The blocky bark in its large still has a similar cause. So the offline pictures are good for checking positions, and wrong as a target for the look.
+
+The game has its own weak spot there. On the underside of the branch the moss and bark are smeared where the two surfaces meet. That goes into B1.
 
 ## How to reject a bad endless run
 
@@ -71,21 +173,23 @@ These are proposed tests. A seeded sample cannot prove every layout fair. Use th
 - Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Sample neutral over about 0.4 s of steady holding. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
 - Try **2° of dead zone**, a gentle increase to full demand at **15°**, and a starting cap of **90°/s** round the trunk. At 30 cm radius that is 0.47 m/s sideways. Holding a lean requests speed. Straightening the phone stops further turning as grip permits. Preserve the new line. No magnetic heading, automatic recentring during a turn or forced return to the starting side.
 - Request 100 samples/s as a trial. Check [actual delivery times](https://developer.apple.com/documentation/coremotion/cmmotionmanager/devicemotionupdateinterval). Record timestamps and arrival delay separately. Use the newest sample available by each 120 Hz physics tick’s deadline, with time-based smoothing. Compare no filtering against a short 20 ms time constant. Store the consumed demand per tick for replay. Avoid hiding a second lag in the camera.
-- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. The prototype needs working motion hardware. The drag fallback cannot stand in for the tilt test.
+- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
 
 **Visibility check.** Start with 1.1 s from the first continuously legible cue to the last physical tilt that can save the run. For example, allow 100 ms of measured-system lag as a design ceiling and trial a further 350 ms for the body to clear. That implies a first cue at least **2.325 m** before contact at 1.5 m/s. The final pair now spans 4 m. That leaves 1.675 m between the previous branch centre and the example cue. Measure real clearance and acceleration. If replay already includes sensor latency, count it once. Move the cue earlier or widen the spacing if the first limb hides it.
 
 The [first sweep](Captures/Measurements/Steering/README.md) changed that last turn. The old 15 m fork left 43 of 100 sampled clean releases with less than 1.1 seconds to choose an exit. The new 16 m fork and two small side shifts let the solver reach all three openings at each of 323 sampled entries. The shortest latest start for **any** available exit was 1.48 seconds across the four approaches. This assumes a 150°/s hand limit, the current motion filter and an extra 100 ms delay. It still needs real input measurements.
 
-## Tests that could reject the first playable
+## Checks behind each step
+
+These are engineering checks. Run the ones a step touches. The owner judges the feel and the look by playing.
 
 **Can people steer it?** Sweep all four approaches and adjacent pairs, sampling reachable clean entry positions every 5° and incoming turn rates of −90, −45, 0, 45 and 90°/s where reachable. Include boundary contacts, neutral starts and both seam directions. For every intended safe exit, search backwards for the last feasible tilt with measured input delay, bounded hand reversal and actual grip. Report tested cases and failures, including any dead end after a clean first dodge. Refine around boundaries. A sampled grid cannot prove every possible path.
 
-Trial ten first-time players. Alternate normal and mirrored starts, let them stop at any point, and include every starter in the results. Record first dodge direction, each encounter, abandonment, misread hits, posture, discomfort and voluntary retries. Proposed go-ahead requires at least 8 of 10 to steer the first correct way unaided, 8 of 10 to clear the pair by attempt five and 7 of 10 to choose another run. Investigate any discomfort stop or persistent directional bias before proceeding. Repeat seated and reclined. Measure at least 30 left and 30 right changes per mode with an external high-speed view of phone edge and display. Target p95 ≤ 100 ms from crossing the dead zone to the first correct visible response. Keep the camera steady and repeat muted.
+Then let a few people who have never seen it try the first fork without help. Count who turns the right way, who gets past the first two forks by the fifth go and who starts again unasked. If several turn the wrong way, change the view or the fork before any more art. For the delay between hand and picture, film the phone's edge and its screen together at high speed, 30 turns each way. Aim for 100 ms or less at p95 from leaving the dead zone to the first visible turn.
 
-**Which bark size survives the turn?** In phase 1B, lock the light, view, tilt replay and native frame resolution. Swap only the 2K and 4K materials. Compare the nearest grip with the 8K reference and test a local higher-density patch if it visibly helps. Inspect the crossing between A and B, the angular wrap and the same moss passing twice. Record resident bytes, GPU time, shimmer and missed frames. Select the lightest version that survives those checks. Hold those materials fixed while comparing single-sample MetalFX Temporal with native 1×. Reserve 2× MSAA for a native or spatial fallback.
+**Which bark size survives the turn?** In B1, lock the light, view, tilt replay and native frame resolution. Swap only the 2K and 4K materials. Compare the nearest grip with the 8K reference and test a local higher-density patch if it visibly helps. Inspect the crossing between A and B, the angular wrap and the same moss passing twice. Record resident bytes, GPU time, shimmer and missed frames. Select the lightest version that survives those checks. Hold those materials fixed while comparing single-sample MetalFX Temporal with native 1×. Reserve 2× MSAA for a native or spatial fallback.
 
-**Does it look real in motion?** Choose the sunny collar, a shaded paw plant, the backlit pair and a scrape before timing. For each take a still and a short full-speed sequence. Include matched real oak and animal references, plus a later offline lighting reference from the same geometry. Randomise labels. Ask five independent viewers at phone size to rate material scale, light, weight and motion. Proposed pass requires at least four of five to find each of the four views convincing in both forms. Keep all 40 game judgements and comments. Any reproducible floating paw, flat branch join, ghosted edge, popping leaf, strobing bark or hidden safe path fails regardless of votes. Real photographs test appearance. The offline render isolates lighting losses.
+**Does it look real in motion?** Choose the sunny collar, a shaded paw plant, the backlit pair and a scrape before timing. For each take a still and a short full-speed sequence, next to real oak and animal references. Any floating paw, flat branch join, ghosted edge, popping leaf, strobing bark or hidden safe path fails, whoever likes the picture. Real photographs test appearance. An [offline render of these scenes](#the-hard-lip-is-not-in-the-game) tests positions only, because its materials differ from the game's.
 
 **Does that picture hold up?** Begin on the iPhone 17 Pro Max used for the install, then test a standard iPhone 13 at 60 as a lower-end comparison if available. Use a release build and lock scene quality and internal resolution per trial. Compare a native-resolution control against any reconstructed candidate at the actual phone output. Record internal and output sizes explicitly. Use a repeatable sequence of clean passes, scrapes, hits and instant retries. Include live tilt, power and thermal observations. Use the [Metal profiling procedure](05-iOS-Metal.md) for each trial.
 

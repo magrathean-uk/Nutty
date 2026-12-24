@@ -1,5 +1,7 @@
 # Nutty research programme
 
+**24 December 2026 · On the shelf.** Each study below is worth doing only when a step in the [development plan](../../12-Development-plan.md) gets stuck without it. The first day it builds on [has been answered on a CPU](CPU-2026-12-24/README.md), except for GPU speed, a fitted wrist and texture loading.
+
 **First prove one fork at running speed.** Use AIRR to answer expensive questions about the moving scene. Bring back small things the game can use, such as a fitted bend response, a better material, a known failure or a cheaper lighting table. Decide which ones deserve a frame on the phone.
 
 [Master prompt](../../MASTER-PROMPT.md) · [Readiness](Readiness.md) · [First allocation](Day-plan.md) · [Playable milestones](../../12-Development-plan.md) · [Source rights](../../CREDITS.md)
@@ -105,9 +107,9 @@ For each promising visual change, record the following on the actual device.
 
 1. Compare native original Metal and native Metal 4 on the same release build and scene. Reverse the order and repeat. The [M3 Pro test](../../Captures/Measurements/Metal4/README.md#sustained-offscreen-rendering) lost 90 of 72,000 scheduled slots on the Metal 4 run and two on the original queue. Investigate the cluster of 74 in minute 12 with timestamps for CPU scheduling, GPU completion, feedback and presentation. The lost window invalidated the longer full-app attempt.
 2. Hold art constant. Compare native 1× against MetalFX Temporal with real motion for paws, branches, leaves, weather and camera. Check fresh surfaces, reversals, a camera change, breaking wood and immediate retry for history errors. Test spatial scaling and 2× MSAA separately if useful. MetalFX Spatial cost 41% more median GPU time on the recorded Mac scene. It needs its own phone evidence.
-3. Prove 60 genuine presentations per second with live sound and tilt before raising the target. Use 20 minutes after warm-up, repeat twice and extend to 30 minutes if the device has not settled. Under the [proposed 60 fps criteria](../../12-Development-plan.md#tests-that-could-reject-the-first-playable), CPU and GPU p95 must stay within 5 and 11 ms separately. Allow at most 72 missed slots overall and three in the worst full minute. Reject consecutive misses and repeatable stalls. Log tilt-to-display p95, thermal state, memory and actual presented frames.
+3. Prove 60 genuine presentations per second with live sound and tilt before raising the target. Use 20 minutes after warm-up, repeat twice and extend to 30 minutes if the device has not settled. Under the [proposed 60 fps criteria](../../12-Development-plan.md#checks-behind-each-step), CPU and GPU p95 must stay within 5 and 11 ms separately. Allow at most 72 missed slots overall and three in the worst full minute. Reject consecutive misses and repeatable stalls. Log tilt-to-display p95, thermal state, memory and actual presented frames.
 4. Compare 80 on ProMotion, 90 where available and optionally 120. Test adaptive transitions separately. Protect the nearby grip and steering cue before distant detail. Repeat on Mac and Apple TV with landscape framing, keyboard, controller, remote and the actual display and sound route. Leave unsupported results blank.
-5. Review clean, shaded, backlit and scrape clips at phone size. Use the [five-viewer picture and ten-player steering trials](../../12-Development-plan.md#tests-that-could-reject-the-first-playable). Keep directional errors, discomfort and voluntary retries. Stop on a hidden gap even if the averages look good.
+5. Review clean, shaded, backlit and scrape clips at phone size. Use the [picture and steering checks](../../12-Development-plan.md#checks-behind-each-step). Keep directional errors, discomfort and voluntary retries. Stop on a hidden gap even if the averages look good.
 
 ## What comes back
 

@@ -10,17 +10,19 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--the-old-oak) · [Development status](#first-climb-checkpoint) · [Full plan](#12-development-plan).
 
-**Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). See [rights and credits](https://github.com/magrathean-uk/Nutty/blob/main/CREDITS.md).
+**Working materials.** The public checkout includes the study tools, results and previews. Large scans, full-resolution maps and original recordings stay in the [offline working archive](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). See [rights and credits](#rights-and-acknowledgements).
 
-**See the climb.** [Watch the breeze and the first run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/README.md) · [First fork](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/First-branch.jpg) · [Compare the wrist](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md) · [Inspect the approach](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) shows a separate visual target.
+**See the climb.** [Watch the breeze and the first run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Hear a full climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Compare a brush and an impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/README.md) · [First fork](https://github.com/magrathean-uk/Nutty/blob/main/Captures/First-branch.jpg) · [Compare the wrist](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md) · [Inspect the approach](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Approaches/README.md). These are recordings of the prototype with fixed inputs and offline encoding. [Concept art](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) shows a separate visual target.
 
-**8K source library.** The [second AIRR study](#nine-sections-of-a-climbing-oak) supplies nine different 2 m sections with varying patches of moss and lichen. The app bundles smaller maps for the 18 m trunk. Keep the [first A/B test](#oak-at-8k) and the [publisher originals](#13-asset-register) as references.
+**8K source library.** The [second AIRR study](#nine-sections-of-a-climbing-oak) supplies nine different 2 m sections with varying patches of moss and lichen. The app bundles smaller maps for the 18 m trunk. Keep the [first A/B test](#oak-at-8k) and the [publisher originals](#13-source-assets-for-the-one-tree-proof) as references.
 
 **Look at the first fork under a moving sun.** The [third AIRR study](#first-fork-under-a-moving-sun) returned three full 8K fields. Download the [interactive comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-03/Results-9892536/Review.html) and open it locally to change the light on the same ridges.
 
 **[Compare the woodland studies](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Compare.html).** Open the HTML locally after cloning. The [woodland library](#woodland-04--paws-branches-and-leaves) includes 48 fur sets with five guide poses, 72 closed branch meshes with separate bark and growth maps, and 96 leaf variants in 12 atlases. [See how the Mac and AIRR results compare](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Review/README.md). The playable prototype still uses its original resources.
 
-**Plan the next study.** Use the [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md) to pick up the work. [Readiness and local findings](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md) · [One proposed AIRR day](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) · [Full research programme](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md). The next study is in planning. No new AIRR job has been submitted.
+**[Watch the clear climb, scrape and impact](#watch-the-approach).** The [24 December CPU study](#one-oak-from-the-squirrels-viewpoint) also includes two views rendered at 4,020 × 8,740, wrist comparisons and steering results for a second set of 4,096 layouts. These offline studies leave the playable build unchanged.
+
+**What comes next.** The [development plan](#12-development-plan) has the order, the first piece of work, a verdict on every idea and the open decisions. The [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
 
 ## What works today
 
@@ -30,38 +32,40 @@ One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second cle
 
 ## After the first phone playtest
 
-**Plan only · 23 December 2026.** The phone still has the 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](#04-game-design), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
+**Plan only.** The phone still has the first 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](#04-nutty), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
 
-- **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](#01-the-original-game).
+- **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](#01-the-squirrel-game-from-early-ios).
 - **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](#16-fur-wind-and-woodland-variety) before expanding the forest.
-- **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](#06-photorealism).
-- **Match the screen.** Try [MetalFX Temporal](#15-effects-and-immersion) first. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](#05-ios-and-metal) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
+- **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](#06-making-the-woodland-look-real).
+- **Match the screen.** Draw at native resolution first. Try [MetalFX Temporal](#15-effects-and-immersion) if the phone cannot hold it. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](#05-native-iphone-and-metal-plan) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
 - **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](#12-development-plan).
 
 ## Read in any order
 
+[Read all 16 chapters together](https://github.com/magrathean-uk/Nutty/blob/main/Docs/Nutty.md) on one page, or open an individual note below. `python3 Docs/combine.py` rebuilds that page after a change.
+
 | Note | What it covers |
 | --- | --- |
-| [12 · Development plan](#12-development-plan) | Phone decisions, the asset studies and the steps from the 18 m control course to an endless forest. |
+| [12 · Development plan](#12-development-plan) | Start here. What works today, what the studies show, the order of work and a verdict on every idea. |
 | [16 · Fur, wind and woodland variety](#16-fur-wind-and-woodland-variety) | The wrist in a gust, six branch junctions, leaf variety, three oaks and how to choose runtime detail. |
 | [15 · Effects and immersion](#15-effects-and-immersion) | What the player should feel. Anti-aliasing comparisons, MetalFX, close shadows, bright highlights, spatial sound and haptics. |
-| [11 · Engine and tools](#11-engine-and-tools) | Current versions, Unreal versus native Metal, input and frame targets across Apple hardware. |
-| [13 · Asset register](#13-asset-register) | Local sources, licences, direct links, checksums and what still needs making. |
-| [14 · Research notes](#14-research-notes) | The 16-direction bark shadow comparison, AIRR, Low Sun, Vitrine, steering and sustained performance. |
-| [01 · The original game](#01-the-original-game) | Which *Nuts!* it was, when it shipped, what changed in the iOS 5–6 years, how it played and what Limbic learned. |
-| [02 · The supplied film](#02-the-supplied-film) | The clip, all 28 production scripts, measured colour and brightness, camera, geometry and film shortcuts. |
-| [03 · OpenGame](#03-opengame) | What the guide and Astra example demonstrate, how to review a future native build and what remains unproved. |
-| [04 · Game design](#04-game-design) | Endless climbing, pickups, tree changes, camera views and a way to practise a missed fork. |
-| [05 · iOS and Metal](#05-ios-and-metal) | Rendering order, pixel and memory calculations, frame budgets, phone tests and implementation order. |
-| [06 · Photorealism](#06-photorealism) | Full animal, fur, measured surface scale, changing light, shadow, air, exposure and six visual comparisons. |
-| [07 · Physics](#07-physics) | Four-foot support, grip, flexible branches, launch energy, moving landings, tail, cargo and numerical checks. |
-| [08 · Woodland sound](#08-woodland-sound) | Branch creaks and cracks, recorded materials, dawn through night, spatial audio, timing and listening tests. |
+| [11 · Engine and tools](#11-engine-languages-and-tools) | Current versions, Unreal versus native Metal, input and frame targets across Apple hardware. |
+| [13 · Asset register](#13-source-assets-for-the-one-tree-proof) | Local sources, licences, direct links, checksums and what still needs making. |
+| [14 · Research notes](#14-research-notes-for-the-oak) | The 16-direction bark shadow comparison, AIRR, Low Sun, Vitrine, steering and sustained performance. |
+| [01 · The original game](#01-the-squirrel-game-from-early-ios) | Which *Nuts!* it was, when it shipped, what changed in the iOS 5–6 years, how it played and what Limbic learned. |
+| [02 · The supplied film](#02-why-the-forest-in-the-film-feels-real) | The clip, all 28 production scripts, measured colour and brightness, camera, geometry and film shortcuts. |
+| [03 · OpenGame](#03-what-opengame-adds) | What the guide and Astra example demonstrate, how to review a future native build and what remains unproved. |
+| [04 · Game design](#04-nutty) | Endless climbing, pickups, tree changes, camera views and a way to practise a missed fork. |
+| [05 · iOS and Metal](#05-native-iphone-and-metal-plan) | Rendering order, pixel and memory calculations, frame budgets, phone tests and implementation order. |
+| [06 · Photorealism](#06-making-the-woodland-look-real) | Full animal, fur, measured surface scale, changing light, shadow, air, exposure and six visual comparisons. |
+| [07 · Physics](#07-weight-grip-and-flight) | Four-foot support, grip, flexible branches, launch energy, moving landings, tail, cargo and numerical checks. |
+| [08 · Woodland sound](#08-woodland-sound-day-and-night) | Branch creaks and cracks, recorded materials, dawn through night, spatial audio, timing and listening tests. |
 | [09 · Weather and seasons](#09-weather-and-seasons) | Four seasons on the same route, rain and drying, grip, wind, leaf fall, snow loads, thaw and six paired day and night tests. |
-| [10 · Wildlife](#10-wildlife) | Four quiet encounters, their movement and calls, and when they should leave the player alone. |
+| [10 · Wildlife](#10-wildlife-at-the-edge-of-the-climb) | Four quiet encounters, their movement and calls, and when they should leave the player alone. |
 
 ---
 
-## 01 The original game
+## 01 The squirrel game from early iOS
 
 **The match is Limbic Software’s *Nuts!* (2011).** Apple now lists it as [*Nuts!: Infinite Forest Run*](https://apps.apple.com/gb/app/nuts-infinite-forest-run/id430404688). The squirrel, continuous ascent, tilt steering and revolving view all match. The five iPhone screenshot links in Apple’s catalogue have portrait dimensions of 640 × 1136. Someone playing in 2012 would remember more of a story than someone who tried it at launch.
 
@@ -94,7 +98,7 @@ The squirrel ran by itself. Tilting steered around the bark. The animal stayed i
 
 ### What the phone trial leaves out
 
-**23 December 2026.** The [installed Nutty trial](#nutty--the-old-oak) already has automatic climbing, all-round tilt, working pause and retry, sound, a local best and a touch alternative. It ends on its first oak. Here is what a returning player may be remembering. The last column gives design suggestions for [Nutty](#04-game-design).
+**23 December 2026.** The [installed Nutty trial](#nutty--the-old-oak) already has automatic climbing, all-round tilt, working pause and retry, sound, a local best and a touch alternative. It ends on its first oak. Here is what a returning player may be remembering. The last column gives design suggestions for [Nutty](#04-nutty).
 
 | What players had in *Nuts!* | Evidence and limits | What would help Nutty |
 | --- | --- | --- |
@@ -150,7 +154,7 @@ For period footage, see [TouchGameplay’s launch trailer](https://www.youtube.c
 
 ---
 
-## 02 The supplied film
+## 02 Why the forest in the film feels real
 
 **The illusion starts with scale.** A patch of moss is a hill. The claws reach the bark before the camera settles. A landing bends the branch. When the animal stops, the forest keeps moving. Those relationships are worth more to Nutty than a full screen of blur.
 
@@ -252,7 +256,7 @@ I decoded the AAC stream directly to 48 kHz stereo floating-point samples in mem
 
 On a 10 ms grid from 12.00 to 12.60 s the strongest window begins at **12.16 s**. The first 150 ms of impact lose only 0.22 dB in mono. The approach loses 3.16 dB. The initial impact also measures **5.92 dB higher in RMS** than the following interval. Keep the first contact audible on a single speaker and let the sound fall away quickly enough to hear the wood answer. These values describe this particular mix. They set no loudness target for headphones or the phone.
 
-The [woodland sound plan](#08-woodland-sound) translates that timing into an interactive landing and defines a separate night reference.
+The [woodland sound plan](#08-woodland-sound-day-and-night) translates that timing into an interactive landing and defines a separate night reference.
 
 ### Brightness measured in the supplied MP4
 
@@ -301,7 +305,7 @@ The public revision examined had no top-level licence file or explicit reuse gra
 
 ---
 
-## 03 OpenGame
+## 03 What OpenGame adds
 
 **Borrow the production method. Keep the game native.** [OpenGame Create](https://opengame.io/create) is a guide for people building and publishing browser games with coding agents. For Nutty, the valuable parts are how to specify a small playable scene, compare it against a visual reference and improve it through repeated play.
 
@@ -351,19 +355,19 @@ That example gives a useful division of work. A coding agent can be asked to own
 
 Use only after a separate decision to start implementation.
 
-> Work on the authorised phase of the single-oak trial only. A squirrel climbs automatically in portrait first person. Tilt steers around four solid branch collars. Use the native Swift and Metal plan, with a fixed course, supported height and instant retry. Prove the feel first. Show the forepaws holding photographic bark in sunlight, the weight of a scrape and a clean dodge. Measure sustained 60 on the same physical phone and build. Assess 120 separately if supported. Report what failed. Keep it offline.
+> Work on the authorised phase of the single-oak trial only. A squirrel climbs automatically in portrait first person. Tilt steers around four solid branch collars. Use the native Swift and Metal plan, with a fixed course, supported height and instant retry. Prove the feel first. Show the forepaws holding photographic bark in sunlight, the weight of a scrape and a clean dodge. Measure sustained 60 on the same physical phone and build. Then try 80, and assess 120 separately if supported. Report what failed. Keep it offline.
 
-Follow the [development plan](#12-development-plan). Consult the [Metal tests](#05-ios-and-metal), [visual references](#06-photorealism), [physics](#07-physics) and [woodland sound](#08-woodland-sound) for the current phase. Defer the [seasonal checks](#09-weather-and-seasons) and [wildlife checks](#10-wildlife) to phase 4.
+Follow the [development plan](#12-development-plan). Consult the [Metal tests](#05-native-iphone-and-metal-plan), [visual references](#06-making-the-woodland-look-real), [physics](#07-weight-grip-and-flight) and [woodland sound](#08-woodland-sound-day-and-night) for the current phase. Defer the [seasonal checks](#09-weather-and-seasons) and [wildlife checks](#10-wildlife-at-the-edge-of-the-climb) to step E.
 
 **Scope stays small.** No second engine, external asset service, launcher, account system, social platform, trailer pipeline or publishing work is needed to answer the first question.
 
 ---
 
-## 04 Game design
+## 04 Nutty
 
 **Look up. Run. Dodge the next branch.** You are a red squirrel sprinting up a trunk. The bark races down past your forepaws. A thick limb juts out on the left. Steer right, skim its edge, then cut back through the next opening. Most of the run should feel exactly this simple.
 
-**Phone feedback · 23 December 2026 · plan only.** Make the main climb endless. Keep the [18 m oak](#nutty--the-old-oak) as a repeatable practice course and performance test. The current app stops there. All changes below are proposals. The [historical comparison](#01-the-original-game) separates the early iOS game from the ideas here.
+**Phone feedback · 23 December 2026 · plan only.** Make the main climb endless. Keep the [18 m oak](#nutty--the-old-oak) as a repeatable practice course and performance test. The current app stops there. All changes below are proposals. The [historical comparison](#01-the-squirrel-game-from-early-ios) separates the early iOS game from the ideas here.
 
 ### The run
 
@@ -371,7 +375,7 @@ Follow the [development plan](#12-development-plan). Consult the [Metal tests](#
 - **Choose a line.** A short trail of acorns bends around the outside of a fork. The inside gap is easier. From both lines the next choice is visible in time. Sometimes the best move is to leave the last acorn behind.
 - **Keep climbing at the crown.** Follow a rising bough to a short automatic leap or run across touching limbs. See the landing before committing. Carry the score, hearts, unspent Fireball, pace and tilt calibration across. No results screen, loading break or jump button.
 - **Beat your previous run.** Keep one main number, metres climbed. Give the previous best a small tick beside the height readout as it approaches. Let it slip below as you pass. Keep the view of the bark open. On the final loss show cause, metres, prior best, trees reached, acorns and one-tap retry.
-- **Keep it smooth.** [Aim near 90 fps](#05-ios-and-metal) where supported. Try 80 on iPhone ProMotion and keep 60 as the fallback. Keep physics at 120 Hz. [Test the tree in motion](#06-photorealism), especially where a moving paw crosses a deep furrow and leaves cast broken light.
+- **Keep it smooth.** [Aim near 90 fps](#05-native-iphone-and-metal-plan) where supported. Try 80 on iPhone ProMotion and keep 60 as the fallback. Keep physics at 120 Hz. [Test the tree in motion](#06-making-the-woodland-look-real), especially where a moving paw crosses a deep furrow and leaves cast broken light.
 
 ### What to collect
 
@@ -426,7 +430,7 @@ Use actual local bark and [weather](#09-weather-and-seasons) for grip. A rough c
 
 Show the destination trunk above and to one side for at least **1.5 seconds before the last safe choice**. Steer onto a rising limb. A broad, overlapping bough provides the easy route. Show its unbroken surface and the bark of the next trunk together. On selected forks a short gap offers a faster line. Leave the easier connection visible. Both lead back to upward running.
 
-On a continuous connection, run paw by paw from one support to the next. For a gap, the hind feet push, the supporting limb unloads and the receiving branch bends on contact. A short jump can become a pull-up or a lower catch. The [physical flight](#07-physics) decides the outcome. Wind can affect it. No extra timing gesture.
+On a continuous connection, run paw by paw from one support to the next. For a gap, the hind feet push, the supporting limb unloads and the receiving branch bends on contact. A short jump can become a pull-up or a lower catch. The [physical flight](#07-weight-grip-and-flight) decides the outcome. Wind can affect it. No extra timing gesture.
 
 Keep the destination in frame. Carry direction and speed across the join, then leave at least one second of clear climbing before the next warning starts. Every legal approach has a way across. At the first crossing make the leap automatic from a wide take-off, with a lower overlapping bough in reach. A cautious player can stay on connected wood throughout.
 
@@ -489,11 +493,11 @@ The useful result is a player correcting the turn on their next full climb. Comp
 
 ---
 
-## 05 iOS and Metal
+## 05 Native iPhone and Metal plan
 
-**Can the player see the gap and tilt through it at speed?** Prioritise MetalFX Temporal, detailed bark and a steady response. Aim near 90 fps where the screen allows it. Compare 60 and 80 fps on the same dry oak on iPhone ProMotion. Keep 120 optional. The [development plan](#12-development-plan) sets the exact route and pass criteria. Camera changes, landings and the full forest below describe later work.
+**Can the player see the gap and tilt through it at speed?** Prioritise a steady response and detailed bark at native resolution. Try MetalFX Temporal only if the phone cannot hold that. Aim near 90 fps where the screen allows it. Compare 60 and 80 fps on the same dry oak on iPhone ProMotion. Keep 120 optional. The [development plan](#12-development-plan) sets the exact route and pass criteria. Camera changes, landings and the full forest below describe later work.
 
-Budgets and trial sizes below are proposals. The [prototype log](#first-climb-checkpoint) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](#02-the-supplied-film) hides much of the animal and has access to future frames. Neither assumption works during play.
+Budgets and trial sizes below are proposals. The [prototype log](#first-climb-checkpoint) records measured Mac results separately. Physical iPhone timing remains open. An earlier Opus 5.6 review of the initial plan identified visibility, taper, hand position, landing and frame pacing as risks. The source study adds two more. The [film](#02-why-the-forest-in-the-film-feels-real) hides much of the animal and has access to future frames. Neither assumption works during play.
 
 The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses MetalKit on mobile. Camera rays intersect the surrounding crown 36 m from its centre. The sun stays at infinity and clouds drift overhead. The shader bends the outer wood and leaves. Close shadows follow the near wood and 16 light maps supply moving leaf shade. On Mac, CAMetalDisplayLink supplies the drawable and an estimated presentation time. The view can change the interpolation time by at most 1.875 ms while keeping both endpoints fixed. The input queue uses 120 Hz deadlines independently. [Compare presentation methods](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ViewPulse/README.md) and [trace how a turn reaches the screen](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/ClockBase/README.md).
 
@@ -501,7 +505,7 @@ The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measu
 
 ### Choose a narrow target
 
-- **[Native Swift and Metal](#11-engine-and-tools).** The [current source](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) uses Metal 4 on supported devices and retains the original queue for comparison. Test the two paths on the same phone with MetalFX off first. Portrait iPhone, [MetalKit’s MTKView](https://developer.apple.com/documentation/metalkit/mtkview/) for the drawing surface, native settings and accessibility. Give input, simulation, sound and presentation a shared clock.
+- **[Native Swift and Metal](#11-engine-languages-and-tools).** The [current source](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) uses Metal 4 on supported devices and retains the original queue for comparison. Test the two paths on the same phone with MetalFX off first. Portrait iPhone, [MetalKit’s MTKView](https://developer.apple.com/documentation/metalkit/mtkview/) for the drawing surface, native settings and accessibility. Give input, simulation, sound and presentation a shared clock.
 - **Adaptive by default during play.** Prefer a rate near 90 fps if it holds at the chosen visual quality. Test 80 first on ProMotion iPhones. Keep 60 as the baseline on ordinary screens and the fallback under pressure. Only test 120 with spare capacity. Use one rendering clock. Keep Apple TV at its supported output. Slow the idle menu.
 - **First physical test.** Start with the [iPhone 17 Pro Max](https://support.apple.com/en-gb/125091) used for installation. The [16 Pro](https://support.apple.com/en-gb/121031) remains a size comparison. Try a standard [iPhone 13](https://support.apple.com/en-gb/111872) as a lower-end comparison if available. The build targets iOS 17 or later. The oldest supported phone remains open.
 - **One reproducible course.** Freeze the 18 m oak, initial pose, lighting, surface and inputs. Add a full turn for the seam test. Keep transfers, weather and the separate hollow study out of the initial run.
@@ -509,7 +513,7 @@ The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measu
 
 ### Adaptive play on the phone
 
-1. Check the active screen at start, resume and display changes. The [iPhone Info.plist](https://github.com/magrathean-uk/Nutty/blob/main/Game/Nutty-Info.plist) opts in with `CADisableMinimumFrameDurationOnPhone`. The [bundle check](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/check-bundle.sh) reads the key back from the built app. Keep [MetalKit’s existing preference](https://developer.apple.com/documentation/metalkit/mtkview/preferredframespersecond) for the 60 control. MetalKit can round to a divisor of the maximum rate. For 80, pause automatic view drawing and test one [display link with a preferred range](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange) of 60–80, preferring 80. Never run both drawing clocks. [Apple’s ProMotion guidance](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays) explains why iOS may lower the rate for power, heat or other system demands.
+1. The game reads the rate of the active screen at start, on resume and when the window or the open side of the phone changes. The [iPhone Info.plist](https://github.com/magrathean-uk/Nutty/blob/main/Game/Nutty-Info.plist) opts in with `CADisableMinimumFrameDurationOnPhone`. The [bundle check](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/check-bundle.sh) reads the key back from the built app. Keep [MetalKit’s existing preference](https://developer.apple.com/documentation/metalkit/mtkview/preferredframespersecond) for the 60 control. MetalKit can round to a divisor of the maximum rate. For 80, pause automatic view drawing and test one [display link with a preferred range](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange) of 60–80, preferring 80. Never run both drawing clocks. [Apple’s ProMotion guidance](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays) explains why iOS may lower the rate for power, heat or other system demands.
 2. Apple lists 60, 80 and 120 Hz for iPhone ProMotion. A request for 90 cannot guarantee that cadence. Use 90 only on a display that actually presents it. Avoid simulating 90 by skipping every fourth refresh at 120. The unequal gaps would make a fast turn uneven. Track actual distinct presentations, drawable wait, GPU and CPU time, consecutive misses and thermal state. If the rate cannot hold, first reduce distant transparent overlap and distant shadow cost. Keep the close bark, leaves near the face, paws, gap and sound. Fall back to a stable 60 if needed. Respect tighter system limits.
 3. Avoid rapid switching. As a trial, step down after two poor one-second windows, immediately for serious heat or a power restriction. Wait for at least ten seconds of comfortable headroom and an open stretch before a single upward probe. Back off after a failed probe. Never defer a protective reduction for a jump. Tune from physical traces. Do not tie image quality directly to each callback.
 4. Keep fixed 120 Hz simulation, recorded tilt deadlines and elapsed-time wind. Compare identical inputs at 60, 80, 90, 120 and changing schedules through a pickup, branch break and landing. Require matching events, score and health at the same ticks. Check visible tilt delay at each switch.
@@ -522,11 +526,11 @@ The [wind build](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measu
 | Input | Timestamp processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) samples and arrivals. Turn from calibrated [gravity](https://developer.apple.com/documentation/coremotion/cmdevicemotion/gravity) in portrait. Later map drag to that same signed demand. | Tilt noise, excess smoothing, a stale sample or an input sign reversal. |
 | Simulation | Start with fixed 1/120 s steps. Two per normal 60 Hz frame. Resolve steering, branch strikes, grip, transfers and supported height in simulation time. Record input by step. | Different outcomes when rendering slows. If too far behind, pause and resynchronise without skipping hazards or charging lost time. |
 | World | Keep solid paths, boughs, knots, take-off windows and landing surfaces in a small authored route graph. Decorative leaves and grit never decide a hit. | A graphics setting changing difficulty or a particle cloud deciding the jump. |
-| Animation | Use the [physical contact solution](#07-physics) to pose all four feet, shoulders, spine, hips and tail. Interpolate local anchors on the same moving surface as the body. | Skating paws, a paw planted in empty air and the squirrel sliding through its own tail. |
+| Animation | Use the [physical contact solution](#07-weight-grip-and-flight) to pose all four feet, shoulders, spine, hips and tail. Interpolate local anchors on the same moving surface as the body. | Skating paws, a paw planted in empty air and the squirrel sliding through its own tail. |
 | Camera | Default to first person. Switch to chase in clear space. Both sample the same interpolated pose, route and steering frame. | Blind turns, roll, a mirrored input or a camera crossing the head or wood. |
 | Weather | Own the [local surface state](#09-weather-and-seasons), wind, deposition, damage and consequential leaves in the fixed simulation. Preserve their history across camera turns. A fresh retry restores the recorded starting state. | A lower particle count improving traction or changing which twig breaks. |
-| Wildlife | Use one nearby [animal](#10-wildlife) at most. Let physical stimuli drive it. Keep its random choices separate from the course and weather. | A bird affecting a landing, reacting to a camera change or stealing the player’s warning. |
-| Sound and haptics | Send contact, strain and fracture events to the [audio engine](#08-woodland-sound) with their exact simulation times. Share the lighting clock with wildlife. Use one optional pulse on landing. | Footsteps in the air, duplicated impacts after a stall, or cues available only through audio. |
+| Wildlife | Use one nearby [animal](#10-wildlife-at-the-edge-of-the-climb) at most. Let physical stimuli drive it. Keep its random choices separate from the course and weather. | A bird affecting a landing, reacting to a camera change or stealing the player’s warning. |
+| Sound and haptics | Send contact, strain and fracture events to the [audio engine](#08-woodland-sound-day-and-night) with their exact simulation times. Share the lighting clock with wildlife. Use one optional pulse on landing. | Footsteps in the air, duplicated impacts after a stall, or cues available only through audio. |
 | App lifecycle | Pause movement, weather, wildlife, sound and sensors on interruption. Rebase the clock and neutral input on return. Resume on deliberate input. | A lost run after a call, backgrounding, audio route change or phone lock. |
 
 ### Two cameras on one steering frame
@@ -546,7 +550,7 @@ Keep a local frame for each tree, a separate running total for metres and a smal
 
 A straight trunk is a useful first approximation. With trunk radius *r* and camera distance *D* from its axis, the visible half-angle in a cross-section is arccos(*r* / *D*). At four radii that is about 75.5°. The usable region is smaller because the bark compresses towards the edge and the screen can crop it further.
 
-At a proposed 6 cm eye clearance on a 30 cm radius trunk the ideal half-angle falls to **33.6°**. At 90° per second the player covers that angle in just **0.37 s**. Even a chase view with 55° of useful visibility gives only 0.61 s. Place the branch collar well ahead along the climb. A reaction that depends on seeing round the side at the last instant will be unfair.
+At a proposed 6 cm eye clearance on a 30 cm radius trunk the ideal half-angle falls to **33.6°**. The game now uses 11.6 cm, which gives 43.9°. The conclusion is the same. At 90° per second the player covers that angle in just **0.37 s**. Even a chase view with 55° of useful visibility gives only 0.61 s. Place the branch collar well ahead along the climb. A reaction that depends on seeing round the side at the last instant will be unfair.
 
 **Test the last safe input.** For each approach, find the final simulation step on which steering can still achieve the intended outcome. Count backwards to the first continuously readable cue. The cue must be inside the usable screen, clear of the animal and thumb, unoccluded and large enough to recognise. Start with 24 pt for the cue’s telling feature. Before the last avoidance input require **1.3 s on Easy, 1.1 s on Standard and 0.9 s on Hard**. Require at least **1.5 s before the last choice of route** on all three. Check with people as well as projection tests.
 
@@ -563,7 +567,7 @@ Remedies in order are an earlier visible sign on the near face, earlier camera l
 
 ### How to get close to the film in 16.67 ms
 
-The [production scripts](#02-the-supplied-film) run a path tracer on Metal. Switching APIs alone buys us very little. The main gain comes from knowing the route, baking the stable light and surface detail, then solving the part that changes under the player. Keep **one dominant light, one nearby moving shadow region, one forward scene pass and a short finish** as the first comparison. Test the same budget under the daytime sun and on a moonlit return. Reserve the most expensive materials for the player and nearby surfaces.
+The [production scripts](#02-why-the-forest-in-the-film-feels-real) run a path tracer on Metal. Switching APIs alone buys us very little. The main gain comes from knowing the route, baking the stable light and surface detail, then solving the part that changes under the player. Keep **one dominant light, one nearby moving shadow region, one forward scene pass and a short finish** as the first comparison. Test the same budget under the daytime sun and on a moonlit return. Reserve the most expensive materials for the player and nearby surfaces.
 
 #### What crosses from authoring to the phone
 
@@ -574,7 +578,7 @@ The [production scripts](#02-the-supplied-film) run a path tracer on Metal. Swit
 | Forest | Separate near silhouettes, clusters and far crowns. Prepare leaf thickness and veins, probe lighting, a distant canopy transmission map and a light volume inside the hollow. | Move the important leaves and shadows with the same wind. Preserve parallax between trunks and open sky where the player needs it. |
 | Set dressing | Settle bedding and the back of the acorn pile offline. Keep contact shapes for the visible layer. | In the separate hollow test, simulate the acorn, nearby bedding and air moving in the shaft of light. |
 
-Create original material and mesh sources. Verify scale, pivots, joint orientation, export bounds and texture bindings on a single oak and squirrel. The [visual study](#06-photorealism) sets the cut-offs in projected pixels and defines six comparisons. Build the high-resolution reference and the mobile version from the same source.
+Create original material and mesh sources. Verify scale, pivots, joint orientation, export bounds and texture bindings on a single oak and squirrel. The [visual study](#06-making-the-woodland-look-real) sets the cut-offs in projected pixels and defines six comparisons. Build the high-resolution reference and the mobile version from the same source.
 
 #### Keep the 8K master and budget the visible surface
 
@@ -606,13 +610,13 @@ Use independent random sequences for simulation, decorative effects and sound va
 
 #### Which anti-aliasing method earns its cost?
 
-Use [the phone comparison](#15-effects-and-immersion). Capture native 1× as a reference. Try MetalFX Temporal first with a single-sample scene. Avoid additional temporal AA and MSAA on that path. Reserve up to 2× MSAA for the native or spatial fallback if it improves leaf edges. Retain the earlier 4× Mac measurements as history.
+Use [the phone comparison](#15-effects-and-immersion). Measure native 1× first and keep it if it holds the target rate. If it does not, try MetalFX Temporal with a single-sample scene. Avoid additional temporal AA and MSAA on that path. Reserve up to 2× MSAA for the native or spatial fallback if it improves leaf edges. Retain the earlier 4× Mac measurements as history.
 
 Compare the following at matched total GPU time on the same turn. Check scaler availability, supported formats, content dimensions and ratios on each OS and GPU before selecting a path. Keep an ordinary resolved Metal output available if a scaler is unsupported.
 
 | Path | Inputs and order | Deciding test |
 | --- | --- | --- |
-| MetalFX Temporal first | Start at one sample per pixel. Jitter the projection. Provide linear HDR colour, depth, controlled exposure, jitter offsets and motion to [MetalFX temporal](https://developer.apple.com/documentation/metalfx/mtlfxtemporalscalerdescriptor). Reconstruct first, then grade and tone-map. Composite the interface last. | Reject a second tail, doubled claws, light trails on bark uncovered by a paw, or a flash after retry. Keep it only if it improves motion at the same cost. |
+| MetalFX Temporal, if native is too slow | Start at one sample per pixel. Jitter the projection. Provide linear HDR colour, depth, controlled exposure, jitter offsets and motion to [MetalFX temporal](https://developer.apple.com/documentation/metalfx/mtlfxtemporalscalerdescriptor). Reconstruct first, then grade and tone-map. Composite the interface last. | Reject a second tail, doubled claws, light trails on bark uncovered by a paw, or a flash after retry. Keep it only if it improves motion at the same cost. |
 | Spatial fallback | Test up to 2× [MSAA](https://developer.apple.com/documentation/metal/improving-edge-rendering-quality-with-multisample-antialiasing-msaa). Resolve scene-linear RGBA16Float to a backed texture. Tone-map and grade to clean, anti-aliased sRGB for [MetalFX spatial](https://developer.apple.com/documentation/metalfx/mtlfxspatialscalerdescriptor) in perceptual mode. Composite the interface with the correct transfer function. | No trailing image on fast turns. Reject crawling highlights, jagged claws, lost leaf tips or a soft, unreadable destination. Compare against directing the same time to higher input resolution. |
 
 Use the [MetalFX conventions](https://developer.apple.com/videos/play/wwdc2022/10103/) for the chosen API. Begin with unjittered motion from current to previous position, in input pixels, with matching scale, axis and depth convention. Supply the previous **rendered** skin, wind and branch deformation, including leaf tips. At steady 60 fps two physics steps normally separate views. At 80 fps the mean is 1½ and at 90 it is 1⅓. Interpolate poses at the presentation time using the actual elapsed interval. Reuse that pose for both current shading and the next motion calculation. Check slow turns for a repeating judder as the number of steps per frame changes. Reprojecting against the previous simulation tick would underestimate movement. Freeze the scene to check jitter, then move one leaf against a still camera to check vector sign. Reset history on restart, camera cuts, discontinuous repositioning or incompatible size changes. Apply the display transfer exactly once.
@@ -657,7 +661,7 @@ Start the CPU allocation with 1.50 ms for both physics steps together, including
 
 The main-thread allowance above covers queuing events. The audio engine must also deliver each buffer on time. Keep ambient decoding, file access and resource creation away from physics and real-time mixing. Compare the same run with the full mix and with the engine disabled to measure its cost. Use the full mix for acceptance.
 
-#### Full woodland regression once phases 2 to 4 exist
+#### Full woodland regression once steps A4 to E exist
 
 For the initial oak use only the four passes and misses in the [development plan](#12-development-plan). Use its frame, latency and visual requirements again when accepting each expansion. The following checks add coverage as features arrive.
 
@@ -668,13 +672,13 @@ For the initial oak use only the four passes and misses in the [development plan
 
 | Proposed acceptance condition | Evidence to keep |
 | --- | --- |
-| Sustained 60 fps | Apply the phase 1C slot and hitch rules throughout. Keep the worst five gaps and their causes. Qualify every faster mode independently. |
+| Sustained 60 fps | Apply the [slot and hitch rules](#checks-behind-each-step) throughout. Keep the worst five gaps and their causes. Qualify every faster mode independently. |
 | Warm headroom | CPU p95 ≤ 5 ms and GPU p95 ≤ 11 ms over the final five minutes and separately in the dense fork. Show full-run and end-of-run results. Flag sustained thermal loss, an accumulating queue or continuing memory growth. |
 | Response | Tilt to visible steering p95 ≤ 100 ms. For touch require the same bound and film the finger and display at high speed. Test fast direction changes with both hands. |
-| Fidelity | Pass the [six visual comparisons](#06-photorealism) at the lowest resolution actually used, including backlight, contact and the nest. No shimmering coat, sliding bark or false shadow. |
-| Sound | Pass the [woodland listening and timing tests](#08-woodland-sound). Log audio overloads, late events, output route and interruptions beside the presentation timestamps. Require clear impacts and no dropouts during the warm run. |
+| Fidelity | Pass the [six visual comparisons](#06-making-the-woodland-look-real) at the lowest resolution actually used, including backlight, contact and the nest. No shimmering coat, sliding bark or false shadow. |
+| Sound | Pass the [woodland listening and timing tests](#08-woodland-sound-day-and-night). Log audio overloads, late events, output route and interruptions beside the presentation timestamps. Require clear impacts and no dropouts during the warm run. |
 | Seasons | Run the [six conditions](#09-weather-and-seasons) by day and night. Include the busiest wet-canopy gust at dusk and a winter landing with a shedding clump in the warm run. Log worst frames, audio overruns and changes of quality for each. |
-| Physical consistency | Pass the [load, grip, launch, flight and replay tests](#07-physics) on the same build and settings. Verify the same input produces the same strikes and releases after quality changes. |
+| Physical consistency | Pass the [load, grip, launch, flight and replay tests](#07-weight-grip-and-flight) on the same build and settings. Verify the same input produces the same strikes and releases after quality changes. |
 
 **When a run misses.** Determine whether it is limited by CPU work, geometry, fragment shading or memory traffic. For overdraw, cut overlapping distant leaves and decorative transparency. For geometry, group distant branches. For bandwidth, remove avoidable stores and passes. For CPU stalls, inspect streaming, allocation and synchronisation. Repeat the same route with one change at a time.
 
@@ -688,11 +692,11 @@ Use the [fixed and adaptive comparisons](#12-development-plan). Measure first at
 
 ---
 
-## 06 Photorealism
+## 06 Making the woodland look real
 
 **The first art test is a near miss seen through the squirrel’s eyes.** Run up the sunlit side of the oak. Show a thick branch collar looming ahead, the last front paw taking hold beside it and a strip of clear bark beyond. The claw catches a ridge, the wrist folds, moss parts and the shadow stays attached. Inspect from the side in authoring. A playable chase camera comes later.
 
-[Compare the four main forks at the same distance](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) and [watch the wind before moving](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4). The current geometry has twelve different branch profiles, green and dry oak leaves, live stem attachment and exposed grain on the stubs. The [sky and wind tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) check motion. The far trees still share one projected photograph. Judge the joins, the paws, the close bark and repeated leaf outlines at normal play speed.
+[Compare the four main forks at the same distance](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) and [watch the wind before moving](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4). The current geometry has twelve different branch profiles, green and dry oak leaves, live stem attachment and exposed grain on the stubs. The [sky and wind tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) check motion. The far trees still share one projected photograph. Judge the joins, the paws, the close bark and repeated leaf outlines at normal play speed.
 
 The target is photographic detail at normal speed, in a paused frame and through a slow camera orbit. It must survive a change of direction. Use the supplied film as a reference for scale, material response and light. Real squirrel movement and original woodland reference photography must also inform the work. A dramatic lens cannot rescue a synthetic-looking animal.
 
@@ -700,7 +704,7 @@ The target is photographic detail at normal speed, in a paused frame and through
 
 ### Why the phone view can still look flat
 
-The first phone playtest flagged flat wood and leaves that seem to move together. The [four approach views](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) show strong bark colour and different limbs, but the long sides of the trunk follow much the same curve. These are likely causes to isolate.
+The first phone playtest flagged flat wood and leaves that seem to move together. The [four approach views](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) show strong bark colour and different limbs, but the long sides of the trunk follow much the same curve. These are likely causes to isolate.
 
 | What the renderer does today | What to change first | What would prove it helps |
 | --- | --- | --- |
@@ -709,7 +713,7 @@ The first phone playtest flagged flat wood and leaves that seem to move together
 | A large amount of detail competes on the same face. | Let grain wrap the knot. Group moss into sheltered folds. Thin it over worn high points and darken only contact crevices. Test a low side sun with soft sky fill, then shade. | Rotate the light with the camera fixed. The lit edges swap sides, moss stays rooted and the gap remains legible in shadow. |
 | Much of the distant canopy in [the current sky](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.metal) shares one projected image. | Put a few real near twigs and separate middle-distance crowns against it. Add the receiving tree at its true distance before take-off. Leave the sun at infinity. | A side lean reveals foreground occlusion, slower middle-distance drift and the far sky. The destination cannot swim or jump as it becomes playable. |
 
-**First comparison.** Use a locked tilt trace, sun, lens, exposure and output. Capture the current fork, then change shape alone, then add bark relief, then lighting. Repeat in grey, with the existing maps and in motion. Keep 8K source masters. A larger colour map cannot change the outline. Keep only steps that improve the view at phone size and recheck [frame timing](#05-ios-and-metal).
+**First comparison.** Use a locked tilt trace, sun, lens, exposure and output. Capture the current fork, then change shape alone, then add bark relief, then lighting. Repeat in grey, with the existing maps and in motion. Keep 8K source masters. A larger colour map cannot change the outline. Keep only steps that improve the view at phone size and recheck [frame timing](#05-native-iphone-and-metal-plan).
 
 ### Make one gust visible
 
@@ -717,15 +721,15 @@ The first phone playtest flagged flat wood and leaves that seem to move together
 
 1. Let a gust cross the crown in world space. Heavy limbs yield slowly and the exposed ends move further. A twig follows its parent with some delay. Sheltered clumps can stay nearly still.
 2. Pin each near leaf stalk to its exact moving twig. Give each blade stable differences in size, stiffness, mass, curl, twist axis, damping and response speed. Bend the midrib, twist the tip and let the underside catch light. Vary the gust over time without fresh random jumps each frame.
-3. Use a few folded sections on the nearest blades, simpler silhouettes further back and group motion at distance. Carry phase across changes of detail. Use the same motion for near shadows and highlights. Keep the broad shade maps for the distant canopy. Group [rustle by twig](#08-woodland-sound).
-4. Let a dry tip rattle after its neighbours settle. A wet leaf hangs heavier and returns slowly. In autumn a loose leaf can detach, tumble and tick against wood. Keep weather effects on grip for [phase 4](#09-weather-and-seasons).
+3. Use a few folded sections on the nearest blades, simpler silhouettes further back and group motion at distance. Carry phase across changes of detail. Use the same motion for near shadows and highlights. Keep the broad shade maps for the distant canopy. Group [rustle by twig](#08-woodland-sound-day-and-night).
+4. Let a dry tip rattle after its neighbours settle. A wet leaf hangs heavier and returns slowly. In autumn a loose leaf can detach, tumble and tick against wood. Keep weather effects on grip for [step E](#09-weather-and-seasons).
 
 **Reject synchronised motion.** Hold the camera for 20 seconds on three adjacent leaves and a sheltered cluster. Inspect the moving tips relative to their own stalks at normal speed and slowed down. Repeat at the old 5.56-second interval and during a turn. The gust should be recognisable across the branch, while the three leaves peak and settle differently. Reject detached stems, identical cycles, shimmering silhouettes, shadows that freeze under a moving leaf or a rustle during a lull. Repeat with Reduce Motion and pause. Keep obstacle roots and safe gaps stable in this dry test.
 
 ### First establish a reference for the game itself
 
 1. **Lock physical scale.** Put a metric ruler in the future authoring scene. Check one paw, one claw, a 26 mm acorn, a bark plate and an oak leaf together. Keep all meshes, collision, camera movement and lighting distances in metres.
-2. **Finish one branch collar first.** Author the trunk and wood ridge as a continuous surface. Start with the [collected scans and lighting](#13-asset-register). Check scale, grain direction and the fork against real oak. Show the front limbs and the whole animal’s correct shadow in first person. Extend the result to four dodges. Save chase grooming, transfers and the hollow for later.
+2. **Finish one branch collar first.** Author the trunk and wood ridge as a continuous surface. Start with the [collected scans and lighting](#13-source-assets-for-the-one-tree-proof). Check scale, grain direction and the fork against real oak. Show the front limbs and the whole animal’s correct shadow in first person. Extend the result to four dodges. Save chase grooming, transfers and the hollow for later.
 3. **Produce paired views later.** Use the same original geometry, camera transform, pose, exposure and sun in a high-sample offline render and the iPhone renderer. Keep one neutral material view, one backlit view and one moving sequence. The offline image tells us what lighting and detail the phone loses. A separate comparison with real photos tests the art itself.
 4. **Inspect at phone size and at full resolution.** View sunny and shaded sides, a stationary frame, a slow orbit and full-speed play. Compare a silhouette mask, diffuse light, glossy light, shadows and final colour separately when the cause of a difference is unclear. Review without version labels.
 
@@ -747,7 +751,7 @@ For bark, acorns and static props, use original, measured photographs or scans i
 
 #### First bark references
 
-Use the [portrait detail](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-contact-8K.jpg) to judge how fine fissures, lichen and moss should react to light. The [join study](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-join-8K.jpg) puts both the A-to-B change and the wrap in the middle. Inspect the light lichen and moss patches that recur away from the join. These flat studies cannot establish how a ridge looks from the side. Check the real fork against measured photographs before fitting a claw.
+Use the [portrait detail](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-contact-8K.jpg) to judge how fine fissures, lichen and moss should react to light. The [join study](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-join-8K.jpg) puts both the A-to-B change and the wrap in the middle. Inspect the light lichen and moss patches that recur away from the join. These flat studies cannot establish how a ridge looks from the side. Check the real fork against measured photographs before fitting a claw.
 
 ### What deserves real geometry
 
@@ -813,7 +817,7 @@ Prepare reference views of the same oak opening in spring, dense in summer, thin
 
 ### The same route by moonlight
 
-The film gives us a daylight reference. For night, use separate woodland photographs with known exposure and a matching [night recording](#08-woodland-sound). Use one time of day and one wind field. If a gust is heard crossing the next crown, the leaves there must move and change the pattern of light. Check the timing from both sides of the branch.
+The film gives us a daylight reference. For night, use separate woodland photographs with known exposure and a matching [night recording](#08-woodland-sound-day-and-night). Use one time of day and one wind field. If a gust is heard crossing the next crown, the leaves there must move and change the pattern of light. Check the timing from both sides of the branch.
 
 - **Dusk.** Let direct sun leave the route. Blend between prepared sky, canopy and hollow lighting for adjacent times of day. Keep a recognisable warm horizon for as long as the reference supports it. Fade the direct shadow before switching direction. Keep at most one live directional shadow map.
 - **Night.** Use cool skylight between dark trunks, sparse moonlit edges and soft reflected light on the underside of the muzzle. Remove the daylight beam and warm chest bounce when there is no source. Keep black bark and fur distinct by shape, reflection and texture. Avoid a uniform blue wash.
@@ -825,7 +829,7 @@ Replay the same six views in moonlight with matched poses. Inspect the twig befo
 
 A branch grows out of the trunk. Show the collar widening into the path early enough for the player to act. Give its lower edge relief against the sky or bark. Preserve the opening beside it even when the sun moves behind a cloud. A leaf brushing past and the tip of a nearby wing should read as lighter, yielding shapes.
 
-Compare the [three trees](#04-game-design) at running speed, in both views and in winter. Keep pine needles distinct from bare deciduous twigs. Check that birch bark still separates from fresh snow. A [visitor](#10-wildlife) gets the same light, wind, occlusion and contact shadows as the tree it stands on. Never refocus on it during a dodge.
+Compare the [three trees](#04-nutty) at running speed, in both views and in winter. Keep pine needles distinct from bare deciduous twigs. Check that birch bark still separates from fresh snow. A [visitor](#10-wildlife-at-the-edge-of-the-climb) gets the same light, wind, occlusion and contact shadows as the tree it stands on. Never refocus on it during a dodge.
 
 ### Camera, colour and focus
 
@@ -851,22 +855,22 @@ Start with the vertical scramble at 25.33 s. Borrow the relief and backlight tes
 
 ---
 
-## 07 Physics
+## 07 Weight, grip and flight
 
 **A turn begins with the next foothold.** The front paws change line, the shoulders follow and the hind feet push round the trunk. On a near miss the body clears the branch even if the outer fur brushes it. Watch the same turn from the side to check that the paws carry the weight.
 
 The [first oak](#nutty--the-old-oak) already has fixed steps, swept hits and planted forepaws. The full body, flight and weather model below remains a proposal. The numbers are calibration examples and test tolerances.
 
-**[First playable](#12-development-plan).** Begin with a swept body on one dry, rooted oak. Establish the tilt response and last safe turn before adding four physical supports, loaded forepaws, fixed bone lengths and replanting for the picture test. The solid collar stays attached. A scrape has a physical cause. Run the same tick inputs at 60 and 120 fps and compare strike ticks, grip anchors and height. Keep that course unchanged as the control for the [endless game](#04-game-design).
+**[First playable](#12-development-plan).** Begin with a swept body on one dry, rooted oak. Establish the tilt response and last safe turn before adding four physical supports, loaded forepaws, fixed bone lengths and replanting for the picture test. The solid collar stays attached. A scrape has a physical cause. Run the same tick inputs at 60 and 120 fps and compare strike ticks, grip anchors and height. Keep that course unchanged as the control for the [endless game](#04-nutty).
 
 ### From the trial to endless play
 
-- **New trunk shapes.** [Current steering and reach](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Climb.swift) (`Game/Sources/Climb.swift`) convert metres to angles using a fixed radius. Define contact positions and body width in metres on the changing cross-section. Recompute local arc length, normal, eye clearance and safe opening from the same shape. Recheck paws, camera, shadow, sweep and hidden-surface tests at the seam, thinnest section and widest swelling. Keep the upper turn rate comfortable.
+- **New trunk shapes.** [Current steering and reach](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Climb.swift) convert metres to angles using a fixed radius. Define contact positions and body width in metres on the changing cross-section. Recompute local arc length, normal, eye clearance and safe opening from the same shape. Recheck paws, camera, shadow, sweep and hidden-surface tests at the seam, thinnest section and widest swelling. Keep the upper turn rate comfortable.
 - **Pickups.** Sweep the chest and reachable paw corridor against a pickup fixed to local wood. Occlusion and distance along the surface rule out collecting through the trunk. Resolve events by crossing time. For an exact tie process the obstacle first. Keep placed pickups away from that ambiguity. Consume each tree and item identifier once, including after a slip or a pause. Collected acorns are a tally. The later carried-acorn study is separate.
 - **Recovery.** A solid hit with hearts left must catch on real bark. Lose speed, brace, give the player time to move sideways below the same branch and resume when clear. If no tilt follows, use a tested slow scramble around the nearer edge, allowing the player to take over. Re-arm damage only beyond that branch. Require space for the catch before accepting the layout. Avoid pushing an unprotected body through solid wood.
 - **Speed.** Change the target pace with a bounded ramp. Use actual travel for gait, input warnings and swept hits. At expiry in flight preserve launch momentum. Reapply the normal pace under support. Test the fastest allowed take-off and also the slowest post-hit recovery. Both need a route.
 - **Fireball.** Mark the blocking piece separately from permanent supports. Use a prepared split and clear its blocking volume at the contact tick. Spend one charge, emit one crack, leave a visible stump outside the body sweep and move splinters away from the opening. Carry the changed geometry into shadows and later views. Avoid a repeated strike or an invisible collider. Never require a charge to complete a crossing.
-- **Tree changes.** Keep the two wood surfaces in a common physical frame through take-off and landing. Transfer the local frame once support is secure. Preserve world velocity, steering sign, remaining charge, health and the accumulated climb. Freeze score during flight. Verify the [24 m example](#04-game-design) with a lower catch and repeated visits to the same ridge.
+- **Tree changes.** Keep the two wood surfaces in a common physical frame through take-off and landing. Transfer the local frame once support is secure. Preserve world velocity, steering sign, remaining charge, health and the accumulated climb. Freeze score during flight. Verify the [24 m example](#04-nutty) with a lower catch and repeated visits to the same ridge.
 
 ### Where the movie takes shortcuts
 
@@ -970,7 +974,7 @@ Begin with one short, dry offshoot on the landing limb. It is visible, can shed 
 1. **Measure the load at the joint.** Use the force from contact, wind and the moving twig, with the perpendicular distance to its attachment. A 1 N force acting perpendicular to the wood at 10 cm gives 0.10 N·m. At 2 cm it gives 0.02 N·m. Test both. A motionless tip is still capable of carrying load.
 2. **Separate flex from damage.** Give the offshoot a recoverable bending range and a higher threshold for permanent damage. Calibrate both against examples of similar material, grain and diameter. Use the resulting bending moment and deformation, including how quickly they change. A lightly loaded healthy joint returns quietly. A loose bark plate can release locally while the joint stays sound.
 3. **Keep a damage history.** In the first simplified model, advance damage only when a new peak above the elastic range is reached. Emit a short fibre event at each newly crossed damage band and soften the joint. A full fracture takes priority over lesser events on the same tick. Holding or unloading cannot play the same crack again. The model omits long-term fatigue.
-4. **Break once.** On separation remove the constraint, release the load on the supporting branch, and carry the detached piece’s current position, velocity, spin and leaves into flight. Use one event identifier for the visual split and [audible snap](#08-woodland-sound). Later impacts can knock or rustle. Keep the break in the run state even when the camera looks away. Reset it on a fresh run.
+4. **Break once.** On separation remove the constraint, release the load on the supporting branch, and carry the detached piece’s current position, velocity, spin and leaves into flight. Use one event identifier for the visual split and [audible snap](#08-woodland-sound-day-and-night). Later impacts can knock or rustle. Keep the break in the run state even when the camera looks away. Reset it on a fresh run.
 
 ### Dodge a branch and change trees
 
@@ -1029,7 +1033,7 @@ If a route is impossible, adjust the approach or branch spacing. Keep gravity, r
 
 ---
 
-## 08 Woodland sound
+## 08 Woodland sound, day and night
 
 **In the current build.** Each landing reads the moss under the planted grip. The high air sound moves towards a close branch, the scrape follows the struck side and the impact responds to lost speed. The stereo forest recording stays centred. [Listen to a clean climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4), [a glancing pass](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Close-pass.mp4) and [a hit](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/First-impact.mp4). The wood sounds are proxies. Wind bends the outer wood. Its local speed changes the forest bed and both air sounds. The [breeze study](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) includes four seconds of the forest before the run. In play, audio starts when the climb does. The solid branches stay attached and their bases stay still. The crack marks lost grip.
 
@@ -1051,7 +1055,7 @@ The [engine comparison](https://github.com/magrathean-uk/Nutty/blob/main/Capture
 
 That is one possible landing. A lighter step, an intact branch or a missed grip must produce a different sequence. Ordinary climbs should have plenty of quiet wood.
 
-**Requirement.** The world must sound as convincing as it looks, in daylight and at night, on the phone itself. Use real woodland recordings and recorded materials for the fine detail. Let the [physics](#07-physics) decide which sounds happen, where they come from and how they change. The [film study](#02-the-supplied-film) explains the reference mix. Everything below is a proposal for future implementation. No sounds have been recorded or acquired for the game.
+**Requirement.** The world must sound as convincing as it looks, in daylight and at night, on the phone itself. Use real woodland recordings and recorded materials for the fine detail. Let the [physics](#07-weight-grip-and-flight) decide which sounds happen, where they come from and how they change. The [film study](#02-why-the-forest-in-the-film-feels-real) explains the reference mix. Everything below is a proposal. The game already uses [published recordings](#13-source-assets-for-the-one-tree-proof) of wood, a brush and a forest. Nothing has been recorded for it at the scale of a squirrel yet.
 
 ### Give the oak a voice
 
@@ -1085,7 +1089,7 @@ Use **a British mixed wood in early autumn** as the first listening reference. R
 
 The [RSPB’s robin account](https://www.rspb.org.uk/birds-and-wildlife/robin) and [Woodland Trust’s guide to owl calls](https://www.woodlandtrust.org.uk/blog/owl-call-identification) support the seasonal choices. The [Natural History Museum](https://www.nhm.ac.uk/discover/uk-squirrel-behaviour-what-when-and-why.html) describes red squirrels as active by day. Use daylight for the first climb. A moonlit ascent is a deliberate variation with the same branch-dodging rules.
 
-Use one simulated time of day for the [light](#06-photorealism), wildlife activity and background sound. Test the same route at each setting, plus a continuous dusk transition. Keep each minute believable. Avoid racing through a whole day on a single ascent. A player can experience either setting regardless of device time.
+Use one simulated time of day for the [light](#06-making-the-woodland-look-real), wildlife activity and background sound. Test the same route at each setting, plus a continuous dusk transition. Keep each minute believable. Avoid racing through a whole day on a single ascent. A player can experience either setting regardless of device time.
 
 - **Continuity.** Fade the shared air and foliage gradually. Let an individual bird finish a phrase before it leaves. Keep perches in world space across turns. Keep distant ambience continuous across camera boundaries and ordinary retries. In a repeatable listening test, reset its phase with the replay.
 - **Weather.** A single travelling gust drives leaves, bend, tail and sound. Account for shelter, leaf density and relative air speed. Choose damp recordings from actual surface wetness. Night alone cannot make dry bark wet.
@@ -1095,7 +1099,7 @@ Use one simulated time of day for the [light](#06-photorealism), wildlife activi
 
 Use the wood and foot recordings once captured to separate a clean pass, a fur brush and a hard collision. A clean pass needs no artificial whoosh. Moving from oak to pine, let each paw switch material on its own contact. Keep the last sound on the old tree in place as the new tree comes underfoot.
 
-A [nearby animal](#10-wildlife) owns its call, movement and landing sounds. Finish or interrupt the call as the animal reacts. Leave the twig release at the perch and move the wingbeats with the bird. A bee only buzzes nearby when active. A silent predator is plausible. Keep these sounds within the four wildlife voices. Treat four as a ceiling for the combined bird, insect and animal layers. Never use a warning sting or a second copy of the same recognisable call in the background.
+A [nearby animal](#10-wildlife-at-the-edge-of-the-climb) owns its call, movement and landing sounds. Finish or interrupt the call as the animal reacts. Leave the twig release at the perch and move the wingbeats with the bird. A bee only buzzes nearby when active. A silent predator is plausible. Keep these sounds within the four wildlife voices. Treat four as a ceiling for the combined bird, insect and animal layers. Never use a warning sting or a second copy of the same recognisable call in the background.
 
 ### Hear the weather change
 
@@ -1150,7 +1154,7 @@ A gust in heavy rain must fit the same allowance. Reserve a contact voice for th
 
 For scale, 100 mono clips averaging 0.35 s each at 48 kHz in 32-bit float occupy about **6.4 MiB** decoded. Four minutes of stereo at that format would take about **87.9 MiB**. Stream the long beds. Measure decoder, buffer, reverb and engine overhead separately.
 
-The [Metal budget](#05-ios-and-metal) covers sending events from the game. Audio rendering has its own recurring deadline. At 48 kHz a 256-frame buffer lasts **5.33 ms**. Use the device’s actual buffer size for the test. Measure the busiest mix with [Audio System Trace](https://developer.apple.com/documentation/audiotoolbox/analyzing-audio-performance-with-instruments) while the forest runs. Require zero audible glitches, zero render overloads and sustained 60 fps together.
+The [Metal budget](#05-native-iphone-and-metal-plan) covers sending events from the game. Audio rendering has its own recurring deadline. At 48 kHz a 256-frame buffer lasts **5.33 ms**. Use the device’s actual buffer size for the test. Measure the busiest mix with [Audio System Trace](https://developer.apple.com/documentation/audiotoolbox/analyzing-audio-performance-with-instruments) while the forest runs. Require zero audible glitches, zero render overloads and sustained 60 fps together.
 
 ### What earns approval
 
@@ -1164,7 +1168,7 @@ The [Metal budget](#05-ios-and-metal) covers sending events from the game. Audio
 | Weather | With the picture hidden, compare rain in the open, under the collar and in the hollow. Compare dry leaf, wet peel and uncovered bark, then fresh snow, a reused print and hard crust. Verify the slip and fracture remain clear on the phone during the loudest gust. |
 | Stress and recovery | Run the 20-minute warm test with a gust, foliage, landing and twilight overlap. Include interference from other audio, a call, unplugging during impact, a retry and injected render stalls. No clicks, duplicate events or stale sounds. Record actual latency, lost voices, overruns and frame times by route. |
 
-**First listening session on the phone.** Compare a near miss, a scrape and a solid hit on the [single oak](#12-development-plan). Use dry claw taps, a short drag, a dull impact and quiet air. A fixed limb should never snap merely because the player passed it. The [source recordings](#13-asset-register) give audition material. Record close claw and live bark contacts separately. Listen with the screen covered, watch muted, then combine picture and sound. Repeat in chase, on pine and with wildlife only as those phases arrive.
+**First listening session on the phone.** Compare a near miss, a scrape and a solid hit on the [single oak](#12-development-plan). Use dry claw taps, a short drag, a dull impact and quiet air. A fixed limb should never snap merely because the player passed it. The [source recordings](#13-source-assets-for-the-one-tree-proof) give audition material. Record close claw and live bark contacts separately. Listen with the screen covered, watch muted, then combine picture and sound. Repeat in chase, on pine and with wildlife only as those phases arrive.
 
 ---
 
@@ -1172,7 +1176,7 @@ The [Metal budget](#05-ios-and-metal) covers sending events from the game. Audio
 
 **The shower has stopped. The oak is still wet.** The squirrel crosses the sheltered underside on dry ridges. At the exposed fork a paw presses a wet leaf sideways. A short scrape ends as a claw finds the groove beneath it. The leaf peels off, taps a lower bough and disappears. The next foot meets bare bark in the very same spot. Water continues to drip from the crown.
 
-**[Phase 4](#12-development-plan).** The first oak stays dry and sunlit. Its [light breeze](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) moves the outer wood, leaves and shade and changes the sound. The grip and obstacle locations stay constant. Keep that baseline for comparing changes in the weather. The opening sequence is the first weather test. Watch it from behind, listen with the screen covered, then inspect each contact from the side. The weather must change what the animal can do and what the player hears. A convincing rain effect alone cannot pass.
+**[Step E](#12-development-plan) of the plan.** The first oak stays dry and sunlit. Its [light breeze](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) moves the outer wood, leaves and shade and changes the sound. The grip and obstacle locations stay constant. Keep that baseline for comparing changes in the weather. The opening sequence is the first weather test. Watch it from behind, listen with the screen covered, then inspect each contact from the side. The weather must change what the animal can do and what the player hears. A convincing rain effect alone cannot pass.
 
 ### Four seasons at the same fork
 
@@ -1187,7 +1191,7 @@ Use the same oak approach so the player can learn it. The table describes the de
 
 Use [Woodland Trust’s English oak account](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/english-oak) for leaf, flower and acorn reference and its [red squirrel account](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/mammals/red-squirrel) for seasonal caching. Keep fresh acorns tied to the appropriate season. A carried nut can come from an existing cache on a winter run. Test both daylight and moonlight. Winter can be dry, an autumn night can be warm and a summer storm can leave a soaked branch.
 
-Use these same conditions for [wildlife](#10-wildlife). A sheltered perch can be dry in a shower. A quiet pass behind the trunk is different from a fast approach along a shaking side bough. Keep animals away from the player’s next gap.
+Use these same conditions for [wildlife](#10-wildlife-at-the-edge-of-the-climb). A sheltered perch can be dry in a shower. A quiet pass behind the trunk is different from a fast approach along a shaking side bough. Keep animals away from the player’s next gap.
 
 ### What changes the next step
 
@@ -1195,7 +1199,7 @@ Use these same conditions for [wildlife](#10-wildlife). A sheltered perch can be
 
 **Weather has a direction and a history.** Drive the route from a reproducible timeline of wind vectors, gust fronts, rain or snowfall rate, temperature and light exposure. Derive local shelter from the actual tree and crown. The weather can differ across two faces of a trunk. Time of day changes illumination and drying conditions. It cannot directly switch a surface from dry to soaked or frozen.
 
-**Track individual footholds.** Keep small patches attached to the bark and branch coordinates used by the [contact solver](#07-physics). Start with separate patches for the exposed face, lee side, collar, take-off, receiving limb, lower catch and hollow lip. Refine near feet and around abrupt changes such as a leaf edge. A patch stores the following.
+**Track individual footholds.** Keep small patches attached to the bark and branch coordinates used by the [contact solver](#07-weight-grip-and-flight). Start with separate patches for the exposed face, lee side, collar, take-off, receiving limb, lower catch and hollow lip. Refine near feet and around abrupt changes such as a leaf edge. A patch stores the following.
 
 | Persistent state | Physical use | Sound and picture from that state |
 | --- | --- | --- |
@@ -1204,7 +1208,7 @@ Use these same conditions for [wildlife](#10-wildlife). A sheltered perch can be
 | Snow mass, depth, compaction, crust and ice coverage | Determine contact height, collapse, the load on the limb and whether a claw reaches wood. | A fresh print, a crust fracture, a second step into the print and a later drip all sound different. |
 | Attached leaves, loose leaves and settled litter | Change wind area, move a leaf between the foot and the wood, retain or shed water. | Change the density of rustle. A displaced leaf exposes the matching bark and stops sounding under later steps. |
 
-The same patch supplies [visible detail](#06-photorealism) and [sound](#08-woodland-sound). Give any leaf, drop or clump that affects contact or causes a distinct impact a persistent identity. Extra particles may illustrate the conditions. Turning those particles off must preserve deposition, branch loads, support, breakage and sound events.
+The same patch supplies [visible detail](#06-making-the-woodland-look-real) and [sound](#08-woodland-sound-day-and-night). Give any leaf, drop or clump that affects contact or causes a distinct impact a persistent identity. Extra particles may illustrate the conditions. Turning those particles off must preserve deposition, branch loads, support, breakage and sound events.
 
 ### From a shower to a drying branch
 
@@ -1233,7 +1237,7 @@ The foot first meets snow. The hard wood lies underneath. Compress the snow acco
 
 Track the water content independently of visible depth. Deposit snow on exposed upper surfaces, in catches and against obstructions. Allow slope, shelter, adhesion, accumulated load and motion to influence shedding. A falling clump removes its weight at release, inherits the local motion and produces a second event only if it hits something. Melt transfers mass to liquid storage. Refreezing transfers it to ice. The retained total drops only as water or material leaves the patch through drainage, shedding, evaporation or sublimation.
 
-**Branch check.** Use the example limb from the [physics plan](#07-physics). Hold stiffness at 137.3 N/m and damping at 2.52 N·s/m. Use the same reference point as the tip test and add a compact load there. Ignore the animal and wind.
+**Branch check.** Use the example limb from the [physics plan](#07-weight-grip-and-flight). Hold stiffness at 137.3 N/m and damping at 2.52 N·s/m. Use the same reference point as the tip test and add a compact load there. Ignore the animal and wind.
 
 | Controlled comparison | Expected result |
 | --- | --- |
@@ -1257,17 +1261,17 @@ For the first route, prepare the six conditions below. Run each in sunlight or u
 | Thaw, drainage and local refreeze | Follow the water into a groove and check it blocks a hook only where ice actually forms. | Crunch gives way to dripping, then a short hard scrape on ice. No continuous drip from a frozen outlet. |
 | Cold, bare, dry winter wind | Keep the fork legible with no leaves, rain or snow. Confirm the sheltered path, leap and lower recovery. | Hear air and twig movement without a summer canopy or a snow crunch. |
 
-**Acceptance.** Check the [difficulty-specific warning windows](#04-game-design) in first person and chase. Every case needs a readable branch dodge, a broad connection and room to settle on the new trunk. Where a leap is offered, show a clean landing, a lower catch and a real miss. Repeat muted and with Reduce Motion. If weather hides a gap, change the approach or shelter before offering that condition.
+**Acceptance.** Check the [difficulty-specific warning windows](#04-nutty) in first person and chase. Every case needs a readable branch dodge, a broad connection and room to settle on the new trunk. Where a leap is offered, show a clean landing, a lower catch and a real miss. Repeat muted and with Reduce Motion. If weather hides a gap, change the approach or shelter before offering that condition.
 
-Once the two-tree route is established, repeat on a wet collar, a displaced leaf and a snow-loaded limb. Then run the full matrix and the [warm-phone checks](#05-ios-and-metal). The examples in this plan have yet to be tested.
+Once the two-tree route is established, repeat on a wet collar, a displaced leaf and a snow-loaded limb. Then run the full matrix and the [warm-phone checks](#05-native-iphone-and-metal-plan). The examples in this plan have yet to be tested.
 
 ---
 
-## 10 Wildlife
+## 10 Wildlife at the edge of the climb
 
 **A robin stops singing as you pass.** Its claws release the twig, the twig lifts, two quick wingbeats carry it into cover. Keep climbing. The camera stays on the next branch.
 
-**[Phase 4](#12-development-plan).** Keep the initial tilt test free of wildlife, including scripted calls. Allow **one noticeable reaction at a time**, with quiet stretches between. Start with at most one in the first minute, sometimes none. The following four animals are enough. A predator can notice the player without turning the run into a chase.
+**[Step E](#12-development-plan) of the plan.** Keep the initial tilt test free of wildlife, including scripted calls. The forest recording in the game has distant birds in it. They are part of the bed and react to nothing. Allow **one noticeable reaction at a time**, with quiet stretches between. Start with at most one in the first minute, sometimes none. The following four animals are enough. A predator can notice the player without turning the run into a chase.
 
 | Animal | When it belongs here | Response to the squirrel and what to hear |
 | --- | --- | --- |
@@ -1281,7 +1285,7 @@ These are proposed behaviours for the British woodland. Check real footage and f
 ### What triggers a reaction
 
 - Use the animal’s position, view past the trunk, the squirrel’s closing speed, audible footfalls and vibration transmitted through a shared twig or limb. Wind and rain can mask sound. A solid trunk can hide the runner. Ignoring the player is a valid response.
-- Choose a plausible perch, escape path and shelter using the [season and local weather](#09-weather-and-seasons). Let feet plant and release on the actual moving support. Keep sounds at the source through the [camera switch](#04-game-design). Give each animal time to settle before it can react again.
+- Choose a plausible perch, escape path and shelter using the [season and local weather](#09-weather-and-seasons). Let feet plant and release on the actual moving support. Keep sounds at the source through the [camera switch](#04-nutty). Give each animal time to settle before it can react again.
 - Leave the next opening, branch warning, camera change and tree crossing clear. Let the visitor load its own side twig or branch. Keep its weight off the playable landing. If a flight path would cross the player’s line, leave the animal in cover. Never pull the camera towards it or make it a collision target.
 
 ### Small proof
@@ -1292,7 +1296,7 @@ Run the same test for each animal in a suitable season and in a condition where 
 
 ---
 
-## 11 Engine and tools
+## 11 Engine, languages and tools
 
 **Use Swift and a small custom Metal renderer for iPhone, Apple silicon Mac and Apple TV.** Start on iPhone. The aim is the most convincing moving picture the hardware can sustain. Unreal Engine 5.9 is the strongest alternative for building and lighting scenes quickly. Unity remains an option if editing lots of routes becomes the main cost. Android is outside scope.
 
@@ -1331,13 +1335,13 @@ Unreal is an engine. Metal is Apple’s graphics API. Unreal itself renders thro
 
 **When Unreal would win.** An artist can iterate on materials, lights, skinning and animation together in the editor. If that gets us a visibly better moving paw and collar at a sustained 60, or equal results with substantially less engineering, use Unreal. For the phone comparison use the shipping mobile renderer with baked lighting, starting with Mobile Forward. Epic calls the [iOS desktop renderer](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-the-desktop-renderer-on-mobile-in-unreal-engine) beta. Its [5.9 platform notes](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-9-release-notes?application_version=5.9) list the iOS SM6 path as beta on iOS 26+ and A17 Pro or better. Do not depend on desktop showcase features across these targets. On [macOS](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine), Epic lists software Lumen on M1+, with Nanite and virtual shadow maps in beta on M2+. Mac results only establish Mac quality.
 
-**The deciding shot.** At phase 1B take one 3 m section around the tightest dodge, two loaded paw plants, a grazing turn and the crown against the sky. Use a longer approach so the warning starts outside the crop if necessary. If deciding whether to change engines, compare that section before extending the whole forest. Give both paths the same original geometry, surface maps, lighting reference, contact poses, camera samples, drawable size and a comparable tuning allowance. Judge blind clips on the same phone. Record actual internal resolution, missed presents, thermal trend, memory, latency and authoring time. Then run the full 18 m test on the preferred path. A short comparison cannot qualify the game.
+**The deciding shot.** The plan drops this comparison. If the engine is ever in question again, take one 3 m section around the tightest dodge, two loaded paw plants, a grazing turn and the crown against the sky. Use a longer approach so the warning starts outside the crop if necessary. If deciding whether to change engines, compare that section before extending the whole forest. Give both paths the same original geometry, surface maps, lighting reference, contact poses, camera samples, drawable size and a comparable tuning allowance. Judge blind clips on the same phone. Record actual internal resolution, missed presents, thermal trend, memory, latency and authoring time. Then run the full 18 m test on the preferred path. A short comparison cannot qualify the game.
 
 ### One simulation, three presentations
 
 | Target | First control and framing | Proposed picture and timing |
 | --- | --- | --- |
-| iPhone | Portrait, calibrated tilt, stable local upright. | Full close bark, true contact shadows and a clear exit. [Test 80 fps on ProMotion](#05-ios-and-metal) and keep 60 as the baseline. Accept 90 where supported. 120 is optional. |
+| iPhone | Portrait, calibrated tilt, stable local upright. | Full close bark, true contact shadows and a clear exit. [Test 80 fps on ProMotion](#05-native-iphone-and-metal-plan) and keep 60 as the baseline. Accept 90 where supported. 120 is optional. |
 | Apple silicon Mac | Landscape, analogue stick or keyboard. Frame the same vertical decision area and reveal more forest at the sides. | Match the active display. Prefer a sustainable 80–90 fps when available. Treat 120 as optional. Spend spare time on denser silhouettes, longer shadow reach and higher texture resolution. Check frame times at the actual window size. |
 | Apple TV 4K | Landscape from sofa distance. Try analogue stick plus directional remote input, with a visible pause and restart. | Target 60. Begin with a 1,920 × 1,080 internal trial, compare with higher resolutions and report final output separately. [Apple’s fourth-generation specs](https://support.apple.com/en-gb/149359) list up to 2160p60 output. A 4K output signal says nothing about internal render cost. |
 
@@ -1347,9 +1351,9 @@ All three local SDKs report 27.3. [Metal 4 command queues](https://developer.app
 
 ### Optional offline compute
 
-The [current asset jobs](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Kit/README.md) use C++23. Their cluster targets are [CUDA 13.5.1](https://developer.nvidia.com/cuda-toolkit-archive), [NVCC 13.5.79](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html), [GCC 16.2](https://gcc.gnu.org/releases.html) and Python 3.15.3. The [Linux tests](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Review/Toolchain/README.md) compiled the six GPU kernels for x86-64 and Arm hosts. A cluster run is still pending. Mac CPU tools use Apple Clang. These tools run offline and add no dependencies to the app.
+The [current asset jobs](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Kit/README.md) use C++23. Their cluster targets are [CUDA 13.5.1](https://developer.nvidia.com/cuda-toolkit-archive), [NVCC 13.5.79](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html), [GCC 16.2](https://gcc.gnu.org/releases.html) and Python 3.15.3. The [Linux tests](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Review/Toolchain/README.md) compiled the six GPU kernels for x86-64 and Arm hosts. The older CUDA 12.7 version of these jobs [ran on the cluster](#woodland-04--paws-branches-and-leaves) on 23 December. The 13.5.1 version has never run on a GPU, and nothing in the [plan](#12-development-plan) needs it to. Mac CPU tools use Apple Clang. These tools run offline and add no dependencies to the app.
 
-The [AIRR asset experiment](#14-research-notes) produced two test layouts from a single oak scan. The [offline studies](#oak-at-8k) use estimated lighting. A measured comparison is still due. Either engine can use cleared, baked results. Keep remote compute off the critical path.
+The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test layouts from a single oak scan. The [offline studies](#oak-at-8k) use estimated lighting. A measured comparison is still due. Either engine can use cleared, baked results. Keep remote compute off the critical path.
 
 ### What each part owns
 
@@ -1367,57 +1371,159 @@ The [AIRR asset experiment](#14-research-notes) produced two test layouts from a
 
 ## 12 Development plan
 
-**First phone feedback · 23 December 2026.** The installed trial ends after 18 m. Keep it as a fixed test. The planned [main run](#04-game-design) continues through successive crowns until the player runs out of hearts. The next playable milestone is getting past the old finish, choosing an acorn trail, taking a recoverable hit and landing on another tree without a cut. Keep first-person tilt throughout.
+**24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next research decision.** Keep the 18 m course and the player’s steering unchanged. The [expanded route trial](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md#what-changed-the-plan) lost more runs than it rescued when a policy released early. Test when people first recognise the last opening. In parallel, compare one fitted wrist and fork at the same recorded poses. Use the [master prompt](https://github.com/magrathean-uk/Nutty/blob/main/MASTER-PROMPT.md), [first allocation plan](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) and [follow-on work](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md). The phone tests below decide what ships.
+**Next.** Let the climb go past 18 m. [The first piece](#the-first-piece) is small, changes nothing on the practice oak and can start at once. New game work starts when the owner says so.
 
-### Decisions from the phone trial · 23 December 2026
+### What you can play today
 
-| Priority | Plan | What still needs proving |
+One dry oak in daylight, 18 m high, with four forks on the front route and twelve solid limbs in all. The squirrel climbs by itself. The player steers round the full trunk by tilt, drag, keys, controller or Apple TV remote. A brush costs speed. A square hit ends the run. A clean run takes 12.5 s and stops at the crown. One best height is kept. Wind moves the outer wood, the leaves, the shade and the sound, and never the collision.
+
+It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1). The current build has it and has not been on a phone yet.
+
+**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together.
+
+### What the evidence says
+
+The [CPU study](#one-oak-from-the-squirrels-viewpoint) finished on 24 December. Its tables were recomputed for this plan and agree with its page.
+
+| Result | What it changes |
+| --- | --- |
+| The offline tools put the camera, claws and wood where the game puts them. 9,372 poses and all 243,252 comparable Metal samples matched. | Keep them as the check for any change to the camera, paws or course. |
+| All 8,192 random layouts of the 18 m course could be finished, each by at least 73 of 512 scripted drivers. Holding neutral finished about 8% of them. | The layout rule is good enough for the endless climb. Throw away any layout that neutral can finish. |
+| Letting go of the last turn earlier or later changed the finish rate by at most 0.26 points, and every shift caused new losses. | Leave steering to the player. No release help. This line of research is closed. |
+| Approaching the first fork without steering, 10.8% of the wood in the nearer opening was visible 1.2 s before the hit, and never more than 43.7%. The other opening stayed out of sight. The round trunk hides them. Leaves and paws do not. | The first fork is the weakest view and the first thing a new player meets. Fix its shape and approach before adding decoration. |
+| All six refinement checks of the hair simulation failed. Changing the solver moved the tips further than adding groups of hairs did. | Drop the simulation, and the choice between 24 and 48 groups. Bend the hairs the game already draws and judge that by eye. |
+| By calculation, the full 8K trunk map gives only 0.24 to 0.30 texels per pixel under the paws. Shipping a larger trunk map is therefore not enough. | Make the close-up bark the game already has denser near the paws. |
+| At best, a shadow table with 16 directions had about half the error of one with 8, on blocks of 8 pixels. Storing the numbers more precisely gained almost nothing. | When bark shadows are tried, start with 16 directions on one patch. It is polish, after shape. |
+| 13 of the 72 modelled branches have a near twin, and all 13 are stubs. A mesh with 2.2 times the triangles left the outlines as they were. | Start from the 18 mm forks, sweeping and drooping limbs. Count the healed stubs as one shape. |
+| The CPU rebuilt all 396 woodland maps. 99.9955% of pixels match the GPU set exactly. | Map baking never needs a cluster again. |
+
+**What it does not show.** Nothing about a phone, a frame rate, a human player or how anything sounds. The pictures are not a target for the game either. The offline renderer skips the texture filtering, the moss and the blend where a branch joins the trunk. The hard lip in its stills is [not in the game](#the-hard-lip-is-not-in-the-game).
+
+### The order
+
+Two tracks run side by side. **A** makes the game longer. **B** makes the wood look real. Each step ends with a build the owner can play. A step is done when the row says so and the existing checks still pass.
+
+| Step | What the player gets | Done when |
 | --- | --- | --- |
-| First offline job | [AIRR 03](#first-fork-under-a-moving-sun) returned three 8K directional fields for the first fork and panel join. Start at 36 mm. | All three full fields passed checks. Compare the same camera turn and the outline of the claw in the light. Keep the existing ambient term from darkening the relief twice. |
-| First art change | Shape one fork in three dimensions, seat the claws on the same ridges and let individual leaves turn in the wind. Try the [compact shadow data](#14-research-notes) on one patch. | The fork must read in plain grey. During a turn, shadows must stay on the correct side of the ridges and the safe gap must remain clear. |
-| Fur and wind | [Test one wrist in opposing gusts](#16-fur-wind-and-woodland-variety), then in shelter. Let the tips part and settle while the paw stays planted. | A viewer should be able to tell which way the air moves. Check the same claw contacts and steering with the effect off and on. |
-| Variety and size | Compare six branch junctions, four outer growth patterns and three oak shapes. Use the [8K studies](#woodland-04--paws-branches-and-leaves) with [no fixed installed size target](#16-fur-wind-and-woodland-variety). | Reject repeated silhouettes, a hidden gap or a hitch at the next landing. Measure installed size, live memory and timing separately. |
-| First phone comparison | [MetalFX Temporal](#15-effects-and-immersion) with one scene sample. Compare native 1×. Reserve at most 2× MSAA for a native or spatial fallback. Leave generated frames off during play. | Check the moving paw, backlit leaves, revealed bark and instant retry for trails or shimmer. |
-| Frame rate | Aim near 90 fps where supported. Try [80 on iPhone ProMotion](#05-ios-and-metal), keep 60 as the steady fallback and leave 120 optional. Physics stays at 120 Hz. | Measure actual presentations, tilt response and heat on the iPhone 17 Pro Max. Keep the same gameplay outcomes across rates. |
+| **A1 · Past the finish** | A longer oak beside the practice oak. The run no longer stops at 18 m. | [See below](#the-first-piece). |
+| **A2 · Hearts and acorns** | Three hearts, a catch and recovery after a hit, curved acorn trails, the previous best as a mark beside the height. | A hit costs exactly one heart. There is always a way on. Skipping a trail is a real choice. |
+| **A3 · The next tree** | A second oak, one broad bough across to it and one short automatic leap with a lower branch to catch. | The landing is visible before the choice. Steering works at once after it. No loading, no cut, no lost metres. |
+| **A4 · No end** | Linked trees made from tested layouts, with Speed and Fireball. | [A minute without pickups, 10,000 joins, 1,000 crossings](#how-to-reject-a-bad-endless-run). |
+| **B1 · One real fork** | The first fork gets a shaped trunk, raised bark edges, a split grain, a clean underside and a shadow under each paw. | It reads in plain grey, and the opening is easier to see than today, measured at the same poses. |
+| **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs press down and spring back. | Three neighbouring leaves peak at different times over 20 s. No loop shows at the old 5.56 s. |
+| **B3 · All forks** | The accepted fork on every tree in the run. | No repeated outline in one climb, no hitch at a crossing. |
+| **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | [The phone list](#what-only-a-phone-can-show). |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Each tree changes the line you take. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | [Weather pairs](#09-weather-and-seasons) and [wildlife checks](#10-wildlife-at-the-edge-of-the-climb) with the same outcomes for the same steering. |
+| **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Hardware checks pass. Nothing goes to Apple without the owner's word. |
 
-**Ideas for separate trials.** Try [the squirrel’s shadow and a fleck caught in its fur](#15-effects-and-immersion) on the first oak. Try opening the canopy at the first crossing. Consider [practising one missed fork](#04-game-design) once the instant restart works well. These suggestions can wait if they delay the first linked trees. The [original game comparison](#01-the-original-game) explains the priorities. Story stays later.
+**Order.** A1 first, then A2 and B1 together, then A3. C follows every step. D to F wait until the endless climb is worth a second go.
 
-**Phases 1A and 1B remain open.** The [playable prototype](#nutty--the-old-oak) uses all [nine oak panels](#nine-sections-of-a-climbing-oak). The [current checks](#first-climb-checkpoint) cover simulation, Mac rendering, [control replays](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md), [wrist clearance](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md), [moving bark](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) and the [audio engine](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). The [latest build checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) cover all twelve leaf texture levels on four targets. [Boughs and shade](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) now move in a light breeze. The surrounding forest changes with heading and height. Preserve the fixed dry contact surfaces until the steering and timing tests pass. The [previous checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/README.md) caught a change in the iOS and tvOS packages. The [input queue](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) now applies a turn only when it has reached the simulation. The simulator captures show an earlier version. First phone feedback is in. Measured tilt latency, structured playtests, an accepted picture and sustained device performance remain open.
+#### The first piece
 
-### The 18 m control course
+**A1a · Make the course a value.** `Climb` reads its length, radius and limbs from the global `Course`. Give it a course to climb instead, and keep the practice oak as the only one. Give every limb a stable number. Nothing changes on screen. *Done when all 1,039 course checks, 6,157 contact checks and 7,920 replays print the same figures as before.*
 
-In portrait, hold the phone comfortably and tap to set neutral. Look straight up past the forepaws. The squirrel accelerates automatically. Tilt towards the open bark. Return to neutral to keep climbing on that side. No jump, forced spiral, camera switch or second tree. A scrape costs speed and the next paw regains purchase. A square impact ends the short attempt. Show supported height and one-tap retry. A clean climb reaches a sunlit finish on the same trunk.
+**A1b · Climb on.** Add a second course: the practice oak, then new wood above it with four more rows of limbs from the tested layout rule. Offer it on the start screen next to the practice oak, with system buttons, and keep its best apart. The bark map, the trunk grid and the sky are built for 18 m, so this step runs the nine sections already in the game a second time, turned round the trunk, with the bark blended over the new join. *Done when a scripted run and a tilt run pass 18 m without a stop, a stall or a visible seam on Mac and in the iPhone simulator, and the practice oak still gives the same pictures.*
 
-Start with **18 m of dry oak** and a **1.5 m/s** cruising speed. About 12 seconds of climbing at that speed. Use a short run-in and keep space above the last turn. A clean run including acceleration currently takes 12.5 seconds. Mark heights along the trunk. Score vertical gain.
+Code that takes 18 m or the one course for granted, besides `Climb`: the list of boughs at the top of `Oak.swift`, its bark map, trunk grid, texture coordinates and moss rows; `upperEye` in `Renderer.swift`; the near-branch heights in `FrameCapture.swift`; and the words on the start screen. Ten of the test programs read `Course` too.
 
-| Height | What the player sees | What it tests |
+These come from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11). Its other points belong to later steps:
+
+| Found in the code | Step |
+| --- | --- |
+| The run ends at `Course.length`, and every move is clamped to it. | A1a |
+| `Course.radius` is one number for physics, camera, drawing and sound. | A1a, then a changing radius in A3 |
+| Every tick tests every limb. `passed` and `scraped` are places in that list. | A1a for the numbers, A4 for a moving window |
+| Height is a 32-bit float from the ground. After 1,000 trees it could only move in 2 mm steps. | A3: height within each tree, the total in a `Double` |
+| One bark map and one trunk grid for 0 to 18 m. The sky is a 36 m sphere round the base. | A1b for the wood, A3 for the sky |
+| One best height. Recordings stop at 20 s. | A1b |
+
+### What only a phone can show
+
+The code is in place for all of these. Each needs a minute with the real thing.
+
+- Tilt: does the first turn go the way the hand means, and does a quick retry start by itself once the phone is steady? ([10](https://github.com/magrathean-uk/Nutty/issues/10))
+- The 120 Hz button: does the frame counter show about 120? ([1](https://github.com/magrathean-uk/Nutty/issues/1))
+- Auto-Lock at 30 seconds: does the phone stay awake through a few controller runs? ([4](https://github.com/magrathean-uk/Nutty/issues/4))
+- iPhone Duo, if one is at hand: lean left and right with it folded and open. ([23](https://github.com/magrathean-uk/Nutty/issues/23))
+- Apple TV with a controller: does a light push turn slowly, and does holding the stick keep turning? If not, host the game in a `GCEventViewController` and read the buttons from the controller while climbing. Reading the remote's own direction pad for gentler turns belongs to the same piece. ([3](https://github.com/magrathean-uk/Nutty/issues/3))
+- The sound of the wood on the phone's speaker, next to the [alternative mix](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-mix.mp4).
+
+### Every other idea on record
+
+Nothing here is lost. **Keep** means it has a step above. **Later** means it waits for the step named. **Drop** means it should not come back without a new reason.
+
+| Idea | Verdict | Why |
 | --- | --- | --- |
-| 0–3.6 m | A right-hand collar swells into the line. Daylight on the left. | Can a new player lean left without a tutorial arrow? |
-| 7.6 m | A second solid branch reaches in from the left. | Reversal, return to neutral and whether the paw masks the exit. |
-| 12 and 16 m | Pass the left limb on its right, then swing left of the last limb. A skilled player can hold the line from 7.6 to 12 m. | Turning back before the curve hides the opening, without a frame hitch. |
-| 18 m | Clear wood, height, immediate retry. | Does another run feel worth taking? Can the same input reproduce the result? |
+| [Three hearts, recovery, acorn trails, best mark](#04-nutty) | Keep · A2 | They make a longer climb worth it. |
+| [Speed and Fireball](#04-nutty) | Keep · A4 | They need hearts, warning times and a branch that can split. |
+| [Shield](#04-nutty) | Drop | Hearts and Fireball already do this. |
+| [Three paces](#04-nutty) | Later · D | One pace has to be fun first. |
+| [Practise the fork you missed](#practise-the-fork-you-missed) | Later · A4 | Useful once a run is long. Instant retry covers 18 m. |
+| System buttons on the start, pause and result screens | Keep · A1b | The owner wants native controls. Today they are drawn by hand. The start screen gets a second choice in that step anyway. |
+| [Count-in after a pause](#04-nutty) | Keep · A2 | Small, and a paused long run is worth protecting. |
+| [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Later · after D | They reward a game that already holds people. |
+| [Story, shop, paid retries, boosts](#04-nutty) | Drop | No use for them in this game. |
+| [Result screen with cause, trees and acorns](#04-nutty) | Later · A3 | It follows the things it reports. |
+| [A mirrored route](#04-nutty) | Keep · A1b | A cheap way to see whether people favour one side. |
+| [Tilt by position instead of by rate](#14-research-notes-for-the-oak) | Later · C | Only if players overshoot on the phone. |
+| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Later · D | A whole animated squirrel. First person comes first. |
+| [Changing trunk shape, flexible limbs, physical leap](#07-weight-grip-and-flight) | Keep · A3 | Only what one crossing needs. |
+| [Four-foot contact solver, grip and slip](#07-weight-grip-and-flight) | Later · E | The simple model plays well on dry wood. |
+| [Branch breaks](#07-weight-grip-and-flight) | Later · A4 | Arrives with Fireball, on prepared wood only. |
+| [Wind that pushes the squirrel](#09-weather-and-seasons) | Later · E | Until then wind stays decoration. |
+| [Seasons, rain, snow, night](#09-weather-and-seasons) | Later · E | One surface record drives them all. The order of its steps is worked out. |
+| [Robin, bee, second squirrel, marten](#10-wildlife-at-the-edge-of-the-climb) | Later · E | Start with the robin, away from the line. |
+| Hawk as a threat | Drop | It belongs to [the film](#02-why-the-forest-in-the-film-feels-real). |
+| [Shaped fork, relief, contact shadows](#06-making-the-woodland-look-real) | Keep · B1 | The owner found the wood flat. |
+| [Leaves that move apart, one gust](#06-making-the-woodland-look-real) | Keep · B2 | The owner saw the leaves move together. |
+| [Hair that parts in the wind](#16-fur-wind-and-woodland-variety) | Keep · B2 | By bending the hairs already drawn. |
+| Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
+| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Keep · A3 | The next tree has to read at a distance. |
+| [The sky opening at a crossing](#15-effects-and-immersion) | Later · A4 | With several crossings to compare. |
+| [Close-up of the hollow with an acorn](#06-making-the-woodland-look-real) | Drop | It is off the climb. |
+| [Wet fur](#16-fur-wind-and-woodland-variety) | Later · E | Needs rain. |
+| [Bark shadow table](#14-research-notes-for-the-oak) | Later · after B1 | 16 directions, one patch, on the phone. |
+| [Woodland library: 72 branches, 96 leaves, 48 coats](#woodland-04--paws-branches-and-leaves) | Keep · B1 to B3 | Shapes to model from. None is ready to drop in. |
+| [Own scans of a real fork and own recordings](#13-source-assets-for-the-one-tree-proof) | Later · after B1 | Only if the modelled fork falls short. |
+| [Alternative wood and claw mix](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) | Keep · C | Ready. Needs one listen on the phone. |
+| [Sounds for catch, pickup, break and flight](#08-woodland-sound-day-and-night) | Keep · A2 to A4 | Each arrives with its feature. |
+| [Night and dawn sound, sound placed in space](#08-woodland-sound-day-and-night) | Later · E | Stereo from the side of the branch works now. |
+| [Taps for a catch and a landing](#15-effects-and-immersion) | Later · A3 | Never during a turn, where they could disturb the tilt. |
+| Music | Later · after D | Nobody has asked for it, and it would cover the wood. |
+| [Steady 60, then 80, 120 optional](#05-native-iphone-and-metal-plan) | Keep · C | 80 comes before 120 because it costs less heat. |
+| [MetalFX Temporal](#15-effects-and-immersion) | Later · C | Only if the phone cannot hold native resolution. |
+| [Spatial scaling, light MSAA](#15-effects-and-immersion) | Keep as they are | Developer switches. Scaling cost more than it saved on the Mac. |
+| [Ray tracing, generated frames](#15-effects-and-immersion) | Drop | Heat, and frames that ignore the tilt. |
+| [Body shadow, a fleck in the fur, bright glints](#15-effects-and-immersion) | Later · after B2 | Polish. |
+| [Unreal, Unity, Godot, RealityKit](#11-engine-languages-and-tools) | Drop | The Metal game works on three platforms. |
+| [A C++ core for other platforms](#11-engine-languages-and-tools) | Drop | No other platform is planned. |
+| [Web version with OpenGame](#03-what-opengame-adds) | Drop | It would test nothing this game needs. |
+| [What *Nuts!* did in 2011](#01-the-squirrel-game-from-early-ios) | Keep | Trails, hearts, powers and rival marks came from there. The art and code are our own. |
+| [One day on AIRR](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) | Drop as written | The CPU study did nearly all of it. Only GPU speed, a fitted wrist and the loading test are left, and nothing playable waits for them. |
+| [Six larger research studies](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md) | Later | Take one only when a step above gets stuck. |
 
-Author broad collars and visible exits in three dimensions. Leave the circumference open. Someone who wraps round to a clear side should genuinely get through. Tune coverage and starting headings until holding neutral, full left or full right cannot trivially solve the whole sequence. Mirror the route for testing. Place one dodge across the angular join. Keep the same single oak for a glancing scrape, a full hit and a clean pass. Loop retries for stress testing without inventing an infinitely tall tree.
+### Decisions for the owner
 
-### Order and exit decisions
+| Question | Recommendation |
+| --- | --- |
+| Start with the longer climb, or with the look of the wood? | The longer climb. The first piece is ready, and B1 follows as soon as A1 plays. |
+| Put the new build on the iPhone? | Yes, as soon as the phone is on its cable or on the same network as the Mac. It is a direct install and nothing goes to Apple. |
+| Test with ten strangers, as this chapter used to ask? | No. The owner plays each step, and a few friends try the first fork without help. |
+| Close the AIRR day? | Yes. Keep the inputs, drop the job. |
+| Swap in the alternative wood and claw sounds? | Decide by ear on the phone. |
 
-| Phase | Deliverable | Evidence needed to move on |
-| --- | --- | --- |
-| 0 · Research | Select the [engine](#11-engine-and-tools), review the [film](#02-the-supplied-film), gather [material sources](#13-asset-register) and freeze this course. | Sources, usage terms, missing original work and measurements to take are explicit. |
-| 1A · Feel | One grey oak, solid collars, body sweep, fixed simulation, first-person tilt, height, pause, retry and recorded inputs. | Left, right, consecutive reversals and the seam all work on a phone. Run the fairness and comfort checks below. If people turn the wrong way, fix the view or tilt before adding art. |
-| 1B · Look and weight | Finish one bend to photographic quality first. Then apply it to all four passes. Add visible forelimbs with wind-responsive fur, a coherent body shadow, four-foot support, contact audio, a sunlit canopy and parallax. | A planted claw stays on its ridge. The silhouette and shadow describe the same solid wood. Review matched moving clips and stills. Keep the landing, hollow and chase studies outside this test. |
-| 1C · Prove 60 | Run the complete 1B climb on a named phone, with sound, from cold start through repeated warm attempts. | Pass **both** the picture and cadence tests below on the same settings. Repeat the human test on final art. Fix repeatable stalls, unreadable collars or flat wood here. |
-| 1D · Adaptive refresh | Compare 80 with the 60 baseline on ProMotion, then [adaptive play](#05-ios-and-metal). Check 90 where the display supports it. Use matching quality first. Treat 120 as optional. | Separate each result. Measure transitions, tilt latency, heat and clarity. Qualify 60 as the fallback. The main game should choose its rate from the display and sustainable performance. |
-| 2A · Collect and recover | Continue beyond 18 m on a longer oak. Try curved acorn trails, three hearts, recovery, a previous-best marker and quick retry. Keep the original course available separately. | The 18 m mark passes without a stop. An unprotected solid hit costs one heart. A clean exit always exists. The player can describe why they chose or skipped a trail. |
-| 2B · Cross the first crown | Prepare a second oak, one broad connection and one short automatic jump with lower support. Test the climb over each connection. | See the destination, feel the landing and steer immediately afterwards. No load screen, reset, free metres, forced camera turn or missed presentation at the join. |
-| 2C · Keep going | Generate linked sections from tested shapes. Add separate Speed and Fireball pickups. Put the accepted close bark and wind on both trees. | Pass the first-minute and long-run checks below. Repeat the visual, input and sustained timing trials on the real endless path. |
-| 3 · Vary the route | Add pine, birch and three paces. Test a single optional skill challenge. Try the chase view and full tail after first person works. | Repeat [warning tests](#04-game-design), camera changes, mirrored routes and matched hits. Compare voluntary retries. Keep change of tree readable in both views. |
-| 4 · Living wood | Dry day to night, rain and drying, wind, autumn leaves, snow and thaw. Add a single quiet wildlife reaction only after the surface and sound tests pass. | [Weather pairs](#09-weather-and-seasons) and [wildlife checks](#10-wildlife) pass with the [physical](#07-physics) and [audible](#08-woodland-sound) changes intact. Repeat the worst warm run. |
-| 5 · Apple hardware | Qualify additional iPhones, Apple silicon Mac and Apple TV. Check TV latency, landscape framing, gamepad, keyboard, remote, audio routes, accessibility, memory and power. | Apply [the per-platform tests](#11-engine-and-tools). Keep a matrix of device, OS, visual setting and sustained rate. Set minimum support from passes. |
+### The hard lip is not in the game
 
-**Order of work.** Keep the fixed oak available for 1A–1D. In parallel with the art comparison, prototype the second tree using existing assets. Use the accepted fork on the first linked pair before expanding the forest. After 1C check landscape framing and controls on Mac and Apple TV. Keep iPhone as the first physical target. Defer story, a shop, paid retries, online rankings and permanent boosts.
+The same three moments, drawn by the game above and by the CPU renderer below. Samples 297, 1872 and 3443 of the [replay packet](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Format.md).
+
+![Above: the game. The branch grows out of the trunk without a ledge. Below: the offline renderer. A pale ledge runs along the foot of the branch.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Same-poses.jpg)
+
+The shapes agree. The ledge at the foot of the branch exists only below, because the CPU renderer leaves out the blend between the two pieces of bark. The blocky bark in its large still has a similar cause. So the offline pictures are good for checking positions, and wrong as a target for the look.
+
+The game has its own weak spot there. On the underside of the branch the moss and bark are smeared where the two surfaces meet. That goes into B1.
 
 ### How to reject a bad endless run
 
@@ -1431,30 +1537,32 @@ Author broad collars and visible exits in three dimensions. Leave the circumfere
 | Memory and time | Maintain a bounded set of live trees, discard unreachable sections and keep lifetime totals separately. Test 1,000 consecutive transfers in simulation for drift, repeated pickups or score errors. Run 20 minutes on the phone including gusts, recovery, a break, a jump and retry. Reject rising memory, repeated stalls or identical trees back to back. |
 | Replay | Repeat the same input, layout and conditions at fixed and changing presentation rates. Require identical pickup, damage, release, landing and score events. Pause during a boost and on a jump. Verify resume without consuming play time. |
 
-These are proposed tests. A seeded sample cannot prove every layout fair. Use the [shape and motion comparisons](#06-photorealism) on the same linked route. Reuse the short course to distinguish a rendering regression from a transfer or streaming cost.
+These are proposed tests. A seeded sample cannot prove every layout fair. Use the [shape and motion comparisons](#06-making-the-woodland-look-real) on the same linked route. Reuse the short course to distinguish a rendering regression from a transfer or streaming cost.
 
 ### How the tilt must feel
 
 - Use processed [Core Motion](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data) in portrait. Sample neutral over about 0.4 s of steady holding. Use signed lean in the screen plane relative to the calibrated gravity direction. The top of the phone moving right must steer right. Keep steering independent of camera roll. If the screen is nearly horizontal, projected gravity becomes unreliable. Pause and ask for a comfortable upright hold. Never steer on noise.
 - Try **2° of dead zone**, a gentle increase to full demand at **15°**, and a starting cap of **90°/s** round the trunk. At 30 cm radius that is 0.47 m/s sideways. Holding a lean requests speed. Straightening the phone stops further turning as grip permits. Preserve the new line. No magnetic heading, automatic recentring during a turn or forced return to the starting side.
 - Request 100 samples/s as a trial. Check [actual delivery times](https://developer.apple.com/documentation/coremotion/cmmotionmanager/devicemotionupdateinterval). Record timestamps and arrival delay separately. Use the newest sample available by each 120 Hz physics tick’s deadline, with time-based smoothing. Compare no filtering against a short 20 ms time constant. Store the consumed demand per tick for replay. Avoid hiding a second lag in the camera.
-- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. The prototype needs working motion hardware. The drag fallback cannot stand in for the tilt test.
+- On interruption, stale motion over 100 ms or unavailable data, stop safely without charging a collision. Restart deliberately with fresh neutral. Offer recentering while paused. Drag takes over by itself on a device without motion hardware. It cannot stand in for the tilt test.
 
 **Visibility check.** Start with 1.1 s from the first continuously legible cue to the last physical tilt that can save the run. For example, allow 100 ms of measured-system lag as a design ceiling and trial a further 350 ms for the body to clear. That implies a first cue at least **2.325 m** before contact at 1.5 m/s. The final pair now spans 4 m. That leaves 1.675 m between the previous branch centre and the example cue. Measure real clearance and acceleration. If replay already includes sensor latency, count it once. Move the cue earlier or widen the spacing if the first limb hides it.
 
 The [first sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) changed that last turn. The old 15 m fork left 43 of 100 sampled clean releases with less than 1.1 seconds to choose an exit. The new 16 m fork and two small side shifts let the solver reach all three openings at each of 323 sampled entries. The shortest latest start for **any** available exit was 1.48 seconds across the four approaches. This assumes a 150°/s hand limit, the current motion filter and an extra 100 ms delay. It still needs real input measurements.
 
-### Tests that could reject the first playable
+### Checks behind each step
+
+These are engineering checks. Run the ones a step touches. The owner judges the feel and the look by playing.
 
 **Can people steer it?** Sweep all four approaches and adjacent pairs, sampling reachable clean entry positions every 5° and incoming turn rates of −90, −45, 0, 45 and 90°/s where reachable. Include boundary contacts, neutral starts and both seam directions. For every intended safe exit, search backwards for the last feasible tilt with measured input delay, bounded hand reversal and actual grip. Report tested cases and failures, including any dead end after a clean first dodge. Refine around boundaries. A sampled grid cannot prove every possible path.
 
-Trial ten first-time players. Alternate normal and mirrored starts, let them stop at any point, and include every starter in the results. Record first dodge direction, each encounter, abandonment, misread hits, posture, discomfort and voluntary retries. Proposed go-ahead requires at least 8 of 10 to steer the first correct way unaided, 8 of 10 to clear the pair by attempt five and 7 of 10 to choose another run. Investigate any discomfort stop or persistent directional bias before proceeding. Repeat seated and reclined. Measure at least 30 left and 30 right changes per mode with an external high-speed view of phone edge and display. Target p95 ≤ 100 ms from crossing the dead zone to the first correct visible response. Keep the camera steady and repeat muted.
+Then let a few people who have never seen it try the first fork without help. Count who turns the right way, who gets past the first two forks by the fifth go and who starts again unasked. If several turn the wrong way, change the view or the fork before any more art. For the delay between hand and picture, film the phone's edge and its screen together at high speed, 30 turns each way. Aim for 100 ms or less at p95 from leaving the dead zone to the first visible turn.
 
-**Which bark size survives the turn?** In phase 1B, lock the light, view, tilt replay and native frame resolution. Swap only the 2K and 4K materials. Compare the nearest grip with the 8K reference and test a local higher-density patch if it visibly helps. Inspect the crossing between A and B, the angular wrap and the same moss passing twice. Record resident bytes, GPU time, shimmer and missed frames. Select the lightest version that survives those checks. Hold those materials fixed while comparing single-sample MetalFX Temporal with native 1×. Reserve 2× MSAA for a native or spatial fallback.
+**Which bark size survives the turn?** In B1, lock the light, view, tilt replay and native frame resolution. Swap only the 2K and 4K materials. Compare the nearest grip with the 8K reference and test a local higher-density patch if it visibly helps. Inspect the crossing between A and B, the angular wrap and the same moss passing twice. Record resident bytes, GPU time, shimmer and missed frames. Select the lightest version that survives those checks. Hold those materials fixed while comparing single-sample MetalFX Temporal with native 1×. Reserve 2× MSAA for a native or spatial fallback.
 
-**Does it look real in motion?** Choose the sunny collar, a shaded paw plant, the backlit pair and a scrape before timing. For each take a still and a short full-speed sequence. Include matched real oak and animal references, plus a later offline lighting reference from the same geometry. Randomise labels. Ask five independent viewers at phone size to rate material scale, light, weight and motion. Proposed pass requires at least four of five to find each of the four views convincing in both forms. Keep all 40 game judgements and comments. Any reproducible floating paw, flat branch join, ghosted edge, popping leaf, strobing bark or hidden safe path fails regardless of votes. Real photographs test appearance. The offline render isolates lighting losses.
+**Does it look real in motion?** Choose the sunny collar, a shaded paw plant, the backlit pair and a scrape before timing. For each take a still and a short full-speed sequence, next to real oak and animal references. Any floating paw, flat branch join, ghosted edge, popping leaf, strobing bark or hidden safe path fails, whoever likes the picture. Real photographs test appearance. An [offline render of these scenes](#the-hard-lip-is-not-in-the-game) tests positions only, because its materials differ from the game's.
 
-**Does that picture hold up?** Begin on the iPhone 17 Pro Max used for the install, then test a standard iPhone 13 at 60 as a lower-end comparison if available. Use a release build and lock scene quality and internal resolution per trial. Compare a native-resolution control against any reconstructed candidate at the actual phone output. Record internal and output sizes explicitly. Use a repeatable sequence of clean passes, scrapes, hits and instant retries. Include live tilt, power and thermal observations. Use the [Metal profiling procedure](#05-ios-and-metal) for each trial.
+**Does that picture hold up?** Begin on the iPhone 17 Pro Max used for the install, then test a standard iPhone 13 at 60 as a lower-end comparison if available. Use a release build and lock scene quality and internal resolution per trial. Compare a native-resolution control against any reconstructed candidate at the actual phone output. Record internal and output sizes explicitly. Use a repeatable sequence of clean passes, scrapes, hits and instant retries. Include live tilt, power and thermal observations. Use the [Metal profiling procedure](#05-native-iphone-and-metal-plan) for each trial.
 
 | Proposed limit | 60 baseline | 80 iPhone trial | 90 if supported | 120 optional |
 | --- | --- | --- | --- | --- |
@@ -1474,7 +1582,7 @@ Record **phone, OS, build, asset digest, mode, dimensions, evidence clips, slot 
 
 ---
 
-## 13 Asset register
+## 13 Source assets for the one-tree proof
 
 **The first oak uses Green Sanctuary and two oak leaf scans.** The branch bases meet the collision surfaces. Older brown leaves appear among the green ones. A full autumn canopy and animal ambience are later work.
 
@@ -1498,7 +1606,7 @@ The separate [wind and contact listening test](https://github.com/magrathean-uk/
 
 ### Where the files came from
 
-The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Keep authors and links with the files. See [Poly Haven’s asset licence](https://polyhaven.com/license), [ambientCG’s licence](https://docs.ambientcg.com/license/), the [LSU Cloud Forest Library](https://xyz.cct.lsu.edu/) and the individual OpenGameArt and BigSoundBank listings below. Asset discovery powered by [Poly Haven](https://polyhaven.com/) using its [public catalogue](https://github.com/Poly-Haven/Public-API). Descriptions here are our own. The [research links](#14-research-notes), game history and film are separate references with their own rights.
+The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Keep authors and links with the files. See [Poly Haven’s asset licence](https://polyhaven.com/license), [ambientCG’s licence](https://docs.ambientcg.com/license/), the [LSU Cloud Forest Library](https://xyz.cct.lsu.edu/) and the individual OpenGameArt and BigSoundBank listings below. Asset discovery powered by [Poly Haven](https://polyhaven.com/) using its [public catalogue](https://github.com/Poly-Haven/Public-API). Descriptions here are our own. The [research links](#14-research-notes-for-the-oak), game history and film are separate references with their own rights.
 
 | Local group | Source and creator | What is useful | Limit |
 | --- | --- | --- | --- |
@@ -1512,11 +1620,11 @@ The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/
 | Sound · impacts | [100 CC0 Metal and Wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) by rubberduck | Original archive includes 40 wood files. Shortlist the nine wood hits, four cracks, two breaks and two squeaks. These 17 files decoded at 48 kHz. | A studio wood hit can establish a timing cue. Record real bark, claw, fur and branch strain for final use. Keep cracks out of ordinary near misses. |
 | Sound · ambience | [Park ambiences](https://opengameart.org/content/park-ambiences) by Thimras | Wind at 256.8 s and birds at 448.9 s. Both are stereo 48 kHz PCM WAV files. | Park recordings for reference. Audition wind for background noise before considering it for the dry run. Keep the bird recording for phase 4 and check species and location. |
 | Sound · friction | [Brush on wood](https://bigsoundbank.com/brush-on-wood-s1106.html) by Joseph Sardin | `1106.wav`, mono 16-bit 48 kHz, 12.69 s. Compare brief friction with the impact shortlist. | Indoor brush recording. Replace with real close bark before the final listening test. |
-| Sound · forest | [Forest #4](https://bigsoundbank.com/forest-4-s2749.html) by Joseph Sardin | `2749.wav`, stereo 24-bit 48 kHz, 225.87 s. Use as a distance and air reference. | Birds and wind are mixed together. Keep it out of the isolated tilt test. |
+| Sound · forest | [Forest #4](https://bigsoundbank.com/forest-4-s2749.html) by Joseph Sardin | `2749.wav`, stereo 24-bit 48 kHz, 225.87 s. Use as a distance and air reference. | Birds and wind are mixed together. The game uses it as the forest bed. The [alternative mix](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) turns it down. |
 
 ### Additional references
 
-[Low Sun, Vitrine and the AIRR experiment](#14-research-notes) are research notes. The ZIP and repository remain separate from the 33 local sources. The [oak material folder](#oak-at-8k) holds 10 derived 8K maps, 20 smaller controls and two offline light studies with previews. Keep these separate from the publisher originals. The [second AIRR study](#nine-sections-of-a-climbing-oak) adds 54 derived 8K maps. See the [concept and icon](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) for their prompts.
+[Low Sun, Vitrine and the AIRR experiment](#14-research-notes-for-the-oak) are research notes. The ZIP and repository remain separate from the 33 local sources. The [oak material folder](#oak-at-8k) holds 10 derived 8K maps, 20 smaller controls and two offline light studies with previews. Keep these separate from the publisher originals. The [second AIRR study](#nine-sections-of-a-climbing-oak) adds 54 derived 8K maps. See the [concept and icon](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) for their prompts.
 
 ### Checks and gaps
 
@@ -1568,11 +1676,11 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 
 ---
 
-## 14 Research notes
+## 14 Research notes for the oak
 
 **The expensive picture is directly under the nose.** The hardest material is where a paw grabs a ridge while the player reverses direction. Spend detail and review time there before filling the background.
 
-**AIRR 05 remains a proposal.** The [public packet](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/README.md) freezes seven paths. The [private trial summary](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md) records camera alignment, new steering failures, uncertain hair response, shape repetition and coupled weather checks. The [revised plan](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) reserves time for a verified return. Keep the [larger programme](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md) separate from the first allocation.
+**The CPU study has answered most of AIRR 05.** [Its results](#one-oak-from-the-squirrels-viewpoint) came back on 24 December, and the [development plan](#12-development-plan) says what they change. The [public packet](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/README.md) freezes seven paths. The [private trial summary](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md) records camera alignment, new steering failures, uncertain hair response, shape repetition and coupled weather checks. The [revised plan](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) reserves time for a verified return. Keep the [larger programme](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Programme.md) separate from the first allocation.
 
 ### AIRR for generating original assets
 
@@ -1594,7 +1702,7 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 | 16 at 4 bits each | 9 | 2.60% | 4.48% |
 | 8 at 8 bits each | 9 | 3.92% | 6.02% |
 
-**First candidate.** Keep 16 directions and try four bits for each angle. A 512 × 512 patch would use 2.25 MiB of raw data, down from 4.25 MiB. This excludes smaller texture levels, alignment and working memory. Test two neighbouring directions under a slowly moving light, then run past the fork at speed. Reject visible bands, sudden shadow jumps, shimmer or extra decoding cost that outweighs the saving. Keep the full masters offline.
+**First candidate.** Keep 16 directions and try four bits for each angle. The CPU study measured both choices over all nine sections. Leaving out every second direction cost 1.6 to 6 points of shade. Rounding the angles cost less than half a point. A 512 × 512 patch would use 2.25 MiB of raw data, down from 4.25 MiB. This excludes smaller texture levels, alignment and working memory. Test two neighbouring directions under a slowly moving light, then run past the fork at speed. Reject visible bands, sudden shadow jumps, shimmer or extra decoding cost that outweighs the saving. Keep the full masters offline.
 
 **How to repeat it.** Use the 36 mm scale for both the fork and the wrap. Test elevations from 1° to 45° in whole degrees, counting a point as shaded only when its horizon is higher than the light. Keep the sky byte unchanged. Quantise the 16 angles to the nearest multiple of 6° or keep the eight even directions at their original precision. Interpolate the horizon angle linearly around the circle before testing visibility.
 
@@ -1606,7 +1714,7 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 
 | Priority | Inputs and candidate process | Useful output and rejection test |
 | --- | --- | --- |
-| 1 · Continuous bark | Start with the existing Jolcham maps. Identify ridges, cracks and lichen. Generate several arrangements of these patches and several moss distribution masks. Use one placement field for colour, height, roughness and occlusion. Rotate tangent-space normals correctly or regenerate from the consistent height field. | A small reusable texture set and placement masks. Reject mirrored scars, seams at 360°, repeated knots, flat highlights or a ridge visible under the paw but absent from the contact surface. |
+| 1 · Continuous bark · done, see above | Start with the existing Jolcham maps. Identify ridges, cracks and lichen. Generate several arrangements of these patches and several moss distribution masks. Use one placement field for colour, height, roughness and occlusion. Rotate tangent-space normals correctly or regenerate from the consistent height field. | A small reusable texture set and placement masks. Reject mirrored scars, seams at 360°, repeated knots, flat highlights or a ridge visible under the paw but absent from the contact surface. |
 | 2 · Living branch collar | For the actual target species, capture overlapping photographs of one fork with a scale reference, including under the limb. Use [multi-view reconstruction](https://colmap.github.io/tutorial.html) to recover structure. If the allocation covers research into reconstruction, compare candidate detail recovery against withheld angles. | A measured high-detail reference for artist cleanup. Rebuild missing surfaces and make the collision proxy separately. The current American white oak point cloud can guide proportions. It cannot supply missing views of an English oak fork. |
 | 3 · Materials in changing light | Photograph a fixed bark patch dry and damp with the same angle, several known light directions and a colour reference. Compare predicted base colour, normals, height and roughness against unseen lighting. [Material capture research](https://opensvbrdf.github.io/) illustrates the distinction between surface response and a photograph. | Retain a neutral material and a measured change in highlights. Reject painted sun or shadows travelling with the wood. Leave rain, grip changes and snow out of the first run. |
 | 4 · Leaf and fur variation | Use the oak leaf opacity maps and original coat reference. Generate masks for speckles, edge damage, clump colour and growth direction. Check the result on fitted geometry. | A few distinct leaf clusters and coat variations. Reuse the same paw rig. No generated image should determine claw reach, collision or footfall. |
@@ -1614,8 +1722,8 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 #### First run and next comparison
 
 1. **Completed on AIRR.** A single GH200 ran a joint patch search for the two arrangements of bark. The job took 43 seconds including build and checksums. It used the five 4,096 × 8,192 Jolcham maps. All ten returned files matched their checksums. No image model ran.
-2. **Repaired locally.** Straight lines across the first colour map made the raw output unsuitable. The saved cut paths allowed a fresh composite using the same placements and original pixels. The worst row jump fell from 5.30 to 1.16 times the median on A. The [join study](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-join-8K.jpg) shows both boundaries. Repeated patches of moss remain.
-3. **Test against the source.** The [portrait study](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-contact-8K.jpg) uses a separately collected 8,192 × 16,384 edition. Compare the original and the variants on the same 3 m bend, holding size, camera and lighting fixed. Then watch the 18 m route under grazing sun, diffuse sky and backlight. Mark repeated landmarks, flat ridges, contact shifts and highlight crawl through both turns. Compare the same climb at 60 fps on hardware.
+2. **Repaired locally.** Straight lines across the first colour map made the raw output unsuitable. The saved cut paths allowed a fresh composite using the same placements and original pixels. The worst row jump fell from 5.30 to 1.16 times the median on A. The [join study](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-join-8K.jpg) shows both boundaries. Repeated patches of moss remain.
+3. **Test against the source.** The [portrait study](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-contact-8K.jpg) uses a separately collected 8,192 × 16,384 edition. Compare the original and the variants on the same 3 m bend, holding size, camera and lighting fixed. Then watch the 18 m route under grazing sun, diffuse sky and backlight. Mark repeated landmarks, flat ridges, contact shifts and highlight crawl through both turns. Compare the same climb at 60 fps on hardware.
 4. **Let the result choose the next input.** If the problem is recurring lichen, collect a second measured surface before increasing the pixel count again. If the variation masks are the limiting factor, [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) remains a research option. Check rights before use. A suggested mask cannot establish the height of a ridge. Generate all channels from a shared surface. Use [local baking](https://docs.blender.org/manual/en/5.3/render/cycles/baking.html) for comparison maps.
 
 #### Where it fits and where it stops
@@ -1627,7 +1735,7 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 
 ### What Low Sun and Vitrine can contribute
 
-**Low Sun gives us the better lighting reference. Vitrine gives us the more useful tree authoring reference.** Neither contains a ready-made close-up English oak and climbing squirrel. Keep the [original scans and recordings](#13-asset-register) as the working library.
+**Low Sun gives us the better lighting reference. Vitrine gives us the more useful tree authoring reference.** Neither contains a ready-made close-up English oak and climbing squirrel. Keep the [original scans and recordings](#13-source-assets-for-the-one-tree-proof) as the working library.
 
 #### Low Sun
 
@@ -1658,7 +1766,7 @@ Reviewed [Vitrine](https://github.com/felixpy/vitrine) at `049dbba75ded3fb8f2840
 | Question | Evidence | Consequence for the trial |
 | --- | --- | --- |
 | Should tilt set position or turning speed? | [Constantin and MacKenzie](https://doi.org/10.1109/gem.2014.7048091) found faster position control in a small maze study, while 10 of 12 preferred velocity. [Teather and MacKenzie](https://www.yorku.ca/mack/gi2014.pdf) found a strong advantage for position in a tablet pointing task. | Neither used a wraparound trunk. Start with turning speed so a slight steady lean can complete a circuit. If players repeatedly overshoot, compare a bounded position mapping over the same short bend. Compare miss rate, correction count and discomfort. |
-| How much camera motion helps? | [Xbox motion guidance](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/117) flags involuntary camera movement as an accessibility issue. The [film](#02-the-supplied-film) is a fixed ride. | Let the phone move in the hand while the image keeps a local upright frame. Start with no added roll or bob. Convey force through paws, contact shadow, passing bark and audio. |
+| How much camera motion helps? | [Xbox motion guidance](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/117) flags involuntary camera movement as an accessibility issue. The [film](#02-why-the-forest-in-the-film-feels-real) is a fixed ride. | Let the phone move in the hand while the image keeps a local upright frame. Start with no added roll or bob. Convey force through paws, contact shadow, passing bark and audio. |
 | What makes a branch join look grown? | [Galbraith, MacMurchy and Wyvill](https://webhome.cs.uvic.ca/~blob/pdf/2004_cgi_tree_modeling.pdf#page=1) describe different treatments for smooth unions, collars and bark ridges. [Synthesizing Bark](https://evasion.inrialpes.fr/Publications/2002/LN02/bark.pdf) considers bark structure across scales. | Sculpt the lip above the branch and the swelling below it. Carry furrows around the joint, vary their width and bend the grain into the limb. Inspect the silhouette in neutral light before using the textures. Use that same mass for collision. |
 | Which parts of a red squirrel actually contact the trunk? | [hedera.baltica’s climbing photograph](https://commons.wikimedia.org/wiki/File%3ASquirrel_climbing_a_tree_%2817087101358%29.jpg) and [inclined-branch kinematics](https://doi.org/10.1242/jeb.051086) give a pose and partial movement evidence. | Link-only reference. A still cannot establish footfall timing. Obtain side and rear motion reference of vertical climbing before locking the gait. Show digits engaging, load, then release, even in a glancing dodge. |
 | Why does detailed bark sparkle? | [Toksvig](https://doi.org/10.1080/2151237x.2005.10129203) relates variation inside a filtered normal footprint to unstable highlights. | Compare ordinary mips against roughness adjusted for lost normal variance. Turn towards a bright gap and reverse. Reject brightness flicker or the loss of rough versus polished ridges. |
@@ -1671,11 +1779,11 @@ Reviewed [Vitrine](https://github.com/felixpy/vitrine) at `049dbba75ded3fb8f2840
 
 ### How much oak detail reaches the eye?
 
-The smaller [oak source](#13-asset-register) spans approximately 1 × 2 m with 4,096 × 8,192 samples. That gives **0.244 mm per texel**. At 2,088 internal pixels vertically and a 76° vertical field of view, focal length is approximately 1,336 pixels. A front-facing surface at 20 cm spans about 0.150 mm per pixel, or **0.61 source texels per pixel**. At 6 cm it falls to **0.18**. Real bark is oblique and curved. Use the local projected footprint for final sizing. Eye clearance is independent of the distance along a particular viewing ray.
+The smaller [oak source](#13-source-assets-for-the-one-tree-proof) spans approximately 1 × 2 m with 4,096 × 8,192 samples. That gives **0.244 mm per texel**. At 2,088 internal pixels vertically and a 76° vertical field of view, focal length is approximately 1,336 pixels. A front-facing surface at 20 cm spans about 0.150 mm per pixel, or **0.61 source texels per pixel**. At 6 cm it falls to **0.18**. Real bark is oblique and curved. Use the local projected footprint for final sizing. Eye clearance is independent of the distance along a particular viewing ray.
 
 The larger 8,192 × 16,384 original over the same patch gives about **0.122 mm per texel**. At the same projection that is roughly **1.23 texels per pixel at 20 cm** and **0.37 at 6 cm**. The square 8K variants cover twice the original width, so their density matches the smaller input. Even the largest source can soften beside the nearest claw. Keep real relief for the ridges that cast shadows. Add a separate, measured patch of fine grain where focus and exposure reveal it. Try a 2,048-wide capture over 20 cm, roughly 0.098 mm per texel. Taper its influence with distance. Check that the added detail stays attached to the wood and does not repeat down the entire climb. A straight 18 m run would otherwise see a two-metre pattern nine times.
 
-**Memory check.** A full mip chain at 4,096 × 8,192 would occupy about 42.67 MiB for one ASTC 4 × 4 normal, plus about 18.99 MiB each for 6 × 6 colour and packed surface properties. Approximately **80.65 MiB** for that set and **322.50 MiB** at 8,192 × 16,384 before geometry and other surfaces. The [square size comparison](#05-ios-and-metal) uses the same packing. This is block arithmetic using 16 bytes per block, rounding up each mip separately. Compare a smaller resident base and a reusable patch around the claw. See [Apple’s texture guidance](https://developer.apple.com/documentation/metal/optimizing-texture-data). Test detail at speed before selecting dimensions.
+**Memory check.** A full mip chain at 4,096 × 8,192 would occupy about 42.67 MiB for one ASTC 4 × 4 normal, plus about 18.99 MiB each for 6 × 6 colour and packed surface properties. Approximately **80.65 MiB** for that set and **322.50 MiB** at 8,192 × 16,384 before geometry and other surfaces. The [square size comparison](#05-native-iphone-and-metal-plan) uses the same packing. This is block arithmetic using 16 bytes per block, rounding up each mip separately. Compare a smaller resident base and a reusable patch around the claw. See [Apple’s texture guidance](https://developer.apple.com/documentation/metal/optimizing-texture-data). Test detail at speed before selecting dimensions.
 
 ### Spend the next millisecond where it shows
 
@@ -1689,7 +1797,7 @@ The larger 8,192 × 16,384 original over the same patch gives about **0.122 mm p
 
 ### Research coverage
 
-On 22 December 2026, 20 targeted Exa searches returned 133 result links, 128 distinct URL strings before removing mirrors, language variants and irrelevant matches. Topics included engine releases, materials, branch geometry, red squirrel posture, tilt, camera comfort, field audio, mobile GPU cost and display timing. Those are discovery counts. Only selected results informed the plan. Use [engine sources](#11-engine-and-tools) for release decisions and the [asset register](#13-asset-register) for local files. The supplied video and its published production scripts remain separate evidence.
+On 22 December 2026, 20 targeted Exa searches returned 133 result links, 128 distinct URL strings before removing mirrors, language variants and irrelevant matches. Topics included engine releases, materials, branch geometry, red squirrel posture, tilt, camera comfort, field audio, mobile GPU cost and display timing. Those are discovery counts. Only selected results informed the plan. Use [engine sources](#11-engine-languages-and-tools) for release decisions and the [asset register](#13-source-assets-for-the-one-tree-proof) for local files. The supplied video and its published production scripts remain separate evidence.
 
 The separate **Exa Ultra** investigation reported 145 searches and returned 55 distinct source URLs. Its four groups contained 16 toolchain sources, 14 on input and performance, 12 on rendering and 13 asset leads. There is overlap with the targeted searches. The index below preserves those leads by decision, with the authors’ paper linked directly for the branch study. A link records a research lead. Only items in the asset register are local downloads.
 
@@ -1714,7 +1822,7 @@ The separate **Exa Ultra** investigation reported 145 searches and returned 55 d
 
 ## 15 Effects and immersion
 
-**Discussion notes · 23 December 2026.** The goal is one convincing near miss and one landing on the [endless route](#04-game-design). Keep the gap unmistakable at speed. These are experiments for the next build. The phone still has the [first oak](#nutty--the-old-oak).
+**Discussion notes · 23 December 2026.** The goal is one convincing near miss and one landing on the [endless route](#04-nutty). Keep the gap unmistakable at speed. These are experiments for the next build. The phone still has the [first oak](#nutty--the-old-oak).
 
 ### The moment to aim for
 
@@ -1724,11 +1832,11 @@ Three things have to agree for that to work. The light must touch the same wood 
 
 ### Where the present picture loses depth
 
-[Look at the four approaches](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) and [watch a full turn](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4). The branches have distinct outlines. The long section of bark under the paws needs stronger depth cues. Start with [the shaped fork and independent leaves](#06-photorealism).
+[Look at the four approaches](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) and [watch a full turn](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4). The branches have distinct outlines. The long section of bark under the paws needs stronger depth cues. Start with [the shaped fork and independent leaves](#06-making-the-woodland-look-real).
 
 - **The gap under a claw.** The [camera](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift) sits a nominal 11.6 cm out from the trunk. At a 1,320 × 2,868 full-screen aspect its projection gives about 84.8° vertically. At 20 cm camera depth a 1 mm face-on detail spans roughly 7.9 output pixels. The [sun shadow](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.metal) covers 4.10 m in 1,536 samples, about 2.67 mm per texel in the light plane. The two projections differ, but the scale warrants a close-up test.
 - **First experiment.** Keep the large moving shadow and compare a small, tightly framed shadow over the grips against cheap local darkening where each pad almost touches the bark. Let the gap open as the toe lifts. Keep contact shadow separate from the darker crevices baked into the oak. Reject a black halo, a shadow that sticks to a raised paw or doubled darkness.
-- **The underside of a fork.** The current ambient colour largely follows the surface normal's upward component. Try [precomputed directional light](#14-research-notes) around each trunk. Let a sheltered groove take warm reflected wood light, a sky-facing edge take cooler fill and a lit leaf transmit a trace of green. Move the sun and the gust independently. Use offline path tracing as the lighting reference.
+- **The underside of a fork.** The current ambient colour largely follows the surface normal's upward component. Try [precomputed directional light](#14-research-notes-for-the-oak) around each trunk. Let a sheltered groove take warm reflected wood light, a sky-facing edge take cooler fill and a lit leaf transmit a trace of green. Move the sun and the gust independently. Use offline path tracing as the lighting reference.
 
 ### Which anti-aliasing would help
 
@@ -1744,7 +1852,7 @@ Three defects have different fixes. Jagged silhouettes need better edge coverage
 
 Lower is better. These values measure error in the change between adjacent frames against a high-resolution reference. Rechecked [60](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/Motion60/comparison.csv) and [120](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/Motion120/comparison.csv) from their raw records. Each uses five clips and 315 frame pairs per setting. The upper region includes sky and wood as well as leaves. At 60 steps/s, 4× cut whole-picture error by 19.7% and upper-region error by 31.5% relative to 1×. This [earlier oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Oak/README.md) predates the moving canopy. The numbers measure neither frame rate nor perceived realism.
 
-**First phone choice to test.** Use MetalFX Temporal with one scene sample per pixel. Compare against native 1× during the same turn. Keep 2× MSAA with alpha-to-coverage as an option on the spatial or native fallback. Leave 4× out of the phone trial. Preserve leaf coverage in smaller texture levels. Compare the shader’s current 4× anisotropic filter with a higher setting on oblique bark. Soften tiny specular highlights as the surface recedes. Review the result during a fast reversal.
+**First phone choice to test.** Draw at native 1× with one sample per pixel. If the phone cannot hold the target rate, compare MetalFX Temporal with it during the same turn. Keep 2× MSAA with alpha-to-coverage as an option on the spatial or native fallback. Leave 4× out of the phone trial. Preserve leaf coverage in smaller texture levels. Compare the shader’s current 4× anisotropic filter with a higher setting on oblique bark. Soften tiny specular highlights as the surface recedes. Review the result during a fast reversal.
 
 **What about FXAA and TAA?** FXAA smooths high-contrast edges in the finished image. It can soften claw tips and cannot see what flickered a frame ago. Temporal AA (TAA) combines samples from successive frames. It can steady finer detail, but the history needs to follow each moving surface. Test the temporal scaler below as its own path, starting with one geometry sample, without stacking a second temporal filter.
 
@@ -1758,7 +1866,7 @@ Lower is better. These values measure error in the change between adjacent frame
 
 | Candidate | Test for Nutty | What rules it out |
 | --- | --- | --- |
-| [MetalFX Temporal](https://developer.apple.com/videos/play/wwdc2025/211/) | First trial on the 17 Pro Max, subject to device support. Reconstruct 1,100 × 2,390 to 1,320 × 2,868. This shades 30.6% fewer scene pixels. Include the motion and scaler passes when timing. Reuse history across frames with subpixel camera jitter, linear colour, readable depth, exposure and accurate motion for the camera, paws, flexing limbs and individual leaves. Keep controls at display resolution. | A ghost paw after a turn, old wood visible after Fireball, leaf trails against sky or exposure flicker. Inspect motion first. Try a [reactive mask](https://developer.apple.com/documentation/metalfx/mtlfxtemporalscalerbase/reactivemasktexture) only for persistent particle trails. |
+| [MetalFX Temporal](https://developer.apple.com/videos/play/wwdc2025/211/) | A trial for the 17 Pro Max if it cannot hold native resolution. Reconstruct 1,100 × 2,390 to 1,320 × 2,868. This shades 30.6% fewer scene pixels. Include the motion and scaler passes when timing. Reuse history across frames with subpixel camera jitter, linear colour, readable depth, exposure and accurate motion for the camera, paws, flexing limbs and individual leaves. Keep controls at display resolution. | A ghost paw after a turn, old wood visible after Fireball, leaf trails against sky or exposure flicker. Inspect motion first. Try a [reactive mask](https://developer.apple.com/documentation/metalfx/mtlfxtemporalscalerbase/reactivemasktexture) only for persistent particle trails. |
 | [MetalFX Spatial](https://developer.apple.com/documentation/metalfx/mtlfxspatialscalerdescriptor) | Fallback for persistent trails or unavailable temporal support. Use the same internal and output sizes. Try 2× MSAA only when cutout edges need it. Include the resolve and scaler when timing. | Soft claws, thin twigs disappearing, shimmering wet bark or too little time saved after the resolve and upscale. |
 | [MetalFX frame interpolation](https://developer.apple.com/documentation/metalfx/mtlfxframeinterpolatordescriptor) | Leave off for live steering. Consider for a saved replay. An intermediate image adds no new tilt sample or physics decision. | Any extra delay in dodging, a false branch edge or a doubled pickup. Track generated frames separately. |
 | [Ray tracing and denoising](https://developer.apple.com/documentation/metalfx/mtlfxtemporaldenoisedscalerdescriptor) | The [A19 Pro](https://support.apple.com/en-gb/125091) has hardware ray tracing. Compare a limited near-field ray test with the grip shadow only if the cheaper option misses visible detail. | Wind-driven geometry updates, noise, extra buffers or heat take time away from the turn. Keep full path tracing offline. |
@@ -1793,13 +1901,13 @@ Follow the [20-minute test](#12-development-plan). Keep 120 Hz simulation. Test 
 
 **23 December 2026 · Proposed additions.** Spend the first art pass on the backs of the paws and the wood between them. The player sees both on every stride. **No fixed size target.** Keep the fullest source data available. Let the view and the device tests decide what to ship. Keep the [18 m practice oak](#12-development-plan) as the repeatable test.
 
-**Before choosing the hair groups**, repeat the [moving wrist comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md#what-changed-the-plan) with roots fitted to the skin. In the first CPU trials, changing the solver changed the error by more than adding groups saved. Keep both counts as controls. Reject a fix that lifts hairs out of the tree by pushing them through the arm.
+**The hair groups are dropped.** If a simulation ever comes back, first repeat the [moving wrist comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Readiness.md#what-changed-the-plan) with roots fitted to the skin. In the first CPU trials, changing the solver changed the error by more than adding groups saved. Keep both counts as controls. Reject a fix that lifts hairs out of the tree by pushing them through the arm.
 
 ### The first shot to prove
 
 At the 3.6 m fork the right paw lands beside a curl of bark. A crosswind parts the longer chestnut hairs and shows darker fur beneath. One tuft catches the sun, lies flat against the wood and springs back when the paw lifts. Tilt left around the trunk. The exposed leaves are still moving, but the wrist in the lee of the trunk settles. The branch passes close enough to brush the outer hairs. The claws stay put.
 
-[Inspect the existing wrist](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Measurements/Grips/wrist-after.png) · [Compare the four approaches](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) · [Watch the current breeze](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4)
+[Inspect the existing wrist](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/wrist-after.png) · [Compare the four approaches](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) · [Watch the current breeze](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4)
 
 ### Make fur move independently of the arm
 
@@ -1808,16 +1916,16 @@ The [paw mesh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Paw
 | Detail | First experiment | Reject if |
 | --- | --- | --- |
 | Different lengths | Keep a dense, opaque undercoat. Comb short hairs around the toe joints, longer overlapping tufts up the wrist and a few loose tips across the outline. Give the two paws different partings. | Fingers look like fur tubes, roots slide or tips form a regular fringe. |
-| Wind through the coat | Compare 24 and 48 small groups of hairs per forearm. Anchor each group to the skin and bend its middle and tip. Let nearby hairs follow with slightly different stiffness. Use air velocity relative to that part of the arm, including the forward reach. | The whole coat rocks as one piece, the wind moves the claws or a stationary paw and a fast reach look identical. |
+| Wind through the coat | Bend the hairs the game already draws, in the shader. The [simulation with 24 and 48 groups](#one-oak-from-the-squirrels-viewpoint) failed its own checks and is dropped. Anchor each hair to the skin and bend its middle and tip. Let nearby hairs follow with slightly different stiffness. Use air velocity relative to that part of the arm, including the forward reach. | The whole coat rocks as one piece, the wind moves the claws or a stationary paw and a fast reach look identical. |
 | Branch contact | Sweep a patch against the collar. Flatten only the touched hairs, comb them along the brush direction, then let them recover. Trigger one soft brush from contact. | Hairs poke through wood, a clean pass makes a scrape or visible fluff changes the hit box. |
 | Fine light and shadow | Let a narrow highlight move along the hairs over a softer warm glow. Darken where tufts overlap. Carry the bending shape into its shadow and the previous rendered pose into MetalFX. | A permanent bright outline appears in shade, moving tips sparkle or a second paw lingers after a reversal. |
 | Wet fur, later | Gather damp tips into darker irregular locks. A drop hangs from the low edge and leaves on a flick. Let dry inner fur stay fuller. Tie wetness to the [surface and sound model](#09-weather-and-seasons). | Rain gives the whole paw a glossy plastic coating, or wet and dry tufts recover in lockstep. |
 
 Use [guide hairs](https://gpuopen.com/download/TressFX5.0_DeveloperGuide.pdf#page=38) as an authoring reference and [fur light scattering research](https://lingqiyan.github.io/ucsb-assets/project_page/fur2/index.html) to judge an offline close-up. Keep the first Metal trial on the existing forepaws. Save the full tail and body coat for chase view.
 
-**Where to spend the triangles.** In the [1,100 × 2,390 trial](#05-ios-and-metal) with an 84.8° vertical view, a 0.1 mm feature facing the camera at 20 cm covers about 0.65 internal pixels. A 0.3 mm feature covers about 1.96. Use real tapered strands along the moving outline, between fingers and where tufts part. Let the finer fibres inside the coat contribute to a stable sheen. Check both silhouettes against bright sky and dark wood.
+**Where to spend the triangles.** In the [1,100 × 2,390 trial](#05-native-iphone-and-metal-plan) with an 84.8° vertical view, a 0.1 mm feature facing the camera at 20 cm covers about 0.65 internal pixels. A 0.3 mm feature covers about 1.96. Use real tapered strands along the moving outline, between fingers and where tufts part. Let the finer fibres inside the coat contribute to a stable sheen. Check both silhouettes against bright sky and dark wood.
 
-**Wind test.** Film the same grip in still air, left and right gusts, then behind the trunk. Hold the camera still before moving. The exposed tips should reveal wind direction even muted. On the sheltered side the paw still stirs its own fur when it reaches. Repeat with the same tilt trace. Grip points, hit times and score must match. The [later physical wind test](#07-physics) can apply forces separately.
+**Wind test.** Film the same grip in still air, left and right gusts, then behind the trunk. Hold the camera still before moving. The exposed tips should reveal wind direction even muted. On the sheltered side the paw still stirs its own fur when it reaches. Repeat with the same tilt trace. Grip points, hit times and score must match. The [later physical wind test](#07-weight-grip-and-flight) can apply forces separately.
 
 ### Give every tree a history
 
@@ -1831,9 +1939,9 @@ The [current oak](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/
 | Scots pine, later | Staggered tiers leave a winding gap between stubs. | Needle bundles flex from the shoot, with orange plates higher up and occasional resin catches in side light. |
 | Silver birch, later | Smaller offset forks reward short corrections. | Thin curls of pale bark cast little hooked shadows. Keep loose strips clear of solid obstacles. |
 
-**First variety targets.** Sculpt six distinct oak junctions, including a narrow V, open Y, sweeping elbow, low hanging limb, healed stub and torn stub. Try four outer growth patterns where the wood allows it. A branch could sweep upwards, droop then recover, fork again early or carry a fan of small twigs on one side. For stubs, vary the old break and surviving side shoots. Review the 24 combinations in plain grey. Discard implausible joins even if that leaves fewer choices. Vary taper, lean, twist and where the grain splits. Rotating the same branch or changing its moss still counts as the same shape.
+**First variety targets.** Sculpt six distinct oak junctions, including a narrow V, open Y, sweeping elbow, low hanging limb, healed stub and torn stub. Try four outer growth patterns where the wood allows it. A branch could sweep upwards, droop then recover, fork again early or carry a fan of small twigs on one side. For stubs, vary the old break and surviving side shoots. Review the combinations in plain grey. The [comparison of 72 modelled branches](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/branches.csv) found that healed stubs look alike whatever grows from them, so count those as one shape. Discard implausible joins even if that leaves fewer choices. Vary taper, lean, twist and where the grain splits. Rotating the same branch or changing its moss still counts as the same shape.
 
-**Leaves at paw distance.** The [present tree](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/clearance.txt) has 23,907 leaves using 14 shapes. Start with 48 distinct oak outlines distributed across young, mature, worn and drying leaves. Give the nearest leaves a folded midrib, different upper and lower faces, vein thickness and occasional bite marks. Keep age and wear clustered by twig and season. Let a gust travel across the crown, rattle a dry tip, lift the wrist fur and pass. Preserve pauses between gusts. Check again at the [old 5.56-second repeat](#06-photorealism).
+**Leaves at paw distance.** The [present tree](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/clearance.txt) has 23,907 leaves using 14 shapes. Start with 48 distinct oak outlines distributed across young, mature, worn and drying leaves. Give the nearest leaves a folded midrib, different upper and lower faces, vein thickness and occasional bite marks. Keep age and wear clustered by twig and season. Let a gust travel across the crown, rattle a dry tip, lift the wrist fur and pass. Preserve pauses between gusts. Check again at the [old 5.56-second repeat](#06-making-the-woodland-look-real).
 
 **Catch repeats.** Start with 50 reproducible route seeds. Compare the next six forks from the approach, near the claw and from the side. Use silhouette-only views first. Keep the same distinctive broken stub out of consecutive trees and avoid repeating a junction and outer branch combination within six encounters. Revisit a tree and its scars must stay put. If variety runs short, keep the tested safe passage. Run the [warning and reach checks](#12-development-plan) on each route.
 
@@ -1843,7 +1951,7 @@ The [current oak](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/
 
 Archive the source measurements, uncompressed guide data, seeds and 8K variants together. The [woodland study](#woodland-04--paws-branches-and-leaves) includes an offline selection of wrist, branch and foliage assets. Import only a small comparison set into a future build. Use the same plant, turn and gust to see what disappears at 4K or 2K. Preserve fine hairs, changing leaf edges and near contact where a difference survives motion.
 
-**Why keep 8K masters outside the app?** With the [proposed compressed texture formats](#05-ios-and-metal), six square 4K material sets including all smaller levels use about **253.76 MB**. The same six sets at 8K use **1,014.67 MB**. This example counts a normal texture plus two colour or material textures per set. Compare two sets per species, then keep only detail visible at climbing speed. Reuse material across different shapes without repeating recognisable scars.
+**Why keep 8K masters outside the app?** With the [proposed compressed texture formats](#05-native-iphone-and-metal-plan), six square 4K material sets including all smaller levels use about **253.76 MB**. The same six sets at 8K use **1,014.67 MB**. This example counts a normal texture plus two colour or material textures per set. Compare two sets per species, then keep only detail visible at climbing speed. Reuse material across different shapes without repeating recognisable scars.
 
 **Share distant shade carefully.** The [existing oak](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Oak.swift) uses 10.49 MB for one 16-phase leaf shadow sequence. Twelve separate sequences of that size would take 125.83 MB before considering how many have to be resident at once. Try a shared layer for the distant canopy and keep the shadows from nearby leaves attached to the actual tree. Check joins as the crown opens.
 
@@ -1851,7 +1959,7 @@ Archive the source measurements, uncompressed guide data, seeds and 8K variants 
 
 ### What to try first
 
-1. **One dry wrist and one fork.** Run the opposite-gust test at the same angle and exposure. Compare the two hair group counts with the current wrist. Judge at phone size, then inspect slow motion for clipping.
+1. **One dry wrist and one fork.** Run the opposite-gust test at the same angle and exposure. Compare the bending hairs with the current wrist. Judge at phone size, then inspect slow motion for clipping.
 2. **One moving shadow.** The [current bake](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/shade.txt) has 16 wind phases. At 12–14 m none of the 12,000 [sampled bark points](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/Dapple.swift) reached 10% leaf shade in any phase. Use that open stretch beside a shaded fork to check the contrast. When the wind changes, drive near shadows from the actual moving leaves. Remove their contribution from the broader bake so they cannot double the shade.
 3. **Three distinct oaks before a larger forest.** Compare a spreading, leaning and storm-damaged oak. Keep the first crossing easy. Expand the library only after the shape, landing and size checks pass.
 4. **Use the [offline pose sets](#woodland-04--paws-branches-and-leaves).** Pick one wrist. The same roots are available at rest, in opposing gusts, during a brush and shortly after release. Compare the shape under a fixed light before trying it on the moving paw. These poses still need an anatomical fit and a continuous response to wind.
@@ -1866,9 +1974,9 @@ Keep [MetalFX Temporal and the phone timing trials](#15-effects-and-immersion) s
 
 ### Look at the wood
 
-- [Portrait detail, 4,608 × 8,192](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-contact-8K.jpg) uses the higher-resolution original. This is the reference for a small patch near a claw.
-- [Join study, 8,192 × 4,608](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Oak-join-8K.jpg) uses the final A and B maps. The top half ends with A and the bottom half starts with B. The left and right edges of the texture meet down the centre of the picture. Check the cross in the middle at 100%.
-- [Small portrait](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Contact-preview.jpg) and [small join study](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Oak-8K/Preview.jpg) are for quick inspection.
+- [Portrait detail, 4,608 × 8,192](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-contact-8K.jpg) uses the higher-resolution original. This is the reference for a small patch near a claw.
+- [Join study, 8,192 × 4,608](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Oak-join-8K.jpg) uses the final A and B maps. The top half ends with A and the bottom half starts with B. The left and right edges of the texture meet down the centre of the picture. Check the cross in the middle at 100%.
+- [Small portrait](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Contact-preview.jpg) and [small join study](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/Preview.jpg) are for quick inspection.
 
 Both are offline material studies. A warm light from the upper left and cooler sky light reveal the relief. The normal map steers light, the height map casts short shadows and roughness controls the highlights. Height scale comes from comparing slopes to the normals. It remains an estimate. Neither image includes a trunk mesh, a measured paw contact or a phone render. Keep the light out of the base colour.
 
@@ -1880,7 +1988,7 @@ Both are offline material studies. A warm light from the upper left and cooler s
 | `../../Assets/Oak/jolcham_oak_bark_01_*_4k.png` | Five untouched 4,096 × 8,192 inputs to the trial. |
 | `Oak-A-*-8K.png`, `Oak-B-*-8K.png` | Ten 8,192 × 8,192 lossless 16-bit maps. Two new layouts sourced from the smaller scan. No AI enlargement or additional captured area. |
 | `4K/`, `2K/` | Ten 4,096-square and ten 2,048-square comparison maps. Each comes directly from its 8K master. All remain 16-bit. |
-| [Masters](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/masters.sha256), [reductions](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/derivatives.sha256), [stills](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/stills.sha256) | SHA-256 checksums relative to this folder. Original checksums and download links are in the [asset register](#13-asset-register). |
+| [Masters](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/masters.sha256), [reductions](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/derivatives.sha256), [stills](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Oak-8K/stills.sha256) | SHA-256 checksums relative to this folder. Original checksums and download links are in the [asset register](#13-source-assets-for-the-one-tree-proof). |
 
 Choose one letter and size for all five channels. `diff` carries sRGB colour. Decode `nor_gl` as a tangent-space normal with positive Y up, then verify the tangent basis on the trunk. `disp` is relative height, `ao` ambient occlusion and `rough` roughness. Read those four maps as linear data. Never use the lit JPEGs for shading.
 
@@ -1919,7 +2027,7 @@ All 30 PNGs were decoded at their expected dimensions and bit depth. Reduced pix
 
 **The full 18 m can now use a different 8K square for every 2 m of height.** Start at the lower edge of Oak-01. Each image faces up the tree, so its top meets the bottom of the next image. For a flat sheet put Oak-09 at the top and Oak-01 at the bottom. Wrap horizontally. Do not shuffle the panels.
 
-[Check the four-metre join at 4,608 × 8,192](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Climb-8K/Four-metres-8K.jpg) or [open a small preview](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Climb-8K/Four-metres-preview.jpg). The centre of the image crosses Oak-02 to Oak-03. This is a flat material study under raking light. The [game](#nutty--the-old-oak) uses the same variant family on moving geometry.
+[Check the four-metre join at 4,608 × 8,192](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-8K.jpg) or [open a small preview](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Climb-8K/Four-metres-preview.jpg). The centre of the image crosses Oak-02 to Oak-03. This is a flat material study under raking light. The [game](#nutty--the-old-oak) uses the same variant family on moving geometry.
 
 ### Files per section
 
@@ -2012,7 +2120,7 @@ Start with **36 mm**, the prototype’s encoded depth scale. More shadow can obs
 
 Compare the returned masks to the **same** camera turn and light. Reject seams, false shadow bands and edges that slide away from the contact. Sample the sun direction in each point’s tangent frame. Account for the existing ambient occlusion and relief before adding any new darkening. Never multiply the same occlusion twice. Keep the large masters offline. Try a compact filtered representation on one fork only if it earns the memory and shading time.
 
-The [MetalFX and pacing plan](#05-ios-and-metal) keeps reconstruction separate from material detail. Use identical bark, light and inputs for native and reconstructed frames. [Phone acceptance](#12-development-plan) still needs a timed run on the physical device.
+The [MetalFX and pacing plan](#05-native-iphone-and-metal-plan) keeps reconstruction separate from material detail. Use identical bark, light and inputs for native and reconstructed frames. [Phone acceptance](#12-development-plan) still needs a timed run on the physical device.
 
 ---
 
@@ -2068,7 +2176,7 @@ The GPU kernels created the surface fields. CPU work on the same nodes decoded t
 
 ### Fur
 
-[Compare all 48 colours](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/fur-colour.jpg) · [Review every guide set](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/poses.csv) · [Guide measurements](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Verification/fur/tests.txt)
+[Compare all 48 colours](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/fur-colour.jpg) · [Review every guide set](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/poses.csv) · [Guide measurements](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Verification/fur/tests.txt)
 
 ![The same guides at rest, in two gusts, pressed and released](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/poses.jpg)
 
@@ -2082,11 +2190,11 @@ The pale points mark fixed roots. Read left to right for rest, left gust, right 
 
 | Trunk group | Grey shape | Textured | Branch IDs |
 | --- | --- | --- | --- |
-| Upright | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/shape-1.jpg) | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/wood-1.jpg) | 000–023 |
-| Leaning | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/shape-2.jpg) | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/wood-2.jpg) | 024–047 |
-| Older | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/shape-3.jpg) | [View](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/wood-3.jpg) | 048–071 |
+| Upright | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/shape-1.jpg) | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/wood-1.jpg) | 000–023 |
+| Leaning | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/shape-2.jpg) | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/wood-2.jpg) | 024–047 |
+| Older | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/shape-3.jpg) | [View](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/wood-3.jpg) | 048–071 |
 
-[All bark maps](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/branch-colour.jpg) · [Growth masks](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/growth.jpg) · [Suggested comparison order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/branch-order.csv) · [Geometry tests](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Verification/branch/tests.txt)
+[All bark maps](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/branch-colour.jpg) · [Growth masks](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/growth.jpg) · [Suggested comparison order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/branch-order.csv) · [Geometry tests](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Verification/branch/tests.txt)
 
 Each sheet has six columns. They show a tight fork, open fork, sweeping limb, drooping limb, healed stub and torn stub. The rows change how each limb grows. All 72 pieces passed as one connected surface with no boundary edges. The 18 mm sampling grid gave 98,840–126,756 triangles per piece. These are high-detail reference meshes for judging shape. They need simpler runtime meshes and separate collision tests.
 
@@ -2098,13 +2206,13 @@ For a sparse patch and a heavy one, switch **Growth** between **010** and **062*
 
 ### Leaves
 
-[Green blades](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/green.jpg) · [Dry blades](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/Woodland-04/Previews/dry.jpg) · [Green order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/green-order.csv) · [Dry order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/dry-order.csv)
+[Green blades](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/green.jpg) · [Dry blades](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/dry.jpg) · [Green order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/green-order.csv) · [Dry order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/dry-order.csv)
 
 The 96 variations come from fourteen source specimens. Each sheet is 8K with four columns and two rows. **Each slot is 2048 × 4096**, including transparent space. New proportions, lobes, twist and colour retain the same source coordinates across the material layers. Existing tears and holes in the source can still identify a repeated donor.
 
 Use one named object from `blades.obj` at a time. The eight objects share an origin at the attachment point. The folded mesh has 11 × 18 vertices, including a margin around the scan. The OBJ uses bottom-left UVs. The CSV records anchors from top left. Bind `colour.png` as colour and straight alpha if the importer ignores the MTL opacity directive. Some specimens have a very short stalk. Check the actual anchor against its twig before use.
 
-All 96 sampled outlines differed. Leaves 015 and 027 share **97.8%** of their normalised outline. Keep them apart. The [selection test](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/leaves.txt) reduced the worst neighbouring overlap from 75.6% to 71.9% for green and from 86.3% to 73.3% for dry leaves. It includes the wrap back to the first entry.
+All 96 sampled outlines differed. Leaves 015 and 027 share **97.8%** of their normalised outline. Keep them apart. Seen from below, the [closest pair](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/blades.csv) is 049 and 085 at 91.6%. Use that list for the climb. The [selection test](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Previews/leaves.txt) reduced the worst neighbouring overlap from 75.6% to 71.9% for green and from 86.3% to 73.3% for dry leaves. It includes the wrap back to the first entry.
 
 ### Channel guide
 
@@ -2117,11 +2225,80 @@ All 96 sampled outlines differed. Leaves 015 and 027 share **97.8%** of their no
 | Branch `traits.png` | Linear RGB8 | Roughness, added moss coverage and added lichen coverage. |
 | Leaf `traits.png` | Linear RGB8 | Roughness, bend response and a transmission estimate. |
 
-Each folder has a seed in `recipe.csv` and coverage statistics in `stats.csv`. The [source scans](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Kit/README.md) are CC0. The displacement inputs remain 16-bit. Colour and roughness inputs use the high byte where the publisher supplied 16 bits. See [rights and research credits](https://github.com/magrathean-uk/Nutty/blob/main/CREDITS.md) before reuse.
+Each folder has a seed in `recipe.csv` and coverage statistics in `stats.csv`. The [source scans](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Kit/README.md) are CC0. The displacement inputs remain 16-bit. Colour and roughness inputs use the high byte where the publisher supplied 16 bits. See [rights and research credits](#rights-and-acknowledgements) before reuse.
 
 ### What to try on the phone
 
 Use one planted paw, a single solid fork and a leaf that crosses a sunlit edge. Change one thing per pass. Inspect contact shadows, moving fibres, leaf shimmer and the opening through the wood. Keep the best source masters. Measure live texture memory, motion response, frame timing and heat at 60 fps before testing faster modes. The [phone plan](#12-development-plan) keeps visual quality and device performance separate from offline asset size.
+
+---
+
+## One oak from the squirrel’s viewpoint
+
+**24 December 2026.** The Linux CPU worker finished two 4,020 × 8,740 stills using the [seven recorded paths](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Format.md). Open either preview to inspect the bark and paws. Look at the lower edge of the branch on the right in the second view. A hard lip is visible where it meets the trunk. It comes from this renderer, which leaves out the blend at the join. [The game does not show it](#the-hard-lip-is-not-in-the-game).
+
+| Clear approach · sample 297 | Near a scrape · sample 1872 |
+| --- | --- |
+| [![The climbing line between two branches, with one paw on moss.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/AIRR-05/CPU-2026-12-24/Oak-297.jpg)](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Oak-297.jpg) | [![The approaching right branch casts a narrow shadow across the bark.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Materials/AIRR-05/CPU-2026-12-24/Oak-1872.jpg)](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Oak-1872.jpg) |
+
+Each image combines [40 verified bands](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Still-bands.csv) at 64 samples per pixel. Sample 297 retains the seven bands from the earlier run. The assembled lossless images match the original RGB bytes. The previews above are 1,206 × 2,622. The [source register](#13-source-assets-for-the-one-tree-proof) covers the visual assets.
+
+These are offline renders from the [recorded game geometry](https://github.com/magrathean-uk/Nutty/tree/37ef23dfce46edda3aff32fcdd135b4f1eaab5f8/Game). They establish no iPhone frame rate. The renderer reads the nearest texture pixel without filtering and has no moss plants, so the bark near the paws looks blockier than it does in the game. Do not use these pictures as a target for its look. The app and controls remain unchanged.
+
+### Watch the approach
+
+Both speeds show all 96 samples in each run. The first version plays 0.8 seconds at 120 frames per second. The second plays the same sequence over 3.2 seconds at 30 frames per second. Each silent preview uses the [original frame order](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Motion.csv) without interpolation.
+
+| Path | Real time | Quarter speed | What to watch |
+| --- | --- | --- | --- |
+| Clear | [Play](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/clean-120.mp4) | [Inspect](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/clean-30.mp4) | The paws pass through the opening between the branches. |
+| Scrape | [Play](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/graze-120.mp4) | [Inspect](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/graze-30.mp4) | The right branch catches the runner before the climb continues. |
+| Impact | [Play](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/impact-120.mp4) | [Inspect](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Motion/impact-30.mp4) | The branch fills the view. The final 48 samples hold simulation tick 328. |
+
+Each source frame measures 1,206 × 2,622 at 24 samples per pixel. The MP4s measure 804 × 1,748. Playback speed describes the files. The game has no new performance measurement from this run.
+
+### Compare the same fork across seven paths
+
+These [twelve views](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Still-views.csv) were rendered separately at 1,206 × 2,622 with 32 samples per pixel. The links open half-size previews. Numbers refer to samples in the shared input packet.
+
+| Path | Views in time order |
+| --- | --- |
+| Clear | [244](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-244.jpg) · [297](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-297.jpg) · [318](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-318.jpg) · [330](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-330.jpg) |
+| Scrape | [1844](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-1844.jpg) · [1872](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-1872.jpg) |
+| Impact | [3408](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-3408.jpg) · [3443](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-3443.jpg) |
+| Turn 215 | [Original 4744](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-4744.jpg) · [50 ms earlier 6119](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-6119.jpg) |
+| Turn 4383 | [Original 7689](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-7689.jpg) · [100 ms earlier 9251](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-9251.jpg) |
+
+**Wrist detail at sample 297.** Compare [the original geometry](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/base-297.jpg), [74,769 added hairs](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/native-297.jpg), [a lighter coat](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/pale-297.jpg) and [a different texture mapping](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Views/chart-297.jpg). Across 104 neighbouring pairs at the wrist seam, remapping reduced the [mean absolute red reflectance change](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Wrist.csv) from 0.0942 to 0.0322. The depth, normals, motion and material buffers stayed byte-identical. The rendered hairs are separate from the [dynamics experiment](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/dense.csv). All [six refinement comparisons](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/refinement.csv) failed, so the run gives no reliable guide count for moving fur.
+
+### What the tests found
+
+**Steering still needs player control.** The second [steering test](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Steering.csv) paired 512 policies on each of 4,096 new layouts. The same 899,979 baseline finishes recur across the five comparisons. Shifting the final release 75 mm later gained 3,130 finishes overall but turned 2,724 previous finishes into impacts. These shifts measure climb distance. The [40 Swift replays](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Swift-control.csv) cover the earlier group of layouts only.
+
+| Release on the final approach | Rescued runs | New losses | Net finishes gained |
+| --- | ---: | ---: | ---: |
+| 75 mm earlier | 2,847 | 8,209 | −5,362 |
+| 37.5 mm earlier | 1,392 | 3,784 | −2,392 |
+| Unchanged | 0 | 0 | 0 |
+| 37.5 mm later | 3,159 | 1,370 | +1,789 |
+| 75 mm later | 5,854 | 2,724 | +3,130 |
+
+| Check | Evidence and limits |
+| --- | --- |
+| Camera | [Projection](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/geometry.csv) covered 9,372 poses. The [original geometry](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/grid.csv) matched all 243,252 eligible Metal samples within tolerance. [Added hairs](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Native-views.csv) changed 2,271 material IDs and brought 24 existing hair hits closer. |
+| Visibility | Of [2,121,728 probes](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/sight.csv), [71 missed the target](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/misses.csv). The follow-up found no nearer surface for those rays. |
+| Bark shadows | The [nine sections](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Light-checks.csv) use a 32 mm search. Section zero overlaps sections two and three. The [320 mm comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Light-errors.csv) covers four patches per section. It changed the horizon on 125,457 of 2,359,296 patch rays. A [separate check](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/light-independent.csv) matched 1,600 packed bytes. |
+| Branches and leaves | [Finer branch meshes](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Branch-meshes.csv) increased the branch triangle count from 8,159,248 to 18,295,300. All 72 tips stayed fixed. The six-view comparisons identify similar [branches](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/branches.csv) and [leaves](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/blades.csv). |
+| Woodland library | The [file comparison](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Woodland-files.csv) covers 396 maps at 8,192 × 8,192 and 864 supporting files. Of all 1,260 files, 541 matched the previous Mac bytes and 529 matched the GH200 bytes. See the decoded pixel comparison below. |
+| Weather and sound | The worker measured [canopy exposure](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/exposure.csv), simulated [8,760 hours at 12 sites](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/season.csv) and checked [541 events across four sound presets](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/audio.csv). These synthetic tests establish timing and water balance. Listening and device tests remain open. |
+
+### How closely the 8K maps match
+
+The worker compared [all 396 maps](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/master-comparison.csv) with the original [Woodland 04](#woodland-04--paws-branches-and-leaves) GPU outputs after decoding both sets. Every pair had at least one pixel difference. Across the full set, **99.9955% of pixels matched exactly**. The [totals](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/Map-totals.csv) show 1,202,225 differences in 26,575,110,144 pixels.
+
+The [breakdown by layer](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/Tables/by-layer.csv) shows that no 8-bit channel changed by more than one level. The largest difference was 28 levels in the 16-bit height map for branch 006. No pixel crossed the leaf outline threshold of 96. These checks measure agreement between two runs. They do not establish visual quality on a phone.
+
+The [checksums](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/CPU-2026-12-24/SHA256SUMS) cover the public media and tables. The full buffers, source-resolution maps and audio stay in the private working archive. The [proposed AIRR study](https://github.com/magrathean-uk/Nutty/blob/main/Materials/AIRR-05/Day-plan.md) remains separate.
 
 ---
 
@@ -2131,7 +2308,7 @@ Climb 18 metres. The squirrel runs for you. Turn towards clear bark and release 
 
 [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#first-climb-checkpoint)
 
-[Watch the breeze and climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) · [Circle left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4)
+[Watch the breeze and climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Compare all four main forks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) · [Circle left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) · [Circle right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4)
 
 Leave the squirrel still at Start to see the wood and foliage move. Pause holds the wind. Reduce Motion stops the wind and collision impulse. Steering still turns the view and changes which parts of the crown are visible.
 
@@ -2139,13 +2316,13 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
-| iPhone | Hold portrait and steady for half a second. Tap Start climb. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
-| Mac | Space or Return to start, pause, resume or retry. Escape pauses. | Left and right arrows, A and D, or drag across the bark. |
+| iPhone | Hold portrait and steady for half a second. Tap Start climb. A tap that comes too early is kept for three seconds and starts the climb once the phone is steady. Pause and resume to set a fresh neutral. | Tilt towards the gap. Switch Tilt to Drag on the start or pause screen for touch only. Drag is automatic without motion hardware. |
+| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to the buttons at the top and Space presses them. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
 **First route.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
-**Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
+**Tilt.** Keep the phone in portrait. Hold it at a comfortable angle until the checkmark appears, then tap Start climb. Keep that position to run straight. Return to it after a turn to brake. The reading must stay within 1.5° of the centre for about 0.4 seconds. The dead zone is 2° and full steering is 15°. [See the paused screen ready to resume](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/Steady.png). Each 120 Hz simulation tick takes the last gravity sample actually available by that tick. A detected motion interruption, a flat phone or a controller change pauses play. Touch cannot take over a calibrated tilt run when a thumb brushes the screen. The [steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) explains the extra metre at the last turn.
 
 **Control timing.** Each turn, release or remote pulse first applies at a physics step that can see it. If two steps are due in one draw, a late key press only affects the second. An analogue stick enters the queue at the time it is read. A held stick overrides a remote pulse on Apple TV. [Compare the same turns across draw rates](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md).
 
@@ -2179,6 +2356,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `FOREST_SECONDS=1200 FOREST_RATE=60 Tools/inspect.sh /tmp/nutty-breeze --forest` | Measure serial offscreen rendering at 1,206 × 2,622. Set `NUTTY_METAL=4` or `NUTTY_METAL=legacy` to compare queues. Keep MetalFX off. The log names the actual renderer and shader library. Check the 120 Hz route and every draw with `python3 -B Tools/verify-forest.py /tmp/nutty-breeze/pace.csv --hz 60 --seconds 1200`. Use a new folder for a different rate. |
 | `FOREST_PACKAGE="/path/to/current/Nutty.app" FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-pair --forest` | Compare 97 sky and full-scene draws against the actual Mac package. With a positive `FOREST_SECONDS` this loads its resources for timing instead. |
 | `LEADER_VIEWS=1 SAMPLE_COUNT=8 Tools/inspect.sh /tmp/nutty-forks` | Compare all four front limbs from 2.45 m and 1.08 m below their bases, at the same relative angle. |
+| `OFFLINE_VIEWS=1 FRAME_WIDTH=1206 FRAME_HEIGHT=2622 Tools/inspect.sh /tmp/nutty-offline` | The game at the three poses of the [offline stills](#one-oak-from-the-squirrels-viewpoint) where a hard lip shows at the branch. The game has none. |
 | `Tools/inspect.sh /tmp/nutty-poses` | Six poses from the actual simulation. Set `SAMPLE_COUNT=726` to add 720 offscreen GPU timings. |
 | `FRAME_WIDTH=4608 FRAME_HEIGHT=8192 SAMPLE_COUNT=6 Tools/inspect.sh /tmp/nutty-8k` | Six 8K portrait stills from the start to the crown. |
 | `CONTACT_VIEWS=1 SAMPLE_COUNT=11 Tools/inspect.sh /tmp/nutty-brace` | The final frames of an impact, recoil and a close graze. |
@@ -2193,6 +2371,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
+| `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
 
@@ -2227,7 +2406,7 @@ python3 -B Tools/verify-audit.py "$out"/run/Nutty-audit-* --csv "$out/passes.csv
   --pacing "$out/pacing.csv" --targets "$out/targets.txt"
 ```
 
-Pass the path to a locally signed build. The Mac tool opens one visible copy without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
+Pass the path to a build made with `CODE_SIGNING_ALLOWED=NO`. A signed one runs in the App Sandbox and cannot write to your folder. `NUTTY_RECORD_DIR` has the same limit. The Mac tool opens one visible copy on the Mac's own display without taking keyboard focus, mutes the output mixer, runs scripted climbs and closes that copy. It preserves best height. Use a new folder and 120 for the second rate. Keep the window visible. If the view goes away while the process is alive, the recorder saves a partial trace and marks the result invalid. If the entire process closes abruptly, discard any incomplete run. The file records each submission, the scene being drawn, actual presentation times, GPU durations and the sampled memory footprint. The summary uses a single fixed schedule after warm-up. The Python check independently bins the frames and exports percentiles by close pass. The pacing file separates transitions, close passes and consecutive minutes. The targets file tests the rolling worst minute, total slots, adjacent misses and p95 limits including each observed pass. Only a full mixed run qualifies for comparison. The draw CPU clock excludes SwiftUI, sensor callbacks and other work outside the draw function. A complete log can still miss the performance targets.
 
 Set `AUDIT_SCENARIO=mixed` for a cycle of clean climb, glancing contact and recovery, direct impact, then clean climb. The default repeats only the clean route. Both rerun on the draw after a terminal pose. Check the completion counts and each retry against the 120 Hz physics clock. Every full mixed cycle contains two 1,500-tick finishes, one 1,518-tick recovery and a 328-tick hit. The measurement includes retries, the overhead of the recording itself and all three sounds.
 
@@ -2248,7 +2427,7 @@ For a device audit use the equivalent Xcode launch settings `AUDIT_SECONDS=1200`
 
 The [nine 8K panel sets](#nine-sections-of-a-climbing-oak) supply colour, relief and growth. The game packs colour, occlusion and roughness into Bark and tangent normals with height and growth into Grain. Each whole-trunk atlas is 2,048 × 8,192. A separate 4,096-square scan supplies nearby fissures. [Only visible strips of the oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Strips/README.md) need colour draws. The renderer displaces the trunk and seats the claw tips against the actual triangular surface. The 2,048-square moss atlas uses nine cutouts with fixed roots. Fronds bend at paw contact. Green Sanctuary supplies the distant canopy. Projecting it onto a 36 m sphere gives the player a changing view on the way up. Clouds drift separately. The sun keeps a fixed world direction. Twelve branch profiles support 23,907 leaves drawn from 14 scans. A travelling bend moves twigs together and each blade flutters on its own stem. Sixteen phases of shade follow the geometry across the trunk and paws. The close shadow projection follows the climb in whole pixels. [See the light and grip checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md). Nearby wood, leaves, fur and claws are separate geometry. The concept image stays outside the game.
 
-The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](#13-asset-register) records original files and credits.
+The live mixer uses four recorded wood hits, a crack, brush-on-wood friction and a stereo forest bed. It adds air rush and short claw sounds. Each side cycles through different grips, with the growth at the actual landing changing their tone. A glancing contact scrapes on the struck side. A square collision triggers a directional crack and a lower thump. Air rises on the side that passes closest to a branch. The same breeze driving the branch tips varies the forest bed and the two air layers. Each contact gets its own playback level from its first sample. [Mixer results](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md). The forest and both air loops restart at sample offsets based on elapsed time. The source recordings stand in for squirrel contacts. The [asset register](#13-source-assets-for-the-one-tree-proof) records original files and credits.
 
 The [full run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4), [graze and recovery](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Close-pass.mp4) and [impact](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/First-impact.mp4) use the 3D renderer and the same contact logic. Offline export uses repeatable sound choices, leaves out the interface and holds the final pose for the sound tail. Its frame rate is set during export. The [8K approach](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) uses a smaller first turn to keep the bough above the paws.
 
@@ -2260,7 +2439,31 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 
 ## First climb checkpoint
 
-**23 December 2026.** The updated project builds in Swift 6 language mode with complete concurrency checks. The [Metal 4 comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers native rendering and optional spatial upscaling. The minimum operating system versions and the 18 m course stay the same.
+### 24 December 2026 · the review is settled
+
+The [code review of 23 December](https://github.com/magrathean-uk/Nutty/issues?q=is%3Aissue) found fourteen things. Each is fixed or has a place in the [development plan](#12-development-plan). The course, the picture and the physics are unchanged.
+
+| Platform | What is different when you play |
+| --- | --- |
+| iPhone | 120 Hz is possible at last. The screen stays awake during a climb. A tilt retry tapped too early starts by itself once the phone is steady. A touch the system takes away no longer leaves the squirrel turning. Text follows the phone's text size. Opening or closing an iPhone Duo pauses the climb. |
+| Mac | Space presses a button reached with Tab. The refresh rate follows the window to another display. Closing the window quits. The app needs Apple silicon and runs in the App Sandbox. |
+| Apple TV | Back pauses, resumes and leaves as on other games. The text can be read from a sofa. A held stick beats a move command. The app has an icon. |
+| All | The summit sound plays to its end. The choices on the start screen and a height reached before a pause are kept. |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro | All passed: 1,039 course, 6,157 contact, 26,009 sound and 332 paw checks, and 7,920 control replays with the same figures as before. |
+| Release builds | iPhone, Mac and Apple TV, each with all 17 matching resources, the privacy manifest and the hand-written Info.plist keys. |
+| Mac panel test | Buttons, drag, a tilt start tapped before the phone was steady, a broken motion stream and three exact replays. |
+| iPhone simulator, iOS 27.2 | Start, pause, resume, impact and retry on the iPhone 17e. The start button fits at the largest text size. The iPhone Duo passed the same run on its outer display, before the last two small changes. Opening it during a climb was not tried. |
+| Hosted Mac | The suite without its wall-clock check, the three builds, the Apple TV remote and the Mac buttons from the keyboard. |
+| Older Metal queue | Three 50 s runs each way at 120 Hz on the built-in display, 18,000 slots per version. The old way of presenting missed 93, the new one 78. The runs varied from 12 to 53, so this shows no harm and no proven gain. |
+
+[What only a phone or an Apple TV can show](#what-only-a-phone-can-show) is still open.
+
+### 23 December 2026 · Swift 6 and Metal 4
+
+The updated project builds in Swift 6 language mode with complete concurrency checks. The [Metal 4 comparison](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Metal4/README.md) covers native rendering and optional spatial upscaling. The minimum operating system versions and the 18 m course stay the same.
 
 The iPhone 17 Pro simulator on iOS 27.2 passed cold start, a tap near the corner of the 44-point Pause control, a held pause, resume, a first-branch impact and retry. The inactive controls leave the iOS view hierarchy. The automated test checks that the hidden buttons disappear. The simulator showed the controller steering prompt.
 
@@ -2274,9 +2477,9 @@ Press Space. Go left of the first fork, turn right, hold that line past the thir
 
 ### What the archived build contains
 
-- The [archived app](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](https://github.com/magrathean-uk/Nutty/blob/main/Builds/checksums.sha256) and [hidden launch and exit](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Gameplay, tilt and sustained performance on that phone remain untested. Nothing was published.
+- The [archived app](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) uses `3b992c7`. Release builds for macOS, iOS, the iOS Simulator and tvOS matched all 17 input assets. All twelve levels of the leaf textures in each package matched in Mac readback. The local Mac signature, [ZIP checksum](https://github.com/magrathean-uk/Nutty/blob/main/Builds/checksums.sha256) and [hidden launch and exit](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/launch.txt) passed. The comparison builds were unsigned. At 06:59 GMT a separately signed Release build with all 17 matching resources installed on the paired iPhone 17 Pro Max. The device confirmed Nutty 0.1 build 1. Later that day the owner tried it and found that [the run ends too soon, the wood looks flat and the leaves move together](#12-development-plan). Tilt latency and sustained performance on that phone remain unmeasured. Nothing was published.
 - All 54 [AIRR maps](#nine-sections-of-a-climbing-oak) contribute to the nine two-metre sections. A separate 4K scan supplies close fissures. Six compressed textures allocated 64,651,264 bytes on Metal. The surface test sampled 589,824 cells. The sound and shader moss classifications agreed on all 564,354 cells outside the threshold margin. Final commercial clearance for the compute outputs remains open.
-- The [visible oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Strips/README.md) uses shared strips of triangles and a closed UV join. Switching from full to reduced geometry retained all 1,113,235,560 pixels in the test sweep. [Fine cracks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) use the same level of detail for depth and colour. The [twelve boughs](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Four-branches.jpg) vary in reach, forks, sag and broken wood. The outer tips bend with 23,907 attached leaves from fourteen scans. Sixteen phases cast moving shade. The collision surfaces stay fixed. The [wind bounds](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/clearance.txt) put the nearest moving leaf at least 31 mm outside the largest camera radius in the [full test](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/full-suite.txt). A [projected crown](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/sky.txt) responds to height and steering, with clouds moving above it. The daylight and dry grip remain fixed. Pause or Reduce Motion holds the wind still.
+- The [visible oak](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Strips/README.md) uses shared strips of triangles and a closed UV join. Switching from full to reduced geometry retained all 1,113,235,560 pixels in the test sweep. [Fine cracks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) use the same level of detail for depth and colour. The [twelve boughs](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Four-branches.jpg) vary in reach, forks, sag and broken wood. The outer tips bend with 23,907 attached leaves from fourteen scans. Sixteen phases cast moving shade. The collision surfaces stay fixed. The [wind bounds](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/clearance.txt) put the nearest moving leaf at least 31 mm outside the largest camera radius in the [full test](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/full-suite.txt). A [projected crown](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/sky.txt) responds to height and steering, with clouds moving above it. The daylight and dry grip remain fixed. Pause or Reduce Motion holds the wind still.
 - The [sound graph](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md) varies the four claw contacts and the release with each landing. Moss damps the sound. Passing wood shifts the air to that side. The breeze shapes the forest and air levels. A graze scrapes, a collision cracks and thumps. The bed carries on at the elapsed sample after a restart. An [accelerated offline check](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/accelerated.txt) could not match one fallback grip. The [current paced suite](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/test.txt) passed 26,009 checks including all 398 event windows on recorded and fallback banks. The largest matched offset was 5 ms in software. These are wood and brush proxies. Small speakers and realism to a listener remain open.
 
 ### Control and contact evidence
@@ -2287,7 +2490,7 @@ Press Space. Go left of the first fork, turn right, hold that line past the thir
 | [Steering sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Steering/README.md) | Moving the last fork to 16 m and shifting two side branches left a choice of three tested exits in all 323 eligible steady entries. The shortest time to choose the best available path was 1.48 s. The model includes 100 ms of delay. Human reaction and comfort remain open. |
 | [Earlier keys and replay](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/Panel/keyboard.csv) | A test window received its own keyboard events, paused, resumed and reached 18 m. [Four recordings](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/Panel/replay.txt) reproduced 4,828 steps and their contacts using keys, drag and synthetic tilt. |
 | [Late turns](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) | A turn arriving between two physics deadlines can no longer change the earlier step. Holding the arrivals fixed across draw schedules produced identical play over 7,920 trials and 8,295,560 steps. The model of the former input code changed 333 results between a finish and a hit. |
-| [Tilt](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) | The 972 synthetic motion traces produced the same states and contacts across four draw schedules. With up to 60 ms release error and 0.7° lean error, all 324 were clean. At 130 ms and 1.5°, 32 hit the second or fourth fork. Motion interruption paused the [test panel](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Measurements/Glide/Panel/Steady.png) for recalibration. |
+| [Tilt](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) | The 972 synthetic motion traces produced the same states and contacts across four draw schedules. With up to 60 ms release error and 0.7° lean error, all 324 were clean. At 130 ms and 1.5°, 32 hit the second or fourth fork. Motion interruption paused the [test panel](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/Panel/Steady.png) for recalibration. |
 | Collision | 6,157 checks passed. The continuous contact solver caught late and false contacts on the older time steps. At 138,240 samples the root mesh showed no buried or folded joins and a worst measured deviation of 0.35 mm. |
 | [Reading the branches](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/visibility.txt) | In 68 reachable approaches there were 48 paths where letting go would cause a hit. During the last 1.1 s to decide, all 3,216 frame pairs in each of portrait and landscape kept the dangerous branch above the minimum screen size. Nine of twelve branches were represented. This needs playtesting. |
 | [Bracing the paws](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Grips/README.md) | The [current sweep](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/full-suite.txt) found no penetration of the root envelope in 103,323 poses. Planted tips showed zero slide. Adjusting the elbow against both roots cut the worst jump across a gap centre to 0.452 mm. The tests sample actual vertices and a conservative envelope. They cannot exclude every possible overlap. |
@@ -2295,9 +2498,9 @@ Press Space. Go left of the first fork, turn right, hold that line past the thir
 
 ### Evidence to watch
 
-[Wind before the climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Glancing hit and recovery](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Close-pass.mp4) · [Straight into the fork](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/First-impact.mp4) · [8K first branch](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) · [8K crown](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) · [File hashes](https://github.com/magrathean-uk/Nutty/blob/main/Captures/checksums.sha256)
+[Wind before the climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Breeze-and-climb.mp4) · [Climb](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Full-climb.mp4) · [Glancing hit and recovery](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Close-pass.mp4) · [Straight into the fork](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/First-impact.mp4) · [8K first branch](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) · [8K crown](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md) · [Clip hashes](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/checksums.sha256) · [Hashes of the full-size files](https://github.com/magrathean-uk/Nutty/blob/main/Captures/checksums.sha256)
 
-These four 1,080 × 1,920 movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). Earlier simulator pictures predate these materials and paws.
+The links open 540 × 960 copies of four 1,080 × 1,920 movies. The movies use the real rendering and contact code. Offline encoding fixes the output at 60 frames per second. All 1,032, 792, 801 and 206 frames respectively decoded. Each has stereo 48 kHz audio. All six stills were rendered at 4,608 × 8,192. [Watch the earlier interface progression](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) and compare the [8K approach with a smaller first turn](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Inventory/README.md). Earlier simulator pictures predate these materials and paws.
 
 Two synthetic tilt routes turn a full circle [left](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Left.mp4) or [right](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Previews/Turn-Right.mp4) and pass all four gaps. They use the normal camera and steering. Both films decoded all 792 frames. [Timing and headings](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/Turns/check.txt).
 
@@ -2313,7 +2516,7 @@ The current Mac build smooths only the pose between physics steps. Its maximum c
 
 The [first 20-minute mixed run](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Reference/README.md) at `d71ffbd` averaged 59.96 fps on an M3 Pro at 1,206 × 2,622. Averages hid 172 missed slots, worst minute 21 and 49 long transitions in 119 retries. The target is 72 or fewer missed slots with at most three in any full minute. [Display scheduling](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Display/README.md) · [Sampling](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Sampling/README.md)
 
-Neither 60 nor 120 has been demonstrated on an iPhone. The Swift 6 simulator test completes the interface sequence. Only a device can provide the required timing evidence. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep this a single oak until those pass.
+Neither 60 nor 120 has been demonstrated on an iPhone. The Swift 6 simulator test completes the interface sequence. Only a device can provide the required timing evidence. Tilt in a person's hands, small speakers, device heat, genuine input latency and the look in motion still need checking. Keep the practice oak unchanged for those checks while the [longer climb](#12-development-plan) grows beside it.
 
 ### Early measurement history, 22 December
 
@@ -2365,10 +2568,10 @@ Nutty is an independent first-person climbing prototype. Public access lets read
 
 ### Source assets
 
-- The [asset register](#13-asset-register) identifies the original 33 source files, publishers, licences and checksums. It includes the wood and moss scans, branch model, lighting, captured tree structure and audio. Keep the source records with any copies. Asset discovery used [Poly Haven](https://polyhaven.com/).
+- The [asset register](#13-source-assets-for-the-one-tree-proof) identifies the original 33 source files, publishers, licences and checksums. It includes the wood and moss scans, branch model, lighting, captured tree structure and audio. Keep the source records with any copies. Asset discovery used [Poly Haven](https://polyhaven.com/).
 - The wood studies use [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01) by Charlotte Baglioni under [CC0](https://polyhaven.com/license). Woodland 04 uses the largest listed PNG edition for the new branch textures.
 - [LeafSet012](https://ambientcg.com/view?id=LeafSet012) and [LeafSet016](https://ambientcg.com/view?id=LeafSet016) by ambientCG are [CC0](https://docs.ambientcg.com/license/). The [archive hashes](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Woodland-04/Verification/leaf-sources.sha256) identify the additional 8K editions. The new layouts reuse fourteen different specimens.
-- The [concept still and icon](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) and [extra listening studies](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) include generated work. The sound study keeps its signed generation data for editing. The playable build has its own [audio sources](#13-asset-register).
+- The [concept still and icon](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/README.md) and [extra listening studies](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) include generated work. The sound study keeps its signed generation data for editing. The playable build has its own [audio sources](#13-source-assets-for-the-one-tree-proof).
 - Historical games, screenshots on external sites, supplied films and other works cited for research remain the property of their respective rights holders. This project contains independent design notes and original captures. The supplied reference film and project archive are excluded.
 
 ### Research computing

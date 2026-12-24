@@ -22,7 +22,7 @@ First person by default. The squirrel sprints up a sunlit oak. Tilt the iPhone l
 
 **[Watch the clear climb, scrape and impact](Materials/AIRR-05/CPU-2026-12-24/README.md#watch-the-approach).** The [24 December CPU study](Materials/AIRR-05/CPU-2026-12-24/README.md) also includes two views rendered at 4,020 × 8,740, wrist comparisons and steering results for a second set of 4,096 layouts. These offline studies leave the playable build unchanged.
 
-**Plan the next study.** Use the [master prompt](MASTER-PROMPT.md) to pick up the work. [Readiness and local findings](Materials/AIRR-05/Readiness.md) · [One proposed AIRR day](Materials/AIRR-05/Day-plan.md) · [Full research programme](Materials/AIRR-05/Programme.md). The next study is in planning. No new AIRR job has been submitted.
+**What comes next.** The [development plan](12-Development-plan.md) has the order, the first piece of work, a verdict on every idea and the open decisions. The [master prompt](MASTER-PROMPT.md) picks up the work in a new session. The [proposed AIRR day](Materials/AIRR-05/Day-plan.md) is not going ahead, because the CPU study answered most of it.
 
 ## What works today
 
@@ -32,21 +32,21 @@ One dry oak in daylight. Four forks, twelve solid branches and a 12.5-second cle
 
 ## After the first phone playtest
 
-**Plan only · 23 December 2026.** The phone still has the 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](04-Nutty.md), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
+**Plan only.** The phone still has the first 18 m trial. Keep that course for practice and repeatable tests. In [the proposed endless run](04-Nutty.md), the first crown becomes a crossing. Follow a broad bough or launch automatically to the next tree. Keep climbing until the last heart goes.
 
 - **Give the player a choice.** Follow acorns round the harder side of a branch or take the clear opening. Collect a heart, a burst of Speed or a Fireball that breaks one blocking limb. Pass your previous best on the way up. [What else the old game had](01-Nuts-history.md).
 - **See the wind in the fur.** Let loose hairs part, flatten against bark and spring back. Try [three very different oaks with no fixed size target](16-Fur-and-forest.md) before expanding the forest.
 - **Give the oak depth.** Shape the trunk and forks, raise broken bark edges and let each nearby leaf bend and twist on its own stalk. [Compare the changes in motion](06-Photorealism.md).
-- **Match the screen.** Try [MetalFX Temporal](15-Effects-and-immersion.md) first. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](05-iOS-Metal.md) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
+- **Match the screen.** Draw at native resolution first. Try [MetalFX Temporal](15-Effects-and-immersion.md) if the phone cannot hold it. The spatial scaler is available as a developer option. Keep MSAA light. Aim for about 90 fps where supported, with [80 fps as the first faster iPhone trial](05-iOS-Metal.md) and a steady 60 fallback. 120 is optional. Check heat, response and image quality on the phone.
 - **Expand once it plays well.** Add different trees, difficulty and the chase view. Later let rain, wind, frost and falling leaves change grip and sound. Keep wildlife off the racing line. [Development order and tests](12-Development-plan.md).
 
 ## Read in any order
 
-[Read all 16 chapters together](Docs/Nutty.md) in the Woodland 04 edition, or open an individual note below.
+[Read all 16 chapters together](Docs/Nutty.md) on one page, or open an individual note below. `python3 Docs/combine.py` rebuilds that page after a change.
 
 | Note | What it covers |
 | --- | --- |
-| [12 · Development plan](12-Development-plan.md) | Phone decisions, the asset studies and the steps from the 18 m control course to an endless forest. |
+| [12 · Development plan](12-Development-plan.md) | Start here. What works today, what the studies show, the order of work and a verdict on every idea. |
 | [16 · Fur, wind and woodland variety](16-Fur-and-forest.md) | The wrist in a gust, six branch junctions, leaf variety, three oaks and how to choose runtime detail. |
 | [15 · Effects and immersion](15-Effects-and-immersion.md) | What the player should feel. Anti-aliasing comparisons, MetalFX, close shadows, bright highlights, spatial sound and haptics. |
 | [11 · Engine and tools](11-Engine-and-tools.md) | Current versions, Unreal versus native Metal, input and frame targets across Apple hardware. |
