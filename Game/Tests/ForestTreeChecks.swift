@@ -1,6 +1,7 @@
 import Foundation
 
-/// Grows 10,000 trees over many seeds and checks each one, its finds and the join to the next:
+/// Grows 10,000 stretches over many seeds and checks each one, its finds and the join to the next,
+/// then the 2,500 trees that they stack up to:
 ///   swiftc -O -swift-version 6 -parse-as-library Sources/World.swift Sources/Climb.swift Sources/Ascent.swift Sources/Forest.swift Tests/ForestTreeChecks.swift -o <out> && <out>
 /// Two numbers give other counts of seeds and of trees per seed.
 
@@ -9,7 +10,7 @@ struct Tally: Sendable {
     var trees = 0, redraws = 0, mostRedraws = 0
     var rows: [Int: Int] = [:], widths = [Int](repeating:0,count:6), finds: [Int: Int] = [:]
     var trails = 0, acorns = 0, specials = 0
-    var react: [Float] = [], times: [Double] = []
+    var react: [Float] = [], times: [Double] = [], lengths: [Float] = []
     var failures: [String] = []
     var failed = 0
 
@@ -23,7 +24,7 @@ struct Tally: Sendable {
         rows.merge(other.rows,uniquingKeysWith:+); finds.merge(other.finds,uniquingKeysWith:+)
         for i in widths.indices {widths[i] += other.widths[i]}
         trails += other.trails; acorns += other.acorns; specials += other.specials
-        react += other.react; times += other.times
+        react += other.react; times += other.times; lengths += other.lengths
         failures += other.failures; failed += other.failed
     }
 }
@@ -51,7 +52,7 @@ struct ForestTreeChecks {
             }
         }
         // Different seeds grow different woods.
-        let firsts = (0..<200).map {Forest(seed:UInt32($0)).tree(1)}
+        let firsts = (0..<200).map {Forest(seed:UInt32($0)).grow(1).course}
         for (a,b) in zip(firsts,firsts.dropFirst()) {total.expect(a.limbs != b.limbs,"neighbouring seeds grew the same tree")}
 
         report(total)
@@ -71,7 +72,7 @@ struct ForestTreeChecks {
             tally.trees += 1
             tally.redraws += redraws
             tally.mostRedraws = max(tally.mostRedraws,redraws)
-            if number % 13 == 0 {tally.expect(forest.tree(number) == (number == 0 ? Forest.opening : course),"\(name): the same seed did not repeat")}
+            if number % 13 == 0 {tally.expect(forest.grow(number).course == course,"\(name): the same seed did not repeat")}
 
             shape(course,number,name,&tally)
             finds(course,number,name,&tally)
@@ -86,7 +87,25 @@ struct ForestTreeChecks {
             angle = join(course,number,angle,name,&tally)
             trails(course,number,angle,name,&tally)
         }
+        for number in 0..<depth/Forest.stretches {whole(number == 0 ? Forest.opening : forest.tree(number),number,&tally)}
         return tally
+    }
+
+    /// A whole tree, as it is climbed: the stretches must meet, and the driver must get to the top.
+    static func whole(_ tree: Course, _ number: Int, _ tally: inout Tally) {
+        let name = "whole tree \(number)", heights = tree.limbs.map(\.height)
+        tally.lengths.append(tree.length)
+        tally.expect(tree.length > 52 && tree.length < 68,"\(name): \(tree.length) m")
+        tally.expect(heights.count == 4*Forest.stretches && tree.sideLimbs.count == 2*heights.count,"\(name): rows")
+        for (a,b) in zip(heights,heights.dropFirst()) {tally.expect(b-a >= 3.399 && b-a <= 5.4,"\(name): rows \(b-a) apart")}
+        tally.expect(tree.finds.map(\.id) == Array(tree.finds.indices)
+                     && zip(tree.finds,tree.finds.dropFirst()).allSatisfy {$0.height <= $1.height},"\(name): finds")
+        let trails = Dictionary(grouping:tree.finds.filter {$0.kind == .acorn},by:\.trail)
+        tally.expect(trails.values.allSatisfy {(3...5).contains($0.count) && $0.last!.height-$0[0].height < 2.6},"\(name): trails run together")
+        for i in 0..<6 {
+            let entry = Forest.Entry(tree,angle:Float(i) * .pi/3,rate:0,ground:number == 0)
+            tally.expect(Forest.Driver(reaction:Forest.reaction).run(entry).clean,"\(name): the driver does not get to the top")
+        }
     }
 
     static func shape(_ course: Course, _ number: Int, _ name: String, _ tally: inout Tally) {
@@ -242,7 +261,7 @@ struct ForestTreeChecks {
         func share(_ count: Int, _ of: Int) -> String {String(format:"%.1f%%",100*Double(count)/Double(max(1,of)))}
         func each(_ count: Int) -> String {String(format:"%.3f",Double(count)/Double(tally.trees))}
         let react = tally.react.sorted(), times = tally.times.sorted()
-        print("trees           \(tally.trees)")
+        print("stretches       \(tally.trees)")
         print("redraws         \(String(format:"%.2f",Double(tally.redraws)/Double(tally.trees))) per tree, most \(tally.mostRedraws)")
         print("rows            "+tally.rows.keys.sorted().map {"\($0): \(share(tally.rows[$0]!,tally.trees))"}.joined(separator:", "))
         let openings = tally.widths.reduce(0,+)
@@ -253,6 +272,7 @@ struct ForestTreeChecks {
             + [Find.Kind.heart,.speed,.fireball].map {"\($0) \(each(tally.finds[$0.rawValue] ?? 0))"}.joined(separator:", "))
         print(String(format:"time, ms        average %.1f, p99 %.1f, worst %.1f",
                      times.reduce(0,+)/Double(times.count),times[times.count*99/100],times.last!))
+        print(String(format:"whole trees     %d, %.1f to %.1f m",tally.lengths.count,tally.lengths.min() ?? 0,tally.lengths.max() ?? 0))
         print("failures        \(tally.failed)")
         for line in tally.failures.prefix(12) {print("  "+line)}
     }

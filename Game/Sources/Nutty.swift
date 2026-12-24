@@ -249,8 +249,9 @@ struct ForestView: View {
     // changing at speed cannot relayout the result panel behind the scene.
     @State private var lastCover = RunPhase.ready
     @State private var lastHeight: Float = 0
-    /// Back at the choice of climb from a result, until a run starts.
-    @State private var choosing = false
+    /// Hides a cut of the picture for a moment: back to the start screen, or into the climb
+    /// without the flight of the camera.
+    @State private var veil = 0.0
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
     #if os(macOS) || os(tvOS)
@@ -259,7 +260,7 @@ struct ForestView: View {
     #endif
     private var playing: Bool { session.phase == .climbing }
     private var inRun: Bool { session.failure == nil && (playing || session.phase == .paused) }
-    private var cover: RunPhase { playing ? lastCover : (choosing ? .ready : session.phase) }
+    private var cover: RunPhase { playing ? lastCover : session.phase }
     private var coverHeight: Float { playing ? lastHeight : session.metres }
     private let ivory = Color(red:1,green:0.98,blue:0.89)
     private let accent = Color(red:0.84,green:0.97,blue:0.52)
@@ -392,6 +393,7 @@ struct ForestView: View {
             #else
             Surface(session:session).ignoresSafeArea()
             #endif
+            pine.opacity(veil).ignoresSafeArea().allowsHitTesting(false)
             ZStack {
                 #if !os(tvOS)
                 if session.acceptsDrag {
@@ -425,6 +427,7 @@ struct ForestView: View {
                             #if !os(tvOS)
                             Button { session.behind.toggle() } label: {
                                 Image(systemName:session.behind ? "eye" : "pawprint.fill").font(.headline).frame(width:22,height:22)
+                                    .symbolEffect(.pulse,isActive:session.viewWaits)
                             }
                             .quietStyle(tint:ivory).buttonBorderShape(.circle).controlSize(.large)
                             .accessibilityLabel(session.behind ? "Through its eyes" : "From behind")
@@ -502,8 +505,7 @@ struct ForestView: View {
                             #endif
                             if cover == .impact || cover == .summit {
                                 Button {
-                                    choosing = true
-                                    session.forgetStart()
+                                    session.toStart()
                                     #if os(macOS) || os(tvOS)
                                     focus = .start
                                     #endif
@@ -524,8 +526,11 @@ struct ForestView: View {
             }
             .climbOverlay(visible: !playing)
         }
-        .onChange(of: session.phase) { _, value in
-            choosing = false
+        .onChange(of: session.phase) { old, value in
+            if (value == .ready && old != .ready) || (old == .ready && reduceMotion) {
+                veil = 1
+                withAnimation(.easeOut(duration:0.4)) {veil = 0}
+            }
             guard value != .climbing else {return}
             lastCover = value
             lastHeight = session.metres

@@ -4,9 +4,11 @@
 
 First person, or from behind. The squirrel sprints up one oak after another. Tilt the iPhone left and right to steer. The paws grip real ridges, a solid limb fills the view, then it slips past close enough to hear.
 
+![The start screen: the squirrel of the app icon clings to the side of a mossy oak and grins at the player.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Start-screen.jpg)
+
 ![Six moments of one endless climb: morning, noon, an autumn oak in the evening, dusk, night and dawn. Three are seen through the squirrel's eyes and three from behind it.](https://raw.githubusercontent.com/magrathean-uk/Nutty/main/Captures/Endless-day.jpg)
 
-**Playable prototype.** Open [Nutty.xcodeproj](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 17 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md).
+**Playable prototype.** Open [Nutty.xcodeproj](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) in Xcode. The project includes the Swift and Metal sources and all 18 game resources. Choose your own signing team for a physical iPhone or Apple TV. [Build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md).
 
 **To play**, use the `NuttyMac` scheme for Mac, `Nutty` for iPhone or `NuttyTV` for Apple TV. The game resources come with the clone. Press Space to start, pause and retry. Steer with ← and → or A and D. Release to hold the new line. On iPhone, hold still to calibrate, tap Start climb and tilt towards open bark. [Controls and checks](#nutty--how-to-play-build-and-check-it) · [Development status](#development-checkpoint) · [Full plan](#12-development-plan).
 
@@ -34,7 +36,7 @@ The project uses Swift 6 with strict concurrency checks. The renderer selects Me
 
 **The wood.** Wind bends the outer branches, the leaves swing on their own stalks and the fur moves with them. The shadows and the rustle follow. The solid roots stay put. The surrounding canopy shifts as you climb and turn. [See the tree and sky checks](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Wind/README.md) · [Earlier interface tests](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Glide/README.md) · [When a turn takes effect](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Hand/README.md) · [How the tilt check works](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md) · [How bark holds up in motion](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Relief/README.md) · [What the sound engine plays](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Audio/README.md).
 
-**What nobody knows yet.** Whether it is fun, and how it runs on a phone. Physical iPhone and Apple TV performance still need measuring.
+**What nobody knows yet.** How long it stays fun, and how fast and how warm it runs. Physical iPhone and Apple TV performance still need measuring.
 
 ## What comes after the phone test
 
@@ -1375,11 +1377,11 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 **24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day and has only been played by scripts on a Mac.
+**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day. He has played the first version of it, and what he said is already in the second.
 
 ### What you can play today
 
-**The endless climb.** Tree after tree, each grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
+**The endless climb.** Tree after tree, each about sixty metres tall and grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
 
 **The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown.
 
@@ -1387,7 +1389,9 @@ Both keep their own best. The player steers round the full trunk by tilt, drag, 
 
 It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
 
-**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
+**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen.
+
+**What the owner said after the first try on 23 December.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
 ### What the evidence says
 
@@ -1431,12 +1435,12 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 
 | Question | Answer on this Mac, 24 December |
 | --- | --- |
-| Can every tree be climbed? | Yes. 10,000 grown trees were each finished by a simple driver from the angle at which it left the tree before. Neutral steering or a full turn held all the way never got to the top. |
+| Can every tree be climbed? | Yes. A tree is four stretches of four rows. 10,000 grown stretches were each finished by a simple driver from the angle at which it left the one before, and so were the 2,500 whole trees they make. Neutral steering or a full turn held all the way never got to the top of any stretch. |
 | Is there time to react? | From the moment a row comes into view until the last useful turn there are at least 1.108 s, and 1.375 s in the middle of the range. A boost only starts well below a row and ends before the row after next comes into view. |
-| Does a long run drift? | 1,000 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
+| Does a long run drift? | 250 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
 | Does the same seed give the same run? | Yes, tick for tick, and a recording of an endless run can be replayed and is checked against the rules. |
-| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 8.5 cm to wood, and passes 40 cm over the broken top. |
-| Does a new tree cost a frame? | A tree is grown and built in the background in about 50 ms, long before it is needed. In a live run over four trees one frame in 5,448 took longer than 25 ms, with other work running on the Mac. |
+| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 7.7 cm to wood, and passes 40 cm over the broken top. |
+| Does a new tree cost a frame? | A tree is grown and built in the background in about 0.2 s, long before it is needed, and takes 95 MB. In a live run over two trees none of 6,365 frames took longer than 25 ms. |
 
 What the code took for granted before is settled too: a limb has a number, the bark map turns with each tree, two trees can stand in one scene, and the sky glides on during a leap. These came from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11).
 
@@ -1465,13 +1469,14 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Three paces](#04-nutty) | Later · D | One pace has to be fun first. |
 | [Practise the fork you missed](#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
 | System buttons on the start, pause and result screens | Built | The owner wants native controls. |
+| The squirrel on the start screen | Built | The owner asked for it. It waits beside the trunk as on the app icon, and the camera moves into its head on Start. |
 | [Count-in after a pause](#04-nutty) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](#04-nutty) | Drop | No use for them in this game. |
 | [Result screen with trees and acorns](#04-nutty) | Built · A3 | It does not name the cause yet. |
 | [A mirrored route](#04-nutty) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](#14-research-notes-for-the-oak) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | 21 cm of squirrel with a tail that lags behind the turns. Through its eyes stays the default. |
+| [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | The squirrel of the app icon. Through its eyes stays the default. |
 | [Changing trunk shape, flexible limbs, physical leap](#07-weight-grip-and-flight) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](#07-weight-grip-and-flight) | Later · E | The simple model plays well on dry wood. |
 | [Branch breaks](#07-weight-grip-and-flight) | Built · A4 | The limb goes and ten pieces fly. |
@@ -2319,9 +2324,11 @@ The squirrel runs up the trunk for you. Turn towards clear bark and release to s
 | Winged seeds | A quarter faster for two seconds. |
 | Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
 
-The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer until the twelfth tree. The day moves on as you climb: morning on the first tree, dusk on the seventh, night on the ninth and dawn on the twelfth. From the third tree on a shower can pass over, and about one tree in five is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
+Every tree is about sixty metres tall, so a leap comes every forty seconds or so. The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer over the first 170 metres. The day moves on with the metres you climb: morning at the start, noon at 40 m, evening at 100 m, dusk at 140 m, night from 160 m and dawn at 230 m, then the next day. After 40 m a shower can pass over, and about one tree in three is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
 
-**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. Steering and rules are the same in both.
+**The start screen.** The squirrel of the app icon waits beside the trunk and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
+
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#development-checkpoint)
 
@@ -2390,9 +2397,10 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](https://github.com/magrathean-uk/Nutty/blob/main/Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
-| `TREES=3 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, over three leaps and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
+| `TREES=1 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, from the start screen over a leap and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
 | `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_BOTH=1` to see every second tree from behind. |
-| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` one still from each of twelve trees, from morning through a night to dawn. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
+| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` twelve stills from four trees, from morning through a night to dawn. `MENU_VIEWS=1` shows the start screen and the way into the climb. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
+| `Tools/icons.sh --icons` | Resize the [owner's picture](https://github.com/magrathean-uk/Nutty/blob/main/Concepts/Squirrel.png) into the icons of all three apps. Without the option it also renders the top shelf of the Apple TV. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |
@@ -2465,9 +2473,32 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 
 ## Development checkpoint
 
+### 24 December 2026, afternoon · tall trees, a floor and the squirrel
+
+The owner played the endless climb on his iPhone. He found the trees too short and the leaps too many, and saw that the trees around had no ground in a leap. He also gave the app its icon and asked for that squirrel on the start screen.
+
+| What changed | Where |
+| --- | --- |
+| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. | [Forest.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.swift), `TrunkGrid` in [Oak.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Oak.swift) |
+| A real forest floor. Every trunk stands on it, with roots at the first tree. In a leap the floor of the next tree takes over. | `crownRay` in [Forest.metal](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.metal), `ForestFrame.floor` in [Renderer.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift) |
+| The arm that lost its paw in the middle of a leap is whole. | `grid` in [Renderer.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Renderer.swift) |
+| Hour and weather follow the metres climbed, one day in 240 m. | [Daylight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Daylight.swift), [Weather.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Weather.swift) |
+| The squirrel of the icon as a real-time character. It waits on the start screen, blinks, looks about, and climbs in the view from behind. | [Squirrel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.swift), [SquirrelRig.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/SquirrelRig.swift), [SquirrelWaiting.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/SquirrelWaiting.swift), baked by [SquirrelBake.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/SquirrelBake.swift) |
+| Start swings the camera in behind it and into its head. A change of view waits for open bark. | [MenuView.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/MenuView.swift), `look` in [Session.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Session.swift) |
+| The owner's picture as the icon of all three apps, and the start screen on the top shelf of the Apple TV. | [icons.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/icons.sh) |
+
+| Check | Result |
+| --- | --- |
+| Project suite on an M3 Pro | Passed, except that one check of the sound engine against the wall clock came late while other work loaded the Mac. The sound code is unchanged since it last passed. |
+| Release builds | iPhone, Mac and Apple TV, each with all 18 matching resources. |
+| Mac interface by script | Start screen, way into the climb, one leap, last heart and retry: 6,365 frames, none above 25 ms. The practice oak with three replays. |
+| iPhone 17e simulator, iOS 27.2 | Start, pause, resume, both views, impact and retry. |
+
+**Known weak spots.** The squirrel's eyes show more white than on the icon, one forearm lies across its ear, and its fur is a flat orange from behind. A tree takes 95 MB, and three are in memory at a time. At the largest text size the words cover its face.
+
 ### 24 December 2026 · the endless climb
 
-Everything in the [development plan](#the-order) from A1 to B3 is built. It was made in one day by several Claude sessions and has been played by scripts on a Mac and in the iPhone simulator. **No person has played it, and it has not run on a phone.** [Rules and controls](#nutty--how-to-play-build-and-check-it).
+Everything in the [development plan](#the-order) from A1 to B3 is built. It was made in one day by several Claude sessions, played by scripts on a Mac and in the iPhone simulator, and installed on the owner's iPhone. [Rules and controls](#nutty--how-to-play-build-and-check-it).
 
 | Part | Where it lives |
 | --- | --- |

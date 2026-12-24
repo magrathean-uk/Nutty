@@ -14,6 +14,10 @@ The main obstacle is a single thick low bough erupting out of the right-hand fac
 
 ## App icon
 
+[The squirrel](Squirrel.png) is the icon of the iPhone, Mac and Apple TV apps since 24 December 2026. The owner supplied the picture. `Game/Tools/icons.sh` only resizes it, and crops it to five by three for the television. The squirrel on the start screen is modelled after it.
+
+## First app icon
+
 [Original artwork](Acorn.png) generated with the built-in image tool and downsampled to the Mac and iPhone app icon sizes.
 
 Create a single square iOS game icon, original art, full bleed 1:1 square all the way to every edge. Maximum native square resolution. Nutty is an elegant photorealistic game about a red squirrel sprinting up one towering English oak. A single gloriously tactile chestnut amber acorn in three-quarter view, the bronze scaled cap and tiny stem lit by a shaft of low morning sun, one small fresh bright yellow-green lobed oak leaf curling round it, resting on a deep forest-green bed of richly textured moss. Place the acorn diagonally leaning right, tip pointing lower left. Its silhouette must be beautifully bold, large and immediately readable on a phone, filling the centre 80% of frame. Use rich photographic detail and disciplined art direction, warm sunlit highlights, dark soft outer edges, tiny dew beads. Crisp premium macro nature photography. Absolutely no type, no letters, no rounded rectangle, no border, no words, no badge, no corner treatment or mockup. Exactly one perfectly square image.

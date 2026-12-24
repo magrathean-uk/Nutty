@@ -4,40 +4,38 @@ import simd
 /// What the sky does to the endless wood: a passing shower, the wet it leaves and autumn trees.
 /// It changes what is seen and never how anything collides or grips.
 struct Weather: Equatable, Sendable {
-    /// How hard it rains, how wet the bark and coat are, and how far the leaves have turned.
-    var rain, wet, autumn: Float
-    static let dry = Weather(rain:0,wet:0,autumn:0)
+    /// How hard it rains, and how wet the bark and coat are.
+    var rain, wet: Float
+    static let dry = Weather(rain:0,wet:0)
 
-    /// The height a climb on one tree is measured from and over. Every endless trunk is at least
-    /// this tall, so the top of one tree and the landing on the next have the same weather.
-    private static let span: Float = 12.8
-    /// One shower in every so many trees.
-    private static let block = 5
+    /// The first metres of a run are always dry. After that one shower comes in every so many.
+    private static let first: Float = 40, block: Float = 90, unit: Float = 18
 
-    /// `seed` is the wood's, not the tree's, so that a shower can carry on over the leap.
-    static func at(tree: Int, height: Float, seed: UInt32) -> Weather {
-        guard tree >= 2 else {return .dry}
-        func draw(_ number: Int, _ salt: UInt32) -> Float {
-            var x = seed &+ UInt32(truncatingIfNeeded:number) &* 0x9e3779b9 &+ salt &* 0x85ebca6b
-            x = (x ^ (x >> 16)) &* 0x7feb352d
-            x = (x ^ (x >> 15)) &* 0x846ca68b
-            return Float((x ^ (x >> 16)) >> 8) / 16777216
-        }
+    private static func draw(_ number: Int, _ salt: UInt32, _ seed: UInt32) -> Float {
+        var x = seed &+ UInt32(truncatingIfNeeded:number) &* 0x9e3779b9 &+ salt &* 0x85ebca6b
+        x = (x ^ (x >> 16)) &* 0x7feb352d
+        x = (x ^ (x >> 15)) &* 0x846ca68b
+        return Float((x ^ (x >> 16)) >> 8) / 16777216
+    }
+
+    /// About one tree in three is in autumn leaf, never the first.
+    static func autumn(tree: Int, seed: UInt32) -> Float {tree > 0 && draw(tree,4,seed) < 0.34 ? 1 : 0}
+
+    /// `metres` climbed in the run, so that a shower carries on over a leap. `seed` is the wood's.
+    static func at(metres: Float, seed: UInt32) -> Weather {
+        guard metres > first else {return .dry}
         func ease(_ low: Float, _ high: Float, _ x: Float) -> Float {
             let t = min(1,max(0,(x-low)/(high-low)))
             return t*t*(3-2*t)
         }
-        let along = min(1,max(0,(height-Crossing.landingHeight)/span))
-        // Trees since the first that can be rained on, and the shower of this stretch of them.
-        // It has dried off before the next stretch begins.
-        let since = Float(tree-2)+along
-        let number = Int(since)/block, u = since-Float(number*block)
-        let start = 2.3*draw(number,1), length = 0.9+0.8*draw(number,2), end = start+length
-        let peak = 0.7+0.3*draw(number,3)
+        // The shower of this block. It has dried off before the next block begins.
+        let number = Int((metres-first)/block), u = (metres-first-Float(number)*block)/unit
+        let start = 2.3*draw(number,1,seed), length = 0.9+0.8*draw(number,2,seed), end = start+length
+        let peak = 0.7+0.3*draw(number,3,seed)
         let rain = peak*ease(start,start+0.35*length,u)*(1-ease(end-0.4*length,end,u))
         // A few seconds of climbing soak the bark. It dries over the next tree.
         let wet = ease(start,start+0.35,u)*(1-ease(end-0.15,end+0.95,u))
-        return Weather(rain:rain,wet:wet,autumn:draw(tree,4) < 0.2 ? 1 : 0)
+        return Weather(rain:rain,wet:wet)
     }
 }
 
@@ -56,20 +54,20 @@ extension Daylight {
 extension ViewPose {
     /// Whether the leaves of a tree in this wood have turned. The practice oak's never do.
     func autumn(_ number: Int) -> Float {
-        course.top == .broken ? Weather.at(tree:number,height:Crossing.landingHeight,seed:wood).autumn : 0
+        course.top == .broken ? Weather.autumn(tree:number,seed:wood) : 0
     }
     /// Rain, wet and autumn as the shaders read them. W is 1 where leaves may fall. All of it is
     /// zero on the practice oak, and on any other tree with a crown.
     var sky: F4 {
         guard course.top == .broken else {return .zero}
-        var now = Weather.at(tree:tree,height:height,seed:wood)
+        let now = Weather.at(metres:climbed,seed:wood)
+        var turned = autumn(tree)
         if let crossing {
-            // The leaves turn while the squirrel is in the air.
-            let there = Weather.at(tree:tree+1,height:Crossing.landingHeight,seed:wood)
+            // Loose leaves change while the squirrel is in the air.
             let t = min(1,max(0,(crossing.progress-0.25)*2))
-            now.autumn += (there.autumn-now.autumn)*t*t*(3-2*t)
+            turned += (autumn(tree+1)-turned)*t*t*(3-2*t)
         }
-        return F4(now.rain,now.wet,now.autumn,1)
+        return F4(now.rain,now.wet,turned,1)
     }
 }
 

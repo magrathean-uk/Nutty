@@ -12,9 +12,11 @@ The squirrel runs up the trunk for you. Turn towards clear bark and release to s
 | Winged seeds | A quarter faster for two seconds. |
 | Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
 
-The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer until the twelfth tree. The day moves on as you climb: morning on the first tree, dusk on the seventh, night on the ninth and dawn on the twelfth. From the third tree on a shower can pass over, and about one tree in five is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
+Every tree is about sixty metres tall, so a leap comes every forty seconds or so. The first tree is always the same oak. From the second on, every run grows new ones. The openings get narrower and the rows closer over the first 170 metres. The day moves on with the metres you climb: morning at the start, noon at 40 m, evening at 100 m, dusk at 140 m, night from 160 m and dawn at 230 m, then the next day. After 40 m a shower can pass over, and about one tree in three is in autumn leaf. Wet bark looks and sounds wet. It never grips any less.
 
-**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. Steering and rules are the same in both.
+**The start screen.** The squirrel of the app icon waits beside the trunk and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
+
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in the menu at the top right or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
@@ -83,9 +85,10 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/film.sh /tmp/nutty-run` | Successful run with stereo, via FFmpeg with libx264. Choose `REPLAY_IMPACT=1` for an impact, `REPLAY_GRAZE=1` for a scrape or `REPLAY_BREEZE=1` to start with four seconds of wind. |
 | `Tools/turns.sh /tmp/nutty-turns` | Record synthetic phone tilt through a complete left turn and a complete right turn, verify the 1,500 steps of each route and export both films. |
 | `Tools/panel.sh /tmp/nutty-panel` | Exercise the [Mac interface](../Captures/Measurements/Controls2/README.md), change rate, pause, hit, retry and reach the crown by drag. Inject synthetic gravity into the callback path, break the stream and change the neutral. Replay all three recordings. |
-| `TREES=3 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, over three leaps and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
+| `TREES=1 Tools/panel.sh /tmp/nutty-endless --endless` | Play the endless climb by script in the Mac interface, from the start screen over a leap and to the last heart, then retry. Fails if a frame waits for a tree. `SHOTS=1` saves a picture every 0.35 s. |
 | `REPLAY_ENDLESS=7 REPLAY_TREES=3 Tools/film.sh /tmp/nutty-endless-film` | An endless run with this seed over three trees, with sound. Add `REPLAY_BOTH=1` to see every second tree from behind. |
-| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` one still from each of twelve trees, from morning through a night to dawn. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
+| `LEAP_VIEWS=1 Tools/inspect.sh /tmp/nutty-leap` | Stills through one leap. `FIND_VIEWS=1` shows the finds, a breaking branch and the pieces, and `WOOD_VIEWS=1` twelve stills from four trees, from morning through a night to dawn. `MENU_VIEWS=1` shows the start screen and the way into the climb. Add `VIEW_BEHIND=1` to any of them for the view from behind. |
+| `Tools/icons.sh --icons` | Resize the [owner's picture](../Concepts/Squirrel.png) into the icons of all three apps. Without the option it also renders the top shelf of the Apple TV. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |

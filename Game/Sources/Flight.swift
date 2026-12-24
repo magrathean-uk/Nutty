@@ -14,6 +14,8 @@ struct Flight {
     let skyShift: V
     /// Past the middle of the leap, everything is measured from the foot of the new tree.
     let arrived: Bool
+    /// How far the wood around and the floor have changed from the old tree's to the new one's.
+    let glide: Float
 
     static let rebase: Float = 0.5
     private static let crest: Float = 0.50
@@ -59,7 +61,7 @@ struct Flight {
         up = radial*cos(pitch)+axis*sin(pitch)
         right = simd_normalize(simd_cross(forward,up))
         reach = ease((t-0.12)/0.26)*(1-ease((t-1.10)/(Self.seconds-1.10)))
-        let glide = ease((t-0.2)/(Self.seconds-0.2))
+        glide = ease((t-0.2)/(Self.seconds-0.2))
         arrived = u >= Self.rebase
         eye = arrived ? place-foot : place
         skyShift = arrived ? foot*(1-glide) : -foot*glide

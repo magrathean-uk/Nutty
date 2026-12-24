@@ -213,7 +213,7 @@ struct CollarChecks {
         precondition(bed.starts.count == 2305)
         var error: Float = 0, tallest: Float = 0
         var counts = [Int](repeating:0,count:9)
-        for row in 0..<MossBeds.rows {
+        for row in 0..<bed.rows {
             for i in bed.starts[row]..<bed.starts[row+1] {
                 let shoot = bed.shoots[i]
                 let p = SIMD3(shoot.root.x,shoot.root.y,shoot.root.z)

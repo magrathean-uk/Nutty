@@ -119,7 +119,7 @@ struct CaptureChecks {
             check(next != seed && next > 0, "a new seed")
             seed = next
         }
-        check(trees >= 5 * runs, "five trees on average, got \(trees) in \(runs) runs")
+        check(trees >= 2 * runs, "two tall trees on average, got \(trees) in \(runs) runs")
         check(hits > runs, "the audit must measure hits and slips")
         print("Verified", runs, "endless runs:", trees, "trees,", hits, "hits")
     }

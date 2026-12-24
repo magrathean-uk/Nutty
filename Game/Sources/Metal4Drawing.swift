@@ -39,10 +39,10 @@ private struct BoundDrawing: ForestDrawing {
         table.setAddress(places.add(place), index: 2)
         table.setAddress(wind?.gpuAddress ?? still, index: 4)
     }
-    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int) {
+    func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
         encoder.drawIndexedPrimitives(primitiveType: .triangle, indexCount: count, indexType: type,
                                       indexBuffer: buffer.gpuAddress + UInt64(offset),
-                                      indexBufferLength: buffer.length - offset, instanceCount: 1,
+                                      indexBufferLength: buffer.length - offset, instanceCount: instances,
                                       baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {

@@ -112,21 +112,112 @@ struct Inspect {
             views.append(pose(2.3,new))
         }
         if ProcessInfo.processInfo.environment["WOOD_VIEWS"] == "1" {
-            // One still from each of the first twelve trees of a wood.
+            // Twelve stills from the first four trees of a wood, over one whole day.
             let forest = Forest(seed:7)
             views = []
-            for number in 0..<12 {
-                let course = forest.tree(number)
-                renderer.keep([course]+views.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
-                var p = ViewPose(height:6.2,angle:Float(number)*1.9,stride:6.2/0.42,time:Float(number)*3)
+            for i in 0..<12 {
+                let number = i/3, course = forest.tree(number), height = Float(i%3)*20+6.2
+                if i%3 == 0 {
+                    renderer.keep([course]+views.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                }
+                var p = ViewPose(height:height,angle:Float(i)*1.9,stride:height/0.42,time:Float(i)*3)
                 p.course = course
                 p.boughs = course.boughs
                 p.finds = course.finds
-                p.light = Daylight(hour:Daylight.hour(tree:number,height:p.height,length:course.length))
-                (p.tree,p.wood) = (number,forest.seed)
+                (p.tree,p.wood,p.climbed) = (number,forest.seed,Float(i)*20)
+                p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
                 p.light = p.light.under(rain:p.sky.x)
-                print("Tree",number,"rain, wet, autumn",p.sky)
+                print("Tree",number,"at",height,"m, rain, wet, autumn",p.sky)
                 views.append(p)
+            }
+        }
+        if ProcessInfo.processInfo.environment["MENU_VIEWS"] == "1" {
+            // Four moments of waiting, then the way into the climb.
+            func start(_ time: Float) -> ViewPose {
+                var p = ViewPose(height:0,angle:0,stride:0,time:time)
+                p.course = Forest.opening
+                p.boughs = p.course.boughs
+                p.light = Daylight(hour:9.5)
+                (p.menu,p.perch,p.chase) = (1,1,1)
+                return p
+            }
+            renderer.keep([Forest.opening],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:Forest.opening)))
+            views = [0,1.7,3.1,4.6].map(start)
+            for i in 1...8 {
+                var p = start(4.6+Float(i)/8*MenuView.glide)
+                (p.menu,p.perch) = MenuView.moving(Float(i)/8)
+                p.chase = ChaseView.changing(1,towards:0,seconds:max(0,Float(i)/8-0.6)*MenuView.glide)
+                views.append(p)
+            }
+        }
+        // Close-ups of the waiting squirrel: "face" is the icon's own crop, "turn" eight ways
+        // round the open side of the trunk, "idle" six moments of waiting with one of the lids
+        // shut. "play" is the view from behind: a stride, a turn and a leap.
+        let portrait = ProcessInfo.processInfo.environment["SQUIRREL_VIEWS"]
+        var cameras: [MenuView] = []
+        if portrait == "play" {
+            let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
+            for course in [old,new] {
+                renderer.keep([old,new],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+            }
+            func pose(_ height: Float, _ turning: Float = 0) -> ViewPose {
+                var p = ViewPose(height:height,angle:0.5,stride:height/0.42,time:height/1.5)
+                (p.course,p.boughs,p.chase,p.turning) = (old,old.boughs,1,turning)
+                return p
+            }
+            views = (0..<6).map {pose(3+Float($0)*0.07)}
+            views += [-1.4,-0.7,0.7,1.4].map {pose(3.2,$0)}
+            for moment: Float in [0.08,0.25,0.42,0.6,0.78,0.95] {
+                var p = pose(old.length)
+                p.next = (new,0.2,1)
+                p.crossing = (Crossing(launch:.init(height:old.length,angle:0.5),
+                                       landing:.init(height:Crossing.landingHeight,angle:0.2)),moment)
+                views.append(p)
+            }
+        } else if let portrait {
+            var base = ViewPose(height:0,angle:0,stride:0,time:0)
+            base.course = Forest.opening
+            base.boughs = base.course.boughs
+            base.light = Daylight(hour:9.5)
+            (base.menu,base.perch,base.chase) = (1,1,1)
+            let model = try OakModel(gpu,bark:Bark(renderer.bark,course:Forest.opening))
+            renderer.keep([Forest.opening],adding:model)
+            let unit = SquirrelRig.unit
+            let out = Course.radial(0), axis = SIMD3<Float>(0,1,0), along = Course.tangent(0)
+            let head = MenuView.head(base,bark:model.bark)
+            /// A camera `azimuth` round from the menu's and a little below, on a long lens.
+            func camera(_ x: Float, _ y: Float, half: Float, azimuth: Float, rise: Float = -0.06) -> MenuView {
+                let turn: Float = 0.16
+                let ahead = along*cos(turn+azimuth)-out*sin(turn+azimuth)
+                let forward = simd_normalize(ahead*cos(rise)-axis*sin(rise))
+                let right = simd_normalize(simd_cross(forward,axis)), up = simd_cross(right,forward)
+                let distance: Float = 0.62
+                let target = head+out*(x*unit)+axis*(y*unit)
+                if azimuth == 0 && rise == 0 {
+                    // The start screen's own eye, turned and drawn in on one part of it.
+                    let tall = MenuView(head:head,angle:0,aspect:603.0/1311)
+                    let aim = simd_normalize(target-tall.eye)
+                    let across = simd_normalize(simd_cross(aim,axis))
+                    return MenuView(eye:tall.eye,forward:aim,up:simd_cross(across,aim),right:across,
+                                    fov:half*unit/simd_distance(target,tall.eye))
+                }
+                return MenuView(eye:target-forward*distance,forward:forward,up:up,right:right,fov:half*unit/distance)
+            }
+            views = []
+            if portrait == "turn" {
+                for k in 0..<8 {
+                    views.append(base)
+                    let round: [Float] = [-1.55,-0.45,0.001,0.28,0.55,1.15,1.8,2.5]
+                    cameras.append(camera(0.3,-1.4,half:3.3,azimuth:round[k],rise:0.05))
+                }
+            } else {
+                // 1.9 s is a blink; 3.4 s a glance up.
+                for time: Float in portrait == "idle" ? [0,0.9,1.89,3.3,4.6,6.6] : [0] {
+                    var p = base
+                    p.time = time
+                    views.append(p)
+                    cameras.append(camera(-0.18,-0.21,half:1.57,azimuth:0,rise:0))
+                }
             }
         }
         if ProcessInfo.processInfo.environment["FIND_VIEWS"] == "1" {
@@ -159,12 +250,21 @@ struct Inspect {
             try autoreleasepool {
                 var pose = views[i % views.count]
                 if i >= views.count {
-                    pose = ViewPose(height: Float(i % 720)*0.025,angle:0,stride:0,time:0)
+                    // The practice oak from the foot to the crown, or the tree of the first view.
+                    let first = views[0].course, rise = first.length/720
+                    pose = ViewPose(height: Float(i % 720)*rise,angle:0,stride:0,time:0)
+                    (pose.course,pose.boughs,pose.light) = (first,first.boughs,views[0].light)
                     pose.angle = 0.7*sin(Float(i)*0.024)
                     pose.stride = pose.height / 0.42
                     pose.time = Float(i)/60
+                    // The start screen is timed as it stands, only the clock running.
+                    if ProcessInfo.processInfo.environment["MENU_VIEWS"] == "1" {
+                        pose = views[0]
+                        pose.time = Float(i)/60
+                    }
                 }
                 if behind {pose.chase = 1}
+                if !cameras.isEmpty {renderer.closeUp = cameras[i % cameras.count]}
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(width)/Float(height))
                 cmd.commit()
                 cmd.waitUntilCompleted()

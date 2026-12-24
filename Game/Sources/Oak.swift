@@ -16,11 +16,26 @@ enum OakSun {
     static let wind: Float = 1.13
 }
 
+/// The rows of the trunk grid of one tree. They are the same 21.7 mm apart on every tree.
+struct TrunkGrid {
+    static let perMetre = Float(Grove.trunkRows)/Grove.trunkHeight
+    /// Below this the trunk of a tree reached by a leap is a plain tube, down to the ground.
+    static let deepest: Float = -5
+    let base: Float, rows: Int
+    var height: Float {Float(rows)/Self.perMetre}
+    init(_ course: Course) {
+        guard course.top == .broken else {(base,rows) = (Grove.trunkBase,Grove.trunkRows);return}
+        base = max(-course.ground,Self.deepest)
+        rows = Int(((course.length+1-base)*Self.perMetre).rounded(.up))
+    }
+}
+
 /// Low-frequency shape, sampled once here for the wood, paws and eye clearance.
 struct Bark {
     private let heightField, organisms: [UInt8]
     var complete: Bool { !heightField.isEmpty && !organisms.isEmpty }
     let course: Course
+    let grid: TrunkGrid
     private let boughs: [Limb]
     /// The radius and the open sky at every vertex of the drawn trunk, worked out once on all
     /// cores. Between vertices the bark is read from here, so claws, moss and eye meet the wood
@@ -49,20 +64,22 @@ struct Bark {
         heightField = other.heightField
         organisms = other.organisms
         self.course = course
+        grid = TrunkGrid(course)
         boughs = course.boughs
         shape()
     }
 
     init(_ bundle: Bundle = .main) {
         course = .practice
+        grid = TrunkGrid(.practice)
         boughs = Course.practice.boughs
-        func grid(_ name: String) -> [UInt8] {
+        func read(_ name: String) -> [UInt8] {
             guard let url = bundle.url(forResource: name, withExtension: "bin"),
                   let bytes = try? Data(contentsOf: url), bytes.count == 256 * 2304 else {return []}
             return Array(bytes)
         }
-        heightField = grid("Height")
-        organisms = grid("Growth")
+        heightField = read("Height")
+        organisms = read("Growth")
         shape()
     }
 
@@ -102,21 +119,22 @@ struct Bark {
             }
             return best
         }
-        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)
+        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(max(0,course.length-18)/15)
         for i in 0..<burls {
-            let at = i == 0 ? open(4.6,6.6) : open(9,15)
+            let low = 9+7*Float(i-1)
+            let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,course.length-1.5))
             figure.burls.append(SIMD4(at.x,at.y,share*between(0.030,0.038),either()))
         }
         let at = open(1.2,2.8)
         let lipped = random.next()<0.6
         figure.wound = SIMD4(at.x,at.y,share*(lipped ? 0.020 : 0.032),share*(lipped ? 0.014 : 0.002))
 
-        let columns = Grove.trunkColumns, rows = Grove.trunkRows+1
+        let columns = Grove.trunkColumns, rows = grid.rows+1
         let bare = self
         sheet = [SIMD2<Float>](unsafeUninitializedCapacity:columns*rows) { buffer, filled in
             nonisolated(unsafe) let out = buffer
             DispatchQueue.concurrentPerform(iterations:rows) { j in
-                let y = Float(j) * (Grove.trunkHeight / Float(Grove.trunkRows)) + Grove.trunkBase
+                let y = Float(j)/TrunkGrid.perMetre+bare.grid.base
                 for k in 0..<columns {
                     let a = (Float(k)/Float(columns)-0.5)*turn
                     out.initializeElement(at:j*columns+k,to:SIMD2(bare.carved(a,y),bare.sheltered(a,y)))
@@ -126,10 +144,16 @@ struct Bark {
         }
     }
 
+    /// The scan covers 18 m. Above and below it runs back and forth, so that no seam shows.
+    static func scan(_ height: Float) -> Float {
+        let h = abs(height).truncatingRemainder(dividingBy:36)
+        return h > 18 ? 36-h : h
+    }
+
     private func sample(_ data: [UInt8], _ theta: Float, _ height: Float) -> Float {
         guard !data.isEmpty else {return 127.5}
         let x = ((theta + course.barkTurn) / turn + 0.5) * 256 - 0.5
-        let y = min(2303, max(0, (18 - height) * 128 - 0.5))
+        let y = min(2303, max(0, (18 - Self.scan(height)) * 128 - 0.5))
         let a = Int(floor(x)), b = min(2302,Int(y))
         let f = x - floor(x), g = y - Float(b)
         let i = a & 255, k = (a + 1) & 255
@@ -147,8 +171,8 @@ struct Bark {
         let columns = Grove.trunkColumns
         var x = (theta/turn+0.5)*Float(columns)
         x -= floor(x/Float(columns))*Float(columns)
-        let y = min(Float(Grove.trunkRows),max(0,(height-Grove.trunkBase)*Float(Grove.trunkRows)/Grove.trunkHeight))
-        let i = Int(x) % columns, k = (i+1) % columns, b = min(Grove.trunkRows-1,Int(y))
+        let y = min(Float(grid.rows),max(0,(height-grid.base)*TrunkGrid.perMetre))
+        let i = Int(x) % columns, k = (i+1) % columns, b = min(grid.rows-1,Int(y))
         let f = x-floor(x), g = y-Float(b)
         let lower = sheet[b*columns+i]*(1-f) + sheet[b*columns+k]*f
         let upper = sheet[(b+1)*columns+i]*(1-f) + sheet[(b+1)*columns+k]*f
@@ -168,14 +192,25 @@ struct Bark {
                 sum += weight * form(theta+Float(across)*0.2,height+Float(along)*0.07)
             }
         }
-        return Course.radius + sum/36 - max(0, height - 18) * 0.024
+        return Course.radius + sum/36 + taper(height)
     }
 
     /// The radius worked out from the scan and the form of the tree.
     private func carved(_ theta: Float, _ height: Float) -> Float {
         let detail = (sample(heightField,theta,height) / 255 - 0.5) * 0.036
         let rib = sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
-        return Course.radius + detail + rib + form(theta,height) - max(0, height - 18) * 0.024
+        return Course.radius + detail + rib + form(theta,height) + taper(height) + root(theta,height)
+    }
+
+    /// A crown thins out above the finish. A broken trunk is as thick at the top as it was climbed.
+    private func taper(_ height: Float) -> Float {course.top == .crown ? -max(0,height-18)*0.024 : 0}
+
+    /// Below the start the trunk spreads into roots, down to the forest floor.
+    private func root(_ theta: Float, _ height: Float) -> Float {
+        guard height < 0, course.ground < 1 else {return 0}
+        let t = min(1,-height/course.ground)
+        let toes = 0.5+0.5*cos(5*theta+0.8*sin(2*theta)+Float(course.seed%7))
+        return t*t*(0.07+0.17*toes*toes)
     }
 
     /// Everything that is broader than the bark: the collars and buttresses of the limbs, and
@@ -530,7 +565,7 @@ struct Grove {
     #endif
     private var random = CanopySeed()
     /// Rows of the trunk grid that are wood. Above a broken top there is nothing to draw.
-    private(set) var trunkTop = Grove.trunkRows
+    private(set) var trunkTop: Int
     /// Where each limb with its twigs and leaves ends in the index lists, for a limb that breaks.
     private(set) var limbRanges = [(wood:Int,leaves:Int)]()
 
@@ -540,6 +575,7 @@ struct Grove {
 
     init(bark: Bark) {
         self.bark = bark
+        trunkTop = bark.grid.rows
         let course = bark.course
         random.seed ^= course.seed
         growTrunk()
@@ -561,6 +597,16 @@ struct Grove {
             let y = 18.9 + Float(i) * 0.59
             bough(up*y + axis*0.11, axis + up*0.63, 0.105, 2.6, 2, y, 1)
         }
+        if bark.grid.base > -course.ground {
+            // Far below the landing nobody comes near, so the trunk is a plain tube down there.
+            let from = bark.grid.base+0.3, steps = 10
+            let points = (0...steps).map {up*(from+(-course.ground-from)*Float($0)/Float(steps))}
+            let widths = (0...steps).map {(k: Int) -> Float in
+                let t = Float(k)/Float(steps)
+                return 0.292+0.13*t+(k == steps ? 0.25 : 0)
+            }
+            tube(points:points,widths:widths,sides:40,elevation:from,shade:0.8)
+        }
         // Branches on the surrounding trees start on actual stem rings.
         // A bent trunk with six growth nodes replaces the old straight pole.
         for i in 0..<14 {
@@ -568,18 +614,21 @@ struct Grove {
             let r = Course.radial(a), lateral = Course.tangent(a)
             // Where the squirrel leaps on, leave the space around the trunk open.
             let base = r * ((course.top == .crown ? 4.6 : 8.4) + 6.5*random.next())
-            let h = 14 + 11*random.next()
+            // They stand on the same floor and grow as tall as the tree in the middle.
+            let tall = max(1,course.length/18), count = Int((6*tall).rounded())
+            let h = (14 + 11*random.next())*tall
             let width = 0.15 + random.next()*0.26
-            var nodes = [base-up*2], widths = [width]
-            for j in 0..<6 {
-                let t = Float(j)/5
-                let level = h * (0.36 + 0.64*t)
+            let floor = base-up*course.ground
+            var nodes = [floor,floor+up*0.16,floor+up*0.55], widths = [width*1.9,width*1.35,width*1.08]
+            for j in 0..<count {
+                let t = Float(j)/Float(count-1)
+                let level = max(h*0.36/tall,h*(0.36/tall+(1-0.36/tall)*t))
                 let lean = r*(0.28+0.79*t*t) + lateral*(sin(a+t*4)*0.41)
                 nodes.append(base + up*level + lean)
                 widths.append(width*(0.77-0.62*t))
             }
-            tube(points:nodes,widths:widths,sides:12,elevation:-2,shade:0.68)
-            for j in 1...6 {
+            tube(points:nodes,widths:widths,sides:12,elevation:-course.ground,shade:0.68)
+            for j in 3..<nodes.count {
                 let start = nodes[j]
                 let direction = Course.radial(a+Float(j)*2.39+random.next()) + up*(0.25+random.next()*0.84)
                 bough(start,direction,min(0.076,widths[j]*0.81),1.4+1.21*random.next(),1,start.y,j%2==0 ? 1 : -1)
@@ -589,10 +638,10 @@ struct Grove {
     }
 
     private mutating func growTrunk() {
-        let cols = Self.trunkColumns, rows = Self.trunkRows
+        let cols = Self.trunkColumns, rows = bark.grid.rows
         trunk.vertices.reserveCapacity((cols+1)*(rows+1))
         for j in 0...rows {
-            let y = Float(j) * (Self.trunkHeight / Float(rows)) + Self.trunkBase
+            let y = Float(j)/TrunkGrid.perMetre+bark.grid.base
             for k in 0...cols {
                 // Keep two UV values at the join but give them identical
                 // geometry. Evaluating sin at opposite ends of Float.pi
@@ -601,7 +650,7 @@ struct Grove {
                 let p = bark.point(a,y)
                 let n = bark.normal(a,y)
                 let shade = bark.shade(a,y)
-                trunk.vertices.append(OakVertex(p,n,[u+bark.course.barkTurn/turn,(18-y)/18],occlusion:shade))
+                trunk.vertices.append(OakVertex(p,n,[u+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],occlusion:shade))
                 #if CHECK_CULLING
                 if k < cols && j < rows {
                     let m = UInt32(j*(cols+1)+k), b = m + UInt32(cols+1)
@@ -615,8 +664,8 @@ struct Grove {
     /// The trunk ends in torn wood a hand above the last grip. The rows above fold away inside,
     /// and a splintered face with the rings of the heartwood closes the hole.
     private mutating func breakTop() {
-        let span = Self.trunkColumns+1, step = Self.trunkHeight/Float(Self.trunkRows)
-        let rim = Int(((bark.course.length+0.10-Self.trunkBase)/step).rounded())
+        let span = Self.trunkColumns+1
+        let rim = Int(((bark.course.length+0.10-bark.grid.base)*TrunkGrid.perMetre).rounded())
         trunkTop = rim
         let seed = random.next()*turn
         func tear(_ a: Float) -> Float {
@@ -904,7 +953,9 @@ struct Grove {
     /// below its path instead of crossing it.
     private func underLeap(_ p: V) -> V {
         guard bark.course.top == .broken else {return p}
+        // The trees around stand well clear of it and may grow on.
         let out = hypotf(p.x,p.z), far = max(0,out-3.4)
+        guard out < 6.5 else {return p}
         let bend: Float = 0.3, roof = bark.course.length-0.45-0.12*out-0.9*far*far
         let over = p.y-(roof-bend)
         return over > 0 ? V(p.x,roof-bend*exp(-over/bend),p.z) : p
@@ -1081,7 +1132,8 @@ struct MossBeds {
     }
     let shoots: [Shoot]
     let starts: [Int]
-    static let rows = 2304
+    /// Rows of 1/128 m from the foot to the last grip.
+    let rows: Int
 
     init(bark: Bark, radii: [Float]) {
         var plants: [Shoot] = []
@@ -1094,7 +1146,7 @@ struct MossBeds {
         func radius(_ a: Float, _ h: Float) -> Float {
             let u = a/turn+0.5
             let x = (u-floor(u))*Float(cols)
-            let y = (h-Grove.trunkBase)*Float(Grove.trunkRows)/Grove.trunkHeight
+            let y = (h-bark.grid.base)*TrunkGrid.perMetre
             let k = Int(y)*span+Int(x)
             let a = radii[k], b = radii[k+1], c = radii[k+span], d = radii[k+span+1]
             let f = x-floor(x), v = y-floor(y)
@@ -1104,8 +1156,9 @@ struct MossBeds {
             }
             return sine*(b+(d-b)*v)*c/(left*c+right*d)
         }
-        plants.reserveCapacity(130_000)
-        for row in 0..<Self.rows {
+        rows = Int(bark.course.length*128)
+        plants.reserveCapacity(56*rows)
+        for row in 0..<rows {
             indices.append(plants.count)
             for k in 0..<256 {
                 let y = (Float(row)+rng.next())/128
@@ -1115,7 +1168,7 @@ struct MossBeds {
                 let spin = turn*rng.next()
                 for j in 0..<(amount>0.68 ? 3 : 2) {
                     let angle = theta+(rng.next()-0.5)*0.014
-                    let h = min(18,max(0,y+(rng.next()-0.5)*0.004))
+                    let h = min(bark.course.length,max(0,y+(rng.next()-0.5)*0.004))
                     guard bark.growth(angle,h) > 0.14 else {continue}
                     let radial = Course.radial(angle)
                     let root = radial*(radius(angle,h)-0.00038) + up*h

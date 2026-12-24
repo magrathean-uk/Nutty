@@ -109,8 +109,21 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     /// See the climb from behind the squirrel instead of through its eyes.
     @Published var behind = Choice.behind.saved { didSet { keep(.behind,behind) } }
-    /// Where the camera is on its way between the two.
+    /// Where the camera is on its way between the two, and where it is going.
     private var chase: Float = Choice.behind.saved ? 1 : 0
+    private var chaseGoal: Float = Choice.behind.saved ? 1 : 0
+    /// The other view was asked for and comes as soon as the way ahead is clear.
+    @Published private(set) var viewWaits = false
+    /// When the camera left the start screen for the climb, until it gets there.
+    private var glideFrom: Double?
+    /// The squirrel waits beside the trunk until a climb begins. Measurements never see it.
+    private var hasMenu: Bool {
+        #if PRESENTATION_TEST
+        return false
+        #else
+        return !audited
+        #endif
+    }
     /// The choices on the start screen survive a relaunch. A frame audit
     /// sets its own and must neither read nor change what the player picked.
     private enum Choice: String {
@@ -454,6 +467,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if let capture, capture.running {return true}
         #endif
         return phase == .climbing || (phase == .impact && endingAt != nil && !reduceMotion)
+            || (phase == .ready && hasMenu && !reduceMotion)
     }
     private var audited: Bool {
         #if PRESENTATION_TEST
@@ -510,6 +524,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         startBy = nil
         #endif
         goesOnAt = nil
+        glideFrom = nil
         if phase == .paused {
             run.resume()
             recording?.resume()
@@ -522,6 +537,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #if !PRESENTATION_TEST
             if let capture, capture.running {seed = capture.nextSeed}
             #endif
+            if phase == .ready && hasMenu && !reduceMotion {
+                // The climb waits until the camera has come round behind the squirrel.
+                glideFrom = CACurrentMediaTime()
+                goesOnAt = glideFrom!+Double(MenuView.glide)
+            }
             run = Ascent(kind,seed:seed)
             run.start()
             forest.beginRun()
@@ -566,6 +586,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         counter.show(0)
         showState()
     }
+    /// Back to the squirrel on the start screen, from the result of a run.
+    func toStart() {
+        guard phase == .impact || phase == .summit else {return}
+        forgetStart()
+        run = Ascent(kind)
+        reset()
+        setCadence()
+        drawWhenReady()
+    }
     /// The parts of a run that the screens show. Set only when they change, so that the
     /// climb does not rebuild them.
     private func showState() {
@@ -608,6 +637,45 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         pause()
         failure = message
         drawWhenReady()
+    }
+
+    /// Chooses the view for this frame: the start screen, the way into the climb, or one of the
+    /// two views of it.
+    private func look(_ pose: inout ViewPose, at now: Double, after frame: Float) {
+        let goal: Float = behind ? 1 : 0
+        if phase == .ready && hasMenu {
+            (pose.menu,pose.perch,pose.chase) = (1,1,1)
+            (chase,chaseGoal) = (reduceMotion ? goal : 1,goal)
+            if viewWaits {viewWaits = false}
+            return
+        }
+        if goal == chaseGoal {
+            if viewWaits {viewWaits = false}
+        } else if phase != .climbing || clearAhead {
+            chaseGoal = goal
+        } else if !viewWaits {
+            viewWaits = true
+        }
+        var held = false
+        if let from = glideFrom {
+            let along = Float(now-from)/MenuView.glide
+            (pose.menu,pose.perch) = MenuView.moving(along)
+            // Over the shoulder first. Then into its head, unless the player stays behind it.
+            held = along < 0.62
+            if along >= 1 {glideFrom = nil}
+        }
+        if reduceMotion {
+            chase = chaseGoal
+        } else if !held {
+            chase = ChaseView.changing(chase,towards:chaseGoal,seconds:frame)
+        }
+        pose.chase = chase
+    }
+    /// The camera only moves on open bark: not beside a branch, not in the air, not on a slip.
+    private var clearAhead: Bool {
+        let height = run.climb.height
+        return run.crossing == nil && run.slip == nil
+            && !run.climb.boughs.contains {$0.height > height-0.5 && $0.height < height+1.3}
     }
 
     /// A tilt start that waits for a steady phone must not begin some other climb.
@@ -785,9 +853,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         let forestTime = forest.sample(at:now,running:phase != .paused && !reduceMotion)
         var delta = lastTime == 0 ? 0 : min(0.1,max(0,now-lastTime))
         lastTime = now
+        let frame = Float(delta)
         if let start = goesOnAt {
             let left = max(0,Int(((start-now)/Self.countStep).rounded(.up)))
-            if left != countIn {countIn = left}
+            if left != countIn && glideFrom == nil {countIn = left}
             if left == 0 {goesOnAt = nil} else {delta = 0}
             // Nothing climbs yet, but the readings of the hand must not pile up.
             _ = steering.reading(at:now)
@@ -909,9 +978,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         // Recoil and paws were evaluated on the run clock. Wind and sky
         // keep their own time through ready, result and retry transitions.
         pose.time = forestTime
-        let goal: Float = behind ? 1 : 0
-        chase = reduceMotion ? goal : ChaseView.changing(chase,towards:goal,seconds:Float(delta))
-        pose.chase = chase
+        look(&pose,at:now,after:frame)
         let around = Surroundings(pose)
         audio.surroundings(rain:around.rain,wet:around.wet,night:around.night)
         #if PANEL_CHECK

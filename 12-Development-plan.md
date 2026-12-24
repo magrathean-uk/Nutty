@@ -2,11 +2,11 @@
 
 **24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
-**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day and has only been played by scripts on a Mac.
+**Next.** Put the endless climb on the owner's iPhone and hear what is wrong with it. Everything below that is marked as built was made in one day. He has played the first version of it, and what he said is already in the second.
 
 ## What you can play today
 
-**The endless climb.** Tree after tree, each grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
+**The endless climb.** Tree after tree, each about sixty metres tall and grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
 
 **The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown.
 
@@ -14,7 +14,9 @@ Both keep their own best. The player steers round the full trunk by tilt, drag, 
 
 It runs on iPhone, Mac and Apple TV. An early build was on the owner's iPhone 17 Pro Max on 23 December. That build could not draw faster than 60 Hz, because [the setting for ProMotion never reached the app](https://github.com/magrathean-uk/Nutty/issues/1).
 
-**What the owner said after that first try.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
+**What the owner said on 24 December.** The endless build has been on his phone since then. The trees were too short, so there were too many leaps, and in a leap the trees around had no ground. A tree is now sixty metres tall instead of seventeen, and every trunk stands on a real forest floor. He also chose the squirrel for the app icon and asked for it on the start screen.
+
+**What the owner said after the first try on 23 December.** The run ends too soon. The wood looks flat. The leaves seem to move together. The endless climb, the shaped trunks and the leaves on their own stalks are the answer to those three. Whether they are a good one is for the owner to say.
 
 ## What the evidence says
 
@@ -58,12 +60,12 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 
 | Question | Answer on this Mac, 24 December |
 | --- | --- |
-| Can every tree be climbed? | Yes. 10,000 grown trees were each finished by a simple driver from the angle at which it left the tree before. Neutral steering or a full turn held all the way never got to the top. |
+| Can every tree be climbed? | Yes. A tree is four stretches of four rows. 10,000 grown stretches were each finished by a simple driver from the angle at which it left the one before, and so were the 2,500 whole trees they make. Neutral steering or a full turn held all the way never got to the top of any stretch. |
 | Is there time to react? | From the moment a row comes into view until the last useful turn there are at least 1.108 s, and 1.375 s in the middle of the range. A boost only starts well below a row and ends before the row after next comes into view. |
-| Does a long run drift? | 1,000 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
+| Does a long run drift? | 250 leaps in one run, 15 km of climbing, no error in the metres. Height is counted within each tree, so it never loses precision. |
 | Does the same seed give the same run? | Yes, tick for tick, and a recording of an endless run can be replayed and is checked against the rules. |
-| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 8.5 cm to wood, and passes 40 cm over the broken top. |
-| Does a new tree cost a frame? | A tree is grown and built in the background in about 50 ms, long before it is needed. In a live run over four trees one frame in 5,448 took longer than 25 ms, with other work running on the Mac. |
+| Does the leap stay out of the wood? | 120 leaps between grown trees. The eye never comes nearer than 7.7 cm to wood, and passes 40 cm over the broken top. |
+| Does a new tree cost a frame? | A tree is grown and built in the background in about 0.2 s, long before it is needed, and takes 95 MB. In a live run over two trees none of 6,365 frames took longer than 25 ms. |
 
 What the code took for granted before is settled too: a limb has a number, the bark map turns with each tree, two trees can stand in one scene, and the sky glides on during a leap. These came from the [review of what the endless climb needs](https://github.com/magrathean-uk/Nutty/issues/11).
 
@@ -92,13 +94,14 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Three paces](04-Nutty.md) | Later · D | One pace has to be fun first. |
 | [Practise the fork you missed](04-Nutty.md#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
 | System buttons on the start, pause and result screens | Built | The owner wants native controls. |
+| The squirrel on the start screen | Built | The owner asked for it. It waits beside the trunk as on the app icon, and the camera moves into its head on Start. |
 | [Count-in after a pause](04-Nutty.md) | Built · A2 | Only in the endless climb. |
 | [Challenges, lifetime figures, coats, friends' marks](04-Nutty.md) | Later · after D | They reward a game that already holds people. |
 | [Story, shop, paid retries, boosts](04-Nutty.md) | Drop | No use for them in this game. |
 | [Result screen with trees and acorns](04-Nutty.md) | Built · A3 | It does not name the cause yet. |
 | [A mirrored route](04-Nutty.md) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](14-Research-notes.md) | Later · C | Only if players overshoot on the phone. |
-| [View from behind, full animal and tail](05-iOS-Metal.md) | Built · D | 21 cm of squirrel with a tail that lags behind the turns. Through its eyes stays the default. |
+| [View from behind, full animal and tail](05-iOS-Metal.md) | Built · D | The squirrel of the app icon. Through its eyes stays the default. |
 | [Changing trunk shape, flexible limbs, physical leap](07-Physics.md) | Later · D | The crossing needed none of it. The trunk changes in looks only and stays a 30 cm cylinder for the rules. |
 | [Four-foot contact solver, grip and slip](07-Physics.md) | Later · E | The simple model plays well on dry wood. |
 | [Branch breaks](07-Physics.md) | Built · A4 | The limb goes and ten pieces fly. |
