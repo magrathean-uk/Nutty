@@ -10,7 +10,7 @@ The [mixing tool](../../Game/Tools/ForestFoley.swift) regenerated the [original 
 
 ## Source takes
 
-Sound generated these three synthetic effects on 23 December 2026. They are listening candidates, separate from the game resources. They have no field-recording provenance. Keep the matching signed data with each original for future sound edits. [Prompts](prompts.json) · [Source checksums](sources.sha256) · [Audition checksums](audition.sha256)
+Sound generated these three synthetic effects on 23 December 2026. They began as listening candidates. [The asset script](../../Game/Tools/prepare-assets.sh) now cuts `claws.wav`, `leaves.wav` and `creak.wav` for the game from them. They have no field-recording provenance. Keep the matching signed data with each original for future sound edits. [Prompts](prompts.json) · [Source checksums](sources.sha256) · [Audition checksums](audition.sha256)
 
 | Original | Seconds | What to listen for | Companion |
 | --- | ---: | --- | --- |

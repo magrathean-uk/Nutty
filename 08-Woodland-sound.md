@@ -1,10 +1,22 @@
 # 08 · Woodland sound, day and night
 
-**In the current build.** Each landing reads the moss under the planted grip. The high air sound moves towards a close branch, the scrape follows the struck side and the impact responds to lost speed. The stereo forest recording stays centred. [Listen to a clean climb](Captures/Previews/Full-climb.mp4), [a glancing pass](Captures/Previews/Close-pass.mp4) and [a hit](Captures/Previews/First-impact.mp4). The wood sounds are proxies. Wind bends the outer wood. Its local speed changes the forest bed and both air sounds. The [breeze study](Captures/Previews/Breeze-and-climb.mp4) includes four seconds of the forest before the run. In play, audio starts when the climb does. The solid branches stay attached and their bases stay still. The crack marks lost grip.
+**In the current build.** Each landing reads the moss under the planted grip. The high air sound moves towards a close branch, the scrape follows the struck side and the impact responds to lost speed. The stereo forest recording stays centred. [Listen to a clean climb](Captures/Previews/Full-climb.mp4), [a glancing pass](Captures/Previews/Close-pass.mp4) and [a hit](Captures/Previews/First-impact.mp4). The wood sounds are proxies. Wind bends the outer wood. Its local speed changes the forest bed and both air sounds. The [breeze study](Captures/Previews/Breeze-and-climb.mp4) includes four seconds of the forest before the run. The solid branches stay attached and their bases stay still. The crack marks lost grip.
 
 The [engine comparison](Captures/Measurements/Audio/README.md) caught a loud first attack on reused players. Scaling the contact before scheduling fixed it. The [paced graph test](Captures/Measurements/Wind/test.txt) matched all 398 expected attack windows in software. An [earlier accelerated render](Captures/Measurements/Glide/accelerated.txt) could not match one fallback grip. Night recordings, weather changes, anatomical hind paw contact, creaks from individual bending limbs and real speaker latency remain open.
 
 [Compare the original and closer sound mix](Materials/Wind-Foley/README.md). The listening test reuses the identical footage, lowers the birds and air, and adds soft scratches at actual paw contacts. The extra sources are synthetic candidates kept outside the game bundle.
+
+## What plays now
+
+- **Each step is made afresh.** 12 gestures for each hand and 8 for the pair of hind feet, at three depths of moss, are rendered at the start from the recorded wood hits and from single claws in [the listening study](Materials/Wind-Foley/README.md). Every landing then gets its own pitch, tone, level and place. The bark decides the rest: moss swallows the claws, and a paw on the raised edge of a plate can make it rattle or send a crumb down. The edge is read from the drawn relief.
+- **Spacing.** Contacts carry the tick of the run, so two hands reported by one frame keep their distance.
+- **Air.** It grows with the pace up to 5 m/s, leans to the ear that a turn puts into the wind, thickens under a limb and opens near a broken top.
+- **Wind.** The far crowns follow the gust about two seconds ahead. The leaves near by follow the gust that is here.
+- **Rain** is on the crown first. Drops come through a moment later, and drips stay after it.
+- **Birds.** The forest bed is another half minute of the same recording with the chorus pushed back. A pigeon or dove and two phrases of song, cut from that recording, call far away every 14 to 38 seconds by day. The species are read from spectrograms and nobody has confirmed them. The recordings hold no robin we could name, no jay, no woodpecker's drum and no owl, so none is heard. A robin, a jay, a drum and an owl still have to be recorded or licensed.
+- **Start screen.** The wood is heard there too.
+
+`Game/Tools/sound-film.sh <folder>` renders ten situations with their spectrograms and loudness. Nobody has yet listened to this version on a phone.
 
 ## How the endless climb should sound
 

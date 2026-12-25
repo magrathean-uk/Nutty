@@ -8,7 +8,7 @@ Collected on 22 December 2026. The working archive’s `Assets/` directory conta
 
 ## What the playable build uses
 
-The [asset preparation steps](Game/Tools/prepare-assets.sh) take four wood hits (`wood_hit_01` to `04`) and `wood_cracking_03` from the sound archive. The brush comes from 1.5 seconds into `1106.wav`. A 21-second excerpt of `2749.wav`, starting 48 seconds in, gives a 19-second stereo loop after the crossfade. The [mixer check](Captures/Measurements/Audio/README.md) covers the bundle and its synthesised fallbacks.
+The [asset preparation steps](Game/Tools/prepare-assets.sh) take four wood hits (`wood_hit_01` to `04`) and `wood_cracking_03` from the sound archive. The brush comes from 1.5 seconds into `1106.wav`. A 34-second excerpt of `2749.wav`, starting 190 seconds in, gives a 32-second stereo loop with its birds turned down. `birds.wav` holds five short calls from the same recording. `claws.wav`, `leaves.wav` and `creak.wav` are pieces of the generated studies in [Wind-Foley](Materials/Wind-Foley/README.md). The [mixer check](Captures/Measurements/Audio/README.md) covers the bundle and its synthesised fallbacks.
 
 The [nine AIRR sections](Materials/Climb-8K/README.md) supply the trunk. The [renderer](Game/Sources/Renderer.swift) uses compressed atlases, local relief, a moving panoramic canopy on a 36 m sphere and 16 phases of shade [baked from this oak](Game/Tools/Dapple.swift). The [moving bark comparison](Captures/Measurements/Relief/README.md) includes the 13 tested shader changes. The Metal test [measures every modelled forearm vertex](Captures/Measurements/Grips/README.md). The arm geometry is original. There is no animated full-body rig yet.
 
