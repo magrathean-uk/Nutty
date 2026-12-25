@@ -10,6 +10,8 @@
 #include "Rain.h"
 #include "Shade.h"
 #include "Life.h"
+#include "Robin.h"
+#include "Bee.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.

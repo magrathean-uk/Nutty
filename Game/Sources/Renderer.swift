@@ -841,6 +841,8 @@ final class OakModel: @unchecked Sendable {
     fileprivate let wood: GpuMesh
     fileprivate let leaves: LeafMesh
     fileprivate let life: LifeMesh
+    let robins: RobinPerches
+    let bramble: Bramble
     fileprivate let strips: TrunkStrips
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
@@ -878,10 +880,12 @@ final class OakModel: @unchecked Sendable {
                            limbs:grove.limbRanges.map(\.wood))
         leaves = try LeafMesh(device, grove)
         life = try LifeMesh(device, grove)
+        robins = try RobinPerches(device, grove)
+        bramble = try Bramble(device, grove)
         residency = Residency.ready(device,buffers)
     }
 
-    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers}
+    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers+robins.buffers+bramble.buffers}
 
     fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
         let last = bedStarts.count-1
@@ -957,7 +961,9 @@ final class Renderer {
     private let farWood: FarWoodModel
     private let bodyShade: BodyShade
     private let life: LifeModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life]}
+    let robin: RobinModel
+    let bee: BeeModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -1071,6 +1077,8 @@ final class Renderer {
         farWood = try FarWoodModel(kit)
         bodyShade = try BodyShade(kit)
         life = try LifeModel(kit)
+        robin = try RobinModel(kit)
+        bee = try BeeModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1189,6 +1197,7 @@ final class Renderer {
             let view = closeUp ?? MenuView(head:MenuView.head(pose,bark:bark),angle:a,aspect:aspect)
             (eye,look,top,right,fov) = view.towards((eye,look,top,right,fov),share:pose.menu,out:radial)
         }
+        if pose.menu == 0, let view = closeUp {(eye,look,top,right,fov,clear) = (view.eye,view.forward,view.up,view.right,view.fov,.zero)}
         var floor = ForestFrame.floor(max(0.05,eye.y+bark.course.ground))
         if let flight, let next = pose.next {
             // From one floor to the other, both far below.
@@ -1437,6 +1446,13 @@ final class Renderer {
         else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
                              eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
         if !near && draws("life") {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
+        if draws("robin") {
+            let number = pose.tree+(arrived ? 1 : 0)
+            var trees = [(own,number,SIMD3<Float>.zero)]
+            if let other {trees.append((other.model,arrived ? pose.tree : pose.tree+1,SIMD3(other.place.origin.x,other.place.origin.y,other.place.origin.z)))}
+            robin.draw(encoder,trees:trees.map {(perches:$0.0.robins,number:$0.1,foot:$0.2)},pose:pose,frame:frame,volume:clip,height:pixels,shadow:near,after:near ? shade : main)
+            bee.draw(encoder,trees:trees.map {(bramble:$0.0.bramble,number:$0.1,foot:$0.2)},pose:pose,frame:frame,volume:clip,height:pixels,robin:robin,shadow:near,after:near ? shade : main)
+        }
         drawFinds(encoder,pose:pose)
         guard draws("next") else {return}
         if !arrived {
@@ -1565,6 +1581,7 @@ final class Renderer {
         if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, sky: heaven)} else {heaven()}
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame, colour: main)
+        bee.wings(encoder)
         drawFindLight(encoder,pose:pose)
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0

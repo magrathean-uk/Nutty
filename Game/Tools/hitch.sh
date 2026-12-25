@@ -13,5 +13,5 @@ cat >"$root/Info.plist" <<'PLIST'
 PLIST
 Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
-  Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Presentation,Metal4Drawing,PoseTiming,SampleRun,AuditDriver}.swift Tests/HitchChecks.swift -o "$root/MacOS/Hitch"
+  Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,Presentation,Metal4Drawing,PoseTiming,SampleRun,AuditDriver}.swift Tests/HitchChecks.swift -o "$root/MacOS/Hitch"
 "$root/MacOS/Hitch"
