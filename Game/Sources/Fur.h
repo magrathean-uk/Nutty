@@ -98,7 +98,9 @@ inline float3 squirrelAmbient(float3 N,float3 p,SquirrelLight l) {
 // How far a low sun, a violet sky or rain would turn russet into red.
 inline float reddening(constant Frame& f) {
     float violet=saturate((f.skylight.x/max(1e-4f,f.skylight.y)-1.02f)*4.f);
-    return max(max(warmth(f.sun.xyz),violet),.6f*f.weather.x)*(1.f-f.skylight.w);
+    // The last light before the night is the worst of all, though the sun itself is no longer golden.
+    float night=f.skylight.w, last=min(1.f,4.f*night*(1.f-night));
+    return max(max(max(warmth(f.sun.xyz),last),violet),.6f*f.weather.x)*(1.f-night*night);
 }
 
 // One hair: Strand in SquirrelRig.swift.

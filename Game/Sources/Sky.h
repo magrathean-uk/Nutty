@@ -115,7 +115,7 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
     // A heap of cloud is white towards the sun and grey-blue where its own body stands in the way.
     // In a shower there is only the grey sheet.
     float lit=mix(cover.y,.45f,f.weather.x);
-    float3 heap=mix(mix(float3(.50f,.57f,.68f),float3(.33f,.38f,.47f),late),mix(float3(1.34f,1.34f,1.33f),mix(float3(.78f,.70f,.70f),float3(1.60f,1.00f,.62f),west),late),lit);
+    float3 heap=mix(mix(float3(.50f,.57f,.68f),float3(.33f,.38f,.47f),late),mix(float3(1.34f,1.34f,1.33f),mix(float3(.70f,.71f,.72f),float3(1.60f,1.00f,.62f),west),late),lit);
     float3 skyc=mix(blue,heap,clouds*.92f);
     skyc=mix(skyc,mix(float3(.84f,1.02f,1.35f),float3(1.50f,.92f,.44f),warm),(.55f*pow(sun,26.f)+.3f*pow(sun,160.f))*saturate(f.sun.w));
     // Only the brightness of the hour. Its colour is in the gradient, and twice over it turns violet.
@@ -148,6 +148,8 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
         // An afterglow stays low down while the sky above it turns.
         skyc=mix(skyc,dark,night*(1.f-.75f*warm*saturate(low*1.6f)));
     }
+    // Between the peach of the west and the blue overhead lies a pale grey, never lilac.
+    skyc.rb-=1.1f*max(0.f,min(skyc.r,skyc.b)-skyc.g);
     float3 c=mix(wood,skyc,open);
     if(photo>0.f && d.y<0.f) {
         // Roots shade the floor where they enter it.

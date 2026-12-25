@@ -103,7 +103,8 @@ inline Tissue tissue(float3 scan,float vein,float rim,bool dry,float age,float o
         hue=mix(hue,float3(.105f,.052f,.026f),smoothstep(.80f,1.f,x));
         float gone=smoothstep(.02f,.3f,x);
         through=mix(through,hue*float3(1.05f,.92f,.6f),gone);
-        under=mix(under,hue*float3(.85f,.9f,1.2f)+.02f,gone);
+        // Paler below, but of the same brown: any blue here turns pink under an evening sky.
+        under=mix(under,hue*float3(.92f,.95f,.90f)+float3(.017f,.014f,.007f),gone);
         top=hue;
     }
     // Old leaves are eaten and brown along the rim.
@@ -179,7 +180,7 @@ inline float3 leafLit(Tissue t,float3 N,float3 V,float lit,float open,float wet,
 // The night, then the air as the corner of the leaf has it.
 inline float3 leafAir(float3 c,half4 air,constant Frame& f) {
     if(f.skylight.w>0.f)
-        c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.72f*f.skylight.w);
+        c=moonlit(c,.72f,f);
     return c*float(air.a)+float3(air.rgb);
 }
 // The shade of the wood round about, from its picture. It changes slowly, so corners will do.
@@ -327,7 +328,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float calm=smoothstep(2.f,9.f,far);
     float lit=mix(saturate(l.sun*(.6f+.8f*fract(l.chance*5.3f+l.own*2.9f))),.22f+.6f*l.sun,.5f*calm);
     o.kind.y=half(mix(l.age,.62f,.5f*calm));
-    o.light=half4(half(lit*farShade(l.anchor,f,sky)),half(mix(.08f+.92f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
+    o.light=half4(half(lit*farShade(l.anchor,f,sky)),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
     float3 delta=p-f.eyeTime.xyz;
     o.clip=seen(onView(delta,f),dot(delta,f.look.xyz),f);
     return o;
@@ -532,7 +533,7 @@ fragment half4 fallPixel(Mote i [[stage_in]],constant Frame& f [[buffer(1)]],tex
     if(dot(N,V)*i.kind<0)V=reflect(V,N);
     Tissue t=tissue(colour.rgb,r.z,r.w,i.tone.x<0,.8f,i.tone.y,max(0.f,i.tone.x),fract(i.uv*float2(8,6)));
     float3 c=leafLit(t,N,V,i.tone.z,.8f,f.weather.y,f);
-    if(f.skylight.w>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.72f*f.skylight.w);
+    if(f.skylight.w>0.f)c=moonlit(c,.72f,f);
     c=mix(c,airColour(-V,i.tone.a,f),airShare(i.tone.a,9.f));
     return half4(half3(finishLight(c,f.ground.w)),1);
 }

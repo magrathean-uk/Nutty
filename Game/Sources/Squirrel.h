@@ -72,7 +72,7 @@ inline float3 squirrelTint(float3 base,constant Frame& f) {
 inline float3 squirrelFinish(float3 c,constant Frame& f) {
     c*=mix(1.f,.82f,f.look.w);
     float night=f.skylight.w;
-    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.02f,.98f,.98f),.34f*night)*(1.f-.10f*night*night);
+    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.09f,.98f,.82f),.34f*night)*(1.f-.10f*night*night);
     // Full sun must not bleach the coat: what is brightest is held back and keeps its colour.
     constexpr float knee=.15f;
     float grey=dot(c,float3(.21f,.72f,.07f)), over=max(0.f,grey-knee);
@@ -324,6 +324,6 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
         c=i.colour*(l.sun*saturate(dot(N,L)*.8f+.2f)+squirrelAmbient(N,p,l));
         c+=l.sun*pow(saturate(dot(N,H)),70.f)*.45f+squirrelAmbient(reflect(-V,N),p,l)*.045f;
     }
-    if(f.skylight.w>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.45f*f.skylight.w);
+    if(f.skylight.w>0.f)c=moonlit(c,.45f,f);
     return half4(half3(finishLight(c,f.ground.w)),1);
 }
