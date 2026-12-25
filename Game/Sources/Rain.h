@@ -42,22 +42,29 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         o.clip=seen((q.y>0.f ? a : b)+float2(along.y,-along.x)*(q.x*width),z,f);
         o.tone=float4(finishLight(f.skylight.rgb*.5f+f.sun.rgb*(.03f+.3f*back),f.ground.w),alpha);
     } else if(n<rainDrops+splashes) {
-        // Small crowns of water on the bark by the paws. Each lands somewhere new.
+        // A drop bursts on the bark: a few crumbs of water that jump off it and fall back, gone in a
+        // twelfth of a second. Each lands somewhere new.
         float4 h=chance(n,2);
-        float beat=t/(.22f+.16f*h.x)+h.y, age=fract(beat);
+        float beat=t/(.22f+.16f*h.x)+h.y, age=fract(beat)*(.22f+.16f*h.x)/.085f;
+        if(age>=1.f)return o;
         float4 at=chance(n,3u+uint(floor(beat))%4096u);
         float low=eye.y-.22f, turn=f.feedback.x;
         float height=low+fract(at.x-low/.62f)*.62f;
         float angle=turn+(fract(at.y-turn/1.3f)-.5f)*1.3f;
         float3 R=float3(sin(angle),0,cos(angle));
-        float3 centre=R*(surfaceRadius(angle,height,f,radii)+.005f)+float3(0,height,0);
+        float3 centre=R*(surfaceRadius(angle,height,f,radii)+.003f)+float3(0,height,0);
         float3 d=centre-eye;
         float z=dot(d,f.look.xyz);
         if(z<.1f || dot(d,R)>0.f)return o;
-        float size=(.0012f+.0028f*age)*(.7f+.6f*at.z);
-        o.clip=seen(onView(d,f)+q*(size/z),z,f);
+        // The picture stands on the bark, with its foot in the middle of the lower half.
+        float size=.0055f+.0045f*at.z;
+        float2 out=onView(d+R*.01f,f)-onView(d,f);
+        out=normalize(out+float2(0,1e-6f));
+        float2 across=float2(out.y,-out.x);
+        o.clip=seen(onView(d,f)+(across*q.x+out*(q.y+.7f))*(size/z),z-.004f,f);
         o.kind=1;
-        o.tone=float4(finishLight(f.skylight.rgb*.8f+f.sun.rgb*.06f,f.ground.w),.7f*saturate(rain*1.6f)*(1.f-age));
+        o.normal=float3(age,at.w,0);
+        o.tone=float4(finishLight(f.skylight.rgb*.75f+f.sun.rgb*.05f,f.ground.w),.46f*saturate(rain*1.6f));
     } else {
         // A drop on the lens, one to each side and never over the way ahead.
         float side=(n-rainDrops-splashes)==0 ? -1.f : 1.f;
@@ -79,9 +86,18 @@ fragment half4 rainPixel(Mote i [[stage_in]]) {
     if(i.kind<.5f) {
         alpha*=(1.f-i.uv.x*i.uv.x)*(1.f-smoothstep(.2f,1.f,abs(i.uv.y)));
     } else if(i.kind<1.5f) {
-        // A broken ring with droplets thrown up from it.
-        float ring=smoothstep(.45f,.65f,r)*(1.f-smoothstep(.75f,1.f,r));
-        alpha*=ring*saturate(.4f+.8f*sin(atan2(i.uv.y,i.uv.x)*6.f));
+        // Five crumbs of water on their way, each on a path of its own, and the wet spot they left.
+        float age=i.normal.x, wet=0.f, soft=max(fwidth(i.uv.x),.02f);
+        for(uint k=0;k<6;k++) {
+            float4 h=chance(uint(i.normal.y*60000.f)+k*7919u,11);
+            // They do not all leave at once, and each flies as far as it is thrown.
+            float a=max(0.f,age*(.75f+.5f*h.x)-.12f*h.y), side=h.z*2.f-1.f;
+            float2 at=float2(side*(.15f+.75f*a),-.7f+(.7f+1.9f*h.w*(1.f-.5f*abs(side)))*a-1.5f*a*a);
+            float size=.030f+.055f*h.y*h.y;
+            wet=max(wet,(1.f-smoothstep(size-soft*.5f,size+soft,length((i.uv-at)*float2(1.f,.75f))))*saturate(size/soft)*(.5f+.5f*h.x));
+        }
+        float spot=(1.f-smoothstep(.0f,.34f,length((i.uv-float2(0,-.7f))*float2(1.f,2.4f))))*(1.f-age);
+        alpha*=max(wet*(1.f-age*age),.45f*spot);
     } else {
         // Clear in the middle, a dim rim below and one bright point towards the sky.
         float body=1.f-smoothstep(.82f,1.f,r);

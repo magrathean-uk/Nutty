@@ -72,7 +72,12 @@ inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
     // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
     // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
     float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
-    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.45f*f.skylight.w)*(1.f+1.1f*f.skylight.w*f.skylight.w);
+    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.05f*f.skylight.w)*(1.f+.95f*f.skylight.w*f.skylight.w);
+    // What the lit wood round about scatters fills its shade as it fills that of the bark, or in autumn and
+    // towards evening it sinks into the trunk. Under cloud and late in the day it takes a little more sky.
+    float day=(1.f-f.look.w)*(1.f-f.skylight.w);
+    l.sky*=1.f+day*(.38f*f.weather.x+.22f*warmth(f.sun.xyz));
+    l.sky+=f.sun.xyz*float3(.050f,.043f,.033f)*day;
     l.ground=f.ground.xyz;
     l.side=mix(l.sky*mix(float3(.74f,.70f,.48f),float3(.92f,.76f,.54f),f.look.w)+f.sun.xyz*.03f,l.sky,f.skylight.w);
     float clear=length(p.xz)-f.feedback.y;
@@ -124,6 +129,13 @@ inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant 
     c+=base*squirrelAmbient(soft,p,l)*(h.deep*mix(h.open,1.f,.25f*h.t));
     c+=(base*.5f+.010f)*squirrelAmbient(-h.view,p,l)*(rim*rim*rim*.45f*h.t);
     c+=base*lowSun(soft,f)*(h.deep*h.open);
-    if(f.skylight.w>0.f)c+=(base*2.1f+.020f)*f.sun.xyz*(moonSide(soft,f)*h.deep*mix(h.open,1.f,.4f)*f.skylight.w);
+    if(f.skylight.w>0.f) {
+        // The moon: a dim light on the side where it stands, in the coat's own brown, and a cold line along the outline.
+        float moon=moonSide(soft,f)*f.skylight.w;
+        // Between dark wood the eye takes the moon for white, and russet for a brown that has lost its red.
+        float3 pale=mix(f.sun.xyz,float3(dot(f.sun.xyz,float3(.25f,.62f,.13f))),.72f);
+        c+=base*pale*(1.75f*moon*h.deep*mix(h.open,1.f,.4f));
+        c+=(base*.8f+.026f)*f.sun.xyz*(moon*rim*rim*h.t);
+    }
     return c;
 }

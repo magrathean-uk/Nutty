@@ -236,7 +236,13 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     // And none lies on the lens, where it would shut out everything for a frame or two.
     if(far<1.6f) {
         float3 to=foot+turned(l.turn,float3(0,l.length*.5f,0))-f.eyeTime.xyz;
-        l.length*=smoothstep(.13f,.34f,length(to));
+        // In a leap from behind it swings through the outer sprays of the next tree at ten metres a second. There
+        // they draw in sooner, or a whole one stands before the picture from one frame to the next.
+        float swift=f.clear.w*saturate(f.skyShift.w*2.f);
+        float left=smoothstep(.13f+.32f*swift,.34f+1.0f*swift,length(to));
+        l.length*=left;
+        // A shoot that only grew shorter would hang in the air by itself.
+        if(l.cell>=48 && swift>.05f && left<.72f)return o;
         if(l.length<.004f)return o;
     }
     if(f.clear.w>0.f && far<1.6f) {

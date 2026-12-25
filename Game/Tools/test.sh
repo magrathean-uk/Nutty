@@ -50,7 +50,7 @@ growth() {
 trees() {
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"
     "$p/plant" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel}.swift Tests/FlightChecks.swift -o "$p/flight"
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,AuditDriver}.swift Tests/FlightChecks.swift -o "$p/flight"
     "$p/flight" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,Foliage,FarWood}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"

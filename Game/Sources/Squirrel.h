@@ -66,13 +66,13 @@ inline float3 squirrelTint(float3 base,constant Frame& f) {
     float grey=dot(base,float3(.25f,.62f,.13f));
     base=mix(float3(grey),base,mix(.63f,.72f,f.look.w))*float3(.80f,.80f,.76f);
     base=mix(base,grey*float3(1.44f,.96f,.55f),.75f*reddening(f));
-    return base*(1.f-.36f*f.weather.y);
+    return base*(1.f-.17f*f.weather.y);
 }
 // Under the moon colour goes, and what light there is lies on the fur rather than on the bark.
 inline float3 squirrelFinish(float3 c,constant Frame& f) {
     c*=mix(1.f,.82f,f.look.w);
     float night=f.skylight.w;
-    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.80f,.98f,1.36f),.36f*night)*(1.f+.80f*night*night);
+    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.02f,.98f,.98f),.34f*night)*(1.f-.10f*night*night);
     // Full sun must not bleach the coat: what is brightest is held back and keeps its colour.
     constexpr float knee=.15f;
     float grey=dot(c,float3(.21f,.72f,.07f)), over=max(0.f,grey-knee);
@@ -153,10 +153,10 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,open);
     FurPlace h={T,N,view,t,deep,open*.95f,own,saturate(long_*60.f)};
     float3 c=furLight(h,base,p,l,f);
+    float edge=1.f-saturate(abs(facing)), edge_=edge*edge*edge;
     // Water on the coat holds a cold line of sky, and the moon an edge.
-    if(wet>0.f)c+=f.skylight.xyz*(wet*.06f*pow(saturate(1.f-abs(dot(T,normalize(view+f.upY.xyz)))),18.f)*step(.62f,own)*t);
-    float edge=1.f-saturate(abs(facing));
-    c+=float3(.014f,.022f,.034f)*(edge*edge*t*f.skylight.w);
+    if(wet>0.f)c+=f.skylight.xyz*(wet*.055f*edge_*t)+f.skylight.xyz*(wet*.08f*pow(saturate(1.f-abs(dot(T,normalize(view+f.upY.xyz)))),18.f)*step(.62f,own)*t);
+    if(f.skylight.w>0.f)c+=float3(.018f,.030f,.050f)*(edge*edge*t*(.25f+1.5f*moonSide(N,f))*f.skylight.w);
     o.colour=half3(squirrelFinish(c,f));
     return o;
 }

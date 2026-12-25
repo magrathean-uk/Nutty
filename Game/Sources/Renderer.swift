@@ -659,14 +659,23 @@ struct GpuMesh {
         count = mesh.indices.count
     }
 
+    func has(_ wanted: (SectionBounds) -> Bool) -> Bool {sections.contains(where:wanted)}
+
     var buffers: [MTLBuffer] { [vertices, indices] + (movement.map { [$0] } ?? []) }
 
     func draw(_ e: some ForestDrawing, place: Placement, span: Range<Int>? = nil,
-              volume: ClipVolume? = nil, without gone: [Int] = []) {
+              volume: ClipVolume? = nil, without gone: [Int] = [], only wanted: ((SectionBounds) -> Bool)? = nil) {
         e.mesh(vertices, offset: 0, place: place, wind: movement)
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         func send(_ slice: Range<Int>) {
             e.indexed(indices, count: slice.count, type: .uint32, offset: slice.lowerBound * 4, base: 0)
+        }
+        if let wanted {
+            // What is left out here is drawn another way, so no gap may be bridged.
+            for chunk in sections where volume?.touches(chunk,at:foot) != false && !(chunk.limb>=0 && gone.contains(chunk.limb)) && wanted(chunk) {
+                send(chunk.slice)
+            }
+            return
         }
         guard let volume, !sections.isEmpty else {send(span ?? 0..<count);return}
         // Keep submission order. Batch across short gaps so a tiny discarded
@@ -1220,7 +1229,7 @@ final class Renderer {
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
     static let textureSlots = 22
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is free.
@@ -1301,7 +1310,18 @@ final class Renderer {
         if drawStrips && draws("trunk") {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:clip,every:every)
         }
-        if draws("boughs") {wood.draw(encoder,place:ground,volume:clip,without:here ? [] : gone)}
+        if draws("boughs") {
+            let left = here ? [] : gone, chest = SIMD3(frame.clear.x,frame.clear.y,frame.clear.z)
+            func inTheWay(_ box: SectionBounds) -> Bool {
+                box.limb >= 0 && ChaseView.touches(box.centre,box.half,eye:sight,chest:chest)
+            }
+            if !near, frame.clear.w > 0, wood.has(inTheWay) {
+                // The few pieces of a limb about the line of sight go out grain by grain.
+                wood.draw(encoder,place:ground,volume:clip,without:left) {!inTheWay($0)}
+                encoder.pipeline(main)
+                wood.draw(encoder,place:ground,volume:clip,without:left,only:inTheWay)
+            } else {wood.draw(encoder,place:ground,volume:clip,without:left)}
+        }
         if !near {encoder.pipeline(main)}
         if !near && shown > 0 && draws("body shade") {
             encoder.depth(softState)
@@ -1347,17 +1367,37 @@ final class Renderer {
                       eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:colour)
     }
 
-    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
-        guard pose.crossing == nil, let own = model(pose.course) else {return}
-        let bark = own.bark
+    /// The finds in sight, each on its place on the bark.
+    private func finds(_ pose: ViewPose, _ bark: Bark) -> [(kind: Find.Kind, place: Placement)] {
         // From behind, the bark below the squirrel is in view too.
         let lowest: Float = pose.chase > 0 ? -0.8 : -0.25
         // Far enough ahead to go for them: 8.7 m at full speed, as far as the next row.
         let highest = 4.2+1.3*max(0,pose.speed-Climb.Tuning.climbSpeed)
-        for find in pose.finds where (lowest...highest).contains(find.height-pose.height) {
+        return pose.finds.filter {(lowest...highest).contains($0.height-pose.height)}.map { find in
             let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            finds[find.kind.rawValue].draw(encoder,place:Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0]))
+            return (find.kind,Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0]))
         }
+    }
+    /// The light about them, over the finished scene.
+    private func drawFindLight(_ encoder: some ForestDrawing, pose: ViewPose) {
+        guard pose.crossing == nil, draws("finds"), let own = model(pose.course) else {return}
+        let list = finds(pose,own.bark)
+        if list.isEmpty {return}
+        encoder.depth(softState)
+        encoder.pipeline(showers.find)
+        for (kind,place) in list {
+            var place = place
+            place.part.y = UInt32(kind.rawValue)
+            encoder.mesh(finds[kind.rawValue].vertices,offset:0,place:place,wind:nil)
+            encoder.draw(.triangleStrip,count:4,instances:1)
+        }
+        encoder.depth(depthState)
+    }
+
+    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
+        guard pose.crossing == nil, let own = model(pose.course) else {return}
+        let bark = own.bark
+        for (kind,place) in finds(pose,bark) {finds[kind.rawValue].draw(encoder,place:place)}
         // A paw that lands hard now and then kicks a few crumbs of bark loose.
         if let steps = pose.steps, pose.bounding > 0.5, pose.slip == 0, !pose.reduced {
             for paw in [Climb.Paw.rightHand,.leftFoot] {
@@ -1395,6 +1435,7 @@ final class Renderer {
         if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, sky: heaven)} else {heaven()}
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame, colour: main)
+        drawFindLight(encoder,pose:pose)
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
         showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward)

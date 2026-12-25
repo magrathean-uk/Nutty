@@ -26,7 +26,7 @@ inline float3 lifeLight(float3 base,float3 N,float3 V,float3 p,float3 own,float 
 // Trees that come into view arrive grain by grain, and nothing is seen through the forest floor.
 inline bool lifeGone(float4 clip,float3 p,constant Frame& f,constant Place& at) {
     float grain=fract(52.9829189f*fract(dot(clip.xy,float2(.06711056f,.00583715f))));
-    if(at.origin.w<1.f && grain>=at.origin.w)return true;
+    if(min(at.origin.w,outOfTheWay(p,f))<=grain)return true;
     float3 d=f.eyeTime.xyz-p;
     if(f.look.w>0.f && dot(d,d)>2.2f && grain<f.look.w*1.6f)return true;
     return p.y<f.eyeTime.y-f.floor.x;
@@ -70,6 +70,8 @@ inline Unfolded unfoldLife(uint id,float x01,float row,bool card,device const Ve
     float keep=1.f-.62f*smoothstep(2.6f,10.f,far);
     float shown=smoothstep(0.f,.10f,keep+.10f-b.w)*(1.f-smoothstep(24.f,ivyFar,far));
     size*=shown*mix(1.32f,1.f,saturate((keep-.38f)/.62f));
+    // Young leaves of ivy are small.
+    if(!o.fern)size*=mix(.70f,1.f,smoothstep(.10f,.45f,b.y));
     float3 radial=normalize(float3(v.p.x,0,v.p.z)+1e-5f);
     o.gone=shown<=0.f;
     float t=f.breeze.x/1.13f, own=6.2831853f*fract(b.z*7.3f+b.w*3.1f), g=gustAt(t-.3f*b.z,v.p.xyz);
@@ -167,8 +169,8 @@ inline half4 frondPixel(bool close,Frond i,constant Frame& f,constant Place& at,
         t.rough=.55f;
     } else {
         // Young leaves are bright and yellow, old ones nearly black, and some go bronze in the cold.
-        float young=1.f-smoothstep(.25f,.55f,age), bronze=smoothstep(.72f,.95f,fract(own*5.7f+age));
-        t.top=colour.rgb*mix(float3(.92f,.95f,.95f),float3(2.1f,1.85f,1.25f),young)*(.80f+.45f*fract(own*3.3f));
+        float young=1.f-smoothstep(.10f,.34f,age), bronze=smoothstep(.72f,.95f,fract(own*5.7f+age));
+        t.top=colour.rgb*mix(float3(.92f,.95f,.95f),float3(1.32f,1.34f,.95f),young)*(.80f+.45f*fract(own*3.3f));
         t.top=mix(t.top,t.top*float3(1.9f,.95f,.80f),.55f*bronze*(1.f-r.z));
         t.under=float3(.085f,.125f,.055f)*(1.f+.6f*r.z);
         t.through=t.top*float3(.75f,.95f,.35f)*(.35f+.65f*young);

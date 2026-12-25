@@ -74,6 +74,8 @@ struct FlightChecks {
                 }
             }
         }
+        for seed:UInt32 in [7,2,3] {run(bark,seed:seed)}
+        for number in 0..<2 {beside(Bark(bark,course:Forest(seed:7).tree(number)))}
         print("Through its eyes and from behind, the most that a sixtieth of a second changes the speed",kick,"m/s, the turning",twist,"rad/s",worst)
         print("The squirrel lies at most",aside,"to the side and",under,"below or above the middle, of half a screen")
         expect(kick.max() < 1.3,"the camera jerks")
@@ -136,6 +138,112 @@ struct FlightChecks {
                 if i+2 < looks.count {twist[behind] = max(twist[behind],simd_distance(turned(i),turned(i-1)))}
             }
         }
+    }
+
+    /// A run over two trees from behind, with the pilot of the audits at the controls and at full speed. The
+    /// camera may not answer to a limb at all. It keeps its distance, and whatever wood comes between it and
+    /// the animal goes out of the way. The limbs ahead are all there.
+    static func run(_ bark: Bark, seed: UInt32) {
+        var run = Ascent(.endless,seed:seed), last = run, barks: [Int:Bark] = [:]
+        var eyes = [V](), looks = [V](), ends = [Int](), hard = Set<Int>(), covered = 0, frames = 0, through: Float = 0, ahead: Float = 1, near: Float = 9, far: Float = 0
+        var side: Float = 0, high: Float = 0, groves: [Int:[V]] = [:]
+        run.start()
+        while run.tree < 2 && run.phase == .climbing {
+            for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
+            guard run.crossing == nil else {if ends.last != eyes.count {ends.append(eyes.count)};continue}
+            let pose: ViewPose = {var p = ViewPose(from:last,to:run,blend:1);p.chase = 1;return p}()
+            if barks[run.tree] == nil {
+                let own = Bark(bark,course:run.climb.course)
+                barks[run.tree] = own
+                groves[run.tree] = limbs(own)
+            }
+            let own = barks[run.tree]!, radial = Course.radial(pose.angle), axis = V(0,1,0)
+            let shift = pose.reaction, pitch = ViewPose.pitch+shift.w
+            let eye = radial*(own.stance(pose.angle,pose.height)+ViewPose.eyeOffset+shift.z)+axis*(pose.height+shift.y)+Course.tangent(pose.angle)*shift.x
+            let view = ChaseView(pose,flight:nil,bark:own,eye:eye,forward:axis*cos(pitch)-radial*sin(pitch),
+                                 up:radial*cos(pitch)+axis*sin(pitch),right:Course.tangent(pose.angle))
+            // A blow and a slip are meant to be felt.
+            if run.slip != nil || pose.reaction != .zero {hard.insert(eyes.count)}
+            eyes.append(view.eye)
+            looks.append(view.forward)
+            frames += 1
+            let to = view.chest-view.eye, tall = ViewPose.projectionScale(aspect:0.46), deep = simd_dot(to,view.forward)
+            (near,far) = (min(near,simd_length(to)),max(far,simd_length(to)))
+            side = max(side,abs(simd_dot(to,view.right))/(deep*tall*0.46))
+            high = max(high,abs(simd_dot(to,view.up))/(deep*tall))
+            let seen = sight(view,groves[run.tree]!,height:pose.height,stance:own.stance(pose.angle,pose.height))
+            (through,ahead) = (max(through,seen.through),min(ahead,seen.ahead))
+            if seen.hides {covered += 1}
+        }
+        var jolt: Float = 0, sway: Float = 0
+        for i in stride(from:1,to:eyes.count-1,by:1) where !ends.contains(where:{abs($0-i) < 2}) && !(i-2...i+2).contains(where:hard.contains) {
+            jolt = max(jolt,simd_length(eyes[i+1]-eyes[i]*2+eyes[i-1])*60)
+            sway = max(sway,simd_distance(looks[i+1],looks[i])*60)
+        }
+        print("Run",seed,"from behind:",frames,"frames over",run.tree,"trees,",run.metres,"m. Most change of speed",jolt,"m/s, of the look",sway,"rad/s. From the back",near,"to",far,
+              "m. Wood in between in",covered,"frames, at most",through,"of it drawn. Least of a limb ahead",ahead)
+        expect(run.tree == 2,"the run from behind ends early")
+        expect(jolt < 0.6,"the camera from behind jolts")
+        expect(near > 0.5 && far < 0.8,"the camera from behind comes too close or falls behind")
+        expect(side < 0.75 && high < 0.85,"the squirrel leaves the picture in a run")
+        expect(through < 0.35,"wood hides the squirrel")
+        expect(ahead == 1,"a limb ahead is not all there")
+    }
+
+    /// The wood of the limbs near the trunk, from the foot up.
+    static func limbs(_ bark: Bark) -> [V] {
+        Grove(bark:bark).wood.vertices.compactMap {
+            let p = V($0.position.x,$0.position.y,$0.position.z)
+            return $0.position.w >= 1 && $0.position.w < 1.5 && hypotf(p.x,p.z) < 1.2 ? p : nil
+        }.sorted {$0.y < $1.y}
+    }
+    /// What the limbs do to the view: whether wood lies between the eye and the head, the back or the hips,
+    /// how much of it is drawn there, and the least that is drawn of any limb further up.
+    static func sight(_ view: ChaseView, _ wood: [V], height: Float, stance: Float) -> (hides: Bool, through: Float, ahead: Float) {
+        var low = 0, top = wood.count, hides = false, through: Float = 0, ahead: Float = 1
+        while low < top {let m = (low+top)/2;if wood[m].y < view.eye.y-0.1 {low = m+1} else {top = m}}
+        for p in wood[low...] {
+            if p.y > height+2.5 {break}
+            let there = ChaseView.shown(p,eye:view.eye,chest:view.chest)
+            if p.y > height+0.25 {ahead = min(ahead,there);continue}
+            // The foot of a limb stays on the bark, where it hides nothing.
+            guard hypotf(p.x,p.z) > stance+0.07 else {continue}
+            for (up,across) in [(Float(0.09),Float(0)),(0,0.03),(0,-0.03),(-0.08,0)] {
+                let goal = view.chest+V(0,up,0)+view.right*across, line = goal-view.eye
+                let along = simd_dot(p-view.eye,line)/simd_dot(line,line)
+                guard along > 0 && along < 0.75, simd_distance(p,view.eye+line*along) < 0.03 else {continue}
+                hides = true
+                through = max(through,there)
+            }
+        }
+        return (hides,through,ahead)
+    }
+    /// Past every limb of a tree, turning in over it as early as the rules allow. The pilot never comes so close.
+    static func beside(_ bark: Bark) {
+        let wood = limbs(bark), axis = V(0,1,0), pitch = ViewPose.pitch
+        var places = 0, covered = 0, through: Float = 0, ahead: Float = 1
+        for limb in bark.course.boughs {
+            for side: Float in [-0.9,-0.4,0,0.4,0.9] {
+                for k in 0..<12 {
+                    let angle = limb.angle+side*(limb.halfWidth+Climb.Tuning.bodyHalfWidth)
+                    let height = limb.height+limb.radius+Climb.Tuning.bodyHalfLength+Float(k)*0.05
+                    guard height < bark.course.length else {continue}
+                    var pose = ViewPose(height:height,angle:angle,stride:height/0.42,time:0)
+                    (pose.course,pose.boughs,pose.chase) = (bark.course,bark.course.boughs,1)
+                    let radial = Course.radial(angle), stance = bark.stance(angle,height)
+                    let view = ChaseView(pose,flight:nil,bark:bark,eye:radial*(stance+ViewPose.eyeOffset)+axis*height,
+                                         forward:axis*cos(pitch)-radial*sin(pitch),up:radial*cos(pitch)+axis*sin(pitch),right:Course.tangent(angle))
+                    let seen = sight(view,wood,height:height,stance:stance)
+                    places += 1
+                    if seen.hides {covered += 1}
+                    (through,ahead) = (max(through,seen.through),min(ahead,seen.ahead))
+                }
+            }
+        }
+        print("Close over the limbs:",places,"places, wood in between in",covered,"of them, at most",through,"of it drawn. Least of a limb ahead",ahead)
+        expect(covered > 100,"no limb came in between, so nothing was tested")
+        expect(through < 0.35,"wood hides the squirrel beside a limb")
+        expect(ahead == 1,"a limb ahead is not all there")
     }
 
     /// Wood that the path can come near, thinned to what matters at a hand's width.
