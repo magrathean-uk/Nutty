@@ -344,6 +344,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         canvas.isPaused = true
         canvas.delegate = self
         canvas.framebufferOnly = true
+        #if targetEnvironment(simulator)
+        // A hosted simulator has no graphics chip and needs a second for one full picture. The tests that
+        // press buttons ask for a small one.
+        if let scale = Double(ProcessInfo.processInfo.environment["NUTTY_SCALE"] ?? ""), scale > 0 {
+            canvas.contentScaleFactor = scale
+        }
+        #endif
         #if os(iOS)
         if !audited {
             if #available(iOS 17.5, *) {

@@ -8,6 +8,7 @@ final class RemoteUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_SCALE"] = "0.33"
         // The old oak ends on its first branch, which the result test needs.
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()

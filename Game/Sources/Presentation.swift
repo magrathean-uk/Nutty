@@ -187,7 +187,7 @@ final class Presentation {
     /// How long a frame may wait for its turn. On a screen it is left out after that, so that touches and
     /// steering are still heard. A test wants every frame it asks for.
     static func patience(_ drawable: CAMetalDrawable?) -> DispatchTimeInterval {
-        drawable == nil ? .seconds(5) : .milliseconds(100)
+        drawable == nil ? .seconds(5) : .milliseconds(8)
     }
 
     /// Before each frame of a display link.

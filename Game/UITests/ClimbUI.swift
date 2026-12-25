@@ -9,6 +9,7 @@ final class ClimbUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_SCALE"] = "0.5"
         // The old oak is the fixed course that ends on its first branch.
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
@@ -62,6 +63,7 @@ final class ClimbUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_SCALE"] = "0.5"
         app.launchEnvironment["NUTTY_KIND"] = "endless"
         app.launch()
         let start = app.buttons["Start climb"]
@@ -101,6 +103,7 @@ final class ClimbUI: XCTestCase {
     func testStartFitsAtTheLargestText() {
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_SCALE"] = "0.5"
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let start = app.buttons["Start climb"]
