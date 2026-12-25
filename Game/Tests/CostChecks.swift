@@ -48,16 +48,25 @@ struct CostChecks {
         pass.depthAttachment.storeAction = .dontCare
 
         // COST_VIEW=behind looks from behind the squirrel. COST_VIEW=leap hangs between two trees,
-        // where two crowns are in view, once through the leap in every 96 ticks.
+        // where two crowns are in view, once through the leap in every 96 ticks. COST_VIEW=menu is the
+        // start screen, where the squirrel waits close by and only the clock runs.
         let view = env["COST_VIEW"] ?? ""
         let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
         if view == "leap" {
             renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:old)))
             renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:new)))
         }
+        if view == "menu" {renderer.keep([Forest.opening],adding:try OakModel(device,bark:Bark(renderer.bark,course:Forest.opening)))}
         func pose(_ state: Climb, _ tick: Int) -> ViewPose {
             var p = ViewPose(run:state)
             if view == "behind" {p.chase = 1}
+            if view == "menu" {
+                p = ViewPose(height:0,angle:0,stride:0,time:Float(tick)/60)
+                (p.course,p.boughs) = (Forest.opening,Forest.opening.boughs)
+                p.light = Daylight(hour:9.5)
+                (p.menu,p.perch,p.chase) = (1,1,1)
+                return p
+            }
             guard view == "leap" else {return p}
             p = ViewPose(height:old.length,angle:0.5,stride:old.length/0.42,time:Float(tick)/120)
             (p.course,p.boughs,p.finds,p.next) = (old,old.boughs,old.finds,(new,0.2,1))

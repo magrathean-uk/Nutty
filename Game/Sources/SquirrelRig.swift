@@ -80,48 +80,27 @@ enum SquirrelRig {
         return all
     }()
 
-    /// The skin, in the order its parts lie in the file: what grows hair, the bare things (eyes,
+    /// The skin, in the order its parts lie in the file: what grows hair, the same more coarsely
+    /// for when it is further off, the bare things (eyes,
     /// nose, claws), and a coarse shape as thick as the coat, which casts the shadow.
-    enum Part: Int, CaseIterable {case coat, bare, shade}
+    enum Part: Int, CaseIterable {case coat, far, bare, shade}
 
-    /// The hair, a part to a tuft of the body, so that the far ones can be drawn first. Within a
-    /// part the hairs lie in the order they overlap, the uppermost last. The tail has eight, one
-    /// for each way its hair stands out: half of it is always behind the other half.
+    /// The hair, a part to a region of the body. Within a part the tufts lie in no order at all, so that
+    /// passing over every second one thins the coat evenly.
     enum Tuft: Int, CaseIterable {
-        case tail0, tail1, tail2, tail3, tail4, tail5, tail6, tail7
-        case trunk, head, leftArm, rightArm, leftLeg, rightLeg, whiskers
-        static let sectors = 8
-        var isTail: Bool {rawValue < Self.sectors}
-        /// How many straight pieces one of its hairs is drawn with, close to and further off.
+        case tail, trunk, head, leftArm, rightArm, leftLeg, rightLeg, whiskers
+        /// How many straight pieces one of its tufts is drawn with, close to and further off.
         var steps: (near: Int, far: Int) {
             switch self {
             case .whiskers: (7,5)
-            case .trunk, .head: (4,2)
-            case .leftArm, .rightArm, .leftLeg, .rightLeg: (3,2)
-            default: (5,3)
-            }
-        }
-        /// Out of the middle of a bone, in its own directions, to the middle of the tuft.
-        var offset: V {
-            guard isTail else {return .zero}
-            let turn = (Float(rawValue)+0.5)/Float(Self.sectors)*2 * .pi
-            return V(cos(turn),0,sin(turn))*0.012
-        }
-        /// The bone in the middle of it.
-        var bone: Int {
-            switch self {
-            case .tail0, .tail1, .tail2, .tail3, .tail4, .tail5, .tail6, .tail7: SquirrelRig.tail+4
-            case .trunk: SquirrelRig.mid
-            case .head, .whiskers: SquirrelRig.head
-            case .leftArm: SquirrelRig.arms+1
-            case .rightArm: SquirrelRig.arms+4
-            case .leftLeg: SquirrelRig.legs+1
-            case .rightLeg: SquirrelRig.legs+4
+            case .tail: (3,3)
+            case .trunk, .head: (2,2)
+            default: (2,2)
             }
         }
     }
 
-    /// One hair as it lies in the file: 28 bytes, `Strand` in Fur.h.
+    /// One tuft of hair, or one whisker, as it lies in the file: 28 bytes, `Strand` in Fur.h.
     struct Strand {
         /// The root in shares of `room`, signed.
         var x, y, z: Int16
@@ -137,5 +116,5 @@ enum SquirrelRig {
         /// its own.
         var root, tip: UInt32
     }
-    static let room: Float = 0.32, reach: Float = 0.08, widest: Float = 0.0005, highest: Float = 0.02
+    static let room: Float = 0.32, reach: Float = 0.08, widest: Float = 0.005, highest: Float = 0.02
 }

@@ -53,18 +53,21 @@ inline void squirrelArrive(float4 clip,float shown) {
 // What falls on a place: the sun through the crown, and the wood's own soft light, which is
 // pale from the sky, green from the leaves round about and dim towards the trunk.
 struct SquirrelLight { float3 sun, sky, side, ground; float wood; };
-inline SquirrelLight squirrelLamps(float3 p,float3 N,constant Frame& f,texture2d<float> sky,
-                                   depth2d<float> shadows,texture3d<float> field) {
-    SquirrelLight l;
+inline float squirrelSun(float3 p,float3 N,constant Frame& f,texture2d<float> sky,
+                         depth2d<float> shadows,texture3d<float> field) {
     float direct=underCrown(p,f,sky,field)*visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows);
     // On the start screen a gap in the leaves lets the morning sun through to it.
     if(f.look.w>0.f) {
         // It is close enough there to see that light creeps round a limb into the fur: its own shade has
         // a wide soft edge.
         float3 q=p+N*.0060f+f.light.xyz*.0050f, A=normalize(cross(float3(0,1,0),f.light.xyz))*.0075f, B=cross(f.light.xyz,A);
-        float own=.2f*(visibility(q,f,shadows)+visibility(q+A,f,shadows)+visibility(q-A,f,shadows)+visibility(q+B,f,shadows)+visibility(q-B,f,shadows));
+        float own=.25f*(visibility(q+A,f,shadows)+visibility(q-A,f,shadows)+visibility(q+B,f,shadows)+visibility(q-B,f,shadows));
         direct=mix(direct,own*(.72f+.28f*direct),f.look.w*.85f);
     }
+    return direct;
+}
+inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
+    SquirrelLight l;
     l.sun=f.sun.xyz*direct;
     // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
     // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
