@@ -1,5 +1,6 @@
 #pragma once
 #include "Common.h"
+#include "Fire.h"
 
 // Finds: acorn, wild strawberry, winged seeds and a drop of resin.
 // Albedo, normal and light of the small things on the bark. The charts are those of
@@ -128,27 +129,12 @@ inline FindLook findLook(float kind,float4 uv,float3 local,float3 N,float3 T,flo
         o.glow=float3(.04f);
         o.rough=.35f;
     } else if(kind<13.5f){
-        // Clear resin. What is seen is the light that has gone through it: yellow where it is thin, deep
-        // orange through the middle, and brightest on the side away from the sun, where the drop gathers it.
-        float breath=.5f+.5f*sin(time*1.5f), thick=saturate(dot(N,V));
-        // The coat of the drop bends what lies behind it, so the clouds and specks inside are seen askew.
-        float3 in=local-N*.0035f+refract(-V,N,.65f)*.006f;
-        float cloud=detail.sample(tile,in.xz*11.f+in.y*5.f).z, dust=detail.sample(tile,in.xy*31.f+in.z*17.f).w;
-        // Across the picture, away from the sun: there the light that the drop gathers comes out again, in a
-        // bright crescent. The middle is deep and dark, and a small sharp window lies on the near side.
-        float3 away=normalize(V*dot(sun,V)-sun+1e-4f);
-        float across=dot(N,away), crescent=smoothstep(.05f,.80f,across);
-        float deep=.25f+1.10f*thick*(.80f+.40f*cloud)*(1.f-.55f*crescent);
-        float3 clear=exp(-float3(.45f,1.70f,5.0f)*deep);
-        o.base=float3(.075f,.022f,.004f);
-        o.glow=clear*(.20f+1.25f*crescent*crescent+.10f*breath);
-        o.glow*=1.f-.60f*smoothstep(.62f,.80f,dust);
-        float window=dot(N,normalize(V-away*.62f));
-        o.glow+=float3(1.f,.93f,.80f)*(smoothstep(.988f,.996f,window)*.85f+smoothstep(.90f,1.f,window)*.05f);
-        float3 R=reflect(-V,N);
-        o.glow+=float3(.20f,.20f,.17f)*(pow(1.f-thick,4.f)*smoothstep(.2f,.9f,R.y)*.35f);
-        o.rough=.14f;
-        o.transmission=.25f;
+        // It burns. Fire.h has it.
+        FireClot clot=fireClot(local,N,V,time,f.ground.w,detail);
+        o.base=clot.base;
+        o.normal=clot.normal;
+        o.glow=clot.glow;
+        o.rough=clot.rough;
     } else if(kind>14.5f){
         float x=abs(uv.x*2.f-1.f), wave=abs(fract(uv.y*8.f-x*1.7f)-.5f)*2.f;
         float vein=max(smoothstep(.70f,.98f,wave)*(1.f-x),1.f-smoothstep(.04f,.12f,x));

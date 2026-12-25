@@ -569,6 +569,21 @@ struct Inspect {
                     }
                 }
                 if behind {pose.chase = 1}
+                // PACE=7 has the animal of a still run that fast.
+                if let pace = Float(ProcessInfo.processInfo.environment["PACE"] ?? "") {(pose.speed,pose.bounding,pose.rush) = (pace,1,1)}
+                // FIREBALL="metres ahead,radians aside" lays a clot of burning resin there. BURST="seconds,limb" has the fireball
+                // go through a limb so long ago, the nearest one ahead or the one that many further on.
+                if let v = ProcessInfo.processInfo.environment["FIREBALL"]?.split(separator:",").compactMap({Float($0)}), v.count == 2 {
+                    pose.finds.append(Find(id:990,kind:.fireball,height:pose.height+v[0],angle:pose.angle+v[1]))
+                }
+                if let v = ProcessInfo.processInfo.environment["BURST"]?.split(separator:",").compactMap({Float($0)}), v.count == 2 {
+                    // With -1 it is the limb that stands most in the way.
+                    let front = pose.boughs.indices.filter {(0.1...2.5).contains(pose.boughs[$0].height-pose.height)}.min {
+                        abs(Climb.wrap(pose.boughs[$0].angle-pose.angle)) < abs(Climb.wrap(pose.boughs[$1].angle-pose.angle))}
+                    if v[1] < 0, let front {pose.broken = [(front,v[0])]}
+                    let ahead = v[1] < 0 ? [] : pose.boughs.indices.filter {pose.boughs[$0].height > pose.height+0.1}.sorted {pose.boughs[$0].height < pose.boughs[$1].height}
+                    if v[1] >= 0, ahead.count > Int(v[1]) {pose.broken = [(ahead[Int(v[1])],v[0])]}
+                }
                 // Seconds since a fireball caught, and past the end of the fire while the coat grows again.
                 if !blazes.isEmpty {
                     let t = blazes[(i % views.count)/places]

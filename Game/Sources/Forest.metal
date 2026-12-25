@@ -1,4 +1,5 @@
 #include "Common.h"
+#include "Fire.h"
 #include "Sky.h"
 #include "FarWood.h"
 #include "Bark.h"
@@ -212,6 +213,8 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
+        // Splinters of a limb that the fire went through.
+        if(at.part.x==4 && at.part.y==1)s=fireSplinter(s,i.local,i.uv.w,at.spin.w,f,detail);
     } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths},PaperBark{bare,cushion,bark});
     else if(wood && KIND==3) cherrySurface(s,i,spot,f,at.spin,bark,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
     else if(wood) barkSurface<(KIND==1 ? 1 : 0),LESS,MARKS>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
@@ -329,6 +332,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         }
         c=night;
     }
+    if(f.flame.w>0.f)c+=fireLight(p,N,V,s.base,s.rough,f)*(s.ao*(wood ? mix(.72f,1.f,under.x) : 1.f));
     c=c*float(i.air.w)+float3(i.air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),s.coverage*there);
 }

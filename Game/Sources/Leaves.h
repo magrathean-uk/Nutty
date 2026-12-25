@@ -596,6 +596,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         t.top=mix(t.top,float3(.55f,.60f,.64f),rime);t.under=mix(t.under,float3(.50f,.55f,.59f),rime);
     }
     c=leafLit(t,N,V,lit,open,wet,f);
+    if(f.flame.w>0.f)c+=fireLeaf(p,N,t.top,t.through,f);
     return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),half(cover));
 }
 #define LEAF_PIXEL(NAME,CLOSE) \

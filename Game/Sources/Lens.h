@@ -4,6 +4,7 @@
 #pragma once
 #include "Common.h"
 #include "Sky.h"
+#include "Fire.h"
 
 // Matches LensFrame in Lens.swift.
 struct LensFrame {
@@ -367,6 +368,8 @@ inline half3 lensColour(half3 c,constant LensFrame& l,half fire=0) {
     half red=saturate((c.r-1.9h*c.g)/max(c.r,.0002h));
     // Fire is red of itself. It has next to no blue, which no lit bark is without.
     if(fire>0.h)red*=1.h-fire*smoothstep(.13h,.06h,c.b/max(c.r,.0002h));
+    // Nor has the flame of a clot that lies there, and it stays as orange as it is.
+    red*=1.h-smoothstep(.11h,.05h,c.b/max(c.r,.0002h))*smoothstep(.35h,1.1h,c.r);
     // Only a ripe berry is redder than any light on bark or fur. It keeps its red.
     red*=1.h-smoothstep(.76h,.92h,red);
     c=mix(c,y*half3(1.45h,.93h,.50h),.68h*red);
@@ -472,7 +475,10 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
                           texture2d<float> glow [[texture(7)]],texture2d<float> guide [[texture(8)]]) {
     uint2 at=uint2(i.p.xy);
     bool grown=l.small.x>0.f;
-    float3 c=grown ? lensGrown(scene,i.at) : float3(scene.read(at).rgb);
+    float2 st=i.at, whole=float2(scene.get_width(),scene.get_height());
+    // Air over a fire bends what lies behind it.
+    if(f.flame.w>.02f)st=clamp(st+fireShimmer(i.screen,f)*whole.y/whole,.5f/whole,1.f-.5f/whole);
+    float3 c=grown ? lensGrown(scene,st) : float3(scene.read(uint2(st*whole)).rgb);
     if(l.eye.w==-1.f)c=lensJoined(scene,i.at,c);
     float z=lensDepth(grown ? depth.sample(lensNearest,i.at) : depth.read(at));
     float2 size=float2(scene.get_width(),scene.get_height());

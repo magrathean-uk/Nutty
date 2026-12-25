@@ -1390,12 +1390,14 @@ final class Renderer {
     private let kinds: KindModel
     private let birch: BirchModel
     private let rinds: RindModel
+    /// Flames, their sparks and what they leave. See Fire.swift.
+    private let fire: FireModel
     private let heavens: SkyModel
     private let snow: SnowModel
     private let rim: RimModel
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim]}
+    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim,fire]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1514,6 +1516,7 @@ final class Renderer {
         snow = try SnowModel(kit)
         rim = try RimModel(kit)
         rinds = try RindModel(kit)
+        fire = try FireModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat,clusters:kit.clusters("hair","strandObject","strandMesh","strandPixel"),tasks:tasks)
         visitor = try VisitorModel(kit,like:squirrel)
@@ -1778,8 +1781,8 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
-    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks.
-    static let textureSlots = 42
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames.
+    static let textureSlots = 43
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:veils.map,9:cloudNoise]) {$1}
@@ -1794,7 +1797,7 @@ final class Renderer {
         #endif
     }
     /// The maps of the picture that was traced last. They change from one picture to the next.
-    var laps: [Int:MTLTexture] {contact?.textures ?? [36:blank,37:blank]}
+    var laps: [Int:MTLTexture] {(contact?.textures ?? [36:blank,37:blank]).merging(fire.now) {$1}}
     /// How far from the eye the bark has relief, 1 as ever and 0 nowhere. A hot phone goes there by small steps.
     var relief: Float = 1
     /// How many rays go out for each picture, from 0 to ContactTracer.most.
@@ -1802,7 +1805,7 @@ final class Renderer {
         get {contact?.step ?? ContactTracer.most}
         set {contact?.step = newValue}
     }
-    var everyLap: [MTLTexture] {contact?.all ?? [blank]}
+    var everyLap: [MTLTexture] {(contact?.all ?? [blank])+fire.all}
 
     /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, signalling event: MTLSharedEvent) -> UInt64? {
@@ -1820,6 +1823,7 @@ final class Renderer {
     /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
         shadeCrown(pose,frame:&frame,into:command)
+        if draws("fire") {fire.encode(command,pose:pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark,height:pixels)}
         guard let contact, draws("contact") else {return}
         let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
         var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
@@ -1920,6 +1924,7 @@ final class Renderer {
         // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
         // -1 is the haze that shows the rays of the sun.
         frame.laid.w = lens == nil ? 1 : -1-Lens.haze(pose,weather:frame.weather,air:frame.air,sun:frame.sun.w,night:frame.skylight.w)
+        if draws("fire") {frame.flame = FireModel.light(pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark)}
         let flight = flight(pose), arrived = flight?.arrived == true, landing = pose.crossing?.leap.goal
         let place = arrived ? (landing?.angle ?? pose.angle,landing?.height ?? pose.height) : (pose.angle,pose.height)
         // In the air it stands in the open.
@@ -2250,7 +2255,7 @@ final class Renderer {
         for hole in pose.broken where hole.age < 1.6 {
             let limb = pose.course.boughs[hole.limb]
             let place = Course.radial(limb.angle)*(Course.radius+0.05)+SIMD3(0,limb.height,0)
-            chips.draw(encoder,place:Placement(origin:F4(place,1),spin:F4(limb.angle,1.4,0,hole.age),part:[4,0,0,0],tone:own.course.tone,grow:Placement.on(1).grow))
+            chips.draw(encoder,place:Placement(origin:F4(place,1),spin:F4(limb.angle,1.4,0,hole.age),part:[4,1,0,0],tone:own.course.tone,grow:Placement.on(1).grow))
         }
     }
 
@@ -2283,6 +2288,7 @@ final class Renderer {
             }
         }
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
+        if draws("fire") {fire.marks(encoder,pose:pose,soft:softState,solid:depthState)}
         if draws("moss"), let moss = standing(pose).own.moss(near:arrived ? pose.crossing!.leap.goal.height : pose.height,behind:pose.chase > 0) {
             encoder.pipeline(plants)
             encoder.mesh(moss.buffer, offset: moss.offset, place: .on(1), wind: nil)
@@ -2309,6 +2315,7 @@ final class Renderer {
         bee.wings(encoder)
         if draws("finds") {findLight.draw(encoder,lying(pose),pose:pose,air:showers.find,soft:softState,solid:depthState)}
         drawPuffs(encoder,pose:pose)
+        if draws("fire") {fire.draw(encoder,pose:pose,flight:flight(pose),bark:standing(pose).own.bark,soft:softState,solid:depthState)}
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
         if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward, haze: -1-frame.laid.w)}

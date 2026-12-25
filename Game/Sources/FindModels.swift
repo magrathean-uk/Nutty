@@ -534,7 +534,9 @@ final class FindLight: ScenePart {
         var list = [Lying]()
         for wood in woods {
             for find in wood.finds {
-                let away = wood.foot.y+find.height-eye, size = FindModels.extent(find.kind), reach = Self.reach(size,scale)
+                let away = wood.foot.y+find.height-eye, size = FindModels.extent(find.kind)
+                // A clot of burning resin is a light, and seen from further off.
+                let reach = find.kind == .fireball ? max(FireModel.reach,Self.reach(size,scale)) : Self.reach(size,scale)
                 guard away > -below, away < reach else {continue}
                 let rest = rest(find,wood.bark), stands = find.kind == .fireball ? rest.y-0.001 : rest.x
                 let place = Course.radial(find.angle)*stands+SIMD3(0,find.height,0)+wood.foot

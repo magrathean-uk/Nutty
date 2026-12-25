@@ -44,6 +44,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Dust.h"
           - "$(SRCROOT)/Sources/FarWood.h"
           - "$(SRCROOT)/Sources/Finds.h"
+          - "$(SRCROOT)/Sources/Fire.h"
           - "$(SRCROOT)/Sources/Fur.h"
           - "$(SRCROOT)/Sources/Kinds.h"
           - "$(SRCROOT)/Sources/Leaves.h"
