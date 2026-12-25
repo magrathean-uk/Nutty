@@ -35,6 +35,7 @@ enum Squirrel {
                 pose.leftHold = nil
                 pose.rightHold = nil
                 pose.boughs = pose.next?.course.boughs ?? []
+                pose.steps = nil
             }
             self.pose = pose
             let axis = V(0,1,0)
@@ -77,6 +78,7 @@ enum Squirrel {
     /// Where a hind foot is: its place in the unrolled bark and its height off the wood. It
     /// lands as the front paw across from it does, holds while it pushes, then gathers up.
     private static func hindFoot(_ side: Float, _ pose: ViewPose) -> (hold: Climb.Hold, lift: Float) {
+        if let steps = pose.steps {return bounding(side,pose,steps)}
         let cycle = Climb.Tuning.strideLength, duty: Float = 0.22
         let offset: Float = side < 0 ? 0 : 0.5
         let phase = pose.stride+offset-floor(pose.stride+offset)
@@ -99,6 +101,28 @@ enum Squirrel {
         hold.height = mix(still.height,hold.height,moving)
         hold.angle = mix(still.angle,hold.angle,moving)
         return (hold.braced(side,against:pose.boughs,lift:lift),lift*moving)
+    }
+
+    /// In the endless run the climb itself says where a hind foot stands and when it lands.
+    private static func bounding(_ side: Float, _ pose: ViewPose, _ steps: Climb.Steps) -> (hold: Climb.Hold, lift: Float) {
+        let foot = pose.paw(side < 0 ? .leftFoot : .rightFoot,steps)
+        // Both feet stand square before the first stride.
+        let moving = min(1,2.5*pose.stride), lift = foot.lift*moving*pose.liftFactor
+        let hold = Climb.Hold(height:mix(pose.height-0.044,foot.height,moving),
+                              angle:mix(pose.angle+side*0.042/Course.radius,foot.angle,moving))
+        return (hold.braced(side,against:pose.boughs,lift:lift),lift)
+    }
+
+    /// What a bound does to the spine, joint by joint from the rump to the nose. The hands land on the
+    /// whole stride, the feet a third of a stride later. It is gathered as the feet land, with a round
+    /// back, and stretched out long in the flight. The end that bears weight sinks.
+    private static func bend(_ stride: Float) -> [V] {
+        func wave(_ peak: Float) -> Float {cos(2 * .pi*(stride-peak))}
+        let gather = wave(0.40), hop = 0.003+0.007*wave(0.74), hands = wave(0.12), feet = wave(0.46)
+        let along: [Float] = [0.015,0.008,0,-0.008,-0.010,-0.012]
+        let arch: [Float] = [-0.002,0.009,0.011,0.003,0,0]
+        let front: [Float] = [0,0.1,0.5,1,0.8,0.5], rear: [Float] = [1,0.8,0.3,0,0,0]
+        return (0..<6).map {V(0,along[$0]*gather,arch[$0]*gather+hop-0.005*(front[$0]*hands+rear[$0]*feet))}
     }
 
     /// Every bone in world space, a pure function of the pose: climbing, waiting beside the
@@ -131,7 +155,8 @@ enum Squirrel {
         let turn = max(-1.6,min(1.6,pose.turning))
         let slip = ramp(0,0.12,pose.slip)*(1-ramp(0.78,1,pose.slip))
         // It points where it is going, a little, while the camera only follows round.
-        let heading = atan2(turn*Course.radius,Climb.Tuning.climbSpeed)*0.8*(1-air)
+        let pace = pose.steps == nil ? Climb.Tuning.climbSpeed : max(Climb.Tuning.climbSpeed,pose.speed)
+        let heading = atan2(turn*Course.radius,pace)*0.8*(1-air)
         let up = body.back
         let forward = body.forward*cos(heading)+body.right*sin(heading)
         let right = body.right*cos(heading)-body.forward*sin(heading)
@@ -147,18 +172,31 @@ enum Squirrel {
         }
 
         // The spine gathers and stretches twice a stride and bows towards the reaching paw.
+        // In a bound it does so once a stride, and does not sway.
+        let bound = pose.bounding*moving, walk = moving*(1-pose.bounding)
         let beat = 4 * .pi * pose.stride, sway = sin(2 * .pi * pose.stride)
-        let flex = sin(beat)*moving, gather = cos(beat)*moving
+        let flex = sin(beat)*walk, gather = cos(beat)*walk
         // Over the edge it stretches long, then humps to bring the hind feet through.
         let hump = air*sin(.pi*ramp(0.3,0.85,u))
         var spine = Rig.spine
-        spine[0] += V(-0.006*sway*moving-0.006*turn,0.008*gather,-0.003*flex+0.004*slip)
-        spine[1] += V(-0.003*sway*moving-0.003*turn,0.004*gather,0.008*flex+0.012*hump)
-        spine[2] += V(0.002*sway*moving,0,0.004*flex+0.010*hump)
-        spine[3] += V(0.006*sway*moving+0.003*turn,-0.002*gather,0.008*slip)
-        spine[4] += V(0.003*sway*moving+0.007*turn,-0.003*gather,0.010*slip-0.004*air)
+        spine[0] += V(-0.006*sway*walk-0.006*turn,0.008*gather,-0.003*flex+0.004*slip)
+        spine[1] += V(-0.003*sway*walk-0.003*turn,0.004*gather,0.008*flex+0.012*hump)
+        spine[2] += V(0.002*sway*walk,0,0.004*flex+0.010*hump)
+        spine[3] += V(0.006*sway*walk+0.003*turn,-0.002*gather,0.008*slip)
+        spine[4] += V(0.003*sway*walk+0.007*turn,-0.003*gather,0.010*slip-0.004*air)
         spine[5] += V(0.020*turn+0.002*sin(pose.time*2.1)*(1-moving),-0.004*gather-0.008*slip,
                       0.014*slip-0.012*air*(1-ramp(0.7,1,u)))
+        if bound > 0 {
+            let bend = bend(pose.stride)
+            for i in spine.indices {spine[i] += bend[i]*bound}
+        }
+        // The shoulder blade glides after a long reach, and the hip after a long push.
+        func gliding(_ root: V, _ end: V, _ long: Float, _ most: Float) -> V {
+            guard pose.steps != nil else {return root}
+            let way = end-root, far = simd_length(way), over = far-long*0.94, soft: Float = 0.006
+            let slack = over > soft ? over : over < -soft ? 0 : (over+soft)*(over+soft)/(4*soft)
+            return root+way/max(0.001,far)*(most*tanh(slack/most)*(1-air))
+        }
         var all = [Segment]()
         for i in 0..<4 {all.append(Segment(a:at(spine[i]),b:at(spine[i+1]),up:up))}
         // The head keeps its length, whatever the spine does beneath it.
@@ -177,7 +215,7 @@ enum Squirrel {
 
         let grips = pose.grips()
         for (s,grip) in [(Float(-1),grips.0),(Float(1),grips.1)] {
-            let root = at(Rig.shoulder(s)+spine[3]-Rig.spine[3])
+            var root = at(Rig.shoulder(s)+spine[3]-Rig.spine[3])
             // The hands land on the holds the simulation gives. A wider swing than the first
             // person paws use lets the reach read from behind.
             let across = grip.angle+s*(0.004+0.016*slip)/Course.radius
@@ -190,11 +228,12 @@ enum Squirrel {
             }
             let along = simd_normalize(forward+right*(s*(0.12+0.3*slip)))
             let hand = paw-along*0.0125+up*0.0052
+            root = gliding(root,hand,Rig.arm.0+Rig.arm.1,0.024)
             let bend = joint(root,hand,Rig.arm.0,Rig.arm.1,towards:right*s-forward*0.5+up*0.15)
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:hand,up:up),Segment(a:hand,b:paw,up:up)]
         }
         for s: Float in [-1,1] {
-            let root = at(Rig.hip(s)+spine[0]-Rig.spine[0])
+            var root = at(Rig.hip(s)+spine[0]-Rig.spine[0])
             let foot = hindFoot(s,pose)
             var toe = wood(foot.hold.angle+s*0.012*slip/Course.radius,foot.hold.height-0.018*slip,0.0035+foot.lift)
             // The long foot lies on the bark with its toes turned out.
@@ -213,6 +252,7 @@ enum Squirrel {
             // A heel drawn up to the hip would leave the knee free to spin about it.
             let tucked = max(0,0.034-simd_distance(root,heel))
             heel += (right*(s*0.6)-forward*0.8)*tucked
+            root = gliding(root,heel,Rig.leg.0+Rig.leg.1,0.016)
             let bend = joint(root,heel,Rig.leg.0,Rig.leg.1,towards:right*(s*0.80)+forward*(0.95-air*(1-ramp(0.45,0.9,u))*0.9)-up*0.60)
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:heel,up:up),Segment(a:heel,b:toe,up:up)]
         }
@@ -221,11 +261,14 @@ enum Squirrel {
         // the rump's own way through the last moments, weight and air do the rest.
         let landed = pose.height-pose.stride*Climb.Tuning.strideLength
         // A new tree is reached low down, and a tail spread for the landing settles in a stride.
-        let settling = (1-ramp(0.05,0.9,pose.stride))*ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed))
+        let settling = (1-ramp(0.05,0.9,pose.stride))
+            * (pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < 3.5 ? 1 : 0)
         let flare = max(settling*(1-air),air*ramp(0.6,0.95,u))
         let shape = (0..<Rig.tailBones).map {i -> V in
             let t = Float(i+1)/Float(Rig.tailBones)
-            var rise = mix(0.34-0.75*t+0.50*t*t,0.05,air), side = mix(0.42*sin(.pi*t*1.1)-0.10*t-turn*0.35*t,0.10*t,air)
+            // At speed the tail streams out straight behind.
+            let calm = 1-0.65*min(1,pose.rush)*(1-air)
+            var rise = mix((0.34-0.75*t+0.50*t*t)*calm,0.05,air), side = mix((0.42*sin(.pi*t*1.1)-0.10*t)*calm-turn*0.35*t,0.10*t,air)
             rise += flare*(0.12+0.40*t)+slip*0.30*t
             side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)
             return simd_normalize(-forward+up*rise+right*side)
@@ -233,15 +276,18 @@ enum Squirrel {
         let start = at(Rig.tailRoot+spine[0]-Rig.spine[0])
         let axisUp = V(0,1,0), away = simd_dot(body.origin,Course.radial(pose.angle))
         let line = Tail.hang(from:start,rest:shape,at:pose.time,still:pose.reduced,weight:1-air,
-                             stream:body.forward*(-4*air),stiff:1+1.6*air,
+                             stream:body.forward*(-4*air),stiff:1+1.6*air,glide:pose.bounding*(1-air),
             root:{back in
                 // Where the rump was `back` seconds ago, by the stride that led here.
                 guard air == 0, pose.liftFactor > 0 else {return start}
-                let gone = min(pose.stride,back*Climb.Tuning.climbSpeed/Climb.Tuning.strideLength), then = pose.stride-gone
-                let way = gone*Climb.Tuning.strideLength, alive = min(1,2.5*then)
+                let long = pose.steps == nil ? Climb.Tuning.strideLength : pose.length
+                let speed = pose.steps == nil ? Climb.Tuning.climbSpeed : max(0.05,pose.speed)
+                let gone = min(pose.stride,back*speed/long), then = pose.stride-gone
+                // The quick beat of the endless run would set the brush swinging. It streams instead.
+                let way = gone*long, alive = min(1,2.5*then)*(pose.steps == nil ? 1 : 0.4*(1-pose.bounding))
                 let beat = 4 * .pi * then, sway = sin(2 * .pi * then)
                 let hip = V(-0.006*sway*alive-0.006*turn,0.008*cos(beat)*alive,-0.003*sin(beat)*alive+0.004*slip)
-                let angle = pose.angle-turn*way/Climb.Tuning.climbSpeed
+                let angle = pose.angle-turn*way/speed
                 let radial = Course.radial(angle), beside = Course.tangent(angle)
                 let p = Rig.tailRoot+hip
                 let ahead = axisUp*cos(heading)+beside*sin(heading), across = beside*cos(heading)-axisUp*sin(heading)
@@ -272,8 +318,9 @@ enum Tail {
 
     /// `rest` holds the way of each piece when nothing pulls at it. `root` tells where the first joint
     /// was so many seconds ago, and `clear` moves a place out of the wood. `stream` is air that comes
-    /// on top of the wood's own wind.
-    static func hang(from start: V, rest: [V], at time: Float, still: Bool, weight: Float, stream: V, stiff: Float,
+    /// on top of the wood's own wind. With `glide` it skims the ridges of the bark, which would
+    /// otherwise throw it up at speed.
+    static func hang(from start: V, rest: [V], at time: Float, still: Bool, weight: Float, stream: V, stiff: Float, glide: Float = 0,
                      root: (Float) -> V, clear: (V) -> V) -> [V] {
         let long = SquirrelRig.tailStep, count = rest.count
         func laid(_ from: V) -> [V] {rest.reduce(into:[from]) {$0.append($0.last!+$1*long)}}
@@ -283,7 +330,7 @@ enum Tail {
         for step in stride(from:steps-1,through:0,by:-1) {
             let back = Float(step)*tick, moment = time-back
             let base = step == 0 ? start : root(back)
-            let old = now
+            var old = now
             now[0] = base
             for i in 1...count {
                 let t = Float(i)/Float(count), p = old[i]
@@ -305,7 +352,10 @@ enum Tail {
                 }
                 let loose = 1-t, spring = min(0.9,(0.34*loose*loose+0.045)*stiff)
                 next += (want-next)*spring
+                let free = next
                 next = clear(next)
+                // A move out of the wood gives it no speed.
+                if glide > 0 {old[i] += (next-free)*glide}
                 next = now[i-1]+simd_normalize(next-now[i-1])*long
                 now[i] = next
             }

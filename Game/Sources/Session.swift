@@ -287,7 +287,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private func primeImpact() {
         guard !controllerReady, !reduceMotion,
               let next = run.climb.boughs.lazy.map(\.height).filter({$0 > self.run.climb.height}).min(),
-              next-run.climb.height < 1.2, primedFor != next else {return}
+              next-run.climb.height < max(1.2,run.climb.speed*0.8), primedFor != next else {return}
         primedFor = next
         impactFeedback?.prepare()
     }
@@ -668,7 +668,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var clearAhead: Bool {
         let height = run.climb.height
         return run.crossing == nil && run.slip == nil
-            && !run.climb.boughs.contains {$0.height > height-0.5 && $0.height < height+1.3}
+            && !run.climb.boughs.contains {$0.height > height-0.5 && $0.height < height+max(1.3,run.climb.speed*0.9)}
     }
 
     #if os(macOS)

@@ -26,7 +26,8 @@ struct ViewPose {
     /// Which tree of the wood this is, and the wood's own seed. The hour and the weather follow.
     var tree = 0
     var wood: UInt32 = 0
-    /// Metres climbed in the run so far.
+    /// Metres that set the hour and the weather: a third of those climbed, since three times as many
+    /// go by in a second as when the days of the wood were laid out.
     var climbed: Float = 0
     var light = Daylight.noon
     /// 0 in first person, 1 from behind, anywhere between while the camera moves.
@@ -37,6 +38,14 @@ struct ViewPose {
     /// waits beside the trunk instead of climbing.
     var menu: Float = 0
     var perch: Float = 0
+    /// The paws of a bounding squirrel. Without them the hands go in turn, as on the practice oak.
+    var steps: Climb.Steps?
+    /// 0 at a walk, 1 in a full bound.
+    var bounding: Float = 0
+    /// Climbing speed, m/s, and metres to a stride at it.
+    var speed: Float = Climb.Tuning.climbSpeed, length: Float = Climb.Tuning.strideLength
+    /// How fast it feels, 0...1 and more in a boost. The view opens and the air streams with it.
+    var rush: Float = 0
 }
 
 extension ViewPose {
@@ -81,6 +90,16 @@ extension ViewPose {
         boughs = run.boughs
         course = run.course
         self.reduced = reduced
+        if let after = run.steps, let before = previous.steps {
+            // A paw that lands during this step keeps its old hold until the drawn stride gets there.
+            var now = after
+            for paw in Climb.Paw.allCases where stride < after[paw].landed {now[paw] = before[paw]}
+            steps = now
+            bounding = between(previous.bounding,run.bounding)
+            speed = between(previous.speed,run.speed)
+            length = between(previous.strideLength,run.strideLength)
+            rush = reduced ? 0 : between(previous.rush,run.rush)
+        }
         if run.phase == .impact || run.phase == .summit {
             // The returning paw catches up and closes on the bark. A
             // loaded claw stays on its original point through the stop.
@@ -92,7 +111,11 @@ extension ViewPose {
             // If a second contact replaces a scrape partway through the tick,
             // retain the old impulse until the new contact time.
             let hit = run.blow.flatMap { time < $0.time ? previous.blow : $0 }
-            if let hit {reaction = Self.recoil(hit,at:time)}
+            if var hit {
+                // At speed the head gives way no further than a neck allows.
+                if steps != nil {hit = .init(time:hit.time,side:hit.side,lostSpeed:min(hit.lostSpeed,2.4),fatal:hit.fatal)}
+                reaction = Self.recoil(hit,at:time)
+            }
         }
     }
 
@@ -102,19 +125,24 @@ extension ViewPose {
         let same = previous.tree == run.tree
         self.init(from:same ? previous.climb : run.climb,to:run.climb,blend:blend,tail:tail,reduced:reduced)
         let ticks = Float(run.ticks)-1+blend, second = Climb.Tuning.ticksPerSecond
-        (tree,wood,climbed) = (run.tree,run.seed,Float(run.metres))
+        (tree,wood,climbed) = (run.tree,run.seed,Float(run.metres/3))
         finds = run.climb.course.finds.filter {!run.taken.contains($0.id)}
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
         if let course = run.next, let angle = run.crossingAngle, let last = course.limbs.isEmpty ? nil : run.climb.course.limbs.last {
             // It takes shape behind the trunk while the squirrel passes the last limb.
             let cleared = last.height+last.radius+Climb.Tuning.bodyHalfLength
-            next = (course,angle,min(1,max(0,(height-cleared)/0.45)))
+            next = (course,angle,min(1,max(0,(height-cleared)/1.4)))
         }
         if let air = run.crossing {
             crossing = (air,max(0,Float(air.tick)-1+blend)/Float(Crossing.ticks))
             next?.shown = 1
         }
-        if let fall = run.slip {slip = min(1,max(0,(Float(fall.tick)-1+blend)/Float(Slip.ticks)))}
+        if let fall = run.slip {
+            slip = min(1,max(0,(Float(fall.tick)-1+blend)/Float(Slip.ticks)))
+            // Whatever was in the air clutches at the bark, and lets go again at the end.
+            func ease(_ x: Float) -> Float {let v = min(1,max(0,x)); return v*v*(3-2*v)}
+            liftFactor = 1-ease(slip/0.10)*(1-ease((slip-0.90)/0.10))
+        }
         if run.kind == .endless {
             light = Daylight(hour:Daylight.hour(metres:climbed)).under(rain:sky.x)
         }
@@ -159,7 +187,31 @@ extension ViewPose {
         return ((a.angle,a.height,left.lift*liftFactor),(b.angle,b.height,right.lift*liftFactor))
     }
 
+    /// A paw of the bounding squirrel: on its hold while it bears weight, then through the air in the
+    /// body's own frame to where it will meet the bark.
+    func paw(_ paw: Climb.Paw, _ steps: Climb.Steps) -> Grip {
+        let step = steps[paw]
+        guard stride > step.released else {return (step.hold.angle,step.hold.height,0)}
+        let t = min(1,(stride-step.released)/max(0.01,step.next-step.released))
+        let to = paw.landing(bounding,lean:turning,speed:speed)
+        let along = Climb.Step.path(step.from.height,to.height,t,bounding:bounding)
+        let across = step.from.angle+(to.angle-step.from.angle)*Climb.Step.across(t)
+        let high: Float = paw.isHand ? 0.012+0.003*bounding : 0.020+0.004*bounding
+        return (angle+across,height+along,high*sin(.pi*t))
+    }
+
+    /// What the head takes from the bound: it sinks as the hands take the weight and rises in the
+    /// flight. Metres off the bark and radians of pitch, small and round enough to be felt and not
+    /// seen. The right hand lands on the whole stride, so that is the beat.
+    var bob: SIMD2<Float> {
+        guard steps != nil, !reduced, crossing == nil else {return .zero}
+        // It has faded before the leap, and on a slip.
+        let calm = liftFactor*(1-menu)*min(1,max(0,(course.length-height)/0.6))
+        return SIMD2(-0.0032,0.0065)*(cos(2 * .pi*(stride-0.10))*bounding*calm)
+    }
+
     private func unrestrictedPaw(_ side: Float) -> (angle: Float, height: Float, lift: Float) {
+        if let steps {return paw(side < 0 ? .leftHand : .rightHand,steps)}
         let landings = Self.landings(side, stride), cycle = Climb.Tuning.strideLength
         let phase = stride + (side < 0 ? 0.5 : 0) - Float(landings)
         func landing(after distance: Float) -> Climb.Hold {
@@ -196,6 +248,7 @@ struct ForestFrame {
     var light: F4
     var left: F4
     var right: F4
+    /// Where the light looks, and how fast the run feels.
     var focus: F4
     var feedback: F4
     var grid: F4
@@ -818,15 +871,19 @@ final class Renderer {
             pose.leftHold = nil
             pose.rightHold = nil
             pose.boughs = pose.next?.course.boughs ?? []
+            pose.steps = nil
         }
         let a = pose.angle
         let h = pose.height
         let radial = Course.radial(a), axis = SIMD3<Float>(0,1,0)
-        let shift = pose.reaction
+        // From behind, the bound belongs to the animal and not to the camera.
+        let bob = pose.bob*(1-min(1,pose.chase))
+        let shift = pose.reaction+SIMD4(0,0,bob.x,bob.y)
         let pitch = ViewPose.pitch + shift.w
         let forward = axis*cos(pitch) - radial*sin(pitch)
         let up = radial*cos(pitch) + axis*sin(pitch)
-        var fov = ViewPose.projectionScale(aspect:aspect)
+        // The view opens by two degrees up to full speed, and by three in a boost.
+        var fov = ViewPose.projectionScale(aspect:aspect)*(1+0.04*min(1.6,pose.rush))
         let eyeRadius = bark.stance(a,h) + ViewPose.eyeOffset
         var eye = flight?.eye ?? radial * (eyeRadius+shift.z) + axis*(h+shift.y) + Course.tangent(a)*shift.x
         var look = flight?.forward ?? forward, right = flight?.right ?? Course.tangent(a), top = flight?.up ?? up
@@ -886,7 +943,7 @@ final class Renderer {
         let phase = pose.time * (OakSun.wind/(2 * .pi)) + 0.5/Float(OakSun.slices)
         return ForestFrame(eyeTime:F4(eye,pose.time),rightX:F4(right,aspect*fov),
                            upY:F4(top,fov),look:F4(look,pose.menu),light:F4(light,0),
-                           left:paw(-1),right:paw(1),focus:F4(focus,0),
+                           left:paw(-1),right:paw(1),focus:F4(focus,flight == nil && pose.menu == 0 ? pose.rush : 0),
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            // Above a broken rim the grid is folded away, and a paw finds no wood there.
                            grid:F4(Float(Grove.trunkColumns),Float(own.trunkTop),bark.grid.base,TrunkGrid.perMetre),rootLeft:left,rootRight:rightRoot,
@@ -970,7 +1027,7 @@ final class Renderer {
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, shade, plants, showers.rain, showers.fall] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, shade, plants, showers.rain, showers.fall, showers.air] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
     static let textureSlots = 22
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         let own = (textures + [shadowMap, sprigs, dapple, cloudNoise]).enumerated().map {(slot:$0.offset,texture:$0.element)}
@@ -1043,9 +1100,22 @@ final class Renderer {
         let bark = own.bark
         // From behind, the bark below the squirrel is in view too.
         let lowest: Float = pose.chase > 0 ? -0.8 : -0.25
-        for find in pose.finds where (lowest...4.2).contains(find.height-pose.height) {
+        // Far enough ahead to go for them: 8.7 m at full speed, as far as the next row.
+        let highest = 4.2+1.3*max(0,pose.speed-Climb.Tuning.climbSpeed)
+        for find in pose.finds where (lowest...highest).contains(find.height-pose.height) {
             let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
             finds[find.kind.rawValue].draw(encoder,place:Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0]))
+        }
+        // A paw that lands hard now and then kicks a few crumbs of bark loose.
+        if let steps = pose.steps, pose.bounding > 0.5, pose.slip == 0, !pose.reduced {
+            for paw in [Climb.Paw.rightHand,.leftFoot] {
+                let step = steps[paw], age = (pose.stride-step.landed)*pose.length/max(1,pose.speed)
+                let luck = (step.beat*7+paw.rawValue*5+Int(own.course.seed%97))%5
+                guard age >= 0 && age < 0.15 && luck < 2 else {continue}
+                let place = Course.radial(step.hold.angle)*(bark.radius(step.hold.angle,step.hold.height)+0.002)+SIMD3(0,step.hold.height-0.01,0)
+                let size = (0.10+0.03*Float(luck))*(1-age/0.15)
+                chips.draw(encoder,place:Placement(origin:F4(place,1),spin:F4(step.hold.angle+0.7*Float(luck),size,0,age*2.2),part:[4,0,0,0],tone:own.course.tone))
+            }
         }
         for hole in pose.broken where hole.age < 1.6 {
             let limb = pose.course.boughs[hole.limb]
@@ -1069,7 +1139,7 @@ final class Renderer {
             encoder.draw(.triangleStrip, count: 4, instances: moss.count)
         }
         farWood.draw(encoder, pose: pose, frame: frame)
-        showers.draw(encoder, sky: frame.weather)
+        showers.draw(encoder, sky: frame.weather, rush: frame.focus.w)
     }
 
     /// Offscreen captures and the interactive view share the same two passes.

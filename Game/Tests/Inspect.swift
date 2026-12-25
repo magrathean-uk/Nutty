@@ -88,6 +88,10 @@ struct Inspect {
             let began = CACurrentMediaTime()
             let first = try OakModel(gpu,bark:Bark(renderer.bark,course:old))
             print("One tree built in",CACurrentMediaTime()-began,"s,",first.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
+            // The tallest of many trees, for the memory of the worst case.
+            let tallest = (1...200).flatMap {seed in (1...3).map {Forest(seed:UInt32(seed)).tree($0)}}.max {$0.length < $1.length}!
+            let again = CACurrentMediaTime(), most = try OakModel(gpu,bark:Bark(renderer.bark,course:tallest))
+            print("The tallest of 600,",tallest.length,"m, built in",CACurrentMediaTime()-again,"s,",most.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
             renderer.keep([old,new],adding:first)
             renderer.keep([old,new],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:new)))
             func pose(_ height: Float, _ course: Course) -> ViewPose {
@@ -167,6 +171,45 @@ struct Inspect {
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
                 p.light = p.light.under(rain:p.sky.x)
                 return p
+            }
+        }
+        if ProcessInfo.processInfo.environment["GAIT_VIEWS"] == "1" {
+            // One whole bound in twelve steps, through its eyes and then from behind, at 2, 3 and
+            // 5 m/s. The squirrel really runs there, on a tree whose branches are left out of its way.
+            let course = Forest(seed:7).tree(1)
+            renderer.keep([course],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+            let lean = Float(ProcessInfo.processInfo.environment["LEAN"] ?? "") ?? 0
+            views = []
+            for speed: Float in [2,3,5] {
+                var run = Climb(course:Course(length:400,limbs:[],sideLimbs:[]),legs:.quick), stills: [ViewPose] = []
+                run.start()
+                run.land(at:.init(height:2,angle:0.4),speed:speed,ticks:0)
+                run.pace = speed/Climb.Pace.first
+                run.warm = 0
+                var last = run
+                // Three seconds to settle, then one stride. Take the first gap between rows after that.
+                while run.stride < 14 {last = run; run.warm = 0; _ = run.step(steer:run.stride > 11 ? lean : 0)}
+                for i in 0..<12 {
+                    let goal = 14+Float(i)/12
+                    while run.stride < goal {last = run; run.warm = 0; _ = run.step(steer:lean)}
+                    var p = ViewPose(from:last,to:run,blend:(goal-last.stride)/(run.stride-last.stride))
+                    p.rush = max(0,speed-1.5)/3.5
+                    stills.append(p)
+                }
+                // Lay the stride into open bark, half way between two rows.
+                let rows = course.limbs.map(\.height), low = stills[0].height
+                let shift = (rows[1]+rows[2])/2-2.2-low
+                for behind: Float in [0,1] {
+                    views += stills.map { still in
+                        var p = still, steps = still.steps!
+                        p.height += shift
+                        for paw in Climb.Paw.allCases {steps[paw].hold.height += shift}
+                        (p.steps,p.course,p.boughs,p.chase) = (steps,course,course.boughs,behind)
+                        (p.tree,p.wood,p.climbed) = (1,7,20)
+                        p.time = 3+still.time
+                        return p
+                    }
+                }
             }
         }
         // Close-ups of the waiting squirrel: "face" is the icon's own crop, "turn" eight ways

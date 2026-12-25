@@ -45,7 +45,7 @@ struct Flight {
         let place: V
         if t < Self.crest {
             let s = t/Self.crest, s2 = s*s, s3 = s2*s
-            let run = axis*(Climb.Tuning.climbSpeed*Self.crest), push = thrown*Self.crest
+            let run = axis*(crossing.speed*Self.crest), push = thrown*Self.crest
             place = start*(2*s3-3*s2+1)+run*(s3-2*s2+s)+brow*(3*s2-2*s3)+push*(s3-s2)
         } else {
             let s = t-Self.crest

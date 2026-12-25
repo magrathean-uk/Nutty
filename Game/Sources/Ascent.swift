@@ -10,6 +10,8 @@ struct Crossing: Equatable, Sendable {
     /// Where it leaves the old bark. `landing` is on the new trunk, on the side that faces the
     /// old one, so the angle and the feel of left and right carry over.
     let launch, landing: Climb.Hold
+    /// How fast it ran up to the edge, m/s.
+    var speed = Climb.Tuning.climbSpeed
     var tick = 0
     var progress: Float {Float(tick)/Float(Self.ticks)}
 }
@@ -44,7 +46,8 @@ enum RunEvent: Equatable, Sendable {
 struct Ascent: Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {case practice, endless}
     static let fullHearts = 3
-    /// Two seconds, so that the pace is back to normal before the row after next can be seen.
+    /// Two seconds, so that the pace is back to normal before the row after next can be seen. At full
+    /// speed that is 6.25 m/s.
     static let boostTicks = 240, boostPace: Float = 1.25
 
     let kind: Kind
@@ -83,11 +86,19 @@ struct Ascent: Equatable, Sendable {
     private static let landingSpeed: Float = 0.6
     /// A slip goes this far down, further only when the way across asks for it. It ends this far
     /// beyond the edge of the limb, in radians, and at least this far from any other.
-    private static let slipDrops: [Float] = [0.5, 0.8, 1.2]
+    private static let slipDrops: [Float] = [0.9, 1.2, 1.5]
     private static let slipMargin: Float = 0.15, slipRoom: Float = 0.04
-    /// The boost ends early enough for the speed to be back to usual when its time is up.
-    private static let boostEase = Int((boostPace-1)*Climb.Tuning.climbSpeed
-        / Climb.Tuning.climbAcceleration*Climb.Tuning.ticksPerSecond)
+    /// The boost ends early enough for the speed to be back to usual when its time is up: braking
+    /// hard at first and then easing, as `Climb.Pace` has it.
+    private static let boostEase: Int = {
+        typealias Pace = Climb.Pace
+        var over = (boostPace-1)*Pace.full, ticks = 0
+        while over > 0 {
+            over -= min(Pace.gain,max(Pace.settling,over*Pace.response))*Climb.Tuning.dt
+            ticks += 1
+        }
+        return ticks
+    }()
 
     init(_ kind: Kind = .practice, seed: UInt32 = 0) {
         self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed).tree(0))
@@ -97,8 +108,9 @@ struct Ascent: Equatable, Sendable {
         self.kind = kind
         self.seed = seed
         self.first = first
-        climb = Climb(course:first)
+        climb = Climb(course:first,legs:Self.legs(kind))
     }
+    private static func legs(_ kind: Kind) -> Climb.Legs {kind == .practice ? .steady : .quick}
     /// The next tree, once the squirrel is past the last limb of this one.
     var next: Course? {upcoming}
     /// Fresh metres of bark climbed. Falling, slipping and flying add nothing.
@@ -182,7 +194,8 @@ struct Ascent: Equatable, Sendable {
         }
         if contacts.contains(.finish) {
             crossing = Crossing(launch:.init(height:climb.height,angle:climb.angle),
-                                landing:.init(height:Crossing.landingHeight,angle:crossingAngle ?? climb.angle))
+                                landing:.init(height:Crossing.landingHeight,angle:crossingAngle ?? climb.angle),
+                                speed:climb.speed)
         }
         return events
     }
@@ -202,8 +215,10 @@ struct Ascent: Equatable, Sendable {
         crossing = nil
         crossingAngle = nil
         upcoming = nil
-        let clock = climb.ticks+Crossing.ticks
-        climb = Climb(course:course)
+        let clock = climb.ticks+Crossing.ticks, warm = climb.warm, rush = climb.rush
+        climb = Climb(course:course,legs:Self.legs(kind))
+        // It is as warm as it was before the leap, so the pace is back within a second.
+        (climb.warm,climb.rush) = (warm,rush)
         climb.land(at:flight.landing,speed:Self.landingSpeed,ticks:clock)
         climb.goesOn = true
         return [.landed]
