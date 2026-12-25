@@ -116,8 +116,15 @@ final class FireModel: ScenePart {
             p += (body.right*sin(t*31+1.3*sin(t*11))+body.forward*sin(t*23+2))*0.010
             // Out of the straight space of the animal into the wood.
             let q = p-V(frame.home.0.w,frame.home.1.w,frame.home.2.w)
-            let w = xyz(frame.home.0)*q.x+xyz(frame.home.1)*q.y+xyz(frame.home.2)*q.z
-            return F4(w,(eyes ? 0.10 : 0.26)*pose.blaze.heat*flicker(t))
+            var w = xyz(frame.home.0)*q.x+xyz(frame.home.1)*q.y+xyz(frame.home.2)*q.z, much = (eyes ? 0.10 : 0.26)*pose.blaze.heat*flicker(t)
+            // A limb that bursts throws its light on the trunk for a twelfth of a second, from where it stood.
+            if pose.crossing == nil, let burst = pose.broken.min(by:{$0.age < $1.age}), burst.age < 0.14, pose.course.boughs.indices.contains(burst.limb) {
+                let limb = pose.course.boughs[burst.limb], flash = soft(burst.age/0.025)*(1-soft((burst.age-0.03)/0.10))
+                let from = frame.trunk(1).grown(Course.radial(limb.angle)*(Course.radius+0.20)+V(0,limb.height,0))
+                w += (from-w)*(0.6*flash)
+                much += 0.55*flash
+            }
+            return F4(w,much)
         }
         guard pose.crossing == nil else {return .zero}
         let stand = frame.trunk(1)
@@ -189,7 +196,7 @@ final class FireModel: ScenePart {
         /// A box that stands on the bark there, one way out of it and one up the trunk.
         func onBark(_ angle: Float, _ high: Float, out: Float, up: Float, kind: Float, half: V) -> Job {
             // Where a limb grew, the bark swells out into it. The fire sits on that collar and not out along the limb.
-            let (middle,round) = stand.stand(high), r = kind > 1 ? min(Course.radius+0.14,bark.radius(angle,high)) : bark.radius(angle,high)
+            let (middle,round) = stand.stand(high), r = kind > 1 ? min(Course.radius+0.05,bark.radius(angle,high)) : bark.radius(angle,high)
             var job = Job()
             let z = round*Course.radial(angle), y = round*V(0,1,0), x = simd_cross(y,z)
             job.middle = F4(stand.grown(Course.radial(angle)*(r+out)+V(0,high,0))+y*up,kind)
@@ -205,11 +212,12 @@ final class FireModel: ScenePart {
             let to = Self.xyz(frame.eyeTime)-Self.xyz(job.post), flat = to-Self.xyz(job.y)*simd_dot(to,Self.xyz(job.y))
             return least+(most-least)*Self.soft((simd_dot(simd_normalize(flat+V(1e-5,0,0)),Self.xyz(job.z))+0.1)/0.5)
         }
+        // From far off it is a few pixels, and only its brightness says: here.
         for find in Self.clots(pose).prefix(2).reversed() {
             var job = onBark(find.angle,find.height,out:0.045,up:0.055,kind:1,half:V(0.050,0.090,0.060))
             job.flow.w = pose.time*0.62
             job.state = F4(1,1,1,Float(find.id%13)*0.31)
-            add(job,frame,near:0.05,steps:find.height-pose.height > 5 ? 6 : 12,smoke:0.5,bright:3.4)
+            add(job,frame,near:0.05,steps:find.height-pose.height > 5 ? 6 : 12,smoke:0.5,bright:3.4*(1+min(2,max(0,find.height-pose.height-5)*0.18)))
         }
         if pose.crossing == nil {
             for hole in pose.broken where hole.age < 4.5 && pose.course.boughs.indices.contains(hole.limb) {
@@ -279,7 +287,7 @@ final class FireModel: ScenePart {
                 (job.post,job.postWay) = (F4(V(0,body.origin.y,0),out-0.004),F4(axis,0))
             }
             // The tail swings far out towards the eye, and nothing of the animal may stand before its flames.
-            add(job,near,near:eyes ? 0.13 : 0.34,steps:eyes ? 18 : 19,smoke:0.8,bright:!eyes ? 3.4 : pose.crossing == nil ? 2.4 : 3.6)
+            add(job,near,near:eyes ? 0.13 : 0.34,steps:eyes ? 18 : 19,smoke:0.8,bright:!eyes ? 2.6 : pose.crossing == nil ? 2.0 : 2.8)
         }
         guard !jobs.isEmpty, let e = command.makeComputeCommandEncoder() else {return}
         e.label = "Flames"

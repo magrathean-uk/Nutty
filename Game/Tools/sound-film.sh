@@ -3,7 +3,7 @@
 #   Tools/sound-film.sh <output folder> [name of one situation]
 # SOUND_SOURCES may name another Game folder, to hear an older state. Add SOUND_FLAGS=-DSOUND_BEFORE
 # for a state from before the steps knew the relief of the bark.
-set -euo pipefail
+set -euo pipefail; shopt -s nullglob
 cd "$(dirname "$0")/.."
 mkdir -p "$1"
 to=$(cd "$1" && pwd)
@@ -14,9 +14,9 @@ trap 'rm -rf "$p"' EXIT
 mkdir -p "$p/Game/Assets"
 cp -R "$from/Sources" "$from/Tests" "$p/Game/"
 cp Tests/SoundFilm.swift "$p/Game/Tests/"
-cp "$from"/Assets/{*.wav,Height.bin,Growth.bin} "$p/Game/Assets/"
+cp "$from"/Assets/{*.wav,*.m4a,Height.bin,Growth.bin} "$p/Game/Assets/"
 cd "$p/Game"
-xcrun swiftc -O -swift-version 6 -j 3 ${SOUND_FLAGS:-} -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundFilm}.swift -o "$p/film"
+xcrun swiftc -O -swift-version 6 -j 3 ${SOUND_FLAGS:-} -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundFilm}.swift -o "$p/film"
 "$p/film" Assets "$p" ${2:-} | tee "$to/levels.txt"
 draw() {
     name=$(basename "$1" .wav)

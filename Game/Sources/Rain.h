@@ -1,7 +1,7 @@
 // Weather: a passing shower and leaves that let go. Every drop and leaf is worked out from its
 // number, the forest clock and the eye, so a pause or a replay holds the same picture.
 #pragma once
-#include "Common.h"
+#include "Fire.h"
 
 // As Showers in Weather.swift has them.
 constant uint rainDrops=1500, splashes=28;
@@ -41,7 +41,7 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         float z=q.y>0.f ? za : zb;
         float width=clamp(.0019f/z,.0012f,.0042f);
         o.clip=seen((q.y>0.f ? a : b)+float2(along.y,-along.x)*(q.x*width),z,f);
-        o.tone=float4(finishLight(f.skylight.rgb*.5f+f.sun.rgb*(.03f+.3f*back),f.ground.w),alpha);
+        o.tone=float4(finishLight(f.skylight.rgb*.5f+f.sun.rgb*(.03f+.3f*back)+fireAir(head,f)*.4f,f.ground.w),alpha);
     } else if(n<rainDrops+splashes) {
         // A drop bursts on the bark: a few crumbs of water that jump off it and fall back, gone in a
         // twelfth of a second. Each lands somewhere new.

@@ -4,6 +4,7 @@
 // same place. Without a fire none of this runs. Flames, sparks and the light on the bark are in Fire.h.
 #pragma once
 #include "Fur.h"
+#include "Fire.h"
 
 // How bright the hottest hair is by day and by night, as the camera takes it.
 #ifndef SINGED

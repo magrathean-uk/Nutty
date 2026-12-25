@@ -45,8 +45,10 @@ inline Vertex carry(Vertex v,constant Place& at,constant Frame& f) {
         p.yz=float2(p.y*ca-p.z*sa,p.y*sa+p.z*ca);
         n.yz=float2(n.y*ca-n.z*sa,n.y*sa+n.z*ca);
         // Up the trunk with the squirrel's push, outwards, then down.
-        p+=float3(sin(k*3.f+own)*.9f,2.7f+1.3f*cos(own),.42f+.36f*sin(own))*t*(1.f-.22f*t);
-        p.y-=4.9f*t*t;
+        float3 fly=float3(sin(k*3.f+own)*.9f,2.7f+1.3f*cos(own),.42f+.36f*sin(own))*t*(1.f-.22f*t)-float3(0,4.9f*t*t,0), at_=fly*at.spin.y;
+        // One that comes right at the lens would be a flat board across the picture.
+        at_=at.origin.xyz+float3(at_.x*c+at_.z*s,at_.y,at_.z*c-at_.x*s)-homeward(f.eyeTime.xyz,f);
+        p=p*smoothstep(.14f,.42f,length(at_))+fly;
     } else if(v.p.w==11.f) {
         // The winged seeds twirl on their thread, faster when the wind takes them. FindModels has the same line.
         float a=f.breeze.x*2.6f+1.1f*sin(f.breeze.x*.71f+at.spin.z)+at.spin.z*2.f, sa=sin(a), ca=cos(a);
@@ -189,6 +191,8 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     // there is part of the soft light, and all that follows from the sun can be left out.
     // What the animal itself keeps from the bark round it.
     float2 under=wood ? underAnimal(i.local,f,lapSky,lapSun) : float2(1);
+    // While it burns it lights the bark that it covers.
+    under.x=mix(under.x,1.f,.70f*f.fire.x);
     float3 crowned=at.part.x==0 ? inCrown(i.local,at) : own;
     float2 veils=float2(0,1);
     float direct=0.f;

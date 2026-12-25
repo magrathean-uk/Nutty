@@ -40,10 +40,12 @@ ff -ss 37 -t 18 -i "$src/Animals/0146.wav" -ss 57.5 -t 18 -i "$src/Animals/0146.
 ff -ss 38 -t 64.4 -i "$src/2749.wav" -filter_complex \
   "[0:a]highpass=f=1500,highpass=f=1500,highpass=f=1500,lowpass=f=8000,acompressor=threshold=-46dB:ratio=5:attack=4:release=220:knee=6,volume=14dB,asplit=2[h][m];
    [h]atrim=duration=2,asetpts=PTS-STARTPTS[head];[m]atrim=start=2,asetpts=PTS-STARTPTS[body];
-   [body][head]acrossfade=d=2:c1=qsin:c2=qsin,alimiter=limit=0.8:level=0" "${raw[@]}" "$o/dawn.wav"
+   [body][head]acrossfade=d=2:c1=qsin:c2=qsin,alimiter=limit=0.8:level=0" "${raw[@]}" "$p/dawn.wav"
+# Two thirds of all the sound on disk otherwise. It is unpacked once while loading, and its ends still meet.
+afconvert -f m4af -d aac -b 256000 -q 127 -s 0 "$p/dawn.wav" "$o/dawn.m4a"
 
 # Steps in snow, higher than a boot's, since a paw breaks smaller pieces.
 small='highpass=f=260,highpass=f=260,asetrate=48000*1.25,aresample=48000'
 for n in 2890 0208 3363; do ff -i "$src/Animals/$n.wav" -af "aresample=48000,$small" -ac 1 -ar 48000 -c:a pcm_f32le "$p/$n.wav"; done
 "$p/cut" snow "$p/2890.wav" "$p/0208.wav" "$p/3363.wav" "$o/snow.wav"
-ls -l "$o"/{robin,bee,needles,dawn,snow}.wav
+ls -l "$o"/{robin,bee,needles,snow}.wav "$o/dawn.m4a"

@@ -513,6 +513,7 @@ fragment half4 rimGrowthPixel(RimGrowth i [[stage_in]],constant Frame& f [[buffe
     // Thin as it is, it glows with the light behind it.
     lit+=through*(sunlit(f)*(sun*max(0.f,-NoL)*.75f)+ambient*(.16f*float(i.open)));
     lit=moonlit(lit,.45f,f);
+    lit+=fireLeaf(p,F,face,through*.6f,f);
     lit=lit*float(i.air.w)+float3(i.air.rgb);
     return half4(half3(finishLight(lit,f.ground.w)),half(cover));
 }

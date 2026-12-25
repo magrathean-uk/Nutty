@@ -377,8 +377,9 @@ inline float3 sheetLight(float3 base,float3 N,float3 face,float ao,float rough,f
     float wrap=mix(NoL,saturate((dot(N,L)+.35f)/1.35f),through);
     return base*ambient+f.sun.xyz*direct*(base*wrap+spec*NoL)*mix(1.f,ao,.6f);
 }
-inline half4 sheetDone(float3 c,float cover,half4 air,constant Frame& f) {
+inline half4 sheetDone(float3 c,float cover,half4 air,constant Frame& f,float3 glow=0.f) {
     if(f.skylight.w>0.f)c=moonlit(c,.5f,f);
+    c+=glow;
     c=c*float(air.w)+float3(air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),half(cover));
 }
@@ -393,7 +394,7 @@ fragment half4 sheetPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1
     float3 G=normalize(float3(i.normal)), T=normalize(float3(i.across)), B=cross(G,T), V=normalize(f.eyeTime.xyz-i.world);
     float cover=patchCover(i.chart), pixel=max(length(dfdx(i.at)),length(dfdy(i.at)));
     float there, soften=max(.05f,pixel*6.f);
-    float3 c;
+    float3 c, glow=0.f;
     {
         float2 q=i.at*float2(3.3f,3.3f);
         float4 tuft=tufts.sample(tile,q), wide=crust.sample(tile,i.at*.8f+.2f);
@@ -413,8 +414,9 @@ fragment half4 sheetPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1
         c=sheetLight(green,normalize(mix(N,G,.6f*snow)),G,mix(.50f,1.f,smoothstep(.05f,.6f,tuft.z)),mix(.95f,.38f,wet*tip),.6f,direct,V,f);
         c+=f.skylight.xyz*(wet*tip*.10f*pow(1.f-saturate(dot(N,V)),2.f));
         c+=f.sun.xyz*(direct*2.f*frost*tip*snowSparkle(i.at,pixel,N,normalize(V+f.light.xyz)));
+        glow=fireLight(i.world,N,V,green,mix(.95f,.38f,wet*tip),f);
     }
-    return sheetDone(c,f.feedback.w<0 ? there : 1.f,i.air,f);
+    return sheetDone(c,f.feedback.w<0 ? there : 1.f,i.air,f,glow);
 }
 // Water that runs down the bark, and the clear ice that it freezes to. One sees the bark through both.
 fragment half4 seepPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> crust [[texture(HIGH(35))]],
@@ -447,7 +449,8 @@ fragment half4 seepPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1)
     float dark=mix(.38f,.32f,ice);
     float alpha=saturate(there*(dark+milk+fresnel*.5f));
     float3 c=(light*there+pale*(milk*there))/max(alpha,.02f);
-    half4 o=sheetDone(c,alpha,i.air,f);
+    // Water and ice mirror a fire: a wide glint over what little they scatter.
+    half4 o=sheetDone(c,alpha,i.air,f,fireLight(i.world,N,V,.06f,mix(.16f,.10f,ice),f)*2.f);
     return o;
 }
 
@@ -515,7 +518,7 @@ fragment half4 stuckPixel(StuckLeaf i [[stage_in]],constant Frame& f [[buffer(1)
     float3 c=sheetLight(base,N,G,.85f,mix(.62f,.22f,wet),.2f,direct,V,f);
     float3 R=reflect(-V,N);
     c+=f.skylight.xyz*(wet*(.05f+.7f*pow(1.f-saturate(dot(N,V)),5.f))*saturate(.6f*R.y+.5f));
-    return sheetDone(c,cover,i.air,f);
+    return sheetDone(c,cover,i.air,f,fireLeaf(i.world,N,base,base*.5f,f));
 }
 
 // MARK: Icicles
@@ -696,6 +699,7 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
         light=f.skylight.xyz*.95f+f.sun.xyz*(.10f+.9f*b4+1.6f*flash*(.35f+.65f*back));
     }
     if(f.skylight.w>0.f)light=moonlit(light,.5f,f);
+    light+=fireAir(p,f);
     float4 air=airAt(p,f);
     o.tone=half4(half3(finishLight(light*air.w+air.rgb,f.ground.w)),half(min(alpha,.96f)));
     return o;
@@ -743,6 +747,7 @@ vertex Flake powderVertex(constant Frame& f [[buffer(1)]],constant Place& at [[b
     float b=pow(saturate(dot(d/far,f.light.xyz)),4.f);
     float3 light=mix(f.ground.xyz,f.skylight.xyz,.6f)*.80f+f.sun.xyz*(.08f+.40f*b);
     if(f.skylight.w>0.f)light=moonlit(light,.5f,f);
+    light+=fireAir(p,f);
     float4 air=airAt(p,f);
     o.tone=half4(half3(finishLight(light*air.w+air.rgb,f.ground.w)),half(min(alpha,.96f)));
     return o;

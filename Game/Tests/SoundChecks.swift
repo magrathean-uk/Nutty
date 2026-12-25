@@ -17,11 +17,15 @@ struct SoundChecks {
 
     static let clips = ["forest", "crack", "friction", "grip1", "grip2", "grip3", "grip4", "claws", "leaves", "creak", "birds", "robin", "bee", "needles", "dawn", "snow"]
     static let paws = [false, true]
+    /// A loop may be packed, and everything else is plain.
+    static func file(_ clip: String, _ bundle: Bundle) -> URL? {
+        ["m4a", "wav"].lazy.compactMap { bundle.url(forResource: clip, withExtension: $0) }.first
+    }
 
     static func main() throws {
         guard CommandLine.arguments.count > 1, let real = Bundle(path: CommandLine.arguments[1]),
-              clips.allSatisfy({ real.url(forResource: $0, withExtension: "wav") != nil }) else {
-            print("usage: sound <folder with the wav files>"); exit(2)
+              clips.allSatisfy({ file($0, real) != nil }) else {
+            print("usage: sound <folder with the sound files>"); exit(2)
         }
         let files = FileManager.default
         let scratch = files.temporaryDirectory.appendingPathComponent("nutty-sound-" + UUID().uuidString)
@@ -30,9 +34,9 @@ struct SoundChecks {
         for folder in [empty, damaged] { try files.createDirectory(at: folder, withIntermediateDirectories: true) }
         for (n, clip) in clips.enumerated() {
             // Some are not audio at all, others stop just after the header.
-            let start = try Data(contentsOf: real.url(forResource: clip, withExtension: "wav")!).prefix(60)
+            let whole = file(clip, real)!, start = try Data(contentsOf: whole).prefix(60)
             try (n.isMultiple(of: 2) ? Data("not a sound".utf8) : start)
-                .write(to: damaged.appendingPathComponent(clip + ".wav"))
+                .write(to: damaged.appendingPathComponent(whole.lastPathComponent))
         }
 
         try assets(real)
@@ -45,6 +49,7 @@ struct SoundChecks {
         weatherLevels()
         ears()
         seasons()
+        fires()
         year()
         #if AUDIO_PROOF
         passages()
@@ -72,6 +77,7 @@ struct SoundChecks {
             songs("assets", weather.near)
             neighbours("assets", weather.near)
             yearSounds("assets", recorded, weather.near)
+            fireSounds("assets", recorded, weather)
             shaken("assets", weather.near)
             #if AUDIO_PROOF
             try weathers("assets", recorded, weather)
@@ -84,15 +90,31 @@ struct SoundChecks {
             return
         }
         // Everything loud at once, with what the year adds. Three parts, so that they can run side by side.
-        if let part = ProcessInfo.processInfo.environment["SOUND_ONLY"], part.hasPrefix("peaks") {
+        if let part = ProcessInfo.processInfo.environment["SOUND_ONLY"], part.hasPrefix("peaks") || part == "cues" {
+            // SOUND_BANK=fallback has the sounds that stand in for missing files.
+            let spare = ProcessInfo.processInfo.environment["SOUND_BANK"] == "fallback"
+            let (name, bank, loops) = spare ? ("fallback", made, plain) : ("assets", recorded, weather)
             switch part {
             case "peaks-wind":
-                try busiest("assets", recorded)
-                try windy("assets", recorded, weather)
-            case "peaks-weather": try busiestWeather("assets", recorded, weather)
-            default: try busiestYear("assets", recorded, weather)
+                try busiest(name, bank)
+                try windy(name, bank, loops)
+            case "peaks-weather": try busiestWeather(name, bank, loops)
+            case "peaks-fire": try busiestFire(name, bank, loops)
+            // Every step, cue and whole climb.
+            case "cues":
+                inspect(name, bank, recorded: !spare)
+                cues(name, bank)
+                try runs(name, bank, Bark(real))
+                runSounds(name, bank)
+                steps(name, bank)
+                wetClaws(name, bank)
+                try touches(name, bank)
+                #if AUDIO_PROOF
+                try retries(name, bank)
+                #endif
+            default: try busiestYear(name, bank, loops)
             }
-            print("\(checks - failures)/\(checks) checks of \(part) passed")
+            print("\(checks - failures)/\(checks) checks of \(part) passed, \(name)")
             if failures > 0 { try? files.removeItem(at: scratch); exit(1) }
             return
         }
@@ -112,11 +134,13 @@ struct SoundChecks {
             songs(name, weather.near)
             neighbours(name, weather.near)
             yearSounds(name, bank, weather.near)
+            fireSounds(name, bank, weather)
             shaken(name, weather.near)
             try touches(name, bank)
             try windy(name, bank, weather)
             try busiestWeather(name, bank, weather)
             try busiestYear(name, bank, weather)
+            try busiestFire(name, bank, weather)
             #if AUDIO_PROOF
             try retries(name, bank)
             try weathers(name, bank, weather)
@@ -195,7 +219,7 @@ struct SoundChecks {
 
     static func assets(_ bundle: Bundle) throws {
         for clip in clips {
-            let file = try AVAudioFile(forReading: bundle.url(forResource: clip, withExtension: "wav")!)
+            let file = try AVAudioFile(forReading: file(clip, bundle)!)
             expect(file.processingFormat.sampleRate == 48_000, "\(clip) is not 48 kHz")
             guard let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
             else { expect(false, "\(clip) has no samples"); continue }
@@ -537,6 +561,11 @@ struct SoundChecks {
         [levels.dusk, levels.nightBed, levels.patter, levels.downpour, levels.wash, levels.drips,
          levels.needles, levels.patterLeaves, levels.dryLeaves, levels.chorus, levels.leaves, levels.crowns]
     }
+    /// The rain among them, which goes on between the trees.
+    static func rains(_ levels: MixLevels) -> [Float] { [levels.patter, levels.downpour, levels.wash] }
+    static func rest(_ levels: MixLevels) -> [Float] {
+        [levels.dusk, levels.nightBed, levels.drips, levels.needles, levels.patterLeaves, levels.dryLeaves, levels.chorus, levels.leaves]
+    }
     static func gains(_ levels: MixLevels) -> [Float] {
         [levels.forest, levels.lowAir, levels.highAir] + newBeds(levels)
     }
@@ -588,8 +617,12 @@ struct SoundChecks {
         expect(opening.forest == 0, "birds are heard before night falls")
 
         levels = settled(Surroundings(rain: 1, wet: 1, night: 1))
+        let below = rains(levels)
         for n in 0 ..< 70 { tick(Surroundings(rain: 1, wet: 1, night: 1), flight: Float(n) / 69) }
-        expect(newBeds(levels).dropLast().allSatisfy { $0 == 0 }, "the weather follows a leap into the air")
+        expect(rest(levels).allSatisfy { $0 == 0 }, "the wood follows a leap into the air")
+        // It rains there too, at half its level.
+        expect(below.allSatisfy { $0 > 0.05 } && zip(rains(levels), below).allSatisfy { abs($0 / $1 - 0.5) < 0.01 },
+               "the rain in mid air is \(rains(levels)) of \(below)")
         // Only the crowns of the wood far below are left, and they are faint.
         expect(levels.crowns > 0 && levels.crowns < 0.12, "the wood below is \(levels.crowns) in mid air")
     }
@@ -860,6 +893,7 @@ struct SoundChecks {
 
     /// The loudest second the endless run can bring: a boosted climb, a whole trail, a scrape
     /// and a breaking limb over the wood, each cue at its loudest take.
+    /// In a fire the limb bursts as after many others, with crackle and a hiss on top.
     static func busiest(_ name: String, _ bank: SoundBank, around: Surroundings = Surroundings(),
                         weather: WeatherLoops? = nil, air gust: Passage? = nil, song near: NearSounds? = nil) throws {
         func loudest(_ cue: RunCue) -> AVAudioPCMBuffer {
@@ -879,15 +913,26 @@ struct SoundChecks {
                 let grips = (0 ..< SoundBank.gripTakes).map { bank.grip(right: paw, take: $0, growth: 0, boosted: true) }
                 let grip = around.wet > 0 ? bank.damped(grips[n], wet: around.wet, tick: n % SoundBank.wetTicks, right: paw)
                     : grips[n]
-                sounds.append((0.112 * Double(n), grip, ContactCues.loudestHand * held(0.112 * Double(n))))
-                sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), ContactCues.loudestFeet * held(0.112 * Double(n) + 0.05)))
+                sounds.append((0.112 * Double(n), grip, ContactCues.loudestHand * around.aside * held(0.112 * Double(n))))
+                sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), ContactCues.loudestFeet * around.aside * held(0.112 * Double(n) + 0.05)))
             }
             let steps = sounds.count
             for step in 0 ..< 5 { sounds.append((0.1 * Double(step), acorns[step], 1)) }
             sounds.append((0.5, trail, 1))
             let scrape = bank.damped(bank.scrapesCentre[0], wet: around.wet)
-            sounds.append((offset, scrape, 0.46 * 1.15))
+            sounds.append((offset, scrape, 0.46 * 1.15 * around.aside))
             sounds.append((offset + 0.1, limb, 1))
+            var pops = [(at: Double, sound: [Float], level: Float)]()
+            if around.heat > 0 {
+                var random = Noise(seed: UInt64(offset * 10_000) + 3)
+                sounds.append((crack, EmberSynth.burst(&random, strength: 1, wood: bank.wood).buffer(bank.format)!, 1))
+                // As loud as `FireLife` ever plays them, three at a time and a fourth voice for the hiss.
+                // They are on the bus of the wood, which a break holds down.
+                for n in 0 ..< 24 {
+                    let sound = n % 8 == 7 ? (EmberSynth.steam(&random, seconds: 0.7), Float(0.24)) : (EmberSynth.crackle(&random, wood: bank.wood), 0.42)
+                    pops.append((0.08 * Double(n), sound.0, sound.1))
+                }
+            }
             var levels = MixLevels()
             let air = gust ?? Passage(speed: 1.875, height: 0, angle: 0, limbs: [])
             for _ in 0 ..< 300 {
@@ -909,9 +954,13 @@ struct SoundChecks {
                             mix[i] += pcm[(i + Int(offset * 480_000)) % Int(loop.frameLength)] * gain * bed.ambience
                         }
                     }
+                    for pop in pops {
+                        let first = Int(pop.at * SoundBank.sampleRate)
+                        for i in max(start, first) ..< max(max(start, first), min(start + 960, first + pop.sound.count)) { mix[i] += pop.sound[i - first] * pop.level * bed.ambience }
+                    }
                     // A robin as near as it lets the squirrel come, held down by the break like the wood.
                     if let near, let song = near.song(RobinSong.phrase(Int(offset * 100)), distance: 3.4) {
-                        for i in start ..< start + 960 { mix[i] += song[(i + 24_000) % song.count] * Nearby.songLevel * Nearby.songFall(3.4) * bed.ambience }
+                        for i in start ..< start + 960 { mix[i] += song[(i + 24_000) % song.count] * Nearby.songLevel * Nearby.windShare(bed.storm) * Nearby.songFall(3.4) * bed.ambience }
                     }
                 }
                 var chooser = RunCues(seed: 1)

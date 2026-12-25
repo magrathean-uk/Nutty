@@ -12,8 +12,9 @@ inline float fireShown(constant Frame& f) {return 1.f/sqrt(max(.05f,f.ground.w))
 
 // A flame of soot, about 1,900 K.
 constant float3 fireTint=float3(1.f,.40f,.105f);
-// So far it reaches, squared: a small flame lights nothing at ten metres, and there it need not be worked out.
-inline float fireReach(constant Frame& f) {return min(144.f,400.f*f.flame.w);}
+// So far it reaches, squared: a small flame lights nothing at ten metres, and there it need not be worked out. The light
+// of a clot is nearly all that a clot costs, so it ends where daylight drowns it, and further out by night.
+inline float fireReach(constant Frame& f) {return min(144.f,mix(9.f,50.f,smoothstep(.05f,.068f,f.flame.w))*f.flame.w*clamp(f.ground.w,1.f,6.f));}
 // What a place with this colour, looking towards N, sends to the eye from the light of the fire. The fire is as large
 // as the animal, so its light comes from a little all round and goes softly over an edge. `rough` as in Surface.
 // Costs nothing where nothing burns.
@@ -39,6 +40,13 @@ inline float3 fireLeaf(float3 p,float3 N,float3 top,float3 through,constant Fram
     if(d2>most)return float3(0);
     float c=dot(N,d)*rsqrt(d2+1e-5f);
     return fireTint*(f.flame.w*min(1.f,fireShown(f))*(1.f-smoothstep(.4f*most,most,d2))*1.35f/(d2+.095f))*(top*saturate(c)+through*saturate(-c)+.12f*top);
+}
+// What small and pale things in the air scatter of it: flakes, drops, smoke. Per corner.
+inline float3 fireAir(float3 p,constant Frame& f) {
+    if(f.flame.w<=0.f)return float3(0);
+    float3 d=f.flame.xyz-p;
+    float d2=dot(d,d), most=fireReach(f);
+    return fireTint*(f.flame.w*min(1.f,fireShown(f))*(1.f-smoothstep(.4f*most,most,d2))*.60f/(d2+.095f));
 }
 // The colour of what glows at so many Kelvin, and how bright beside 1,900.
 inline float3 fireColour(float T) {
@@ -153,9 +161,12 @@ inline FireGas fireGas(float3 p,constant FireJob& j,texture3d<float> field,textu
     if(kind==0) {
         float4 v=field.sample(fireRoom,p/half_*.5f+.5f);
         g={v.x,v.y,v.z,0.f};
-        much=mix(.80f,1.90f,smoothstep(0.f,.10f,g.down));
-        // Behind the body the gas comes apart. Without this limit the wake is one slab.
-        g.Z=min(g.Z,mix(1.9f,.42f,smoothstep(.0f,.085f,g.down)));
+        much=mix(.80f,1.75f,smoothstep(0.f,.08f,g.down));
+        // Behind the body the wind tears the gas into thin sheets with dark gaps between them, fewer and fewer. Without
+        // this limit the wake is one slab.
+        g.Z=min(g.Z,mix(1.7f,-.75f,smoothstep(.0f,.17f,g.down)));
+        scale=.088f;
+        stretch=.25f;
     } else if(kind==1) {
         float3 d=p-float3(0,-half_.y*.62f,-.027f);
         float r=.021f, along=dot(d,w), aside=length(d-w*along);
@@ -167,29 +178,33 @@ inline FireGas fireGas(float3 p,constant FireJob& j,texture3d<float> field,textu
     } else if(kind==2) {
         float t=j.state.y, out=1.f-exp(-9.f*t);
         float3 c=float3(0,.22f*(1.f-exp(-4.f*t)),-half_.z*.55f+.26f*(1.f-exp(-5.f*t)));
-        float r=.05f+.27f*out;
+        float r=.05f+.19f*out;
         // A few great lobes, so that it is no ball.
         float3 d=p-c, push=grain.sample(fireNoise,d*.75f+j.state.w*float3(.31f,.17f,.43f)-w*(t*.12f),level(0)).rgb;
         d+=push*(.05f+.20f*out);
         float far=length(d*float3(1,.80f,1));
-        g.Z=1.1f*(1.f-far/r)+.25f-1.9f*t-.7f*smoothstep(.05f,.30f,t)*saturate(1.f-far/r);
-        g.down=.02f+.34f*t+.10f*far/r;
+        g.Z=1.1f*(1.f-far/r)+.25f-2.6f*t-.9f*smoothstep(.03f,.20f,t)*saturate(1.f-far/r);
+        // It is torn open almost at once, so that the way ahead shows through it.
+        g.Z=min(g.Z,mix(1.2f,-.35f,smoothstep(.02f,.22f,t)));
+        g.down=.03f+.62f*t+.13f*far/r;
         q=d/(.55f+1.5f*out);
-        scale=.20f;
+        scale=.15f;
         stretch=.34f;
-        much=1.35f;
+        much=1.55f;
     } else {
         float3 d=p-float3(0,-half_.y*.55f,-half_.z*.72f);
         float R=j.state.w, along=max(0.f,dot(d,w));
-        g.Z=.62f-length(float2(max(0.f,abs(d.x)-R*.75f)+.8f*abs(d.z),along*.16f+max(0.f,-dot(d,w)-R)))/.045f-1.1f*(1.f-j.state.x);
-        g.Z=min(g.Z,mix(.62f,.05f,smoothstep(0.f,.16f,along)));
+        // Two or three places of the torn wood burn, each of them narrower the higher it goes.
+        float tongues=.5f+.5f*cos(d.x/max(R,.02f)*4.3f+j.state.w*90.f+1.7f*sin(j.flow.w*2.3f)), gone=smoothstep(0.f,.17f,along);
+        g.Z=.62f-length(float2(max(0.f,abs(d.x)-R*mix(.60f,.15f,gone))+.8f*abs(d.z),along*mix(.42f,.13f,tongues)+max(0.f,-dot(d,w)-R)))/.045f-1.1f*(1.f-j.state.x);
+        g.Z=min(g.Z,mix(.80f,-.45f,gone))-.45f*(1.f-tongues);
         g.down=along;
         // Narrow tongues with gaps, and no wall of fire.
         scale=.075f;
         much=mix(1.2f,2.0f,smoothstep(0.f,.10f,along));
     }
     // Too far from all that burns for any lump to reach: most of the box.
-    if(g.Z<-1.25f-2.f*much)return g;
+    if(g.Z<-1.25f-1.2f*much)return g;
     // The gas takes its lumps with it. The fine ones go faster and are pushed about by the large ones.
     float along=dot(q,w);
     float3 s=(q-w*(along*(1.f-stretch)))/scale;
@@ -229,7 +244,8 @@ kernel void fireMarch(texture2d<float,access::write> out [[texture(0)]],texture3
     float through=1.f, closest=1.f;
     if(t1>t0) {
         int kind=int(j.middle.w);
-        int steps=int(j.clock.w);
+        // A sheet is whole however long a step is, so fifteen show the same as nineteen.
+        int steps=kind==0 ? min(int(j.clock.w),15) : int(j.clock.w);
         float dt=(t1-t0)/float(steps);
         // One start for all of a square of four, turned from point to point: it hides what steps there are.
         float shift=fract(52.9829189f*fract(dot(float2(at),float2(.06711056f,.00583715f))));
@@ -246,19 +262,20 @@ kernel void fireMarch(texture2d<float,access::write> out [[texture(0)]],texture3
                 float down=.5f*(g.down+h.down), Z=.5f*(g.Z+h.Z), mid=t+.5f*ds;
                 // The sheet in which it burns, and the glowing soot inside of it. Further on both are thinner.
                 float sheet=fireSheet(g.Z,h.Z,.42f,.10f), soot=smoothstep(.40f,1.15f,Z);
-                float T=2030.f-1900.f*max(0.f,down-.02f)-260.f*saturate(.55f-Z)+110.f*soot+150.f*(g.warm+h.warm)*.5f;
+                float T=2010.f-(kind==0 ? 2700.f : 1900.f)*max(0.f,down-.02f)-260.f*saturate(.55f-Z)+110.f*soot+210.f*(g.warm+h.warm)*.5f;
                 T=max(T,1000.f);
-                float close=smoothstep(.045f,.12f,mid), dens=ds*100.f*close;
+                float close=kind==2 ? smoothstep(.22f,.75f,mid) : smoothstep(.045f,.12f,mid), dens=ds*100.f*close;
                 float glow=fireGlow(T);
-                // Soot burns away at the end of a tongue. A dull glow that stayed would look like brown glass.
-                glow*=smoothstep(.12f,.62f,glow);
-                float3 e=fireColour(T)*glow*(sheet*1.5f+soot*.22f);
+                // Soot burns away at the end of a tongue, and the last of it is deep red. What stayed longer would look
+                // like brown glass.
+                glow*=smoothstep(.02f,.26f,glow);
+                float3 e=fireColour(T)*glow*(sheet*1.5f+soot*.22f)*(kind==2 ? .55f : kind==0 ? .82f : 1.f);
                 // At the root it is clear and blue: there is air enough and no soot yet.
                 float root=kind==2 ? 0.f : exp(-max(0.f,g.skin)*(kind==1 ? 420.f : 170.f))*saturate(1.f-down*(kind==1 ? 25.f : 22.f));
                 e=mix(e,float3(.020f,.045f,.15f)*(sheet+.4f*soot),.62f*root);
                 float smoke=j.clock.y*smoothstep(-1.1f,-.2f,Z)*(1.f-soot)*smoothstep(.08f,.30f,down);
                 // What glows also covers: it is soot. So no blue of the sky mixes into it. Once cool it is only thin smoke.
-                float tau=dens*(.40f*sheet+.075f*soot)*(1.f-.93f*root)*(.10f+.90f*saturate(1.6f*glow))+dens*.022f*smoke;
+                float tau=dens*(.40f*sheet+.075f*soot)*(1.f-.93f*root)*(.04f+.96f*saturate(1.5f*glow))+dens*.022f*smoke;
                 light+=through*(e*dens+float3(.10f,.097f,.094f)*(j.look.w*dens*.022f*smoke));
                 through*=exp(-tau);
             }
@@ -269,7 +286,7 @@ kernel void fireMarch(texture2d<float,access::write> out [[texture(0)]],texture3
         }
     }
     // The animal itself stays to be seen through it: over its back the flame is a thin veil.
-    float veil=j.middle.w==0.f ? mix(.05f+.60f*smoothstep(.7f,6.f,light.r*j.clock.z*.42f),1.f,smoothstep(-.010f,.034f,closest)) : 1.f;
+    float veil=j.middle.w==0.f ? mix(.04f+.41f*smoothstep(1.0f,6.f,light.r*j.clock.z*.42f),1.f,smoothstep(-.006f,.030f,closest)) : 1.f;
     light*=j.clock.z*.36f*veil;
     through=mix(1.f,through,veil);
     out.write(float4(light,1.f-through),at+j.tile.xy);
@@ -294,10 +311,12 @@ fragment half4 firePixel(FireRaster i [[stage_in]],constant Frame& f [[buffer(1)
 // A splinter that burns as it flies: black where it has burnt, and its edges glow until the air has cooled them.
 inline Surface fireSplinter(Surface s,float3 local,float own,float age,constant Frame& f,texture2d<float> detail) {
     float n=detail.sample(tile,local.xy*4.f+own,bias(1.f)).z*.6f+detail.sample(tile,local.zx*9.f+own*3.f,bias(1.f)).z*.4f;
-    float burnt=smoothstep(.62f,.35f,n-.25f*own-.30f*min(age*2.f,1.f)), rim=exp(-pow((n-.25f*own-.30f*min(age*2.f,1.f)-.45f)*9.f,2.f));
+    float burnt=smoothstep(.74f,.44f,n-.25f*own-.30f*min(age*2.f,1.f)), rim=exp(-pow((n-.25f*own-.30f*min(age*2.f,1.f)-.45f)*16.f,2.f));
     float T=1720.f-430.f*age-160.f*own;
-    s.base=mix(s.base,float3(.012f,.010f,.009f),burnt);
-    s.glow+=fireColour(T)*(fireGlow(T)*(3.2f*rim*rim+.35f*burnt*smoothstep(.42f,.6f,n))*fireShown(f));
+    // Char is dull. It flies through the middle of the fire, whose glint would turn it to pale wood.
+    s.rough=1.f;s.ao*=.12f;
+    s.base=mix(s.base*.30f,float3(.012f,.010f,.009f),burnt);
+    s.glow+=fireColour(T)*(fireGlow(T)*(.36f*rim*rim+.05f*burnt*smoothstep(.46f,.64f,n))*fireShown(f));
     return s;
 }
 
@@ -312,9 +331,11 @@ inline FireSpark sparkSeen(float3 p,float3 speed,float size,float T,float much,u
     if(z<.09f || much<=0.f)return sparkNone();
     FireSpark o;
     float2 q=float2(v&1,v>>1)*2.f-1.f, a=onView(d,f), way=onView(d+speed*.0075f,f)-a;
+    // One that all but touches the lens would be a thick bar of light.
+    much*=smoothstep(.12f,.70f,z);
     float far=min(length(way),.16f), pixel=f.upY.w*2.f/2622.f;
     float2 along=normalize(way+float2(1e-6f,0)), over=float2(along.y,-along.x);
-    float r=size/z, drawn=max(r,pixel*.62f);
+    float r=size/max(z,.45f), drawn=max(r,pixel*.62f);
     o.clip=seen(a+along*(q.y*(drawn+far*.5f))+over*(q.x*drawn),z,f);
     o.uv=float2(q.x,q.y*(drawn+far*.5f)/drawn);
     o.look=float2((far*.5f)/drawn,0);
@@ -406,10 +427,14 @@ vertex FireLeafRaster fireLeafVertex(constant Frame& f [[buffer(1)]],constant Pl
     float3 p=grown(at.origin.xyz,at.grow.x,f,lean)+out*(.12f+.85f*h.x)+across*((h.y-.5f)*.75f)+float3(0,(h.z-.35f)*.45f,0);
     p+=(out*(.3f+1.1f*k.z)+across*((h.y-.5f)*3.2f)+float3(0,1.5f*k.w+.3f,0))*slow-float3(0,.55f*age*age/(1.f+.9f*age),0);
     p+=(across*sin(sway)+out*cos(sway*.8f))*(.05f*age)+float3(f.blowing.x,0,f.blowing.y)*(.35f*age*age/(.6f+age));
+    // The camera follows through the gap. What flies right at the lens would fill the picture, so the heat of the fire that
+    // goes ahead has eaten it by then.
+    float clear=smoothstep(.16f,.50f,length(p-f.eyeTime.xyz));
+    if(clear<=0.f)return o;
     // Its own three ways, turning as it tumbles.
     float a=m.x*6.3f+age*(m.y-.5f)*9.f, b=m.z*6.3f+age*(2.f+5.f*m.w);
     float3 U=float3(cos(a),0,sin(a)), W=float3(-sin(a)*cos(b),sin(b),cos(a)*cos(b)), N=cross(U,W);
-    float x=(v&1) ? 1.f : -1.f, y=float(v>>1)/float(fireLeafRows), size=.034f+.026f*k.y;
+    float x=(v&1) ? 1.f : -1.f, y=float(v>>1)/float(fireLeafRows), size=(.034f+.026f*k.y)*clear;
     float curl=.5f+3.6f*smoothstep(0.f,.7f,gone), t=(y-.5f)*curl;
     // Rolled up along its length and cupped across it.
     float3 q=W*(sin(t)/curl)+N*((1.f-cos(t))/curl+x*x*.10f*curl*.4f)+U*(x*.36f*(1.f-.35f*gone));
@@ -514,7 +539,7 @@ fragment half4 markPixel(FireMark i [[stage_in]],constant Frame& f [[buffer(1)]]
     float rag=(a.z-.5f)*.7f+(b.z-.5f)*.5f, age=at.spin.w, size=at.spin.z;
     float3 V=normalize(f.eyeTime.xyz-i.world);
     float3 glow=0.f;
-    float dark=0.f;
+    float dark=0.f, char_=1.f;
     if(at.part.y==1u) {
         // The wood is torn out: fibres that stand on end, black and glowing along the rim. Soot runs up from it.
         float R=at.tone.x, r=length(p*float2(1.f,.85f))/R;
@@ -524,7 +549,10 @@ fragment half4 markPixel(FireMark i [[stage_in]],constant Frame& f [[buffer(1)]]
         float up=smoothstep(2.3f,.4f,length(float2(p.x*1.25f,p.y-(p.y>0.f ? 0.f : 0.f))/R*(p.y>0.f ? float2(1,.62f) : float2(1,1.5f)))+rag*.8f);
         dark=max(inside*.90f,up*.75f);
         float fibre=detail.sample(tile,float2(p.x*11.f,p.y*.9f)+at.spin.x).z;
-        float hot=(rim*smoothstep(.46f,.66f,b.z)*smoothstep(.38f,.62f,a.z)+.45f*inside*smoothstep(.55f,.85f,fibre+.3f*(b.z-.5f)))*smoothstep(-.35f,.45f,b.z-.12f*age+.2f);
+        // Embers sit in the ends of the fibres and in a few nests along the rim, not evenly all over.
+        float nest=smoothstep(.50f,.72f,a.z+.35f*(fibre-.5f));
+        float hot=nest*(.55f*rim*smoothstep(.45f,.80f,fibre)+.10f*inside*smoothstep(.66f,.92f,fibre))*smoothstep(-.35f,.45f,b.z-.12f*age+.2f);
+        char_=.25f+1.9f*fibre*fibre;
         float T=1640.f-90.f*age+120.f*sin(f.eyeTime.w*7.f+a.z*20.f)*.5f;
         glow=fireColour(T)*(fireGlow(T)*9.f*hot*saturate(1.f-age/7.f));
     } else if(at.part.y==3u) {
@@ -542,8 +570,10 @@ fragment half4 markPixel(FireMark i [[stage_in]],constant Frame& f [[buffer(1)]]
     }
     float edge=smoothstep(1.f,.8f,max(abs(p.x),abs(p.y))/size), fade=at.part.y==1u ? saturate((8.f-age)*.5f) : 1.f;
     dark*=edge*fade;
-    float3 c=float3(.012f,.010f,.009f)*(f.skylight.rgb+f.ground.rgb)*.5f;
-    c+=fireLight(i.world,normalize(i.normal+float3(b.xy-.5f,0)*.8f),V,float3(.014f),.55f,f);
+    float3 c=float3(.012f,.010f,.009f)*char_*(f.skylight.rgb+f.ground.rgb)*.5f;
+    c+=fireLight(i.world,normalize(i.normal+float3(b.xy-.5f,0)*.8f),V,float3(at.part.y==1u ? .0022f : .009f)*char_,.90f,f)*(at.part.y==1u ? .5f : 1.f);
+    // Right under the eye an ember would be a streak as wide as a finger.
+    if(at.part.y==1u)glow*=smoothstep(.12f,.75f,distance(f.eyeTime.xyz,i.world));
     return half4(half3(finishLight(c*dark+glow*edge*fireShown(f),f.ground.w)),half(dark));
 }
 

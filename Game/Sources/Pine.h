@@ -166,6 +166,7 @@ inline Needle growNeedle(bool bent,uint slot,uint corner,Shoot h,constant Frame&
     float3 green=float3(.80f,1.f,.66f);
     float3 ambient=mix(f.ground.rgb*green,f.skylight.rgb,saturate(.5f+.5f*N.y));
     float3 c=base*(ambient*sky1+f.sun.rgb*(lit*NoL*.95f)+lowSun(N,f)*open);
+    if(f.flame.w>0.f)c+=fireLeaf(p,N,base*2.f,base,f)*open;
     // Against the sun a tuft glows: thin green rims, brightest at the ends.
     float against=saturate(dot(-V,L)), a2=against*against;
     c+=base*float3(1.5f,1.45f,.60f)*f.sun.rgb*(lit*open*(.16f+1.5f*a2*a2));

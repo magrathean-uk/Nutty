@@ -477,7 +477,7 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
     bool grown=l.small.x>0.f;
     float2 st=i.at, whole=float2(scene.get_width(),scene.get_height());
     // Air over a fire bends what lies behind it.
-    if(f.flame.w>.02f)st=clamp(st+fireShimmer(i.screen,f)*whole.y/whole,.5f/whole,1.f-.5f/whole);
+    if(f.flame.w>.08f)st=clamp(st+fireShimmer(i.screen,f)*whole.y/whole,.5f/whole,1.f-.5f/whole);
     float3 c=grown ? lensGrown(scene,st) : float3(scene.read(uint2(st*whole)).rgb);
     if(l.eye.w==-1.f)c=lensJoined(scene,i.at,c);
     float z=lensDepth(grown ? depth.sample(lensNearest,i.at) : depth.read(at));

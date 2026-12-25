@@ -320,6 +320,7 @@ fragment half4 curlPixel(CurlPoint i [[stage_in]],constant Frame& f [[buffer(1)]
     // A few layers thin: with the sun behind it, it glows orange-brown.
     lit+=float3(.50f,.215f,.070f)*(.4f+.6f*c.g)*f.sun.rgb*(sun*max(0.f,-NoL)*.95f);
     lit=moonlit(lit,.45f,f);
+    lit+=fireLeaf(p,F,face,float3(.50f,.215f,.070f)*.6f,f);
     lit=lit*float(i.air.w)+float3(i.air.rgb);
     return half4(half3(finishLight(lit,f.ground.w)),1);
 }

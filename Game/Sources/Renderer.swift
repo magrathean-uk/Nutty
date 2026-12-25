@@ -92,6 +92,12 @@ extension ViewPose {
         age > 0 && age < 0.6 ? SIMD4(0,-0.55,-0.10,1.1)*(17*age*age*exp(-18*age)) : .zero
     }
 
+    /// A limb that bursts against the fire gives the head a push of some millimetres, and it is over in a fifth of a second.
+    static func burst(_ age: Float) -> SIMD4<Float> {
+        guard age > 0 && age < 0.4 else {return .zero}
+        return SIMD4(0,-0.007,0.004,0.016)*(age*34*exp(1-34*age))*min(1,(0.4-age)*10)
+    }
+
     /// Part way through one simulation step, `blend` in 0...1.
     init(from previous: Climb, to run: Climb, blend: Float, tail: Float = 0, reduced: Bool = false) {
         func between(_ a: Float, _ b: Float) -> Float { a + (b - a) * blend }
@@ -165,6 +171,7 @@ extension ViewPose {
         }
         blaze = run.blaze(blend)
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
+        if !reduced {for hole in broken where hole.age < 0.4 {reaction += Self.burst(hole.age)}}
         // It stands there from the start of the climb.
         if let course = run.next, let angle = run.crossingAngle {next = (course,angle,1)}
         // The tick that leaves the bark is a piece of the climb up to the edge and a piece of the leap after it.

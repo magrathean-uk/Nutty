@@ -80,7 +80,7 @@ trees() {
 
 # Runs by itself, because the engine check is paced against the wall clock.
 sound() {
-    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,NearChecks,GraphChecks,YearChecks}.swift -o "$p/sound"
+    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,NearChecks,GraphChecks,YearChecks}.swift -o "$p/sound"
     "$p/sound" "$PWD/Assets"
 }
 

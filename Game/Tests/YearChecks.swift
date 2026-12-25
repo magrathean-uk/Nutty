@@ -129,6 +129,118 @@ extension SoundChecks {
         }
     }
 
+    // MARK: - Fire
+
+    /// The fire of one ball from the catch to eight seconds after it, tick by tick.
+    private static func burnt(_ base: Surroundings, seconds: Float = 16, seed: UInt64 = 5, wood: [[Float]]) -> [(at: Float, sound: Placed)] {
+        var life = FireLife(), levels = MixLevels(), random = Noise(seed: seed), heard = [(at: Float, sound: Placed)]()
+        let ear = Ear(angle: 0, height: 5)
+        for tick in 0 ..< Int(seconds * 50) {
+            let t = Float(tick) / 50 - 1
+            var around = base
+            let blaze = t < 0 ? Blaze() : t < Blaze.burns ? Blaze.at(since: t, left: Blaze.burns - t, out: nil) : Blaze.at(since: nil, left: 0, out: t - Blaze.burns)
+            around.burn(blaze, finds: [], height: 5, angle: 0)
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: Passage(speed: 1.5, height: 5, angle: 0, limbs: []), surroundings: around)
+            heard += life.advance(0.02, levels, ear: ear, wood: wood, &random).map { (t, $0) }
+        }
+        return heard
+    }
+
+    /// What the mix does with a fire: the flames follow the pace and the leap, and the rest draws back by 4 dB.
+    static func fires() {
+        func burning(_ heat: Float, flight: Float? = nil, around: Surroundings = Surroundings()) -> MixLevels {
+            var levels = MixLevels(), hot = around
+            hot.burn(Blaze(heat: heat, age: 2, left: 4), finds: [], height: 5, angle: 0)
+            for _ in 0 ..< 400 {
+                levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: Passage(speed: 1.5, height: 5, angle: 0, limbs: []), flight: flight, surroundings: hot)
+            }
+            return levels
+        }
+        let cold = burning(0), hot = burning(1), aloft = burning(1, flight: 0.5)
+        expect(cold.roar == 0 && cold.flare == 0 && cold.around.aside == 1, "a fire is heard without one")
+        let back = decibels(hot.around.aside, over: 1)
+        expect(back < -3.5 && back > -4.5, "the wood draws back by \(back) dB")
+        expect(hot.roar > 0.3 && aloft.flare > 2 * hot.flare && aloft.roar < hot.roar, "the flames do not follow a leap")
+        // It has caught within 0.35 s.
+        var levels = cold, first: Float?
+        for tick in 0 ..< 50 {
+            var around = Surroundings()
+            around.burn(Blaze.at(since: Float(tick) / 50, left: 5, out: nil), finds: [], height: 5, angle: 0)
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still, surroundings: around)
+            if first == nil, levels.around.heat > 0.9 { first = Float(tick) / 50 }
+        }
+        expect(first.map { $0 < 0.4 } == true, "the flames take \(first ?? 9) s")
+        // Only a clot within reach, and the nearest one.
+        let balls = [Float(9.5), 7, 3].enumerated().map { Find(id: $0, kind: .fireball, height: $1, angle: 0) }
+        var near = Surroundings(), far = Surroundings()
+        near.burn(Blaze(), finds: balls, height: 5.2, angle: 0)
+        far.burn(Blaze(), finds: Array(balls.prefix(1)), height: 5.2, angle: 0)
+        expect(near.clot?.y == 7 && far.clot == nil, "a clot is heard from the wrong place")
+        print("Fire: the wood draws back by", back, "dB, the flames stand after", first ?? 9, "s")
+    }
+
+    static func fireSounds(_ name: String, _ bank: SoundBank, _ weather: WeatherLoops) {
+        let wood = bank.wood
+        let dry = burnt(Surroundings(), wood: wood), rain = burnt(Surroundings(rain: 1, wet: 1), wood: wood), snow = burnt(Surroundings(snow: 1), wood: wood)
+        for (kind, heard) in [("dry", dry), ("rain", rain), ("snow", snow)] {
+            expect(heard.allSatisfy { $0.at >= 0 && $0.sound.sound.allSatisfy(\.isFinite) && peak($0.sound.sound) <= 0.905 }, "\(name): a sound of a \(kind) fire is unfit")
+            expect(heard.allSatisfy { abs($0.sound.sound[0]) < 0.001 && abs($0.sound.sound.last!) < 0.001 }, "\(name): a sound of a \(kind) fire clicks")
+            expect(Set(heard.map(\.sound.sound)).count == heard.count, "\(name): something in a \(kind) fire is heard twice")
+            let sparks = heard.filter { $0.sound.voice == .spark }, own = heard.filter { $0.sound.voice == .own }, flames = heard.filter { $0.sound.voice == .flame }
+            expect(sparks.filter { $0.at < 6 }.count > 20, "\(name): a \(kind) fire hardly crackles")
+            // It flutters in the last second, hisses at the end, cools, shakes itself and sneezes once.
+            expect(flames.count == 2 && flames[0].at > 5 && flames[0].at < 5.4 && abs(flames[1].at - 6) < 0.05, "\(name): a \(kind) fire goes out at \(flames.map(\.at))")
+            expect(own.count == 2 && own[0].at > 7 && own[1].at > own[0].at + 0.6 && own[1].at < 9, "\(name): the squirrel shakes and sneezes at \(own.map(\.at))")
+            let ticks = sparks.filter { $0.at > 6.1 }.map(\.at)
+            expect(ticks.count > 8 && ticks.last! < 12.5, "\(name): the hair cools with \(ticks.count) ticks")
+        }
+        func hiss(_ heard: [(at: Float, sound: Placed)]) -> Float { heard.last { $0.sound.voice == .flame }!.sound.seconds }
+        expect(hiss(rain) > 2 * hiss(dry) && hiss(snow) > 1.5 * hiss(dry), "\(name): water does not hiss longer")
+
+        // The sizes of the pops: a few big ones and very many small.
+        var random = Noise(seed: 3), sizes = (0 ..< 300).map { _ in peak(EmberSynth.crackle(&random, wood: wood)) }
+        sizes.sort()
+        expect(sizes[270] > 2.5 * sizes[60], "\(name): the crackle has one size, \(sizes[60]) \(sizes[270])")
+        // Each limb in a row is louder than the one before, and none is as loud as a whole mix.
+        var life = FireLife(), last: Float = 0
+        for n in 0 ..< 6 {
+            guard let cue = life.burst(side: 0, wood: wood, format: bank.format, &random) else { expect(false, "\(name): a burst is missing"); return }
+            let force = energy(cue.buffer, cue.volume), top = max(peak(samples(cue.buffer)[0]), peak(samples(cue.buffer)[1]))
+            expect(force > 1.08 * last && top <= EmberSynth.loudest + 0.001, "\(name): limb \(n + 1) in a row bursts with \(force) after \(last), peak \(top)")
+            last = force
+        }
+        // The rush of air comes with the flames.
+        for take in 0 ..< RunCue.takes {
+            let level = windows(samples(bank.run(.charge, take: take))[0], 1_200), rush = level[4...].max()!, at = Float(level.lastIndex(of: rush)!) * 0.025
+            expect(level[0] > 0.02 && at > 0.15 && at <= 0.36, "\(name): it catches with a rush at \(at) s")
+        }
+        // A clot is quiet and gets louder on the way to it.
+        var levels = MixLevels(), quiet = [Float](), loud = [Float]()
+        life = FireLife()
+        for tick in 0 ..< 3_000 {
+            let height = tick < 1_500 ? Float(5.3) : 8.2
+            var around = Surroundings()
+            around.burn(Blaze(), finds: [Find(id: 0, kind: .fireball, height: 9, angle: 0)], height: height, angle: 0)
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still, surroundings: around)
+            let ear = Ear(angle: 0, height: height)
+            for one in life.advance(0.02, levels, ear: ear, wood: wood, &random) { if tick < 1_500 { quiet.append(one.level) } else { loud.append(one.level) } }
+        }
+        expect(quiet.count > 50 && loud.count > 50 && loud.max()! < 0.23 && quiet.max()! < 0.5 * loud.max()!, "\(name): a clot crackles with \(quiet.max() ?? 0) and \(loud.max() ?? 0)")
+        print("\(name): fire with \(dry.count) small sounds, hiss \(hiss(dry)) s dry, \(hiss(snow)) in snow, \(hiss(rain)) in rain")
+    }
+
+    /// The densest second once more with a burning squirrel, in any weather.
+    static func busiestFire(_ name: String, _ bank: SoundBank, _ weather: WeatherLoops) throws {
+        var gale = Surroundings(rain: 1, wet: 1, autumn: 0.7), dawn = Surroundings(spring: 1, dawn: 1)
+        for path in [\Surroundings.wind, \.gust, \.crown, \.near, \.height] { gale[keyPath: path] = 1;dawn[keyPath: path] = 1 }
+        (gale.birch, dawn.pine) = (1, 1)
+        for base in [Surroundings(), gale, dawn, Surroundings(snow: 1, ice: 1, winter: 1)] {
+            var around = base
+            around.burn(Blaze(heat: 1, age: 2, left: 4), finds: [], height: 5, angle: 0)
+            try busiest(name, bank, around: around, weather: weather)
+        }
+    }
+
     #if AUDIO_PROOF
     /// With headphones the crown, the rain on it, the chorus and the floor stand round the head, and are as loud there
     /// as the plain loops are on the speaker.

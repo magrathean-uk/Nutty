@@ -1,6 +1,6 @@
 // Fronds of moss on the bark by the paws.
 #pragma once
-#include "Common.h"
+#include "Fire.h"
 
 // Measured crop origins and stem bases in the 2048-square moss atlas.
 // `axis` and `across` are packed by MossBeds.Shoot in Oak.swift.
@@ -91,5 +91,6 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     float3 lit=base*(ambient+sunlight*sun);
     lit*=1.f-.68f*float(i.tone.z);
     lit=moonlit(lit,.55f,f);
+    lit+=fireLeaf(i.p,N,base,base*.7f,f);
     return half4(half3(finishLight(lit,f.ground.w)),coverage);
 }

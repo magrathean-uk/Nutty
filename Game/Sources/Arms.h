@@ -300,6 +300,7 @@ fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& wood [[bu
     float deep=saturate(1.65f*tone-.08f)*mix(.70f,1.f,smoothstep(0.f,.6f,t));
     FurPlace h={T,out,V,t,deep*mix(.62f,1.f,float(i.open)),float(i.open)*mix(.60f,1.f,tone),own,.45f};
     float3 lit=furLight(h,base,i.world,l,f);
+    if(f.flame.w>0.f)lit+=fireLeaf(i.world,N,base,base*.2f,f)*deep;
     if(wet>0.f)lit+=f.skylight.xyz*(wet*.030f*pow(saturate(1.f-abs(dot(T,normalize(V+f.upY.xyz)))),18.f)*t*tone);
     lit=armFinish(armNight(lit,N,V,f),f);
     if(burnt)lit+=singeLight(singeCoal(i.singe,i.breath,i.rest,t,tone),f);
@@ -364,6 +365,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     }
     FurPlace h={c.lock.way,N,c.view,t,mix(.74f,1.f,smoothstep(.1f,.7f,t))*mix(.62f,1.f,open),open*.85f,c.lock.own,.8f};
     float3 lit=furLight(h,base,c.p,l,f);
+    if(f.flame.w>0.f)lit+=fireLeaf(c.p,N,base,base*.3f,f)*(.35f+.65f*t);
     // Water on the coat holds a cold line of sky.
     if(f.weather.y>0.f)lit+=f.skylight.xyz*(f.weather.y*.07f*pow(saturate(1.f-abs(dot(c.lock.way,normalize(c.view+f.upY.xyz)))),18.f)*step(.62f,c.lock.own)*t);
     o.colour=half3(armNight(lit,N,c.view,f));

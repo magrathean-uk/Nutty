@@ -78,6 +78,9 @@ enum Replay {
         // REPLAY_YEAR="metres,share" places the run in the year: it begins there, and the year goes by at that share of
         // its pace. It is seen from behind for a minute. Tools/year-film.sh lays its own sound under it.
         let year = ProcessInfo.processInfo.environment["REPLAY_YEAR"].map {$0.split(separator:",").compactMap {Float($0)}}
+        // REPLAY_SPAN="second,seconds" keeps only that part of it, with the pilot that keeps clear of everything.
+        let span = ProcessInfo.processInfo.environment["REPLAY_SPAN"].map {$0.split(separator:",").compactMap {Int($0)}} ?? []
+        let kept = span.count == 2 ? span[0]*120..<(span[0]+span[1])*120 : 0..<Int.max
         func placed(_ pose: ViewPose) -> ViewPose {
             guard let year, year.count == 2 else {return pose}
             var pose = pose
@@ -113,8 +116,8 @@ enum Replay {
             around.append(Surroundings(pose))
         }
         run.start()
-        while run.ticks < 120*(year == nil ? 240 : 60) && tail < 170 {
-            if motion.count.isMultiple(of:2) || run.phase != .climbing {
+        while run.ticks < (span.count == 2 ? kept.upperBound : 120*(year == nil ? 240 : 60)) && tail < 170 {
+            if kept.contains(run.ticks) && (motion.count.isMultiple(of:2) || run.phase != .climbing) {
                 frames.append(placed(ViewPose(from:last,to:run,blend:1,tail:Float(tail)/120)))
                 frames[frames.count-1].time = Float(motion.count)/120
                 let behind = both && !run.tree.isMultiple(of:2) && run.climb.height > 3
@@ -133,7 +136,7 @@ enum Replay {
             around.append(Surroundings(placed(ViewPose(from:last,to:run,blend:1))))
             if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
             last = run
-            let news = run.step(steer:run.tree >= trees ? 0 : AuditDriver.steer(run))
+            let news = run.step(steer:run.tree >= trees ? 0 : AuditDriver.steer(run,lapses:span.count != 2))
             let bark = try model(run.tree).bark
             for event in news {
                 if case .contact(let contact) = event {
@@ -246,9 +249,8 @@ enum Replay {
             if weather != nil, let call = birds.cue(Float(MixLevels.tick),levels,from:bank) {cues.append((start,call))}
             for ch in 0..<2 {
                 for i in start..<end { data[ch][i] = 0 }
-                for (loop,from,to) in [(bank.forest,old.forest*old.ambience,levels.forest*levels.ambience),
-                                       (bank.lowAir,old.lowAir*old.ambience,levels.lowAir*levels.ambience),
-                                       (bank.highAir,old.airLevel(ch)*old.ambience,levels.airLevel(ch)*levels.ambience)] {
+                for (loop,before,now) in zip(bank.beds,zip(old.dry(ch),levels.dry(ch))).map({($0,$1.0,$1.1)}) {
+                    let from = before*old.ambience, to = now*levels.ambience
                     let pcm = loop.floatChannelData![ch], length = Int(loop.frameLength)
                     let slope = (to-from)/Float(block)
                     for i in start..<end { data[ch][i] += pcm[i % length]*(from+slope*Float(i-start)) }

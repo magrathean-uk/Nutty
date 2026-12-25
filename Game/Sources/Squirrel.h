@@ -201,6 +201,8 @@ inline HairStep hairStep(Hair h,uint step_,uint steps,constant Frame& f,constant
     FurPlace place={T,N,view,t,deep,h.open*.95f,own,saturate(long_*60.f),lone || brush ? 0.f : smoothstep(.90f,.92f,own)*smoothstep(.2f,.6f,t)};
     float3 c=furLight(place,base,p,h.l,f);
     float edge=1.f-saturate(abs(h.facing)), edge_=edge*edge*edge;
+    // The side in the lee stands in the light of its own flames, the ends of the hair most.
+    if(f.flame.w>0.f)c+=fireLeaf(p,N,base,base*.25f,f)*(.35f+.65f*t);
     // Water on the coat holds a cold line of sky, and the moon an edge.
     if(wet>0.f)c+=f.skylight.xyz*(wet*.055f*edge_*t)+f.skylight.xyz*(wet*.08f*pow(saturate(1.f-abs(dot(T,normalize(view+f.upY.xyz)))),18.f)*step(.62f,own)*t);
     if(f.skylight.w>0.f)c+=float3(.018f,.030f,.050f)*(edge*edge*t*(.25f+1.5f*moonSide(N,f))*f.skylight.w);
@@ -425,6 +427,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
         FurPlace h={T,out,V,t,deep*mix(.62f,1.f,i.open),i.open*mix(.52f,.88f,tone),own,.40f};
         c=furLight(h,base,p,l,f);
         c*=1.f-.30f*i.ear;
+        if(f.flame.w>0.f)c+=fireLeaf(p,N,base,base*(.10f+.8f*i.ear),f)*deep;
         // The ear is thin: against the light the blood in it glows.
         c+=float3(.20f,.066f,.034f)*(l.sun*(.12f*saturate(dot(-N,L)*.6f+.4f)+.30f*pow(saturate(dot(-V,L)),4.f))+l.side*.05f)*(.6f*i.ear*(.6f+.6f*tone));
         c=squirrelFinish(c,f);

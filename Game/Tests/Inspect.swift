@@ -468,15 +468,26 @@ struct Inspect {
         if let count = Int(ProcessInfo.processInfo.environment["RUN_VIEWS"] ?? "") {
             func setting(_ name: String, _ other: Double) -> Double {Double(ProcessInfo.processInfo.environment[name] ?? "") ?? other}
             let seed = UInt32(setting("SEED",7)), step = Int(setting("RUN_STEP",6)), from = setting("RUN_FROM",0), to = setting("RUN_TO",1e9)
-            var run = Ascent(.endless,seed:seed), last = run, frame = 0
+            // RUN_FIRE=1 counts the seconds from the first time that it catches fire, RUN_FIRE=2 from the second.
+            let env = ProcessInfo.processInfo.environment, wanted = Int(env["RUN_FIRE"] ?? "") ?? 0
+            let tempo = Tempo(rawValue:env["TEMPO"] ?? "") ?? .standard
+            var run = Ascent(.endless,seed:seed,tempo:tempo), last = run, frame = 0, fires = 0, lit = 0, holes = 0, alight = false
             views = []
             numbers = []
             run.start()
             while run.tree < count && run.phase == .climbing {
                 // As in the app, the next tree is laid out before this one is reached.
-                if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
+                if run.next == nil {run.expect(Forest(seed:seed,tempo:tempo).tree(run.tree+1),number:run.tree+1)}
                 for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
-                let now = Double(frame)/60
+                if run.blaze().heat > 0 && !alight {
+                    (fires,lit) = (fires+1,frame)
+                    print("FIRE",fires,"second",Double(frame)/60,"tree",run.tree,"height",run.climb.height)
+                }
+                alight = run.blaze().heat > 0
+                if run.breaks.count > holes {print("BROKEN limb",run.breaks.last!.limb,"second",Double(frame)/60,"after",Double(frame-lit)/60)}
+                holes = run.breaks.count
+                if wanted > 0 && fires >= wanted && Double(frame-lit)/60 > to {break}
+                let now = wanted > 0 ? fires == wanted ? Double(frame-lit)/60 : -1e9 : Double(frame)/60
                 if frame.isMultiple(of:step), now >= from, now < to {
                     var p = ViewPose(from:last,to:run,blend:1)
                     p.chase = Float(setting("RUN_CHASE",1))
