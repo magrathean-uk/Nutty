@@ -43,10 +43,14 @@ jobs:
       - name: Compare the bundles with the source assets
         run: Game/Tools/check-bundle.sh "$RUNNER_TEMP"/Nutty*/Build/Products/Release*/Nutty.app
 
-  suite:
-    name: Run the check suite
+  parts:
+    name: Check the ${{ matrix.part }}
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [motion, growth, trees, sound]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,11 +58,25 @@ jobs:
           sparse-checkout: Game
       - name: Install the Metal compiler
         run: xcodebuild -downloadComponent MetalToolchain
-      - name: Run the suite
+      - name: Run this part of the suite
         run: Game/Tools/test.sh
         env:
+          PART: ${{ matrix.part }}
           # One engine check follows the wall clock and a hosted Mac cannot keep up.
           AUDIO_PROOF_PACED: skip
+
+  suite:
+    # One name for the whole suite. It passes only if every part has passed.
+    name: Run the check suite
+    needs: parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.parts.result }}
+        run: test "$RESULT" = success
 
   remote:
     name: Press the Apple TV remote

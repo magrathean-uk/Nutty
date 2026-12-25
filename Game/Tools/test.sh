@@ -26,8 +26,6 @@ motion() {
     python3 -B Tests/ForestTimingChecks.py
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord}.swift Tests/OrbitChecks.swift -o "$p/orbit"
     "$p/orbit"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest}.swift Tests/SpeedChecks.swift -o "$p/speed"
-    "$p/speed"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
     "$p/test"
     xcrun swiftc -O -j 2 -swift-version 6 Sources/{World,Climb}.swift Tests/ContactChecks.swift -o "$p/contact"
@@ -36,18 +34,24 @@ motion() {
     "$p/run" "$@"
 }
 
-# Trees, the leap and the paws on the bark.
-trees() {
-    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"
-    "$p/plant" "$PWD/Assets"
+# How the endless wood grows, how fast it is climbed, and whether every stretch is fair. The longest.
+growth() {
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun}.swift Tests/AscentChecks.swift -o "$p/ascent"
     "$p/ascent"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest}.swift Tests/ForestTreeChecks.swift -o "$p/forest"
     "$p/forest"
-    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Tests/FlightChecks.swift -o "$p/flight"
-    "$p/flight" "$PWD/Assets"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest}.swift Tests/SpeedChecks.swift -o "$p/speed"
+    "$p/speed"
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,BodyShade,ArmsModel,WoodModel,FoliageModel,FarWoodModel}.swift Tests/GaitChecks.swift -o "$p/gait"
     "$p/gait"
+}
+
+# Trees, the leap and the paws on the bark.
+trees() {
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"
+    "$p/plant" "$PWD/Assets"
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Tests/FlightChecks.swift -o "$p/flight"
+    "$p/flight" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,Foliage,FarWood}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
     cp Assets/{Height,Growth}.bin "$p/"
@@ -62,13 +66,22 @@ sound() {
     "$p/sound" "$PWD/Assets"
 }
 
-# The first two run side by side. Each keeps its own log, so that the output stays readable.
+# All of it, or only the part named in PART: motion, growth, trees or sound.
+if [[ -n ${PART:-} ]]; then
+  [[ $PART == motion || $PART == growth || $PART == trees || $PART == sound ]] || { echo "No part called $PART" >&2; exit 2; }
+  "$PART" "$@"
+  exit
+fi
+# The first three run side by side. Each keeps its own log, so that the output stays readable.
 ( set -e; motion "$@" ) > "$p/motion.log" 2>&1 & first=$!
-( set -e; trees ) > "$p/trees.log" 2>&1 & second=$!
+( set -e; growth ) > "$p/growth.log" 2>&1 & second=$!
+( set -e; trees ) > "$p/trees.log" 2>&1 & third=$!
 failed=0
 wait $first || failed=1
 cat "$p/motion.log"
 wait $second || failed=1
+cat "$p/growth.log"
+wait $third || failed=1
 cat "$p/trees.log"
 test $failed = 0 || exit 1
 sound
