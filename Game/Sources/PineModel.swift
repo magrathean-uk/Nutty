@@ -141,8 +141,8 @@ final class NeedleModel {
         var place = place
         var groups = [[NeedleMesh.Piece]](repeating:[],count:levels.count)
         for piece in needles.pieces {
-            if let volume, !volume.touches(piece.centre+foot,piece.half) || gone.contains(piece.limb) {continue}
-            let far = gap(piece,foot,eye)
+            if let volume, !volume.touches(piece.centre+foot,piece.half,line:place.grow.x) || gone.contains(piece.limb) {continue}
+            let far = gap(piece,foot,volume?.home(eye,place.grow.x,at:piece.centre.y+foot.y) ?? eye)
             groups[levels.lastIndex {far >= $0.from} ?? 0].append(piece)
         }
         for (level,list) in zip(levels,groups) where !list.isEmpty {
@@ -158,8 +158,8 @@ final class NeedleModel {
                eye: SIMD3<Float>, then: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         let list = needles.pieces.filter { piece in
-            if let volume, !volume.touches(piece.centre+foot,piece.half) || gone.contains(piece.limb) {return false}
-            return gap(piece,foot,eye) < Self.throwing
+            if let volume, !volume.touches(piece.centre+foot,piece.half,line:place.grow.x) || gone.contains(piece.limb) {return false}
+            return gap(piece,foot,volume?.home(eye,place.grow.x,at:piece.centre.y+foot.y) ?? eye) < Self.throwing
         }
         guard !list.isEmpty else {return}
         var place = place

@@ -28,8 +28,9 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         float za=dot(head-eye,f.look.xyz), zb=dot(tail-eye,f.look.xyz);
         if(min(za,zb)<.1f)return o;
         // The trunk keeps most of it off its lee.
-        float radius=length(head.xz);
-        float lee=smoothstep(-.2f,.75f,dot(head.xz,bearing.xz)/max(.01f,radius))*(1.f-smoothstep(.6f,2.2f,radius));
+        float3 own=homeward(head,f);
+        float radius=length(own.xz);
+        float lee=smoothstep(-.2f,.75f,dot(own.xz,bearing.xz)/max(.01f,radius))*(1.f-smoothstep(.6f,2.2f,radius));
         float3 edge=1.f-smoothstep(.36f,.5f,abs(rel)/box);
         float back=pow(saturate(dot(normalize(head-eye),L)),5.f);
         float alpha=(.46f+.4f*back)*amount*edge.x*edge.y*edge.z*(1.f-.85f*lee)
@@ -48,12 +49,16 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         float beat=t/(.22f+.16f*h.x)+h.y, age=fract(beat)*(.22f+.16f*h.x)/.085f;
         if(age>=1.f)return o;
         float4 at=chance(n,3u+uint(floor(beat))%4096u);
+        // On the bark about the squirrel, so in its straight space.
+        eye=nearFrame(f).eyeTime.xyz;
         float low=eye.y-.22f, turn=f.feedback.x;
         float height=low+fract(at.x-low/.62f)*.62f;
         float angle=turn+(fract(at.y-turn/1.3f)-.5f)*1.3f;
         float3 R=float3(sin(angle),0,cos(angle));
         float3 centre=R*(surfaceRadius(angle,height,f,radii)+.003f)+float3(0,height,0);
-        float3 d=centre-eye;
+        // Then back into the picture of the wood.
+        float3 d=outwardWay(centre-eye,f);
+        R=outwardWay(R,f);
         float z=dot(d,f.look.xyz);
         if(z<.1f || dot(d,R)>0.f)return o;
         // The picture stands on the bark, with its foot in the middle of the lower half.
@@ -135,7 +140,7 @@ vertex Mote airVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint 
     float aside=mix(.25f,1.f,smoothstep(.3f,.85f,length(at)));
     float back=pow(saturate(dot(normalize(head-eye),L)),4.f);
     float alpha=(.10f+.10f*k.w+.22f*back)*smoothstep(.15f,1.f,rush)*rim.x*rim.y*rim.z*aside
-                *smoothstep(.16f,.34f,min(za,zb))*smoothstep(.32f,.36f,length(head.xz))*(1.f-.7f*f.weather.y);
+                *smoothstep(.16f,.34f,min(za,zb))*smoothstep(.32f,.36f,length(homeward(head,f).xz))*(1.f-.7f*f.weather.y);
     if(alpha<=0.f)return o;
     float2 along=normalize(b-a+float2(0,1e-6f));
     float z=q.y>0.f ? zb : za, width=clamp(.0011f*(.6f+.8f*k.x)/z,.0010f,.0034f);

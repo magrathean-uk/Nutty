@@ -10,9 +10,10 @@ constant uint bodySolids=22;
 struct BodyShade { float4 clip [[position]]; float dark; float shown [[flat]]; };
 // `at.spin` holds the number of places across and along, then the angle and the height of its middle.
 // `at.tone` holds its half width, and how far it goes up and down, in metres.
-vertex BodyShade bodyShadeVertex(constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+vertex BodyShade bodyShadeVertex(constant Frame& wood [[buffer(1)]],constant Place& at [[buffer(2)]],
                                  device const float* radii [[buffer(3)]],device const float4* solid [[buffer(4)]],
                                  uint i [[vertex_id]]) {
+    constant Frame& f=nearFrame(wood);
     BodyShade o;
     uint wide=uint(at.spin.x), high=uint(at.spin.y);
     float u=float(i%wide)/float(wide-1)*2.f-1.f, v=float(i/wide)/float(high-1);

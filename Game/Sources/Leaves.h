@@ -263,10 +263,13 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     Blade o={};
     o.clip=float4(0,0,-1,1);
     // The wind never carries one further than a metre, so those long gone need no more sums.
-    float3 still=l.anchor+at.origin.xyz;
+    float2 lean;
+    float3 still=grown(l.anchor+at.origin.xyz,at.grow.x,f,lean);
     // The next tree is drawn as if it stood a little further off, see Renderer.swift.
     float shift=float(at.part.z)*.01f;
     if(l.slot>0 && length(f.eyeTime.xyz-still)+shift>leaves0(l.slot)+1.f)return o;
+    // The blade turns with the trunk its twig grows from.
+    if(at.grow.x>0)l.turn=turnedBy(leaning(lean),l.turn);
     float4 weight=weights[id];
     float3 foot=still+bendOak(weight,f.breeze);
     const bool birch=at.part.y>>4==2;
@@ -372,13 +375,15 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
     const uint id=i/36, corner=i%36, row=corner/2;
     Leaf l=openLeaf(v,id);
     float4 weight=weights[id];
-    float3 foot=l.anchor+at.origin.xyz+bendOak(weight,f.breeze);
+    float2 lean;
+    float3 foot=grown(l.anchor+at.origin.xyz,at.grow.x,f,lean)+bendOak(weight,f.breeze);
     if(at.part.y>>4==2)foot+=birchHang(weight,l.age,f);
     float far=length(f.eyeTime.xyz-foot), shown=throws(far);
     float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
     float3 middle=l.anchor+turned(l.turn,float3(0,l.length*.5f,0));
     bool baked=dot(middle,L)-dot(middle,B)*L.y/B.y>=1.5f && abs(dot(middle,A))<.75f;
     if(shown<=0.f || baked)return float4(0,0,-1,1);
+    if(at.grow.x>0)l.turn=turnedBy(leaning(lean),l.turn);
     float t=float(row)/17.f, hand=corner&1 ? 1.f : -1.f;
     float3 p;
     if(l.cell>=48) {
@@ -520,7 +525,7 @@ vertex Mote fallVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint
     float swing=t*(1.6f+1.4f*k.y)+k.z*6.2831853f;
     p+=float3(sin(swing),.35f*sin(2.f*swing),cos(.83f*swing))*.13f+bearing*(.3f*gust);
     float3 d=p-eye;
-    float z=dot(d,f.look.xyz), far=length(d), radius=length(p.xz);
+    float z=dot(d,f.look.xyz), far=length(d), radius=length(homeward(p,f).xz);
     if(z<.15f)return o;
     // Never close across the middle of the view.
     float2 s=onView(d,f)/float2(f.rightX.w,f.upY.w);

@@ -14,6 +14,7 @@ inline Raster squirrelPlace(Vertex v,constant Frame& f,device const float4* rig,
     o.collar=0;
     #endif
     o.local=p;
+    o.lean=0.h;
     o.world=p;
     o.normal=float4(normalize(squirrelTurn(m,v.n.xyz)),v.n.w);
     o.uv=v.uv;
@@ -97,11 +98,12 @@ struct StrandRaster {
 // `at.spin.x` is the number of steps along a hair. From `at.part.y` on, `rig` holds a row for each clump
 // of 64 hairs that can be seen: which one it is, how many of its hairs to draw, how much wider that
 // makes them and how much of the squirrel is there.
-vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& f [[buffer(1)]],
+vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& wood [[buffer(1)]],
                                  constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                  texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
                                  texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
                                  uint i [[vertex_id]],uint instance [[instance_id]]) {
+    constant Frame& f=frameOf(at,wood);
     StrandRaster o;
     o.clip=float4(0,0,-1,1);
     o.colour=0;
@@ -219,11 +221,12 @@ inline float4 squirrelCoat(texture2d<float> coat,float3 rest,float3 n,float3 way
     return sum/max(all,1e-4f);
 }
 
-vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
+vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& wood [[buffer(1)]],
                                      constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                      texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                     texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
-                                     uint i [[vertex_id]]) {
+                                      texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
+                                      uint i [[vertex_id]]) {
+    constant Frame& f=frameOf(at,wood);
     Vertex v=vertices[i];
     SquirrelBone m=squirrelBone(v.uv.x,rig);
     float3 rest=v.p.xyz, p=squirrelMove(m,rest), n=normalize(squirrelTurn(m,v.n.xyz));
@@ -261,8 +264,9 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     return o;
 }
 
-fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
+fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [[buffer(1)]],constant Place& at [[buffer(2)]],
                             texture2d<float> coat [[texture(5)]]) {
+    constant Frame& f=frameOf(at,wood);
     squirrelArrive(i.clip,i.shown);
     float3 p=i.world, N=normalize(i.normal), V=normalize(f.eyeTime.xyz-p), L=f.light.xyz, H=normalize(L+V);
     if(i.kind<21.f && dot(N,V)<.2f)N=normalize(N+V*(.25f-dot(N,V)));

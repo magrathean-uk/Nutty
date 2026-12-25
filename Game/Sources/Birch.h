@@ -147,8 +147,8 @@ inline float underPaws(float3 p,constant Frame& f) {
 
 // Bark of a birch, kinds 0 and 1. Every tree has its own piece of the marks. `habit.w` picks it.
 inline void birchSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float4 habit,DenseBark oak,PaperBark birch) {
-    float3 p=i.world, own=at.own, V=at.view, L=f.light.xyz, N=s.normal;
-    float range=length(f.eyeTime.xyz-p);
+    float3 p=i.local, own=at.own, V=at.view, L=at.light, N=s.normal;
+    float range=length(f.eyeTime.xyz-i.world);
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
     float shaded=mossSide(own.xz);
     float foot=i.kind<.5f ? 1.f : smoothstep(.40f,.62f,i.rim);
@@ -231,11 +231,11 @@ struct CurlPoint {
     half2 along;
     half4 air;
 };
-inline float3 curlPlace(PaperCurl c,uint v,constant Frame& f,thread float3& n,thread float2& uv,thread float& along) {
+// `far` is how far off the eye is. The curl is made on the straight tree.
+inline float3 curlPlace(PaperCurl c,float far,uint v,constant Frame& f,thread float3& n,thread float2& uv,thread float& along) {
     float3 root=c.root, R=float3(sin(c.angle),0,cos(c.angle)), T=float3(R.z,0,-R.x);
     float4 shape=c.shape;
     float hand=shape.x<0.f ? -1.f : 1.f, size=abs(shape.x), own=shape.w;
-    float far=length(root-f.eyeTime.xyz);
     // Further off than this it would be a few pixels. There it lies flat and is only a mark on the bark.
     float up=1.f-smoothstep(1.9f,3.1f,far);
     float press=loadAt(root,f);
@@ -267,9 +267,13 @@ vertex CurlPoint curlVertex(device const PaperCurl* list [[buffer(0)]],constant 
     CurlPoint o={};
     PaperCurl c=list[n];
     c.root=float3(c.root)+at.origin.xyz;
-    if(length(float3(c.root)-f.eyeTime.xyz)>3.1f){o.clip=float4(0,0,-1,1);return o;}
+    float2 lean;
+    float3 there=grown(float3(c.root),at.grow.x,f,lean);
+    float far=length(there-f.eyeTime.xyz);
+    if(far>3.1f){o.clip=float4(0,0,-1,1);return o;}
     float3 normal; float2 uv; float s;
-    float3 p=curlPlace(c,v,f,normal,uv,s);
+    float3 p=there+leant(lean,curlPlace(c,far,v,f,normal,uv,s)-float3(c.root));
+    normal=leant(lean,normal);
     float3 d=p-f.eyeTime.xyz;
     o.clip=seen(onView(d,f),dot(d,f.look.xyz),f);
     o.world=p;
@@ -283,9 +287,12 @@ vertex float4 curlShadowVertex(device const PaperCurl* list [[buffer(0)]],consta
                                uint v [[vertex_id]],uint n [[instance_id]]) {
     PaperCurl c=list[n];
     c.root=float3(c.root)+at.origin.xyz;
-    if(length(float3(c.root)-f.eyeTime.xyz)>2.4f)return float4(0,0,-1,1);
+    float2 lean;
+    float3 there=grown(float3(c.root),at.grow.x,f,lean);
+    float far=length(there-f.eyeTime.xyz);
+    if(far>2.4f)return float4(0,0,-1,1);
     float3 normal; float2 uv; float s;
-    return float4(shadowNdc(curlPlace(c,v,f,normal,uv,s),f),1);
+    return float4(shadowNdc(there+leant(lean,curlPlace(c,far,v,f,normal,uv,s)-float3(c.root)),f),1);
 }
 fragment half4 curlPixel(CurlPoint i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> sky [[texture(3)]],
                          depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],texture2d<float> paper [[texture(26)]]) {

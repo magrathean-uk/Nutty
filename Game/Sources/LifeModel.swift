@@ -114,12 +114,16 @@ final class LifeModel: ScenePart {
     func draw(_ e: some ForestDrawing, _ life: LifeMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
               eye: SIMD3<Float>, colour: MTLRenderPipelineState) {
         guard life.records != nil || life.solid != nil else {return}
-        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z), from = eye-foot
+        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
+        /// The eye as a piece at that height sees it.
+        func from(_ piece: LifeMesh.Piece) -> SIMD3<Float> {
+            (volume?.home(eye,place.grow.x,at:piece.bounds.centre.y+foot.y) ?? eye)-foot
+        }
         if let records = life.records {
             // Those in front hide the rest, so the nearest go first.
             var levels: [[(first: Int, count: Int, gap: Float)]] = [[],[],[]]
-            for piece in life.pieces where visible(piece,volume,foot,gone) && faces(piece,from) {
-                let gap = distance(piece,from)
+            for piece in life.pieces where visible(piece,volume,foot,gone,place.grow.x) && faces(piece,from(piece)) {
+                let gap = distance(piece,from(piece))
                 // On the limbs are ferns: few of them, but a frond is long and hangs in a bow.
                 let (first,second) = piece.bounds.limb >= 0 ? (Self.frondNear,Self.frondMiddle) : (Self.near,Self.middle)
                 if gap < Self.far {levels[gap < first ? 0 : gap < second ? 1 : 2].append((piece.first,piece.count,gap))}
@@ -145,9 +149,13 @@ final class LifeModel: ScenePart {
     func shade(_ e: some ForestDrawing, _ life: LifeMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
                eye: SIMD3<Float>, solid: MTLRenderPipelineState) {
         guard life.records != nil || life.solid != nil else {return}
-        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z), from = eye-foot
+        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
+        /// The eye as a piece at that height sees it.
+        func from(_ piece: LifeMesh.Piece) -> SIMD3<Float> {
+            (volume?.home(eye,place.grow.x,at:piece.bounds.centre.y+foot.y) ?? eye)-foot
+        }
         if let records = life.records {
-            let list = life.pieces.filter {visible($0,volume,foot,gone) && distance($0,from) < Self.shade && faces($0,from)}.map {(first:$0.first,count:$0.count)}
+            let list = life.pieces.filter {visible($0,volume,foot,gone,place.grow.x) && distance($0,from($0)) < Self.shade && faces($0,from($0))}.map {(first:$0.first,count:$0.count)}
             send(e,shadow,list,records,life.wind,place)
         }
         if let mesh = life.solid {
@@ -156,9 +164,9 @@ final class LifeModel: ScenePart {
         }
         e.pipeline(solid)
     }
-    private func visible(_ piece: LifeMesh.Piece, _ volume: ClipVolume?, _ foot: SIMD3<Float>, _ gone: [Int]) -> Bool {
+    private func visible(_ piece: LifeMesh.Piece, _ volume: ClipVolume?, _ foot: SIMD3<Float>, _ gone: [Int], _ line: UInt32) -> Bool {
         if piece.bounds.limb >= 0 && gone.contains(piece.bounds.limb) {return false}
-        return volume?.touches(piece.bounds,at:foot) ?? true
+        return volume?.touches(piece.bounds,at:foot,line:line) ?? true
     }
     private func distance(_ piece: LifeMesh.Piece, _ from: SIMD3<Float>) -> Float {
         simd_length(simd_max(abs(piece.bounds.centre-from)-piece.bounds.half,.zero))
@@ -167,6 +175,9 @@ final class LifeModel: ScenePart {
     private func faces(_ piece: LifeMesh.Piece, _ from: SIMD3<Float>) -> Bool {
         let r = hypotf(from.x,from.z)
         guard piece.spread < .pi else {return true}
+        // Far up a trunk that bends away, what stands out from the bark shows a little further round.
+        let turn = max(0,abs(Climb.wrap(piece.angle-atan2(from.x,from.z)))-piece.spread)
+        if TrunkLine.on && (r*cos(turn)-0.23)/max(0.1,abs(piece.bounds.centre.y-from.y)) > -0.11 {return true}
         return abs(Climb.wrap(piece.angle-atan2(from.x,from.z))) < acos(min(1,0.23/max(0.23,r)))+acos(0.23/0.37)+piece.spread
     }
     private func send(_ e: some ForestDrawing, _ level: Level, _ list: [(first: Int, count: Int)],

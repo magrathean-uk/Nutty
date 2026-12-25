@@ -184,8 +184,9 @@ final class FoliageModel: ScenePart {
         var groups = Array(repeating:Array(repeating:[(first: Int, count: Int, far: Float)](),count:classes),count:levels.count)
         for piece in leaves.pieces {
             let box = piece.bounds
-            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb))
-                || (place.origin.w>=1 && Self.hidden(box,from:eye-foot,top:leaves.top)) {continue}
+            if let volume, !volume.touches(box,at:foot,line:place.grow.x) || (box.limb>=0 && gone.contains(box.limb))
+                || (place.origin.w>=1 && Self.hidden(box,from:eye,foot:foot,top:leaves.top,volume,place.grow.x)) {continue}
+            let eye = volume?.home(eye,place.grow.x,at:box.centre.y+foot.y) ?? eye
             // From the nearest that a leaf of this piece can be.
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))+shift
             let level = gap<LeafLevels.near ? 0 : gap<LeafLevels.close ? 1 : gap<LeafLevels.middle ? 2 : 3
@@ -202,7 +203,13 @@ final class FoliageModel: ScenePart {
 
     /// Whether the trunk stands before all of it. Seen from above, each corner lies beyond the axis and between
     /// the two lines that touch the trunk, which is never thinner than this. The way there keeps below its top.
-    private static func hidden(_ box: SectionBounds, from eye: SIMD3<Float>, top: Float) -> Bool {
+    private static func hidden(_ box: SectionBounds, from eye: SIMD3<Float>, foot: SIMD3<Float>, top: Float, _ volume: ClipVolume, _ line: UInt32) -> Bool {
+        if line > 0 {
+            if volume.everywhere {return false}
+            let there = volume.trunk(line).box(box.centre+foot,box.half)
+            return there.centre.y-there.half.y > eye.y && volume.screened(there.centre,there.half,by:line,below:top+foot.y)
+        }
+        let eye = eye-foot
         let r = hypotf(eye.x,eye.z), thin: Float = 0.23
         guard r > thin+0.02, eye.y > 0, box.centre.y-box.half.y > eye.y, box.centre.y+box.half.y < top else {return false}
         let ahead = SIMD2(-eye.x,-eye.z)/r, slope = thin/sqrt(r*r-thin*thin)
@@ -242,7 +249,8 @@ final class FoliageModel: ScenePart {
         var list = [(first: Int, count: Int, far: Float)]()
         for piece in leaves.pieces {
             let box = piece.bounds
-            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb)) {continue}
+            if let volume, !volume.touches(box,at:foot,line:place.grow.x) || (box.limb>=0 && gone.contains(box.limb)) {continue}
+            let eye = volume?.home(eye,place.grow.x,at:box.centre.y+foot.y) ?? eye
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
             if gap<LeafLevels.shadow {list += piece.parts.filter {$0.count>0}.map {($0.first,$0.count,gap)}}
         }

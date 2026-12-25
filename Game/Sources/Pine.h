@@ -54,7 +54,8 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     float4 weight=weights[n], light=unpack_unorm4x8_to_float(t.light), look=unpack_unorm4x8_to_float(t.look);
     Needle o={};
     o.clip=float4(0,0,-1,1);
-    float3 root=float3(t.root)+at.origin.xyz+bendOak(weight,f.breeze);
+    float2 lean;
+    float3 root=grown(float3(t.root)+at.origin.xyz,at.grow.x,f,lean)+bendOak(weight,f.breeze);
     float3 toEye=f.eyeTime.xyz-root;
     float far=length(toEye), count=needlesAt(far)*look.z;
     if(slot>uint(count)+1u)return o;
@@ -68,6 +69,7 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     }
     if(left<=.02f)return o;
     float4 q=float4(t.turn);
+    if(at.grow.x>0)q=turnedBy(leaning(lean),q);
     float3 X=spun(q,float3(1,0,0)), Y=spun(q,float3(0,1,0)), Z=spun(q,float3(0,0,1));
     // The shoot nods on its branch, and the needles tremble at their ends, more in a gust.
     float time=f.breeze.x/1.13f, gust=gustAt(time-.45f*weight.x,float3(t.root)), phase=light.w*6.2831853f;
@@ -192,10 +194,12 @@ vertex float4 needleShadowVertex(device const Tuft* list [[buffer(0)]],constant 
                                  device const float4* weights [[buffer(4)]],uint id [[vertex_id]]) {
     uint corner=id%4, slot=id/4%at.part.w, n=id/(4*at.part.w);
     Tuft t=list[n];
-    float3 root=float3(t.root)+at.origin.xyz+bendOak(weights[n],f.breeze);
+    float2 lean;
+    float3 root=grown(float3(t.root)+at.origin.xyz,at.grow.x,f,lean)+bendOak(weights[n],f.breeze);
     float shown=1.f-smoothstep(1.9f,2.6f,length(f.eyeTime.xyz-root));
     if(shown<=0.f)return float4(0,0,-1,1);
     float4 light=unpack_unorm4x8_to_float(t.light), look=unpack_unorm4x8_to_float(t.look), q=float4(t.turn);
+    if(at.grow.x>0)q=turnedBy(leaning(lean),q);
     float3 X=spun(q,float3(1,0,0)), Y=spun(q,float3(0,1,0)), Z=spun(q,float3(0,0,1)), p, way;
     float s=corner==0 ? 0.f : corner<3 ? .52f : 1.f, x=corner==0||corner==3 ? 0.f : corner&1 ? -1.f : 1.f;
     if(slot==0) {p=Y*(s*t.length);way=Y;}

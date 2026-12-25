@@ -8,7 +8,7 @@ inline Raster seenAt(float3 p,float3 n,Vertex v,constant Frame& f) {
     #if defined(CHECK_CULLING)
     o.collar=max(0.f,-v.n.w);
     #endif
-    o.local=p;
+    o.local=p;o.lean=0.h;
     o.world=p;o.air=half4(0,0,0,1);o.broad=1.h;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
     float3 delta=p-f.eyeTime.xyz;
     float z=dot(delta,f.look.xyz);
@@ -214,11 +214,13 @@ struct ArmFurRaster {
     half turned, open, direct;
     float shown [[flat]];
 };
-vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
+vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& wood [[buffer(1)]],
                                  constant Place& at [[buffer(2)]],device const float* radii [[buffer(3)]],
                                  device const float4* rig [[buffer(4)]],
                                  texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
                                  texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
+    // All of the arms and their light is worked out in the straight space of the squirrel.
+    constant Frame& f=nearFrame(wood);
     Vertex v=vertices[i];
     Raster r=armPlace(v,f,at.part.x,radii,rig);
     ArmFurRaster o;
@@ -244,8 +246,9 @@ vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],con
     o.shown=at.origin.w;
     return o;
 }
-fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
+fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& wood [[buffer(1)]],
                            texture2d<float> coat [[texture(5)]]) {
+    constant Frame& f=nearFrame(wood);
     squirrelArrive(i.clip,i.shown);
     float3 N=normalize(i.normal), V=normalize(f.eyeTime.xyz-i.world);
     // One picture for the back of the arm and one for its sides. Where they meet, the hair that lies
@@ -284,12 +287,13 @@ struct ArmHairRaster {
 };
 // `at.spin` is the number of steps along a tuft, how many to pass over for each one drawn, how much
 // wider that makes it, and the height of the picture in pixels. `at.part.z` is how many there are.
-vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],constant Frame& f [[buffer(1)]],
+vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],constant Frame& wood [[buffer(1)]],
                                    constant Place& at [[buffer(2)]],device const float* radii [[buffer(3)]],
                                    device const float4* rig [[buffer(4)]],
                                    texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
                                    texture3d<float> field [[texture(8)]],
                                    uint i [[vertex_id]],uint instance [[instance_id]]) {
+    constant Frame& f=nearFrame(wood);
     ArmHairRaster o;
     o.clip=float4(0,0,-1,1);
     o.colour=0;
@@ -348,10 +352,11 @@ fragment half4 armHairPixel(ArmHairRaster i [[stage_in]],constant Frame& f [[buf
 // The sun's map is too coarse for a finger. Round each hand the bark takes its shade from the solid
 // parts of the arm themselves: how much of the sky they hide, and where they stand in the sun.
 struct ArmShade { float4 clip [[position]]; float dark; float shown [[flat]]; };
-vertex ArmShade armShadeVertex(constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+vertex ArmShade armShadeVertex(constant Frame& wood [[buffer(1)]],constant Place& at [[buffer(2)]],
                                device const float* radii [[buffer(3)]],device const float4* rig [[buffer(4)]],
                                texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
                                texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
+    constant Frame& f=nearFrame(wood);
     ArmShade o;
     uint wide=uint(at.spin.x), high=uint(at.spin.y);
     float u=float(i%wide)/float(wide-1)*2.f-1.f, v=float(i/wide)/float(high-1);

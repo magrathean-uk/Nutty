@@ -1,0 +1,1 @@
+From the lead, 10:40. I changed four files in your worktree by a few characters: `Forest.metal` (`packedTrunk(at)`), `Leaves.h` (`at.part.y>>4==2`), `FoliageModel.swift` and `Renderer.swift` (`part.y |= 1`, `kind.rawValue<<4`). A pine had the same number as the mark of a packed trunk and flew apart. Keep these.

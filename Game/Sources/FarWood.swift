@@ -18,13 +18,17 @@ enum FarOaks {
         /// How far its joints lie above those of the first, and its top above that of the climb.
         let offset, top: Float
         let number: Int
+        /// Slim, and bowed towards some gap in the crown that has long closed. FarWood.h knows them by their number.
+        var young: Bool {number >= FarOaks.old}
     }
+    /// How many of the ring are old. The young ones come after them.
+    static let old = 19
 
     /// The first stands behind the next tree of a leap, and far enough behind it that its limbs keep clear of
     /// the squirrel when it lands there, for the wood does not move with it.
     static let ring: [Oak] = {
         var random = CanopySeed(seed:0x51f0a6c3)
-        return (0..<19).map { i in
+        var list = (0..<old).map { i in
             // Ten close ones, then a looser round behind their gaps.
             let near = i < 10, step = 2*Float.pi/(near ? 10 : 9)
             let a = Float(i)*step+0.6*step*(random.next()-0.5)+(near ? 0 : 0.3)
@@ -33,6 +37,15 @@ enum FarOaks {
             return Oak(x:sin(a)*far,z:cos(a)*far,girth:0.21+0.25*old*old,size:near ? 0.80+0.14*random.next() : 0.86+0.26*random.next(),
                        turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i)
         }
+        // A wood sows itself. Between the old ones stand three young trees, wherever there was light for them, and
+        // they keep as clear of the next trunk as the others do.
+        while list.count < old+3 {
+            let a = 2*Float.pi*random.next(), far = 10.6+5*random.next(), x = sin(a)*far, z = cos(a)*far
+            let girth = 0.055+0.05*random.next(), size = 0.44+0.14*random.next(), turn = 2*Float.pi*random.next(), offset = storey*random.next(), top = -2+5*random.next()
+            guard !list.contains(where:{hypotf($0.x-x,$0.z-z) < ($0.young ? 3 : 1.9)}) else {continue}
+            list.append(Oak(x:x,z:z,girth:girth,size:size,turn:turn,offset:offset,top:top,number:list.count))
+        }
+        return list
     }()
     /// What grows on the floor under them.
     struct Plant {

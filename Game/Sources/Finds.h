@@ -148,7 +148,8 @@ struct FindGlow { float4 clip [[position]]; half2 at; half3 tone [[flat]]; half 
 vertex FindGlow findGlowVertex(constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],uint v [[vertex_id]]) {
     FindGlow o={};
     o.clip=float4(0,0,-1,1);
-    float3 out=float3(sin(at.spin.x),0,cos(at.spin.x)), p=at.origin.xyz+out*.030f, d=p-f.eyeTime.xyz;
+    float2 lean;
+    float3 out=float3(sin(at.spin.x),0,cos(at.spin.x)), p=grown(at.origin.xyz+out*.030f,at.grow.x,f,lean), d=p-f.eyeTime.xyz;
     float z=dot(d,f.look.xyz), close=smoothstep(.16f,.45f,z);
     if(z<.16f)return o;
     float2 q=float2(v&1,v>>1)*2.f-1.f;

@@ -58,9 +58,11 @@ inline float3 farNight(float3 c,float leaf,constant Frame& f) {
 }
 
 // An old trunk is never straight. The bends come round with the period of the wood.
+// Some old ones are nearly upright and some lean twice as far. The young ones, from FarOaks.old on, are bowed.
 inline float3 farBend(float y,uint n) {
     float a=y*.392699f, k=float(n)*1.7f;
-    return float3(.30f*sin(a+k)+.11f*sin(2.f*a+2.3f*k),0,.27f*cos(a+1.6f*k)+.12f*sin(2.f*a+k));
+    float far=n>=19 ? 2.1f+.8f*fract(float(n)*.618f) : .6f+1.3f*fract(float(n)*.618f);
+    return far*float3(.30f*sin(a+k)+.11f*sin(2.f*a+2.3f*k),0,.27f*cos(a+1.6f*k)+.12f*sin(2.f*a+k));
 }
 // How stout a trunk still is with `above` metres of it to go.
 inline float farTaper(float above) { return .025f+.975f*pow(saturate(above/15.f),.72f); }

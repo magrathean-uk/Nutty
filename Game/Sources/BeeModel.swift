@@ -18,7 +18,9 @@ struct Bramble {
     }
     func draw(_ e: some ForestDrawing, foot: SIMD3<Float>) {
         guard let vertices, let indices else {return}
-        e.mesh(vertices,offset:0,place:Placement(origin:F4(foot,1)),wind:nil)
+        var place = Placement.on(ForestFrame.line(foot))
+        place.origin = F4(foot,1)
+        e.mesh(vertices,offset:0,place:place,wind:nil)
         e.indexed(indices,count:indices.length/4,type:.uint32,offset:0,base:0)
     }
 }
@@ -77,7 +79,8 @@ final class BeeModel: ScenePart {
         for tree in trees {
             guard let spray = tree.bramble.spray else {continue}
             let eye = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z), pixels = Float(height)*0.5/frame.upY.w
-            let middle = tree.foot+Course.radial(spray.angle)*(Course.radius+0.04)+SIMD3(0,spray.height+0.03,0)
+            let stand = frame.trunk(at:tree.foot).stiff(tree.foot.y+spray.height)*simd_float4x4(F4(1,0,0,0),F4(0,1,0,0),F4(0,0,1,0),F4(tree.foot,1))
+            let straight = Course.radial(spray.angle)*(Course.radius+0.04)+SIMD3(0,spray.height+0.03,0), at = stand*F4(straight,1), middle = SIMD3(at.x,at.y,at.z)
             // The whole shoot is under two pixels before it goes.
             guard pixels*0.4/simd_distance(eye,middle) > 2, volume?.touches(middle,SIMD3(repeating:0.28)) != false else {continue}
             e.pipeline(shadow ? plantShade : plant)
@@ -88,15 +91,14 @@ final class BeeModel: ScenePart {
             if !shadow, scale*0.012 > 2, Bee.flies(climbed:climbed,wood:pose.wood,autumn:pose.autumn(tree.number)) {
                 let gap = hypotf(Climb.wrap(pose.angle-spray.angle)*Course.radius,pose.height+0.1-spray.height)
                 let near = tree.number == pose.tree && pose.menu == 0 ? 1-RobinBody.ease(0.22,0.75,gap) : 0
-                bee(e,Bee.pose(pose.time,spray,near:near),foot:tree.foot,eye:eye,pixels:pixels,robin:robin)
+                bee(e,Bee.pose(pose.time,spray,near:near),foot:tree.foot,stand:stand,eye:eye,pixels:pixels,robin:robin)
             }
             e.pipeline(after)
         }
     }
 
-    private func bee(_ e: some ForestDrawing, _ now: Bee.Pose, foot: SIMD3<Float>, eye: SIMD3<Float>, pixels: Float, robin: RobinModel) {
-        var m = now.body
-        m.columns.3 += SIMD4(foot,0)
+    private func bee(_ e: some ForestDrawing, _ now: Bee.Pose, foot: SIMD3<Float>, stand: simd_float4x4, eye: SIMD3<Float>, pixels: Float, robin: RobinModel) {
+        let m = stand*now.body
         // Heard on the tree that is climbed. The next one is too far off for so small a thing.
         if foot == .zero {place = SIMD3(m.columns.3.x,m.columns.3.y,m.columns.3.z)}
         let t = m.transpose, place = SIMD3(m.columns.3.x,m.columns.3.y,m.columns.3.z), scale = pixels/max(0.03,simd_distance(eye,place))

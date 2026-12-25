@@ -56,16 +56,30 @@ inline Vertex carry(Vertex v,constant Place& at,constant Frame& f) {
 }
 inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const float* radii,
                   device const float4* weights,uint i) {
-    if(at.part.x==5) return squirrelPlace(v,f,weights,i);
+    if(at.part.x==5 || (at.part.x>0 && at.part.x<3)) {
+        // Laid out where the trunk is straight, then carried to where the squirrel is.
+        constant Frame& straight=frameOf(at,f);
+        Raster o=at.part.x==5 ? squirrelPlace(v,straight,weights,i) : armPlace(v,straight,at.part.x,radii,weights);
+        if(at.grow.y>0) {
+            o.world=outward(o.world,f);
+            o.normal.xyz=outwardWay(o.normal.xyz,f);
+        }
+        return o;
+    }
+    float2 lean;
     if(at.part.x>2){
         Vertex there=carry(v,at,f);
-        Raster o=seenAt(there.p.xyz,there.n.xyz,there,f);
+        float3 on=grown(there.p.xyz,at.grow.x,f,lean);
+        Raster o=seenAt(on,leant(lean,there.n.xyz),there,f);
         o.local=v.p.xyz;
         return o;
     }
-    if(at.part.x>0) return armPlace(v,f,at.part.x,radii,weights);
     v=moveOak(v,f,weights,i);
-    return seenAt(v.p.xyz+at.origin.xyz,v.n.xyz,v,f);
+    float3 own=v.p.xyz+at.origin.xyz, on=grown(own,at.grow.x,f,lean);
+    Raster o=seenAt(on,leant(lean,v.n.xyz),v,f);
+    o.local=own;
+    o.lean=half2(lean);
+    return o;
 }
 // For wood `part.y` holds two things: its lowest bit is set for the packed corners of a trunk, and from the
 // fifth bit on it says which kind of tree it is. See Placement.
@@ -78,7 +92,7 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
     Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
     o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half4(1,0,0,1);
     o.air=half4(airAt(o.world,f));
-    o.broad=half(crownBroad(at.part.x==0 ? o.world-at.origin.xyz : o.world,f,sky));
+    o.broad=half(crownBroad(at.part.x==0 ? o.local-at.origin.xyz : o.world,f,sky));
     return o;
 }
 vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
@@ -139,17 +153,26 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     float2 tx=dfdx(i.uv.xy),ty=dfdy(i.uv.xy);
     float2 rx=dfdx(i.uv.zw),ry=dfdy(i.uv.zw);
     // The bark's own frame: the charts and the shade of the crown belong to one tree.
-    float3 own=at.part.x==0 ? p-at.origin.xyz : p;
-    Spot spot{own,V,dx,dy,tx,ty,rx,ry};
+    float3 own=at.part.x==0 ? i.local-at.origin.xyz : homeward(p,f);
+    bool wood=i.kind<1.5f;
+    float2 lean=float2(i.lean);
+    Spot spot{own,V,dx,dy,L,tx,ty,rx,ry};
     Surface s;
     s.base=0;
     s.normal=N;
     s.ao=i.normal.w;
-    bool wood=i.kind<1.5f;
+    if(wood) {
+        // Bark is made on the straight tree. Only what comes out of it, the way it looks, leans with the trunk.
+        spot.view=upright(lean,V);
+        spot.light=upright(lean,L);
+        spot.dx=dfdx(i.local);
+        spot.dy=dfdy(i.local);
+        s.normal=upright(lean,N);
+    }
     // Nearly a third of the bark lies in the deepest shade of the crown. What little sun the map leaves
     // there is part of the soft light, and all that follows from the sun can be left out.
     // What the animal itself keeps from the bark round it.
-    float2 under=wood ? underAnimal(p,f,lapSky,lapSun) : float2(1);
+    float2 under=wood ? underAnimal(i.local,f,lapSky,lapSun) : float2(1);
     float direct=under.y*saturate((float(i.broad)*crownField(own,f,field)-.08f)*1.087f);
     s.furrow=direct>0.f ? 1.f : 0.f;
     bool arm=i.kind>1.5f && i.kind<5.5f, find=i.kind>7.5f;
@@ -165,6 +188,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     else if(wood) barkSurface<KIND==2 ? 0 : KIND>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
+    if(wood)s.normal=leant(lean,s.normal);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
     if(f.weather.y>0.f) {
         float wet=f.weather.y;
@@ -238,7 +262,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     if(s.fuzz>0.f) {
         // The long hairs scatter light along the forearm. Spread the wrist
         // highlight so a shallow bend does not read as a narrow stripe.
-        float3 radial=normalize(float3(p.x,0,p.z));
+        float3 radial=normalize(float3(own.x,0,own.z));
         NoL=mix(NoL,saturate(dot(radial,L)),.38f);
         spec*=.38f;
     }

@@ -508,8 +508,8 @@ inline Wood coneWood(float2 uv,float3 N,float3 V,float3 around,float3 along) {
 // its paper begins where an oak has its crusts.
 template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,
                         texture2d<float> bark,texture2d<float> grain,DenseBark dense) {
-    float3 p=i.world, own=at.own, V=at.view, L=f.light.xyz, N=s.normal;
-    float ao=s.ao, range=length(f.eyeTime.xyz-p);
+    float3 p=i.local, own=at.own, V=at.view, L=at.light, N=s.normal;
+    float ao=s.ao, range=length(f.eyeTime.xyz-i.world);
     // Where the crown keeps out the sun, the plates throw no shadows of their own.
     float3 lamp=s.furrow>0.f ? L : -N;
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);

@@ -144,6 +144,8 @@ struct Bark {
     /// that is drawn.
     private var sheet = [SIMD2<Float>]()
     private var figure = Figure()
+    /// How the trunk grew, for the wood that it built to hold itself. Only the picture bends. See TrunkLine.swift.
+    private let line: TrunkLine?
 
     /// What gives one trunk an outline of its own, drawn from the seed. Lengths are in metres.
     private struct Figure {
@@ -174,6 +176,7 @@ struct Bark {
         organisms = other.organisms
         self.course = course
         habit = course.habit
+        line = TrunkLine.of(course)
         grid = TrunkGrid(course)
         boughs = course.boughs
         shape()
@@ -181,6 +184,7 @@ struct Bark {
 
     init(_ bundle: Bundle = .main) {
         course = .practice
+        line = nil
         habit = Habit(0)
         grid = TrunkGrid(.practice)
         boughs = Course.practice.boughs
@@ -464,9 +468,10 @@ struct Bark {
 
     /// How far the outline of this tree stands out from, or in from, a round trunk.
     private func figured(_ theta: Float, _ height: Float) -> Float {
-        if course.birch {return BirchTree.figured(course,theta,height)}
+        let grown = line?.swelling(course,theta,height) ?? 0
+        if course.birch {return BirchTree.figured(course,theta,height)+0.6*grown}
         let oval = figure.oval
-        var out = oval.x * cos(2*(theta - oval.y - oval.z*height - 0.5*sin(0.9*height + oval.y)))
+        var out = grown + oval.x * cos(2*(theta - oval.y - oval.z*height - 0.5*sin(0.9*height + oval.y)))
         for wave in figure.waves {
             out += wave.x * cos(wave.y*theta + 2*wave.w) * sin(wave.z*height + wave.w + 0.6*sin(1.3*height + wave.w))
         }

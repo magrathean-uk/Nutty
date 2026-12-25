@@ -615,13 +615,13 @@ final class SquirrelModel {
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         if without == "squirrel" {return}
         #endif
-        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,coat:pose.coat,colour:colour)
+        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,coat:pose.coat,own:true,colour:colour)
     }
 
     /// The same for any set of bones. `tone` is this animal's own colour, as a share of the one in the file,
-    /// and `size` how large it is.
+    /// and `size` how large it is. `own` is the player's, which is drawn on the straight trunk.
     func draw(_ e: some ForestDrawing, bones skeleton: [Rig.Segment], shown: Float, eye: SIMD3<Float>, fov: Float, height: Int,
-              tone: F4 = F4(1,1,1,0), size: Float = 1, coat: CoatPaint = .chestnut, colour: MTLRenderPipelineState? = nil) {
+              tone: F4 = F4(1,1,1,0), size: Float = 1, coat: CoatPaint = .chestnut, own: Bool = false, colour: MTLRenderPipelineState? = nil) {
         #if PROFILE_SCENE
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         #endif
@@ -643,7 +643,7 @@ final class SquirrelModel {
         }
         func send(_ part: Rig.Part) {
             let range = parts[part.rawValue]
-            e.mesh(vertices,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:.zero,part:[5,0,0,0],tone:tone),wind:rigs[turn])
+            e.mesh(vertices,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:.zero,part:[5,0,0,0],tone:tone,grow:[0,own ? 1 : 0,0,0]),wind:rigs[turn])
             e.indexed(indices,count:range.count,type:.uint32,offset:range.offset,base:0)
         }
         guard let colour else {
@@ -656,7 +656,7 @@ final class SquirrelModel {
         #endif
         for d in draws {
             e.mesh(strands,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:F4(Float(d.steps),0,0,0),
-                   part:[5,UInt32(d.first),0,0],tone:tone),wind:rigs[turn])
+                   part:[5,UInt32(d.first),0,0],tone:tone,grow:[0,own ? 1 : 0,0,0]),wind:rigs[turn])
             e.indexed(ribbons[d.steps]!,count:d.hairs*(d.steps*6-3),type:.uint16,offset:0,base:0,instances:d.count)
         }
         e.pipeline(skin)

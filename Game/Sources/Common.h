@@ -34,9 +34,14 @@ struct Frame {
     // The light of the tree about the animal: open sky, light from lit bark, light from lit leaves, and 1
     // while the limbs that throw their traced shade on the trunk are all there.
     float4 about;
+    // Straight up in this frame, and the way back into the straight space at the height of the squirrel. Then for the
+    // tree the eye is on and for the other one the foot with the number of the first knot, and the knots of its line.
+    // TrunkLine.swift says how a trunk grows.
+    float4 zenith, home[3], stem[2];
+    short2 knots[2][32];
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
-struct Place { float4 origin, spin; uint4 part; float4 tone; };
+struct Place { float4 origin, spin; uint4 part; float4 tone; uint4 grow; };
 struct Raster {
     float4 clip [[position]];
     float3 world;
@@ -44,7 +49,9 @@ struct Raster {
     float4 uv;
     float kind [[flat]];
     float rim;
+    // On a tree its place on the straight one, and the lean of the trunk there.
     float3 local;
+    half2 lean;
     // Slow things, worked out at the corners: what lies between here and the eye (airAt), and how much
     // sun the wood round about lets through (crownBroad).
     half4 air;
@@ -61,6 +68,57 @@ constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_
 constexpr sampler soft(filter::linear, mip_filter::linear, address::repeat);
 constexpr sampler leafSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
 constexpr sampler cmp(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
+
+// MARK: Trunks that bend
+
+// For the rules every trunk is a straight post. A place (x, s, z) of it stands at C(s) + R(s)(x, 0, z): C is the middle
+// of the trunk as it grew and R the shortest turn from upright to the way it runs there. All that belongs to a tree
+// goes this way in the vertex stage. TrunkLine.swift has the same sums. Change both together.
+//
+// `at.grow.x` is 0 for what does not bend, 1 on the tree the eye is on and 2 on the other one. `at.grow.y` is 1 for the
+// squirrel, its arms and their shade, which are laid out in the straight space at its own height.
+
+// The turn from upright to a trunk that goes `t` aside in a metre, and the way back.
+inline float3 leant(float2 t,float3 v) {
+    float n=rsqrt(1.f+dot(t,t));
+    float3 w=float3(t.y,0,-t.x)*n, c=cross(w,v);
+    return v+c+cross(w,c)/(1.f+n);
+}
+inline float3 upright(float2 t,float3 v) {return leant(-t,v);}
+// The same as four numbers, to go before the turn of a leaf or a tuft.
+inline float4 leaning(float2 t) {
+    float n=rsqrt(1.f+dot(t,t));
+    return normalize(float4(t.y*n,0,-t.x*n,1.f+n));
+}
+inline float4 turnedBy(float4 a,float4 b) {return float4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz));}
+// The middle of a trunk at a height of the wood, as x and z from its foot, then its lean.
+inline float4 trunkLine(uint k,float y,constant Frame& f) {
+    float x=clamp((y-f.stem[k].y)*.25f-f.stem[k].w,1.f,29.999f);
+    uint i=uint(x);
+    float u=x-float(i), v=1.f-u, u2=u*u, u3=u2*u;
+    float2 a=float2(f.knots[k][i-1]), b=float2(f.knots[k][i]), c=float2(f.knots[k][i+1]), d=float2(f.knots[k][i+2]);
+    float2 place=a*(v*v*v)+b*(3.f*u3-6.f*u2+4.f)+c*(3.f*u2-3.f*u3+3.f*u+1.f)+d*u3;
+    float2 tilt=a*(-.5f*v*v)+b*(1.5f*u2-2.f*u)+c*(.5f+u-1.5f*u2)+d*(.5f*u2);
+    return float4(place*(1.f/(6.f*4096.f)),tilt*(1.f/(4.f*4096.f)));
+}
+// Where a place of a straight tree really is. `lean` is what turns with it.
+inline float3 grown(float3 p,uint line,constant Frame& f,thread float2& lean) {
+    lean=0.f;
+    if(line==0)return p;
+    float4 l=trunkLine(line-1,p.y,f);
+    lean=l.zw;
+    float2 foot=f.stem[line-1].xz;
+    return float3(foot.x+l.x,p.y,foot.y+l.y)+leant(lean,float3(p.x-foot.x,0,p.z-foot.y));
+}
+// Close to the squirrel: from the wood into its straight space and back.
+inline float3 homeward(float3 p,constant Frame& f) {
+    return float3(dot(f.home[0],float4(p,1)),dot(f.home[1],float4(p,1)),dot(f.home[2],float4(p,1)));
+}
+inline float3 outwardWay(float3 d,constant Frame& f) {return f.home[0].xyz*d.x+f.home[1].xyz*d.y+f.home[2].xyz*d.z;}
+inline float3 outward(float3 p,constant Frame& f) {return outwardWay(p-float3(f.home[0].w,f.home[1].w,f.home[2].w),f);}
+// The frame of that space lies behind the one of the wood. Renderer.pair puts it there.
+inline constant Frame& nearFrame(constant Frame& f) {return (&f)[1];}
+inline constant Frame& frameOf(constant Place& at,constant Frame& f) {return at.grow.y>0 ? (&f)[1] : f;}
 
 // Today's light, as in ForestFrame. The time of day is measured as a difference from it, so
 // that at noon every correction is exactly nothing.
@@ -120,7 +178,7 @@ constant float shadowReach=6.5f, shadowPull=.30f, shadowDepth=.071f;
 inline float2 shadowSquash(float2 u) { return u*(1.f+shadowPull)/(abs(u)+shadowPull); }
 inline float3 shadowNdc(float3 p,constant Frame& f) {
     float3 L=f.light.xyz;
-    float3 A=normalize(cross(float3(0,1,0),L));
+    float3 A=normalize(cross(f.zenith.xyz,L));
     float3 B=cross(L,A);
     float3 v=p-f.focus.xyz;
     return float3(shadowSquash(float2(dot(v,A),dot(v,B))/shadowReach),.5f-dot(v,L)*shadowDepth);
@@ -201,7 +259,7 @@ inline float glimpse(float3 p,constant Frame& f,depth2d<float> map) {
 // where the thing that throws it is near, and wide below a high limb.
 inline float softVisibility(float3 p,float3 N,constant Frame& f,depth2d<float> map) {
     constexpr sampler plain(coord::normalized,address::clamp_to_edge,filter::nearest);
-    float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
+    float3 L=f.light.xyz, A=normalize(cross(f.zenith.xyz,L)), B=cross(L,A);
     float3 q=shadowNdc(p,f);
     float inside=shadowEdge(q.xy);
     if(inside<=0.f)return 1.f;
@@ -288,7 +346,7 @@ inline float airShare(float range,float above) {
 // that is drawn takes it from here, so that one tree does not stand in a mist of its own.
 inline float4 airAt(float3 p,constant Frame& f) {
     float3 way=p-f.eyeTime.xyz;
-    float range=length(way), above=p.y-f.eyeTime.y+f.floor.x;
+    float range=length(way), above=dot(way,f.zenith.xyz)+f.floor.x;
     way/=max(range,1e-4f);
     float share=airShare(range,above), mist=mistShare(range,above,f);
     float4 a=float4(airColour(way,range,f)*(share*(1.f-mist))+mistColour(f)*mist,(1.f-share)*(1.f-mist));
@@ -345,7 +403,8 @@ struct Surface {
 // Where a pixel lies, for its material. `own` is its place on its own tree. The rest are the
 // changes of place and chart from one pixel to the next.
 struct Spot {
-    float3 own, view, dx, dy;
+    // On wood all of it is as the straight tree has it, and so is the way to the sun.
+    float3 own, view, dx, dy, light;
     float2 tx, ty, rx, ry;
 };
 // How rain changes a material: how much deeper its colour gets, how smooth and how shiny.

@@ -61,7 +61,7 @@ final class BodyShade: ScenePart {
         list.withUnsafeBytes {bodies[turn].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}
         let (across,along) = Self.grid
         let place = Placement(origin:F4(0,0,0,shown*(1-body.air)),
-                              spin:F4(Float(across),Float(along),body.pose.angle,body.pose.height),tone:Self.size)
+                              spin:F4(Float(across),Float(along),body.pose.angle,body.pose.height),tone:Self.size,grow:[0,1,0,0])
         e.pipeline(state)
         e.mesh(order,offset:0,place:place,wind:bodies[turn])
         e.indexed(order,count:(across-1)*(along-1)*6,type:.uint16,offset:0,base:0)

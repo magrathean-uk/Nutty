@@ -305,7 +305,7 @@ vertex Glare glareVertex(constant Frame& f [[buffer(1)]],texture2d<float> sky [[
     for(uint k=0;k<8;k++) {
         float turn=.78539816f*(float(k)+.5f);
         float3 to=A*cos(turn)+B*sin(turn), p=f.eyeTime.xyz+to*.012f, q=f.eyeTime.xyz+to*.052f;
-        float near=crownField(p,f,field)*glimpse(p,f,shadows), wide=crownField(q,f,field)*glimpse(q,f,shadows);
+        float near=crownField(homeward(p,f),f,field)*glimpse(p,f,shadows), wide=crownField(homeward(q,f),f,field)*glimpse(q,f,shadows);
         side[k]=.65f*near+.35f*wide;
         through+=.125f*side[k];
     }

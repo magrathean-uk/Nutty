@@ -76,7 +76,7 @@ struct FarView {
             for n in low...max(low,min(high,last)) where n <= last {
                 let foot = V(oak.x-shift.x,oak.offset+Float(n)*FarOaks.storey-shift.y,oak.z-shift.z)
                 let middle = foot+V(0,FarOaks.storey*0.55,0)-eye
-                let reach = 6.9*max(1,oak.size)
+                let reach = 7.8*max(1,oak.size)
                 let z = simd_dot(middle,look)
                 guard z > -reach, z*wide+reach/across > abs(simd_dot(middle,right)),
                       z*tall+reach/along > abs(simd_dot(middle,up)) else {continue}
@@ -338,7 +338,7 @@ final class FarWoodModel: ScenePart {
             let k = kind(p)
             // The sprays are shuffled, so the first part of them is a thinner crown. Each one shrinks away by
             // itself as the share goes down with the distance.
-            let blades = k.leaves.count/24, share = (p.crown ? 0.65 : 0.46)*(1-0.28*min(1,max(0,(p.distance-10)/24)))
+            let blades = k.leaves.count/24, share = (p.crown ? 0.65 : p.oak.young ? 0.20 : 0.46)*(1-0.28*min(1,max(0,(p.distance-10)/24)))
             let count = Int((Float(blades)*share).rounded(.up))
             e.mesh(vertices,offset:0,place:place(p,far,pose,frame,veil,share:share),wind:shapes)
             // Further off a spray is a flat card. Close by it droops and folds.

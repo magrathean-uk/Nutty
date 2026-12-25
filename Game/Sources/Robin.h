@@ -332,23 +332,25 @@ fragment half4 robinQuillPixel(QuillRaster i [[stage_in]],constant Frame& f [[bu
 
 struct TwigRaster { float4 clip [[position]]; float3 world, normal; float2 uv; float direct, open; };
 // `at.tone` is how far its free end is out of place. The bend grows with the square of the way out.
-inline float3 robinTwigPlace(Vertex v,constant Place& at) {return v.p.xyz+at.origin.xyz+at.tone.xyz*v.p.w;}
+inline float3 robinTwigPlace(Vertex v,constant Place& at,constant Frame& f,thread float2& lean) {return grown(v.p.xyz+at.origin.xyz+at.tone.xyz*v.p.w,at.grow.x,f,lean);}
 vertex TwigRaster robinTwigVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                                   texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
                                   texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
     Vertex v=vertices[i];
     TwigRaster o;
-    float3 p=robinTwigPlace(v,at), N=v.n.xyz;
+    float2 lean;
+    float3 p=robinTwigPlace(v,at,f,lean), N=leant(lean,v.n.xyz);
     o.world=p;
     o.normal=N;
     o.uv=v.uv.xy;
     o.open=v.n.w;
-    o.direct=underCrown(p-at.origin.xyz,f,sky,field)*visibility(p+N*.002f+f.light.xyz*.006f,f,shadows);
+    o.direct=underCrown(v.p.xyz,f,sky,field)*visibility(p+N*.002f+f.light.xyz*.006f,f,shadows);
     o.clip=squirrelClip(p,f);
     return o;
 }
 vertex float4 robinTwigDepth(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],uint i [[vertex_id]]) {
-    return float4(shadowNdc(robinTwigPlace(vertices[i],at),f),1);
+    float2 lean;
+    return float4(shadowNdc(robinTwigPlace(vertices[i],at,f,lean),f),1);
 }
 fragment half4 robinTwigPixel(TwigRaster i [[stage_in]],constant Frame& f [[buffer(1)]]) {
     float3 p=i.world, N=normalize(i.normal), V=normalize(f.eyeTime.xyz-p), L=f.light.xyz;

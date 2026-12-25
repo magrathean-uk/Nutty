@@ -2,8 +2,9 @@
 # scene.sh : the Swift files that draw the wood, for every tool that builds them without the app. A new file
 # of the scene is named here and nowhere else.
 printf 'Sources/%s.swift ' \
-  World Climb Paws Oak Birch Pine Foliage FarWood \
-  FindModels Flight Daylight SquirrelRig Squirrel SquirrelWaiting ChaseView MenuView \
-  Weather Ascent Forest Renderer ArmsModel BodyShade Tracing Glare WoodModel \
-  BirchModel FoliageModel PineModel FarWoodModel SkyModel Life LifeModel MartenRig \
-  Visitor VisitorModel Robin RobinBody RobinModel Bee BeeModel
+  World Climb Paws Oak Birch Pine TrunkLine TrunkFrame \
+  Foliage FarWood FindModels Flight Daylight SquirrelRig Squirrel SquirrelWaiting \
+  ChaseView MenuView Weather Ascent Forest Renderer ArmsModel BodyShade \
+  Tracing Glare WoodModel BirchModel FoliageModel PineModel FarWoodModel SkyModel \
+  Life LifeModel MartenRig Visitor VisitorModel Robin RobinBody RobinModel \
+  Bee BeeModel

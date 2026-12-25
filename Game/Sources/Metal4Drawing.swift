@@ -83,7 +83,7 @@ final class Metal4Drawing: ModernDrawing {
             glare = try (0..<(WideLight.on ? 4 : 0)).map { _ in try device.makeArgumentTable(descriptor: one) }
             guard let allocator = device.makeCommandAllocator(),
                   let command = device.makeCommandBuffer(),
-                  let frame = device.makeBuffer(length: MemoryLayout<ForestFrame>.stride, options: .storageModeShared)
+                  let frame = device.makeBuffer(length: Renderer.frames, options: .storageModeShared)
             else { throw Renderer.Failure.noBuffer }
             self.allocator = allocator
             self.command = command
@@ -210,7 +210,7 @@ final class Metal4Drawing: ModernDrawing {
         var frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
         let rays = scene.trace(pose, frame: &frame, signalling: traced)
         for (index, texture) in scene.laps { slot.table.setTexture(texture.gpuResourceID, index: index) }
-        slot.frame.contents().storeBytes(of: frame, as: ForestFrame.self)
+        Renderer.pair(frame).withUnsafeBytes { slot.frame.contents().copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
         try attend(to: scene.trees)
         slot.places.count = 0
         slot.table.setAddress(scene.radii(pose).gpuAddress, index: 3)

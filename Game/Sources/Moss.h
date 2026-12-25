@@ -32,12 +32,14 @@ inline float loadAt(float3 root,constant Frame& f) {
     return press;
 }
 
-vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Frame& f [[buffer(1)]],
+vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                              uint v [[vertex_id]],uint n [[instance_id]]) {
     Sprig s=data[n];
-    float3 root=s.root;
+    float3 own=s.root;
+    float2 lean;
+    float3 root=grown(own,at.grow.x,f,lean);
     float3 delta=root-f.eyeTime.xyz;
-    float3 R=normalize(float3(root.x,0,root.z));
+    float3 R=leant(lean,normalize(float3(own.x,0,own.z)));
     float distance2=dot(delta,delta);
     MossPoint out={};
     if(distance2>.7f || dot(delta,R)>.023f){
@@ -49,10 +51,10 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
     float2 q=float2(v&1,v>>1);
     float2 pixel=chart.xy+float2(q.x,1-q.y)*chart.zw;
     float u=(pixel.x-bases[id])/chart.w;
-    float wind=.025f*sin(3.1f*f.eyeTime.w+root.x*8.f+root.y*5.f);
-    float3 axis=unpacked(s.axis), across=unpacked(s.across);
+    float wind=.025f*sin(3.1f*f.eyeTime.w+own.x*8.f+own.y*5.f);
+    float3 axis=leant(lean,unpacked(s.axis)), across=leant(lean,unpacked(s.across));
     float3 stem=axis;
-    float pressure=loadAt(root,f);
+    float pressure=loadAt(own,f);
     // Leave the stem base pinned and fold the tip against the grain.
     stem-=R*dot(stem,R)*pressure*.91f;
     stem.y-=pressure*length(axis)*.58f;

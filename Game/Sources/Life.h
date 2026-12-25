@@ -60,7 +60,8 @@ struct Frond {
     // Across and along the blade, then 1 for a fern.
     half3 chart;
 };
-struct Unfolded { float3 p, n, side; float2 uv, chart; float4 kind; bool fern, gone; };
+// `own` is its place on the straight tree, for the shade of the crown.
+struct Unfolded { float3 p, n, side, own; float2 uv, chart; float4 kind; bool fern, gone; };
 
 // `rows` is the number of the last crosspiece: 5 close by, 2 further off, 1 for a flat card.
 inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Vertex* list,constant Frame& f,constant Place& at,
@@ -73,7 +74,9 @@ inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Ve
     float fold=a.x, bend=a.y*2.f-1.f, size=v.uv.x;
     o.kind=b;
     float4 weight=weights[id];
-    float3 anchor=v.p.xyz+at.origin.xyz;
+    float2 lean;
+    float3 anchor=grown(v.p.xyz+at.origin.xyz,at.grow.x,f,lean);
+    if(at.grow.x>0)v.n=turnedBy(leaning(lean),v.n);
     if(o.fern)anchor+=bendOak(weight,f.breeze);
     float far=length(f.eyeTime.xyz-anchor);
     // A frond is as long as a hand and stands alone, so it stays until it is as small as a leaf of ivy.
@@ -82,7 +85,7 @@ inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Ve
     float form=rows==1 ? 0.f : ivyForm(far);
     // Young leaves of ivy are small.
     if(!o.fern)size*=mix(.70f,1.f,smoothstep(.10f,.45f,b.y));
-    float3 radial=normalize(float3(v.p.x,0,v.p.z)+1e-5f);
+    float3 radial=leant(lean,normalize(float3(v.p.x,0,v.p.z)+1e-5f));
     o.gone=shown<=0.f;
     float t=f.breeze.x/1.13f, own=6.2831853f*fract(b.z*7.3f+b.w*3.1f), g=gustAt(t-.3f*b.z,v.p.xyz);
     float3 at0, slope;
@@ -111,25 +114,27 @@ inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Ve
     if(!o.fern) {
         // A paw and the squirrel's body press the leaves flat.
         float press=0.f;
+        float3 near=homeward(o.p,f);
         for(uint j=0;j<2;j++) {
             float4 w=f.paw[j];
-            float3 d=o.p-float3(sin(w.x)*w.z,w.y,cos(w.x)*w.z);
+            float3 d=near-float3(sin(w.x)*w.z,w.y,cos(w.x)*w.z);
             press=max(press,(1.f-smoothstep(.030f,.075f,length(d)))*(1.f-saturate(w.w*50.f)));
         }
         if(f.floor.w>0.f) {
             float3 out=float3(sin(f.feedback.x),0,cos(f.feedback.x));
-            float2 q=float2(dot(o.p.xz,float2(out.z,-out.x))/.055f,(o.p.y-f.floor.z)/.115f);
-            press=max(press,f.floor.w*(1.f-smoothstep(.7f,1.5f,length(q)))*step(0.f,dot(o.p,out)));
+            float2 q=float2(dot(near.xz,float2(out.z,-out.x))/.055f,(near.y-f.floor.z)/.115f);
+            press=max(press,f.floor.w*(1.f-smoothstep(.7f,1.5f,length(q)))*step(0.f,dot(near,out)));
         }
         o.p-=radial*(max(0.f,dot(o.p-anchor,radial))*press*.9f);
     }
+    o.own=v.p.xyz+upright(lean,o.p-anchor);
     return o;
 }
 inline Frond lifeCorner(Unfolded u,float3 foot,constant Frame& f) {
     Frond o={};
     o.clip=float4(0,0,-1,1);
     if(u.gone)return o;
-    o.world=u.p;o.own=u.p-foot;o.uv=u.uv;o.normal=half3(u.n);o.across=half3(u.side);
+    o.world=u.p;o.own=u.own;o.uv=u.uv;o.normal=half3(u.n);o.across=half3(u.side);
     o.kind=half4(u.kind);
     o.chart=half3(half2(u.chart),u.fern ? 1 : 0);
     float3 d=u.p-f.eyeTime.xyz;
@@ -239,14 +244,16 @@ vertex Growth lifeGrowthVertex(device const Vertex* v [[buffer(0)]],constant Fra
                                device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     Growth o;
     float3 p=v[i].p.xyz+bendOak(weights[i],f.breeze);
-    o.own=p;o.world=p+at.origin.xyz;o.normal=v[i].n;o.uv=v[i].uv;o.kind=floor(v[i].p.w);
+    float2 lean;
+    o.own=p;o.world=grown(p+at.origin.xyz,at.grow.x,f,lean);o.normal=float4(leant(lean,v[i].n.xyz),v[i].n.w);o.uv=v[i].uv;o.kind=floor(v[i].p.w);
     float3 d=o.world-f.eyeTime.xyz;
     o.clip=seen(onView(d,f),dot(d,f.look.xyz),f);
     return o;
 }
 vertex float4 lifeGrowthShadow(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                                device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
-    return float4(shadowNdc(v[i].p.xyz+bendOak(weights[i],f.breeze)+at.origin.xyz,f),1);
+    float2 lean;
+    return float4(shadowNdc(grown(v[i].p.xyz+bendOak(weights[i],f.breeze)+at.origin.xyz,at.grow.x,f,lean),f),1);
 }
 // Colour from the root of a bracket to its rim, `s` from 0 to 1.
 inline float3 flesh(float kind,bool top,float s,float own,float4 n,float4 m,float2 q,thread float& rough,thread float& ridge) {

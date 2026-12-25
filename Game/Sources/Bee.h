@@ -8,18 +8,20 @@ vertex BrambleRaster brambleVertex(device const Vertex* vertices [[buffer(0)]],c
                                    texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
     Vertex v=vertices[i];
     BrambleRaster o;
-    float3 p=v.p.xyz+at.origin.xyz;
+    float2 lean;
+    float3 p=grown(v.p.xyz+at.origin.xyz,at.grow.x,f,lean);
     o.world=p;
-    o.normal=v.n.xyz;
+    o.normal=leant(lean,v.n.xyz);
     o.uv=v.uv.xyz;
     o.kind=v.p.w;
     o.open=v.n.w;
-    o.direct=underCrown(v.p.xyz,f,sky,field)*visibility(p+f.light.xyz*.004f+v.n.xyz*.0015f,f,shadows);
+    o.direct=underCrown(v.p.xyz,f,sky,field)*visibility(p+f.light.xyz*.004f+o.normal*.0015f,f,shadows);
     o.clip=squirrelClip(p,f);
     return o;
 }
 vertex float4 brambleDepth(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],uint i [[vertex_id]]) {
-    return float4(shadowNdc(vertices[i].p.xyz+at.origin.xyz,f),1);
+    float2 lean;
+    return float4(shadowNdc(grown(vertices[i].p.xyz+at.origin.xyz,at.grow.x,f,lean),f),1);
 }
 fragment half4 bramblePixel(BrambleRaster i [[stage_in]],constant Frame& f [[buffer(1)]]) {
     float3 p=i.world, V=normalize(f.eyeTime.xyz-p), N=normalize(i.normal), L=f.light.xyz;

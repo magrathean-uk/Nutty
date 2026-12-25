@@ -76,7 +76,7 @@ inline float squirrelSun(float3 p,float3 N,constant Frame& f,texture2d<float> sk
     if(f.look.w>0.f) {
         // It is close enough there to see that light creeps round a limb into the fur: its own shade has
         // a wide soft edge.
-        float3 q=p+N*.0060f+f.light.xyz*.0050f, A=normalize(cross(float3(0,1,0),f.light.xyz))*.0075f, B=cross(f.light.xyz,A);
+        float3 q=p+N*.0060f+f.light.xyz*.0050f, A=normalize(cross(f.zenith.xyz,f.light.xyz))*.0075f, B=cross(f.light.xyz,A);
         float own=.2f*(glimpse(q,f,shadows)+glimpse(q+A,f,shadows)+glimpse(q-A,f,shadows)+glimpse(q+B,f,shadows)+glimpse(q-B,f,shadows));
         direct=mix(direct,own*(.72f+.28f*direct),f.look.w*.85f);
     }
@@ -98,7 +98,7 @@ inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
     l.side=mix(l.sky*mix(float3(.74f,.70f,.48f),float3(.92f,.76f,.54f),f.look.w)+f.sun.xyz*.03f,l.sky,f.skylight.w);
     // What stands over the tree here keeps the sky from the animal as it does from the bark, and sends its own light.
     l.sky=l.sky*mix(float3(.55f,.52f,.47f),float3(1),saturate(1.18f*f.about.x))+f.sun.xyz*(barkGlow*f.about.y+leafGlow*f.about.z);
-    float clear=length(p.xz)-f.feedback.y;
+    float clear=length(homeward(p,f).xz)-f.feedback.y;
     l.wood=f.look.w>0.f || f.skyShift.w<.5f ? smoothstep(-.02f,.075f,clear) : 1.f;
     return l;
 }

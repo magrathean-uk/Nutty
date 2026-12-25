@@ -342,7 +342,7 @@ final class ArmsModel: ScenePart {
         let wood = ArmPose.wood(bark), rows = sides.map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)+pose.coat.rows}
         write(rows)
         func place(_ i: Int, _ spin: F4 = .zero, _ count: Int = 0) -> Placement {
-            Placement(origin:F4(0,0,0,shown),spin:spin,part:[UInt32(i+1),0,UInt32(count),0])
+            Placement(origin:F4(0,0,0,shown),spin:spin,part:[UInt32(i+1),0,UInt32(count),0],grow:[0,1,0,0])
         }
         for i in 0...1 {
             e.mesh(skins[i].vertices,offset:0,place:place(i),wind:rigs[turn][i])

@@ -66,7 +66,9 @@ struct RobinPerches {
 
     func draw(_ e: some ForestDrawing, _ i: Int, foot: SIMD3<Float>, bend: SIMD3<Float>) {
         guard let vertices, let indices else {return}
-        e.mesh(vertices,offset:0,place:Placement(origin:F4(foot,1),tone:F4(bend,0)),wind:nil)
+        var place = Placement.on(ForestFrame.line(foot))
+        (place.origin,place.tone) = (F4(foot,1),F4(bend,0))
+        e.mesh(vertices,offset:0,place:place,wind:nil)
         e.indexed(indices,count:parts[i].count,type:.uint32,offset:parts[i].offset,base:0)
     }
 }
@@ -207,10 +209,13 @@ final class RobinModel: ScenePart {
                 if let flight = visit.flight {moment.flight = max(0,pose.time-flight)}
             }
             let perch = tree.perches.list[index], eye = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z)
-            let pixels = Float(height)*0.5/frame.upY.w, off = simd_distance(eye,tree.foot+perch.place)
+            // It sits on the tree as that has grown. All of the bird turns with its perch.
+            let trunk = frame.trunk(at:tree.foot), stand = trunk.stiff(tree.foot.y+perch.place.y)
+            func there(_ p: SIMD3<Float>) -> SIMD3<Float> {let q = stand*F4(tree.foot+p,1);return SIMD3(q.x,q.y,q.z)}
+            let pixels = Float(height)*0.5/frame.upY.w, off = simd_distance(eye,there(perch.place))
             // The twig stays when the bird has left.
             let gone = moment.flight.map {$0 > Robin.gone} ?? false
-            let twigSeen = pixels*0.006/off > 0.7 && volume?.touches(tree.foot+perch.place,SIMD3(repeating:0.30)) != false
+            let twigSeen = pixels*0.006/off > 0.7 && volume?.touches(there(perch.place),SIMD3(repeating:0.32)) != false
             if !twigSeen && moment.flight == nil && pixels*0.14/off < 3 {continue}
             if !twigSeen && (moment.flight == nil || gone) {continue}
             let now = Robin.pose(moment,on:perch,model:shape)
@@ -218,26 +223,25 @@ final class RobinModel: ScenePart {
                 e.pipeline(shadow ? twigShade : twig)
                 tree.perches.draw(e,index,foot:tree.foot,bend:now.twig)
             }
-            let middle = tree.foot+now.middle, far = max(0.05,simd_distance(eye,middle)), scale = pixels/far
+            let middle = there(now.middle), far = max(0.05,simd_distance(eye,middle)), scale = pixels/far
             if !gone && scale*0.14 > 3 && volume?.touches(middle,SIMD3(repeating:now.spread > 0.2 ? 0.14 : 0.09)) != false {
-                bird(e,now,foot:tree.foot,eye:eye,scale:scale,shadow:shadow)
+                bird(e,now,stand:stand*simd_float4x4(F4(1,0,0,0),F4(0,1,0,0),F4(0,0,1,0),F4(tree.foot,1)),eye:eye,scale:scale,shadow:shadow)
             }
             e.pipeline(after)
         }
     }
 
-    private func bird(_ e: some ForestDrawing, _ now: Robin.Pose, foot: SIMD3<Float>, eye: SIMD3<Float>, scale: Float, shadow: Bool) {
+    private func bird(_ e: some ForestDrawing, _ now: Robin.Pose, stand: simd_float4x4, eye: SIMD3<Float>, scale: Float, shadow: Bool) {
         var rows: [SIMD4<Float>] = [SIMD4(now.puff,now.breath,now.throat,0)]
         rows.reserveCapacity(2000)
         for bone in now.bones {
-            var m = bone
-            m.columns.3 += SIMD4(foot,0)
-            let t = m.transpose
+            let t = (stand*bone).transpose
             rows += [t.columns.0,t.columns.1,t.columns.2]
         }
-        let shift = SIMD4(foot,0)
+        func at(_ p: F4) -> F4 {var q = stand*F4(p.x,p.y,p.z,1);q.w = p.w;return q}
+        func way(_ d: F4) -> F4 {var q = stand*F4(d.x,d.y,d.z,0);q.w = d.w;return q}
         // The outermost first: they hide most of the others.
-        for q in now.quills.reversed() {rows += [q.rows.0+shift,q.rows.1+shift,q.rows.2+shift,q.rows.3,q.rows.4]}
+        for q in now.quills.reversed() {rows += [at(q.rows.0),at(q.rows.1),at(q.rows.2),way(q.rows.3),way(q.rows.4)]}
         let first = rows.count
         let steps = scale > 9000 ? 3 : scale > 700 ? 2 : 1
         var hairs = 0

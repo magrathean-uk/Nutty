@@ -117,22 +117,27 @@ final class VisitorModel: ScenePart {
             let place = other ? tree.places[index].otherWay : tree.places[index], (beast,tone) = Self.own(place)
             // Below five pixels it is not there yet.
             let long: Float = place.kind == .marten ? 0.45 : 0.20, pixels = Float(height)*0.5/frame.upY.w
-            guard pixels*long/max(0.1,simd_distance(eye,tree.foot+place.middle)) > 5 else {continue}
+            // The wood it is on has bent, and it goes with that bone by bone.
+            let trunk = frame.trunk(at:tree.foot), seat = trunk.grown(tree.foot+place.middle)
+            guard pixels*long/max(0.1,simd_distance(eye,seat)) > 5 else {continue}
             // Its way may lead it as far as this from where it sat.
-            guard volume?.touches(tree.foot+place.middle,V(repeating:place.limb < 0 ? 1.3 : 2.4)) != false else {continue}
+            guard volume?.touches(seat,V(repeating:place.limb < 0 ? 1.4 : 2.6)) != false else {continue}
             let key: [Float] = [Float(tree.number),Float(index),moment.time,moment.alarm ?? -1,other ? 1 : 0,moment.legs.last?.to ?? 0,pose.height,pose.angle]
             let now: Visitor.Pose
             if let last, last.key == key {now = last.pose} else {
                 now = Visitor.pose(moment,at:place,beast)
                 last = (key,now)
             }
-            let middle = tree.foot+now.middle, scale = pixels/max(0.1,simd_distance(eye,middle))
+            let middle = trunk.grown(tree.foot+now.middle), scale = pixels/max(0.1,simd_distance(eye,middle))
             guard volume?.touches(middle,V(repeating:long*1.5)) != false else {continue}
-            if place.limb < 0 && !shadow && Self.hidden(place,now,eye-tree.foot) {continue}
+            if place.limb < 0 && !shadow && Self.hidden(place,now,trunk.home(eye,at:tree.foot.y+now.middle.y)-tree.foot) {continue}
             var bones = now.bones
-            if tree.foot != .zero {for i in bones.indices {bones[i].a += tree.foot;bones[i].b += tree.foot}}
+            for i in bones.indices {
+                let turn = TrunkLine.turn(trunk.at(tree.foot.y+bones[i].a.y).tilt)
+                (bones[i].a,bones[i].b,bones[i].up) = (trunk.grown(tree.foot+bones[i].a),trunk.grown(tree.foot+bones[i].b),turn*bones[i].up)
+            }
             if !shadow && scale > 110 {
-                shade(e,place,beast,now.bones,middle:now.middle,foot:tree.foot,shown:Visitor.ease(110,220,scale),soft:soft,solid:solid)
+                shade(e,place,beast,now.bones,middle:now.middle,foot:tree.foot,trunk:trunk,shown:Visitor.ease(110,220,scale),soft:soft,solid:solid)
             }
             if shadow {e.pipeline(after)}
             (place.kind == .marten ? marten : squirrel).draw(e,bones:bones,shown:1,eye:eye,fov:frame.upY.w,height:height,tone:tone,size:beast.size/(place.kind == .marten ? MartenRig.scale : 1),
@@ -141,7 +146,7 @@ final class VisitorModel: ScenePart {
                 turn = (turn+1)%Self.copies
                 var m = shell
                 m.columns.3 += SIMD4(tree.foot,0)
-                let t = m.transpose
+                let t = (trunk.stiff(m.columns.3.y)*m).transpose
                 [t.columns.0,t.columns.1,t.columns.2].withUnsafeBytes {nuts[turn].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}
                 e.pipeline(skin)
                 e.mesh(nut.vertices,offset:0,place:Placement(part:[5,0,0,0],tone:F4(1,1,1,1)),wind:nuts[turn])
@@ -164,7 +169,7 @@ final class VisitorModel: ScenePart {
         }
     }
 
-    private func shade(_ e: some ForestDrawing, _ place: Visitor.Place, _ beast: Visitor.Beast, _ bones: [SquirrelRig.Segment], middle: V, foot: V, shown: Float,
+    private func shade(_ e: some ForestDrawing, _ place: Visitor.Place, _ beast: Visitor.Beast, _ bones: [SquirrelRig.Segment], middle: V, foot: V, trunk: TrunkStand, shown: Float,
                        soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
         typealias Rig = SquirrelRig
         let k = beast.size, slim: Float = place.kind == .marten ? 0.82 : 1
@@ -179,9 +184,9 @@ final class VisitorModel: ScenePart {
         for i in stride(from:0,to:Rig.tailBones,by:2) {parts.append((bones[Rig.tail+i].a,bones[Rig.tail+i+1].b,0.014*k*slim))}
         // The sheet lies round the middle of the body, along and across the wood.
         let ground = place.ground
-        let (across,along) = Self.grid, trunk = place.limb < 0
+        let (across,along) = Self.grid, onTrunk = place.limb < 0
         let seat: SIMD2<Float> = {
-            if trunk {return SIMD2(middle.y-place.height,Climb.wrap(atan2(middle.x,middle.z)-place.angle)*Course.radius)}
+            if onTrunk {return SIMD2(middle.y-place.height,Climb.wrap(atan2(middle.x,middle.z)-place.angle)*Course.radius)}
             // The nearest of the places along its way.
             var best = SIMD2<Float>.zero, least = Float.infinity
             for i in stride(from:0,to:place.path.points.count,by:6) {
@@ -190,7 +195,7 @@ final class VisitorModel: ScenePart {
             }
             return best
         }()
-        let half = trunk ? SIMD2<Float>(0.21,0.15)*k : SIMD2<Float>(0.36,0.13)
+        let half = onTrunk ? SIMD2<Float>(0.21,0.15)*k : SIMD2<Float>(0.36,0.13)
         var corners = [F4]()
         corners.reserveCapacity(across*along*2)
         for j in 0..<along {
@@ -205,7 +210,7 @@ final class VisitorModel: ScenePart {
                     open *= 1-0.86*pow(near,1.35)*min(1,max(0,simd_dot(gap,n)/max(d,1e-5)*0.8+0.30))
                 }
                 let edge = Visitor.ease(1,0.72,abs(u))*Visitor.ease(1,0.80,abs(v))
-                corners.append(F4(p+foot,(1-open)*edge))
+                corners.append(F4(trunk.grown(p+foot),(1-open)*edge))
             }
         }
         laid = (laid+1)%Self.copies
