@@ -84,7 +84,7 @@ inline float squirrelSun(float3 p,float3 N,constant Frame& f,texture2d<float> sk
 }
 inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
     SquirrelLight l;
-    l.sun=f.sun.xyz*direct;
+    l.sun=sunlit(f)*(mix(.90f,.44f,saturate(f.look.w))*direct);
     // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
     // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
     float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));

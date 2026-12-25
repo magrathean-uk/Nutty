@@ -13,7 +13,7 @@ inline float3 lifeLight(float3 base,float3 N,float3 V,float3 p,float3 own,float 
     base*=1.f-.28f*wet;
     rough=mix(rough,.32f,wet);
     float NoL=dot(N,L), lit=underCrown(own,f,sky,field)*visibility(p+N*.0016f+L*.002f,f,shadows);
-    float3 sun=f.sun.rgb*lit, ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.55f+.5f*N.y));
+    float3 sun=sunlit(f)*lit, ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.55f+.5f*N.y));
     // Light that the leaves and the lit trunk throw back from below. Without it the underside is black.
     float3 back=float3(.30f,.37f,.14f)*(f.ground.xyz/float3(.24f,.26f,.17f))*saturate(-1.1f*N.y)+f.skylight.xyz*.15f+f.ground.xyz*.5f;
     float3 c=base*(ambient*ao+back*sqrt(ao))+base*sun*(max(0.f,NoL)*ao+through*saturate(.4f-.6f*NoL));
@@ -130,11 +130,11 @@ inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Ve
     o.own=v.p.xyz+upright(lean,o.p-anchor);
     return o;
 }
-inline Frond lifeCorner(Unfolded u,float3 foot,constant Frame& f) {
+inline Frond lifeCorner(Unfolded u,constant Place& at,constant Frame& f) {
     Frond o={};
     o.clip=float4(0,0,-1,1);
     if(u.gone)return o;
-    o.world=u.p;o.own=u.own;o.uv=u.uv;o.normal=half3(u.n);o.across=half3(u.side);
+    o.world=u.p;o.own=inCrown(u.own+at.origin.xyz,at);o.uv=u.uv;o.normal=half3(u.n);o.across=half3(u.side);
     o.kind=half4(u.kind);
     o.chart=half3(half2(u.chart),u.fern ? 1 : 0);
     float3 d=u.p-f.eyeTime.xyz;
@@ -144,17 +144,17 @@ inline Frond lifeCorner(Unfolded u,float3 foot,constant Frame& f) {
 vertex Frond lifeNearVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                             device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%18;
-    return lifeCorner(unfoldLife(i/18,float(c%3)*.5f,float(c/3),5,v,f,at,weights),at.origin.xyz,f);
+    return lifeCorner(unfoldLife(i/18,float(c%3)*.5f,float(c/3),5,v,f,at,weights),at,f);
 }
 vertex Frond lifeMiddleVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                               device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%9;
-    return lifeCorner(unfoldLife(i/9,float(c%3)*.5f,float(c/3),2,v,f,at,weights),at.origin.xyz,f);
+    return lifeCorner(unfoldLife(i/9,float(c%3)*.5f,float(c/3),2,v,f,at,weights),at,f);
 }
 vertex Frond lifeFarVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                            device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%4;
-    return lifeCorner(unfoldLife(i/4,float(c&1),float(c>>1),1,v,f,at,weights),at.origin.xyz,f);
+    return lifeCorner(unfoldLife(i/4,float(c&1),float(c>>1),1,v,f,at,weights),at,f);
 }
 // In the shadow a leaf is a kite of its rows: close enough for a shade of a few centimetres.
 vertex float4 lifeShadowVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
@@ -246,7 +246,7 @@ vertex Growth lifeGrowthVertex(device const Vertex* v [[buffer(0)]],constant Fra
     Growth o;
     float3 p=v[i].p.xyz+bendOak(weights[i],f.breeze);
     float2 lean;
-    o.own=p;o.world=grown(p+at.origin.xyz,at.grow.x,f,lean);o.normal=float4(leant(lean,v[i].n.xyz),v[i].n.w);o.uv=v[i].uv;o.kind=floor(v[i].p.w);
+    o.own=inCrown(p+at.origin.xyz,at);o.world=grown(p+at.origin.xyz,at.grow.x,f,lean);o.normal=float4(leant(lean,v[i].n.xyz),v[i].n.w);o.uv=v[i].uv;o.kind=floor(v[i].p.w);
     float3 d=o.world-f.eyeTime.xyz;
     o.clip=seen(onView(d,f),dot(d,f.look.xyz),f);
     return o;

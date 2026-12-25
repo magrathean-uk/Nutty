@@ -306,7 +306,7 @@ fragment half4 curlPixel(CurlPoint i [[stage_in]],constant Frame& f [[buffer(1)]
     float s=i.along.x;
     // White on the side it showed the weather, buff and orange on the other.
     float3 face=outer ? c.rgb*float3(.885f,.840f,.785f) : mix(float3(.46f,.27f,.15f),float3(.52f,.38f,.26f),float(i.along.y))*(.55f+.75f*c.g);
-    float sun=underCrown(p,f,sky,field)*visibility(p+F*.0012f+L*.0015f,f,shadows);
+    float sun=underCrown(homeward(p,f),f,sky,field)*visibility(p+F*.0012f+L*.0015f,f,shadows);
     float NoL=dot(F,L);
     float3 ambient=mix(f.ground.rgb,f.skylight.rgb,saturate(.55f+.5f*F.y));
     // The light of the crown and what the white trunk throws back, as sceneLight and barkBounce have them.

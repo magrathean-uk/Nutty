@@ -877,7 +877,7 @@ inline float3 barkBounce(Surface s,Raster i,constant Frame& f,float direct,float
     // Rough wood sends light that only grazes it back more strongly than a smooth face would.
     // It also lets the light run a little way round each crumb, so shade does not begin with a line.
     float round=saturate((dot(s.normal,f.light.xyz)+.30f)*.77f);
-    bounce+=f.sun.xyz*(direct*.62f*round*round*(1.f-.7f*round)*s.ao);
+    bounce+=sunlit(f)*(direct*.55f*round*round*(1.f-.7f*round)*s.ao);
     return s.base*bounce;
 }
 // Moonlight comes from one side: the rims and faces of the plates that turn to it are pale, the

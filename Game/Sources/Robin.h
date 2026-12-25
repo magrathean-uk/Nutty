@@ -17,7 +17,7 @@ inline float3 robinSwell(float3 rest,float3 n,float4 state,float loose) {
 // light, past its own body; how it shades itself follows from the way each place looks.
 inline float robinSun(float3 p,constant Frame& f,texture2d<float> sky,depth2d<float> shadows,texture3d<float> field) {
     float3 q=p+f.light.xyz*.052f;
-    return underCrown(p,f,sky,field)*visibility(q,f,shadows);
+    return underCrown(homeward(p,f),f,sky,field)*visibility(q,f,shadows);
 }
 // Feathers are soft and matt. `N` is the way the plumage looks there and `T` the way the barb lies.
 // `deep` is how much light gets down to this part of it, `thin` how much comes through.
@@ -344,7 +344,7 @@ vertex TwigRaster robinTwigVertex(device const Vertex* vertices [[buffer(0)]],co
     o.normal=N;
     o.uv=v.uv.xy;
     o.open=v.n.w;
-    o.direct=underCrown(v.p.xyz,f,sky,field)*visibility(p+N*.002f+f.light.xyz*.006f,f,shadows);
+    o.direct=underCrown(inCrown(v.p.xyz+at.origin.xyz,at),f,sky,field)*visibility(p+N*.002f+f.light.xyz*.006f,f,shadows);
     o.clip=squirrelClip(p,f);
     return o;
 }

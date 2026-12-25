@@ -349,29 +349,28 @@ struct GripChecks {
     static func sunTrack(_ poses:[ForestFrame]) {
         var worst:Float = 0, margin:Float = 1, before:Float = 0, base:Float = 0
         var changes = 0
-        let count = Float(OakSun.slices)
-        let light = OakSun.direction
         // Sample the whole run, including roots and both sides of the seam.
         for p in poses {
-            let stamp = p.focus.y*OakSun.vertical.y*1536/(2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull))
+            let light = SIMD3(p.light.x,p.light.y,p.light.z)
+            let stamp = p.focus.y*p.sunY.y*1536/(2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull))
             worst = max(worst,abs(stamp-stamp.rounded()))
             if p.focus.y != before { changes += 1 }
             before = p.focus.y
             for hand in [p.left,p.right] {
                 let foot = Course.radial(hand.x)*hand.z + SIMD3(0,hand.y,0)
+                // Where the layers of the crown's shade are read, when they lie two metres above the eye.
                 func at(_ point:SIMD3<Float>) -> SIMD2<Float> {
-                    let v = SIMD4(point,Float(0))
-                    return SIMD2(simd_dot(p.sunX,v)+0.5,simd_dot(p.sunY,v)+p.sunY.w)
+                    let v = SIMD4(point-SIMD3(0,p.eyeTime.y+2,0),Float(0))
+                    return SIMD2(simd_dot(p.sunX,v),simd_dot(p.sunY,v))/CrownVeils.reach
                 }
                 let uv = at(foot)
-                margin = min(margin,uv.x,uv.y,1-uv.x,1-uv.y)
+                margin = min(margin,1-abs(uv.x),1-abs(uv.y))
                 base = max(base,simd_distance(uv,at(foot+light*9)))
             }
-            let z = (p.sunX.w - 0.5/count)*(2 * .pi)
-            precondition(abs(z-p.eyeTime.w*OakSun.wind)<0.00001)
+            precondition(abs(p.breeze.x-p.eyeTime.w*OakSun.wind)<0.00001)
         }
         print("Whole shadow pixel steps",changes,"max phase error px",worst,
-              "volume margin",margin,"sun ray drift UV",base)
+              "margin within the layers",margin,"sun ray drift",base)
         precondition(changes>1000 && worst<0.002 && margin>0.025 && base<0.00001)
     }
 

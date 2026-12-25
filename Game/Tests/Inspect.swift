@@ -141,7 +141,7 @@ struct Inspect {
             for i in 0..<12 {
                 let number = i/3, course = forest.tree(number), height = Float(i%3)*20+6.2
                 if i%3 == 0 {
-                    renderer.keep([course]+views.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                    renderer.keep([course]+views.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course,began:Float(i)*20-height/3)))
                 }
                 var p = ViewPose(height:height,angle:Float(i)*1.9,stride:height/0.42,time:Float(i)*3)
                 p.course = course
@@ -182,13 +182,21 @@ struct Inspect {
                 precondition(v.count == 5,"AT takes five numbers for each place")
                 let course = forest.tree(Int(v[0]))
                 if renderer.model(course) == nil {
-                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course,began:v[3]-v[1]/3)))
                 }
                 var p = ViewPose(height:v[1],angle:v[2],stride:v[1]/0.42,time:v[3]/1.5)
                 (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,v[4])
                 (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,v[3])
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
                 p.light = p.light.under(rain:p.shaded)
+                // NEXT=1 has the next tree beside it.
+                if ProcessInfo.processInfo.environment["NEXT"] == "1" {
+                    let next = forest.tree(Int(v[0])+1)
+                    if renderer.model(next) == nil {
+                        renderer.keep([next]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:next,began:v[3]+(course.length-v[1])/3)))
+                    }
+                    p.next = (next,0.2,1)
+                }
                 return p
             }
         }
@@ -459,6 +467,24 @@ struct Inspect {
                 return p
             }
         }
+        var onTheWay = [[ViewPose]]()
+        if let count = Int(ProcessInfo.processInfo.environment["FRAMES"] ?? "") {
+            // A film of the first view: so many pictures, STEP seconds apart from TIME on, at SPEED metres in a second.
+            let env = ProcessInfo.processInfo.environment, first = views[0]
+            let step = Float(env["STEP"] ?? "") ?? 0.1, speed = Float(env["SPEED"] ?? "") ?? 0, start = Float(env["TIME"] ?? "") ?? first.time
+            // Each is drawn after the pictures that a phone would have drawn on the way there.
+            let between = speed > 0 ? max(1,Int((step*60).rounded())) : 1
+            func at(_ k: Int) -> ViewPose {
+                let t = Float(k)*step/Float(between)
+                var p = first
+                (p.time,p.height,p.climbed) = (start+t,first.height+speed*t,first.climbed+speed*t/3)
+                p.stride = p.height/0.42
+                p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.shaded)
+                return p
+            }
+            views = (0..<count).map {at($0*between)}
+            onTheWay = (0..<count).map {i in i == 0 || between == 1 ? [] : (1..<between).map {at((i-1)*between+$0)}}
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
         // Any of the views from behind the squirrel.
@@ -488,6 +514,11 @@ struct Inspect {
                 }
                 if !staged.isEmpty {(renderer.closeUp,renderer.visitor.staged) = (staged[i % staged.count].camera,(staged[i % staged.count].place,staged[i % staged.count].moment))}
                 if !cameras.isEmpty {renderer.closeUp = cameras[i % cameras.count]}
+                for before in i < onTheWay.count ? onTheWay[i] : [] {
+                    let cmd = try renderer.encode(before,into:pass,aspect:Float(width)/Float(height))
+                    cmd.commit()
+                    cmd.waitUntilCompleted()
+                }
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(width)/Float(height))
                 cmd.commit()
                 cmd.waitUntilCompleted()

@@ -18,6 +18,7 @@
 #include "Bee.h"
 #include "Tracing.h"
 #include "Pine.h"
+#include "Veils.h"
 #include "Visitor.h"
 #include "Dust.h"
 #include "Lens.h"
@@ -97,7 +98,7 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
     Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
     o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half4(1,0,0,1);
     o.air=half4(airAt(o.world,f));
-    o.broad=half(crownBroad(at.part.x==0 ? o.local-at.origin.xyz : o.world,f,sky));
+    o.broad=half(crownBroad(at.part.x==0 ? inCrown(o.local,at) : homeward(o.world,f),f,sky));
     return o;
 }
 vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
@@ -179,7 +180,18 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     // there is part of the soft light, and all that follows from the sun can be left out.
     // What the animal itself keeps from the bark round it.
     float2 under=wood ? underAnimal(i.local,f,lapSky,lapSun) : float2(1);
-    float direct=under.y*saturate((float(i.broad)*crownField(own,f,field)-.08f)*1.087f);
+    float3 crowned=at.part.x==0 ? inCrown(i.local,at) : own;
+    float2 veils=float2(0,1);
+    float direct=0.f;
+    // Bark that looks away from the sun gets none, whatever hangs before it. The moon's light is spread wider.
+    if(!wood || f.skylight.w>0.f || dot(face,L)>-.10f) {
+        direct=under.y*float(i.broad)*woodSpots(crowned,f,field);
+        if(direct>.035f) {
+            veils=crownVeils(crowned,f,field);
+            direct*=veils.x*mix(.62f,1.f,veils.y);
+        }
+        direct=saturate((direct-.035f)*1.036f);
+    }
     s.furrow=direct>0.f ? 1.f : 0.f;
     bool arm=i.kind>1.5f && i.kind<5.5f, find=i.kind>7.5f;
     if(find){
@@ -223,10 +235,8 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         float map=1.f;
         if(wood)map=dot(face,L)>-.10f ? (dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)<20.f ? softVisibility(p+face*.0013f,face,f,shadows) : visibility(p+face*.006f,f,shadows))*smoothstep(-.10f,.05f,dot(face,L)) : 0.f;
         else map=visibility(p+lift,f,shadows);
-        // A limb far above throws a shade as wide and soft as the sun's own disc makes it. The rays have found
-        // it, also where the sun's map does not reach. Within that soft edge they are right and the map is too hard.
-        float limb=mix(1.f,float(i.light.w),f.about.w);
-        direct*=mix(min(map,limb),limb,4.f*limb*(1.f-limb));
+        // Beyond the layers of the crown's shade the rays know the shade of the limbs, as it is with no wind.
+        direct*=map*mix(1.f,float(i.light.w),f.about.w*(1.f-veils.y));
     }
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
@@ -237,12 +247,13 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     spec*=F/(4*mix(NoV,1.f,k)*mix(NoL,1.f,k));
     float3 ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.55f+N.y*.5f));
     // What the crown and the lit trunks round about scatter fills the shade: warm, and from all sides.
-    // Skylight alone, as in the open, would leave bark in the shade blue and flat.
+    // Skylight alone, as in the open, would leave bark in the shade blue and flat. A little of its blue stays,
+    // for that is what makes the sun beside it warm.
     // Between so many leaves a low sun loses much of its red. More of it comes from the sunny side, which
     // keeps a trunk round in the shade.
     if(!arm) {
         float3 strewn=mix(float3(dot(f.sun.xyz,float3(.25f,.62f,.13f))),f.sun.xyz,.62f);
-        ambient=ambient*float3(1.f,.95f,.90f)+strewn*float3(.037f,.031f,.023f)*((1.f-.6f*f.weather.x)*(.50f+.68f*saturate(.5f+.5f*dot(N,L))));
+        ambient=ambient*float3(.92f,.95f,.96f)+strewn*float3(.033f,.032f,.022f)*((1.f-.6f*f.weather.x)*(.50f+.68f*saturate(.5f+.5f*dot(N,L))));
     }
     ambient+=lowSun(N,f);
     float below=0.f;
@@ -262,7 +273,11 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         under.x*=under.x*mix(1.f,under.x,f.laid.z);
         ambient*=mix(float3(.085f,.055f,.038f),float3(1),under.x);
     }
-    float3 sunlight=f.sun.xyz*direct;
+    float3 sunlight=sunlit(f)*direct;
+    // What is left behind a leaf came through it, and is green.
+    if(wood)sunlight*=mix(float3(1),float3(1.05f,2.1f,.50f),smoothstep(.20f,.05f,veils.x)*(1.f-f.skylight.w));
+    // What hangs over keeps all of it, or a burr right above the eye would be a black hole.
+    if(wood)ambient*=mix(mix(shadeSky,2.4f,below),1.f,f.skylight.w);
     // The squirrel's own arms keep more of the light at night, or they are lost on the bark.
     // By day too they lie in the shade of the head, and a little more of the sky draws them on the bark.
     if(arm)ambient*=1.f+.35f*(1.f-f.skylight.w);

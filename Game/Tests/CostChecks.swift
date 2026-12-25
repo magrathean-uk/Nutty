@@ -245,6 +245,15 @@ struct CostChecks {
                     // The parts only need a rough answer.
                     let list = variant.isEmpty ? places[view]! : stride(from:0,to:places[view]!.count,by:4).map {places[view]![$0]}
                     for (i,pose) in list.enumerated() {
+                        // The places lie a quarter of a second apart, and then all the shade of the crown is drawn
+                        // anew. COST_STEADY=1 comes to each of them in sixtieths, as the game does.
+                        if env["COST_STEADY"] == "1" {
+                            for k in 1...4 {
+                                var before = pose
+                                before.time -= Float(5-k)/60
+                                _ = try render(before)
+                            }
+                        }
                         let now = try render(pose)
                         if variant.isEmpty {
                             // With a part left out, a stage may have nothing to do and leaves no mark.

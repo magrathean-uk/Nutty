@@ -4,7 +4,7 @@
 printf 'Sources/%s.swift ' \
   World Climb Paws Oak Birch Cherry Pine TrunkLine TrunkFrame \
   Foliage FarWood FindModels Flight Daylight SquirrelRig Squirrel SquirrelWaiting ChaseView \
-  MenuView Weather Season Ascent Forest Renderer ArmsModel BodyShade Tracing \
-  Lens WoodModel RindModel BirchModel FoliageModel PineModel FarWoodModel SkyModel Winter \
-  Life LifeModel MartenRig Visitor VisitorModel Robin RobinBody RobinModel Bee \
-  BeeModel
+  MenuView Weather Season Ascent Forest Renderer ArmsModel BodyShade Dapple \
+  Tracing Lens WoodModel RindModel BirchModel FoliageModel PineModel FarWoodModel SkyModel \
+  Winter Life LifeModel MartenRig Visitor VisitorModel Robin RobinBody RobinModel \
+  Bee BeeModel

@@ -5,14 +5,10 @@ private typealias V = SIMD3<Float>
 private let up = V(0, 1, 0)
 private let turn = Float.pi * 2
 
-/// The same fixed sun and projection drive the live shadow and the
-/// distant foliage study. The light plane is measured in metres.
+/// The side of the light by which the trees have grown: leaves turn to it and moss keeps away from it. The sun
+/// itself moves, see SunPath.
 enum OakSun {
     static let direction = simd_normalize(SIMD3<Float>(-0.34,0.932,0.19))
-    static let across = simd_normalize(simd_cross(SIMD3<Float>(0,1,0),direction))
-    static let vertical = simd_cross(direction,across)
-    static let width = 320, height = 2048, slices = 16
-    static let scale: Float = 200   // samples per metre in the light plane
     static let wind: Float = 1.13
 }
 
@@ -182,8 +178,16 @@ struct Bark {
     }
     let habit: Habit
 
+    /// A third of the metres climbed in the run when the climb of this tree begins, so that every height has the sun
+    /// of the hour at which the squirrel comes there.
+    let began: Float
+    func sun(at height: Float) -> SIMD3<Float> {
+        course.top == .crown ? Daylight.noon.way : Daylight(hour:Daylight.hour(metres:max(0,began+height/3))).way
+    }
+
     /// The same bark on another tree. The scans are shared, not copied.
-    init(_ other: Bark, course: Course) {
+    init(_ other: Bark, course: Course, began: Float = 0) {
+        self.began = began
         heightField = other.heightField
         organisms = other.organisms
         self.course = course
@@ -197,6 +201,7 @@ struct Bark {
     init(_ bundle: Bundle = .main) {
         course = .practice
         line = nil
+        began = 0
         habit = Habit(0)
         grid = TrunkGrid(.practice)
         boughs = Course.practice.boughs

@@ -21,9 +21,8 @@ if [[ ${1:-all} != audio ]]; then
   # It is only seen out of focus, so the largest level stays out.
   python3 -I Tools/less-mip.py "$tmp/Canopy.ktx" "$tmp/output/Canopy.ktx"
   Tools/leaves.sh "$tmp/output/Leaf.png"
-  # The scanned leaves come from Tools/leaf-atlas.sh. The light on the bark needs their outlines.
+  # The scanned leaves come from Tools/leaf-atlas.sh.
   cp "$o"/Leaf{Colour,Relief}.ktx "$tmp/output/"
-  Tools/dapple.sh "$tmp/output" "$tmp/output/Dapple.bin"
   cp "$tmp/output/"* "$o/"
 fi
 if [[ ${1:-all} != textures ]]; then

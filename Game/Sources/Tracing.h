@@ -1,5 +1,6 @@
-// Light followed by rays. The sun never moves and wood does not bend much, so what the sky and the lit
-// wood send to each place on a tree is worked out once, when the tree is made. See Tracing.swift.
+// Light followed by rays. Wood does not bend much and the squirrel comes to each place on a tree at an hour that
+// is known beforehand, so what the sky and the lit wood send there is worked out once, when the tree is made.
+// See Tracing.swift.
 #pragma once
 #include "Common.h"
 #include "Bark.h"
@@ -16,6 +17,12 @@ using namespace metal::raytracing;
 // `count.x` corners in all, `count.y` rays each, `count.z` the first corner, `count.w` where the light is
 // written, in words. `sun.w` is how far a ray looks. `grid` thins the trunk out: rows, columns, steps.
 struct TraceJob { uint4 count, grid; float4 sun; };
+// Where the sun stands when the squirrel is at each whole metre of the tree, from `sun.x` on, `sun.y` of them.
+inline float3 sunUpThere(float y,constant TraceJob& job,device const float4* suns) {
+    float at=clamp(y-job.sun.x,0.f,job.sun.y-1.001f);
+    uint i=uint(at);
+    return normalize(mix(suns[i].xyz,suns[i+1].xyz,at-float(i)));
+}
 
 // Rays over the half sphere, more of them where they count for more. The same ones for every corner:
 // chance would leave blotches, and this only a slow, even error.
@@ -27,7 +34,7 @@ inline float3 traceWay(uint i,uint n,float3 N) {
     return X*(r*cos(a))+Y*(r*sin(a))+N*z;
 }
 inline float4 traceAt(float3 p,float3 N,constant TraceJob& job,primitive_acceleration_structure wood,
-                      device const Vertex* limbs,device const uint* order) {
+                      device const Vertex* limbs,device const uint* order,device const float4* suns) {
     intersector<triangle_data> look;
     look.assume_geometry_type(geometry_type::triangle);
     look.force_opacity(forced_opacity::opaque);
@@ -35,7 +42,7 @@ inline float4 traceAt(float3 p,float3 N,constant TraceJob& job,primitive_acceler
     shade.assume_geometry_type(geometry_type::triangle);
     shade.force_opacity(forced_opacity::opaque);
     shade.accept_any_intersection(true);
-    float3 L=job.sun.xyz, sum=0;
+    float3 L=sunUpThere(p.y,job,suns), sum=0;
     for(uint i=0;i<job.count.y;i++) {
         ray r;
         r.origin=p;r.direction=traceWay(i,job.count.y,N);
@@ -75,32 +82,33 @@ inline uint packedLight(float4 v) {
 }
 kernel void traceLimbs(constant TraceJob& job [[buffer(0)]],primitive_acceleration_structure wood [[buffer(1)]],
                        device const Vertex* limbs [[buffer(2)]],device const uint* order [[buffer(3)]],
-                       device uint* light [[buffer(4)]],uint k [[thread_position_in_grid]]) {
+                       device uint* light [[buffer(4)]],device const float4* suns [[buffer(6)]],uint k [[thread_position_in_grid]]) {
     uint i=job.count.z+k;
     if(i>=job.count.x)return;
     float3 N=normalize(limbs[i].n.xyz+1e-9f);
-    light[job.count.w+i]=packedLight(traceAt(limbs[i].p.xyz+N*.004f,N,job,wood,limbs,order));
+    light[job.count.w+i]=packedLight(traceAt(limbs[i].p.xyz+N*.004f,N,job,wood,limbs,order,suns));
 }
 // The trunk is done at every few rows and columns. Its own plates have their shade in the bark already,
 // so the rays set out from above them.
 kernel void traceTrunk(constant TraceJob& job [[buffer(0)]],primitive_acceleration_structure wood [[buffer(1)]],
                        device const Vertex* limbs [[buffer(2)]],device const uint* order [[buffer(3)]],
                        device float4* some [[buffer(4)]],device const TrunkPoint* places [[buffer(5)]],
-                       uint k [[thread_position_in_grid]]) {
+                       device const float4* suns [[buffer(6)]],uint k [[thread_position_in_grid]]) {
     uint i=job.count.z+k;
     if(i>=job.count.x)return;
     uint wide=job.grid.y/job.grid.w, row=min(i/wide*job.grid.z,job.grid.x), column=i%wide*job.grid.w;
     float3 p=float3(places[row*(job.grid.y+1)+column].place), N=normalize(float3(p.x,0,p.z)+1e-9f);
-    some[i]=traceAt(p+N*.030f,N,job,wood,limbs,order);
+    some[i]=traceAt(p+N*.030f,N,job,wood,limbs,order,suns);
 }
 // How much of the sun the limbs leave each corner of the trunk. It has the soft edge that the width of the
 // sun gives, wider the further off the limb. What is nearer than a forearm is left to the sun's map, for
 // that is sharper than the corners lie. Leaves are left to the shade of the crown.
 kernel void shadeTrunk(constant TraceJob& job [[buffer(0)]],primitive_acceleration_structure limbs [[buffer(1)]],
-                       device uint* light [[buffer(4)]],device const TrunkPoint* places [[buffer(5)]],uint k [[thread_position_in_grid]]) {
+                       device uint* light [[buffer(4)]],device const TrunkPoint* places [[buffer(5)]],
+                       device const float4* suns [[buffer(6)]],uint k [[thread_position_in_grid]]) {
     uint i=job.count.z+k;
     if(i>=job.count.x)return;
-    float3 p=float3(places[i].place), N=normalize(float3(p.x,0,p.z)+1e-9f), L=job.sun.xyz;
+    float3 p=float3(places[i].place), N=normalize(float3(p.x,0,p.z)+1e-9f), L=sunUpThere(p.y,job,suns);
     float3 A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
     float open=1.f;
     if(dot(N,L)>-.1f) {

@@ -41,7 +41,7 @@ struct NeedleMesh {
 
     init?(_ device: MTLDevice, _ grove: Grove) throws {
         guard !grove.tufts.isEmpty else {return nil}
-        let list = Self.lit(grove.tufts)
+        let list = Self.lit(grove.tufts,sun:grove.bark.sun)
         var pieces = [Piece](), first = 0
         for (limb,end) in grove.tuftEnds.enumerated() {
             while first < end {
@@ -66,7 +66,7 @@ struct NeedleMesh {
     }
 
     /// How much of the sun and the sky reaches each shoot through the others, as LeafMesh has it for leaves.
-    static func lit(_ tufts: [Tuft]) -> [Tuft] {
+    static func lit(_ tufts: [Tuft], sun: (Float) -> SIMD3<Float> = {_ in OakSun.direction}) -> [Tuft] {
         typealias V = SIMD3<Float>
         let edge: Float = 0.12
         var cells = [SIMD3<Int32>:Float](minimumCapacity:tufts.count)
@@ -81,7 +81,7 @@ struct NeedleMesh {
         return tufts.map { one in
             var one = one
             let old = Tuft.open(one.light), at = one.middle
-            one.light = Tuft.pack(through(at,OakSun.direction,14,0.8),
+            one.light = Tuft.pack(through(at,sun(at.y),14,0.8),
                                   sky.reduce(0) {$0+through(at,$1,6,0.7)}/Float(sky.count),old.z,old.w)
             return one
         }
@@ -99,9 +99,9 @@ final class NeedleModel {
         let order: MTLBuffer
     }
     private let levels: [Level]
-    private let shadow: Level
+    private let shadow, layer: Level
     var pipelines: [MTLRenderPipelineState] {[levels[0],levels[1],shadow].map(\.pipeline)}
-    var buffers: [MTLBuffer] {(levels+[shadow]).map(\.order)}
+    var buffers: [MTLBuffer] {(levels+[shadow,layer]).map(\.order)}
     /// The furthest shoot that throws a shadow of its own.
     private static let throwing: Float = 2.6
 
@@ -117,6 +117,7 @@ final class NeedleModel {
         levels = [try level(near,0,113,bent),try level(far,2.2,106,plain),try level(far,3.6,65,plain),
                   try level(far,6,39,plain),try level(far,10,21,plain),try level(far,17,11,plain)]
         shadow = try level(try kit.pipeline("needleShadowVertex"),0,34,plain)
+        layer = try level(shadow.pipeline,0,10,plain)
     }
 
     private func gap(_ piece: NeedleMesh.Piece, _ foot: SIMD3<Float>, _ eye: SIMD3<Float>) -> Float {
@@ -154,6 +155,19 @@ final class NeedleModel {
             send(e,needles,level,list)
         }
         e.pipeline(then)
+    }
+
+    /// For one layer of the crown's shade, as FoliageModel has it.
+    func veil(_ e: some ForestDrawing, _ needles: NeedleMesh, place: Placement, volume: ClipVolume, without gone: [Int],
+              with pipeline: MTLRenderPipelineState) {
+        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
+        let list = needles.pieces.filter {volume.touches($0.centre+foot,$0.half) && !gone.contains($0.limb)}
+        guard !list.isEmpty else {return}
+        var place = place
+        place.part.w = UInt32(layer.slots)
+        e.pipeline(pipeline)
+        e.mesh(needles.records,offset:0,place:place,wind:needles.wind)
+        send(e,needles,layer,list)
     }
 
     func shade(_ e: some ForestDrawing, _ needles: NeedleMesh, place: Placement, volume: ClipVolume?, without gone: [Int],

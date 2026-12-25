@@ -15,6 +15,7 @@ struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
     float4 paw[2];
+    // Two axes of the plane across the light. W of the second makes metres along the light out of level ones.
     float4 focus, feedback, grid, shoulder[2], sunX, sunY, breeze;
     float4 skyShift;
     // Direct light, light from above and from below. See Daylight.swift.
@@ -28,8 +29,8 @@ struct Frame {
     // Where the traced maps of the two hands and of the body lie: angle, height and half their size in
     // radians and metres. Then how much each counts, and the room above white. See Tracing.swift.
     float4 lap[3], laid;
-    // Degrees that the sun stands above the horizon, how much of the sky is overcast, and the mist near
-    // the floor. See Daylight.swift.
+    // Degrees that the sun stands above the horizon, how much of the sky is overcast, the mist near
+    // the floor, and which way round the sun stands. See Daylight.swift.
     float4 air;
     // The light of the tree about the animal: open sky, light from lit bark, light from lit leaves, and 1
     // while the limbs that throw their traced shade on the trunk are all there.
@@ -42,6 +43,11 @@ struct Frame {
     // The year and the weather, as Season.swift packs them: leaf, buds, colour, falling, then rain, snowing, fog,
     // litter, then wet, snow, frost, thaw, then the way the air goes in x and z, the gust here and in the crowns.
     float4 trees, falls, bark, blowing;
+    // The shade of the crown, four layers of the tree that is climbed and four of the other one: the light it was
+    // drawn for with its slice in w, then where, and how far it has swayed since. See Dapple.h.
+    struct Veil { float4 way, middle, sway; } veil[8];
+    // How far up the picture of the wood round about each of the two trees stands, then its sway.
+    float4 wood;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 // `dress` is for trees: how far in leaf, buds, how young the leaves are, and how bare it is.
@@ -129,6 +135,10 @@ inline constant Frame& frameOf(constant Place& at,constant Frame& f) {return at.
 constant float3 noonSun=float3(3.75f,3.13f,2.30f), noonSky=float3(.75f,.86f,1.04f);
 // Lit bark warms what faces it, lit leaves turn it green. In shares of the sun's light.
 constant float3 barkGlow=float3(.150f,.108f,.070f), leafGlow=float3(.060f,.098f,.026f);
+// On a trunk in a wood a patch of sun is about four times as bright as the shade beside it at midday, and three
+// times in a low sun. Leaves in the light pass a good part on, so for them the plain values hold.
+inline float3 sunlit(constant Frame& f) {return f.sun.xyz*mix(1.65f,1.25f,f.skylight.w);}
+constant float shadeSky=.78f;
 // How golden the direct light is. 0 at noon, in the morning and under the moon.
 inline float warmth(float3 sun) {
     return saturate(((sun.r-sun.b)/max(sun.r,.001f)-.40f)*3.f);
@@ -245,6 +255,21 @@ inline float grained(float2 at,float there,constant Frame& f) {
     float grain=fract(52.9829189f*fract(dot(at,float2(.06711056f,.00583715f))));
     return f.feedback.w<0.f ? floor(saturate(there)*-f.feedback.w+grain)/-f.feedback.w : (grain<there ? 1.f : 0.f);
 }
+// The map also holds limbs far above, with an edge that is much too hard. What stands so many metres or more up
+// the light is left to the layers of Dapple.h. A place further out in the crown has the next layer to wait for.
+constant float veilFrom[5]={.5f,1.2f,2.3f,3.9f,8.f};
+// The layers belong to the straight tree, so the light is taken into its space too.
+inline float3 homeLight(constant Frame& f) {return float3(dot(f.home[0].xyz,f.light.xyz),dot(f.home[1].xyz,f.light.xyz),dot(f.home[2].xyz,f.light.xyz));}
+inline float alongLight(float2 p,constant Frame& f) {float3 L=homeLight(f);return dot(p,L.xz)/max(1e-4f,1.f-L.y*L.y);}
+inline float mapReach(float3 p,constant Frame& f) {
+    p=homeward(p,f);
+    if(dot(p.xz,p.xz)>9.f)return 1.3f;
+    float s=alongLight(p.xz,f);
+    for(uint k=1;k<4;k++)if(veilFrom[k]-s>.15f)return veilFrom[k]-s;
+    return 6.f;
+}
+// 1 for what throws its shade in the map, 0 for what a layer has.
+inline float mapHas(float gap,float reach) {return 1.f-smoothstep(reach,reach+.3f,gap);}
 inline float shadowEdge(float2 q) { return 1.f-smoothstep(.93f,.995f,max(abs(q.x),abs(q.y))); }
 constant float shadowTexel=1.f/1536.f;
 inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
@@ -254,7 +279,11 @@ inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {
     float bias=.00012;
     float s=map.sample_compare(cmp,st+o,q.z-bias)+map.sample_compare(cmp,st-o,q.z-bias);
     s+=map.sample_compare(cmp,st+float2(-o.y,o.x),q.z-bias)+map.sample_compare(cmp,st+float2(o.y,-o.x),q.z-bias);
-    return mix(1.f,.25f*s,shadowEdge(q.xy));
+    if(s>=3.99f)return 1.f;
+    constexpr sampler plain(coord::normalized,address::clamp_to_edge,filter::nearest);
+    float4 z=map.gather(plain,st), hit=step(z,float4(q.z-bias));
+    float gap=(q.z-dot(z,hit)/max(1.f,dot(hit,float4(1))))/shadowDepth;
+    return mix(1.f,.25f*s,shadowEdge(q.xy)*mapHas(gap,mapReach(p,f)));
 }
 // One look at the map, for those that take several of their own round about.
 inline float glimpse(float3 p,constant Frame& f,depth2d<float> map) {
@@ -286,6 +315,8 @@ inline float softVisibility(float3 p,float3 N,constant Frame& f,depth2d<float> m
     gap+=dot(here,hit);
     count+=dot(hit,float4(1));
     if(count==0.f)return 1.f;
+    inside*=mapHas(gap/count,mapReach(p,f));
+    if(inside<=0.f)return 1.f;
     // Shade all round is shade through and through.
     if(count==8.f)return 1.f-inside;
     // Never finer than the map itself.
@@ -303,18 +334,13 @@ inline float softVisibility(float3 p,float3 N,constant Frame& f,depth2d<float> m
 
 // MARK: Air
 
-// Where the light of the sky comes from. By day that is where the shadows say. As the evening nears the
-// sun goes down out of the picture, and what was baked for its high place no longer counts. By then the
-// moon stands there.
-constant float sunHighest=68.75f;
-inline float sunLow(constant Frame& f) { return f.air.x<-6.f ? 0.f : 1.f-smoothstep(25.f,46.f,f.air.x); }
-inline float3 sunWay(constant Frame& f) {
-    float low=sunLow(f);
-    if(low<=0.f)return f.light.xyz;
-    float high=mix(sunHighest,f.air.x,low)*.01745329f;
-    float2 to=normalize(f.light.xz)*cos(high);
-    return float3(to.x,sin(high),to.y);
+// Where the glow of the sky comes from. That is the true sun, also when it has all but set, and later the moon.
+constant float3 moonWay=float3(-.6894f,.5878f,.4235f);
+inline float3 sunTrue(constant Frame& f) {
+    float high=f.air.x*.01745329f, c=cos(high);
+    return float3(sin(f.air.w)*c,sin(high),cos(f.air.w)*c);
 }
+inline float3 sunWay(constant Frame& f) {return f.air.x<-6.f ? f.light.xyz : sunTrue(f);}
 // How much a mist that lies on the floor hides between the eye and a place `above` it. It thins out upwards.
 inline float mistShare(float range,float above,constant Frame& f) {
     constexpr float thin=.55f;
@@ -377,29 +403,6 @@ inline float4 airAt(float3 p,constant Frame& f) {
     return a;
 }
 
-// The distant wood sets the broad shade. The actual oak crown has its
-// own transmission at the point where the sun ray crosses the leaves.
-// The volume wraps in time. Beside the trunk it goes on as its own mirror image, over the branches.
-inline float crownBroad(float3 p,constant Frame& f,texture2d<float> sky) {
-    float3 L=f.light.xyz;
-    float3 planar=p-L*p.y/max(.1f,L.y);
-    float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
-    float mask=sky.sample(soft,lightUV,level(2.7f)).g;
-    // Bare twigs hold back little.
-    return mix(1.f,.55f+.45f*smoothstep(.07f,.64f,mask),.30f+.70f*f.trees.x);
-}
-inline float crownField(float3 p,constant Frame& f,texture3d<float> field) {
-    // The shade was worked out for the first 18 m. Higher up it runs back and forth.
-    float high=fmod(abs(p.y),36.f);
-    float3 q=float3(p.x,high>18.f ? 36.f-high : high,p.z);
-    float2 uv=float2(dot(q,f.sunX.xyz)+.5f,dot(q,f.sunY.xyz)+f.sunY.w);
-    constexpr sampler sun(coord::normalized,s_address::mirrored_repeat,t_address::clamp_to_edge,
-                          r_address::repeat,filter::linear);
-    return mix(1.f,field.sample(sun,float3(uv,f.sunX.w),level(0)).r,.28f+.72f*f.trees.x);
-}
-inline float underCrown(float3 p,constant Frame& f,texture2d<float> sky,texture3d<float> field) {
-    return crownBroad(p,f,sky)*crownField(p,f,field);
-}
 float3 surfaceU(float3 dx, float3 dy, float2 tx, float2 ty,float3 fallback) {
     float det=tx.x*ty.y-ty.x*tx.y;
     float3 direction = (dx*ty.y-dy*tx.y)*(det<0?-1.f:1.f);
@@ -446,3 +449,5 @@ inline float2 onView(float3 d,constant Frame& f) {
 inline float4 seen(float2 view,float z,constant Frame& f) {
     return float4(view/float2(f.rightX.w,f.upY.w)*z,z*1.0002f-.008f,z);
 }
+
+#include "Dapple.h"

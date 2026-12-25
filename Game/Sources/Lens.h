@@ -89,22 +89,18 @@ fragment HalfPlate lensHalf(Plate i [[stage_in]],texture2d<half> scene [[texture
 
 // MARK: Rays of the sun
 
-// A place in the air that the sun reaches. The crown lets it through in patches, and a limb cuts it off. Those of
+// A place in the air that the sun reaches, as the shade of the crown knows places: see inCrown. The crown lets it through in patches, and a limb cuts it off. Those of
 // the patches that are only half open make no ray, or the air would be milk.
 inline float shaftLight(float3 p,float off,constant Frame& f,texture3d<float> field,texture2d<float> sky) {
     // Whole gaps between the boughs of the wood round about, as crownBroad has them but with harder edges.
-    float3 planar=p-f.light.xyz*(p.y/max(.1f,f.light.y));
-    float mask=sky.sample(soft,planar.xz*float2(.16f,.104f)+float2(.116f,.125f),level(1.6f)).g, gap=smoothstep(.70f,.90f,mask);
+    float mask=sky.sample(soft,inWood(p,f)*float2(.16f,.12f)+float2(.116f,.125f),level(1.6f)).g, gap=smoothstep(.70f,.90f,mask);
     if(gap<=0.f)return 0.f;
     // Far off the gaps alone are left. Holes that a hand would cover are finer than the steps of the march there.
     float fine=1.f-smoothstep(4.f,9.f,off);
     if(fine<=0.f)return gap*1.1f;
-    // The shade of the crown runs back and forth every 18 m. Near a turn a ray would have a kink, so it fades.
-    float high=fmod(abs(p.y),18.f), whole=smoothstep(.0f,1.2f,min(high,18.f-high));
-    // Holes as small as a leaf run into each other within a hand's breadth of air. What is left are the larger ones.
-    float3 A=normalize(cross(float3(0,1,0),f.light.xyz)), B=cross(f.light.xyz,A);
-    float some=.25f*(crownField(p+A*.10f,f,field)+crownField(p-A*.10f,f,field)+crownField(p+B*.11f,f,field)+crownField(p-B*.11f,f,field));
-    return gap*mix(1.1f,whole*smoothstep(.55f,.98f,some),fine);
+    // The layers of the crown's shade are blurred by the disc of the sun already, so one look is enough.
+    float2 own=crownVeils(p,f,field);
+    return gap*mix(1.1f,smoothstep(.30f,.95f,own.x)*mix(.7f,1.f,own.y),fine);
 }
 // A quarter of the size. x is the light that the air throws towards the eye, y how far the look goes.
 fragment float2 lensShafts(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)]],constant Frame& f [[buffer(1)]],
@@ -124,8 +120,8 @@ fragment float2 lensShafts(Plate i [[stage_in]],constant LensFrame& l [[buffer(0
         float s=(float(k)+start)*one, t=end*s*(.35f+.65f*s), dt=end*one*(.35f+1.3f*s);
         float3 p=f.eyeTime.xyz+way*t;
         float above=max(0.f,p.y-f.eyeTime.y+f.floor.x);
-        float lit=l.foot.w*shaftLight(p-l.foot.xyz,t,f,field,sky);
-        if(l.other.w>0.f)lit+=l.other.w*shaftLight(p-l.other.xyz,t,f,field,sky);
+        float lit=l.foot.w*shaftLight(homeward(p-l.foot.xyz,f),t,f,field,sky);
+        if(l.other.w>0.f)lit+=l.other.w*shaftLight(p-l.other.xyz+float3(0,otherTree,0),t,f,field,sky);
         if(lit>.004f)sum+=lit*glimpse(p,f,shadows)*exp(-above*l.shaft.z)*dt;
     }
     float c=dot(way,f.light.xyz)/stretch;
@@ -173,7 +169,7 @@ vertex Mote glintVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uin
     float c=dot(normalize(d),f.light.xyz), toward=.25f+2.2f*pow(saturate(c*.5f+.5f),4.f);
     float much=max(0.f,-1.f-f.laid.w)*(.12f+.88f*flash)*rim.x*rim.y*rim.z*smoothstep(.3f,.6f,z)*toward;
     if(much<.004f)return o;
-    float lit=shaftLight(p,z,f,field,sky)*glimpse(p,f,shadows);
+    float lit=shaftLight(homeward(p,f),z,f,field,sky)*glimpse(p,f,shadows);
     if(lit*much<.004f)return o;
     // Finer than a pixel, so it is drawn as wide as one and as faint as it is fine.
     float pixel=f.upY.w/1311.f, r=.00042f*(.5f+k.y)/z, drawn=max(r,pixel*.62f);

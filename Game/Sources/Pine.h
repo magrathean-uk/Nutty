@@ -137,8 +137,8 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     // Light. What stands in the middle of the tuft or on the side away from the sun lies in its shade.
     float3 inTuft=(p-root-middle)/radius;
     float self=mix(.22f,1.f,smoothstep(-.75f,.55f,dot(inTuft,L)));
-    float3 own=float3(t.root), planar=own-L*own.y/max(.1f,L.y);
-    float wood=.18f+.82f*smoothstep(.07f,.64f,sky.sample(soft,planar.xz*float2(.16f,.104f)+float2(.116f,.125f),level(2.7f)).g);
+    float3 own=inCrown(float3(t.root)+at.origin.xyz,at);
+    float wood=.18f+.82f*smoothstep(.07f,.64f,sky.sample(soft,inWood(own,f)*float2(.16f,.12f)+float2(.116f,.125f),level(2.7f)).g);
     float lit=light.x*wood*self;
     if(far<7.f) {
         float3 sh=shadowNdc(root+middle+L*.13f,f);

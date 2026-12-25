@@ -935,6 +935,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private func grow() {
         guard kind == .endless, let render else {return}
         let tempo = run.tempo, seed = run.seed, number = run.tree+1, bark = render.bark, device = render.device
+        // The metres at which its climb begins set the sun for it.
+        let began = Float(run.metres)+run.climb.course.length-run.climb.height-Crossing.landingHeight
         if seed == nextSeed {nextSeed = UInt32.random(in:1...UInt32.max)}
         laidOut = laidOut.filter {$0.key == seed || $0.key == nextSeed}
         laidOut[seed] = laidOut[seed]?.filter {$0.key > run.tree}
@@ -944,7 +946,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             let start = CACurrentMediaTime()
             let course = known ?? Forest(seed:seed,tempo:tempo).tree(number)
             if known == nil {DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}}
-            let model = Result {try OakModel(device,bark:Bark(bark,course:course))}
+            let model = Result {try OakModel(device,bark:Bark(bark,course:course,began:began/3))}
             let end = CACurrentMediaTime()
             DispatchQueue.main.async {
                 // A tree that comes after the landing is late, but it has to be drawn.

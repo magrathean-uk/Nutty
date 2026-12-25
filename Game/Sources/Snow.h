@@ -2,7 +2,7 @@
 // down through the air. Season.swift says how much there is of each. Snow has a height of its own: on a limb it is
 // drawn up out of the wood, and a drift is a sheet of its own that lies on the bark.
 #pragma once
-#include "Common.h"
+#include "Dapple.h"
 #include "Bark.h"
 #include "Moss.h"
 #include "Fur.h"
@@ -185,7 +185,7 @@ inline SheetPoint sheetPoint(uint i,constant Frame& f,constant Place& at,device 
     constexpr float step=.02f;
     float3 u=sheetPlace(kind,chart+float2(step,0),f,at,radii)-sheetPlace(kind,chart-float2(step,0),f,at,radii), v=sheetPlace(kind,chart+float2(0,step),f,at,radii)-sheetPlace(kind,chart-float2(0,step),f,at,radii);
     SheetPoint o;
-    o.own=p;
+    o.own=inCrown(p+foot,at);
     // The rules have it on a straight trunk, the wood on a bent one.
     float2 lean;
     o.world=grown(p+foot,at.grow.x,f,lean);
@@ -194,7 +194,7 @@ inline SheetPoint sheetPoint(uint i,constant Frame& f,constant Place& at,device 
     o.at=float2(chart.x*at.spin.z*.3f,chart.y*at.spin.w)+at.tone.y*float2(.37f,.61f);
     o.chart=chart;
     o.air=half4(airAt(o.world,f));
-    o.lit=half2(half(crownBroad(p,f,sky)),0);
+    o.lit=half2(half(crownBroad(o.own,f,sky)),0);
     o.shown=at.tone.x;
     o.salt=at.tone.y;
     float3 d=o.world-f.eyeTime.xyz;
@@ -334,7 +334,7 @@ vertex StuckLeaf stuckVertex(constant Frame& f [[buffer(1)]],constant Place& at 
     // Its rim has let go here and there.
     float rim=dot(q-.5f,q-.5f)*4.f, curl=rim*(.003f+.010f*k.y*k.y)*(1.f+.5f*sin(way*3.f+q.x*4.f));
     float3 p=R*(r+.0020f+.0016f*float(n%5u)+curl)+float3(0,y,0);
-    o.own=p;
+    o.own=inCrown(p+at.origin.xyz,at);
     float2 lean;
     p=grown(p+at.origin.xyz,at.grow.x,f,lean);
     o.world=p;

@@ -38,7 +38,7 @@ struct LeafMesh {
     }
 
     init(_ device: MTLDevice, _ grove: Grove) throws {
-        var grown = Self.lit(grove.leaves.vertices)
+        var grown = Self.lit(grove.leaves.vertices,sun:grove.bark.sun)
         let total = grown.count
         top = grove.bark.course.length-0.3
         // The longest blade, grown as it is far away (leafGain in Leaves.h), then branch and blade in the strongest gust.
@@ -109,10 +109,11 @@ struct LeafMesh {
         (records,wind) = (a,b)
     }
 
-    /// The sun stands still, so the way of its light through the crown is worked out once: how
+    /// The way of the light through the crown is worked out once, for each leaf with the sun of the hour at which
+    /// the squirrel comes by: how
     /// thick the leaves stand in each cube of a fifth of a metre, and how many cubes the ray to
     /// each leaf passes. The same goes for the sky, along a few rays.
-    static func lit(_ vertices: [OakVertex]) -> [OakVertex] {
+    static func lit(_ vertices: [OakVertex], sun: (Float) -> SIMD3<Float> = {_ in OakSun.direction}) -> [OakVertex] {
         typealias V = SIMD3<Float>
         let edge: Float = 0.2
         var low = V(repeating:.infinity), high = -low
@@ -147,7 +148,7 @@ struct LeafMesh {
         }
         let sky = [V(0,1,0),V(0.8,0.6,0),V(-0.4,0.6,0.69),V(-0.4,0.6,-0.69)]
         for i in list.indices {
-            list[i].sun = through(middles[i],OakSun.direction,16,0.55)
+            list[i].sun = through(middles[i],sun(middles[i].y),16,0.55)
             list[i].sky = sky.reduce(0) {$0+through(middles[i],$1,7,0.6)}/Float(sky.count)
         }
         return list.map(\.vertex)
@@ -270,7 +271,22 @@ final class FoliageModel: ScenePart {
         }
     }
 
-    /// The leaves about the eye, in the shadow map. Those that Dapple.bin already has are left out
+    /// The leaves that hang between two distances up the light, for one layer of the crown's shade. As many of
+    /// them as the picture shows from here, for a shadow belongs to what one sees. See Dapple.swift.
+    func veil(_ e: some ForestDrawing, _ leaves: LeafMesh, place: Placement, volume: ClipVolume, without gone: [Int],
+              eye: SIMD3<Float>, with pipeline: MTLRenderPipelineState) {
+        let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
+        var list = [(first: Int, count: Int, far: Float)]()
+        for piece in leaves.pieces where volume.touches(piece.bounds,at:foot,line:0) && !(piece.bounds.limb>=0 && gone.contains(piece.bounds.limb)) {
+            let box = piece.bounds, gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
+            let left = LeafLevels.thinned.count+1-LeafLevels.thinned.filter {gap >= $0.from}.count
+            for part in piece.parts[0..<left] where part.count>0 {list.append((part.first,part.count,gap))}
+        }
+        list.sort {$0.first<$1.first}
+        send(e,leaves,shadowLast,list,place,pipeline:pipeline)
+    }
+
+    /// The leaves about the eye, in the shadow map. Those that the layers of the crown's shade have are left out
     /// one by one in Leaves.h. `solid` is the pipeline of the solid things.
     func shade(_ e: some ForestDrawing, _ leaves: LeafMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
                eye: SIMD3<Float>, solid: MTLRenderPipelineState) {

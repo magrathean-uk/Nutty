@@ -209,9 +209,7 @@ inline float3 leafAir(float3 c,half4 air,constant Frame& f) {
 }
 // The shade of the wood round about, from its picture. It changes slowly, so corners will do.
 inline float farShade(float3 own,constant Frame& f,texture2d<float> sky) {
-    float3 L=f.light.xyz;
-    float3 planar=own-L*own.y/max(.1f,L.y);
-    float mask=sky.sample(soft,planar.xz*float2(.16f,.104f)+float2(.116f,.125f),level(2.7f)).g;
+    float mask=sky.sample(soft,inWood(own,f)*float2(.16f,.12f)+float2(.116f,.125f),level(2.7f)).g;
     return .18f+.82f*smoothstep(.07f,.64f,mask);
 }
 
@@ -376,7 +374,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float calm=smoothstep(3.f,20.f,far);
     float lit=mix(saturate(l.sun*(.6f+.8f*fract(l.chance*5.3f+l.own*2.9f))),.22f+.6f*l.sun,.5f*calm);
     if(l.cell<48)o.kind.y=half(mix(birch ? .35f+.3f*l.own : l.age,.62f,.5f*calm));
-    o.light=half4(half(lit*farShade(l.anchor,f,sky)),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
+    o.light=half4(half(lit*farShade(inCrown(still,at),f,sky)),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
     float3 delta=p-f.eyeTime.xyz;
     o.clip=seen(onView(delta,f),dot(delta,f.look.xyz),f);
     return o;
@@ -391,8 +389,8 @@ LEAF_VERTEX(leafMiddleVertex,1,6)
 LEAF_VERTEX(leafFarVertex,2,4)
 #undef LEAF_VERTEX
 
-// The leaf as the sun sees it: 18 lines across, each from rim to rim. What stands further up the ray to
-// the trunk is in the baked dapple already, so it stays out. Dapple.swift has the same bounds.
+// The leaf as the sun sees it: 18 lines across, each from rim to rim. What hangs further up the light than
+// this is in the layers of Dapple.h, so it stays out.
 vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                                device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     const uint id=i/36, corner=i%36, row=corner/2;
@@ -404,10 +402,9 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
     float far=length(f.eyeTime.xyz-foot), shown=throws(far);
     if(l.cell<48)l.length*=leafThere(l,at.dress,at.part.y>>4==2);
     if(l.length<.004f)return float4(0,0,-1,1);
-    float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
+    float3 L=f.light.xyz;
     float3 middle=l.anchor+turned(l.turn,float3(0,l.length*.5f,0));
-    bool baked=dot(middle,L)-dot(middle,B)*L.y/B.y>=1.5f && abs(dot(middle,A))<.75f;
-    if(shown<=0.f || baked)return float4(0,0,-1,1);
+    if(shown<=0.f || alongLight(middle.xz,f)>=veilFrom[1])return float4(0,0,-1,1);
     if(at.grow.x>0)l.turn=turnedBy(leaning(lean),l.turn);
     float t=float(row)/17.f, hand=corner&1 ? 1.f : -1.f;
     float3 p;

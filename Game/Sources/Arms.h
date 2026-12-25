@@ -142,7 +142,7 @@ inline ArmCorner armCorner(Strand s,float t,float side,float wider,float pixels,
 // squirrelLamps with the sun already worked out at the corner.
 inline SquirrelLight armLight(float direct,float3 p,constant Frame& f) {
     SquirrelLight l;
-    l.sun=f.sun.xyz*direct;
+    l.sun=sunlit(f)*(.88f*direct);
     float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
     // So near the eye they lie in the shade of the head. A little more of the sky keeps them off the bark.
     l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.05f*f.skylight.w)*(1.f+.50f*(1.f-f.skylight.w)+1.1f*f.skylight.w*f.skylight.w);

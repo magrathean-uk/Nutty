@@ -85,7 +85,7 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     // Muted roots and translucent, lighter tips.
     float3 c=v.rgb*float3(.62f,.66f,.36f)+float3(.022f,.030f,.008f);
     float3 base=c*mix(.47f,1.16f,float(i.tone.y))*(.62f+.38f*float(i.tone.x));
-    float sun=underCrown(i.p,f,sky,field)*visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
+    float sun=underCrown(homeward(i.p,f),f,sky,field)*visibility(i.p+N*.0009f,f,shadow)*(.08f+.92f*abs(dot(N,L)));
     float3 ambient=float3(.50,.57,.50)*max(1.f+(f.skylight.xyz-noonSky),0.f);
     float3 sunlight=float3(1.38,1.15,.76)+(f.sun.xyz-noonSun)*float3(.368f,.367f,.330f);
     float3 lit=base*(ambient+sunlight*sun);

@@ -39,10 +39,11 @@ extension Daylight {
     func under(rain: Float) -> Daylight {
         guard rain > 0 else {return self}
         let grey = (skylight.x*0.3+skylight.y*0.5+skylight.z*0.2)*1.05
-        var sun = sun*(1-0.55*rain), above = skylight+(SIMD4(grey,grey,grey,skylight.w)-skylight)*(0.7*rain)
+        // A cloud throws the light about: hardly a shadow is left, and what the sun loses comes evenly from above.
+        var sun = sun*(1-0.86*rain), above = skylight+(SIMD4(grey,grey,grey,skylight.w)-skylight)*(0.7*rain)+self.sun*(0.05*rain)
         sun.w = self.sun.w*(1-0.8*rain)
         above.w = skylight.w
-        return Daylight(sun:sun,skylight:above,ground:ground,high:high,mist:mist)
+        return Daylight(sun:sun,skylight:above,ground:ground,high:high,mist:mist,turn:turn)
     }
 }
 
@@ -52,8 +53,8 @@ extension ViewPose {
         guard course.top == .broken else {return 0}
         return max(Season.overcast(metres:climbed*3,seed:wood),min(1,0.8*season.fog))
     }
-    /// The height of the sun, the clouds and the mist, as Common.h takes them. After a shower the floor steams.
-    var air: F4 {F4(light.high,overcast,min(1.2,light.mist+0.45*max(0,sky.y-sky.x)),0)}
+    /// The height of the sun, the clouds, the mist and which way round the sun stands, as Common.h takes them. After a shower the floor steams.
+    var air: F4 {F4(light.high,overcast,min(1.2,light.mist+0.45*max(0,sky.y-sky.x)),light.turn)}
     /// The sun is behind the clouds before the rain comes, and still for a while after it.
     var shaded: Float {max(sky.x,0.75*overcast)}
     /// The year and the weather where the squirrel is. The practice oak stays in late summer.

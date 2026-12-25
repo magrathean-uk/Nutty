@@ -309,6 +309,9 @@ struct ForestFrame {
     var stems = (F4.zero,F4.zero), knots = (KnotTable(),KnotTable())
     /// The year and the weather as Season.swift packs them. See Winter.swift.
     var trees = Season.still.trees, falls = F4.zero, bark = F4.zero, blowing = F4.zero
+    /// The layers of the crown's shade and the wood round about. See Dapple.swift.
+    var veil = VeilSlots()
+    var wood = F4.zero
 
     /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
     /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
@@ -415,6 +418,17 @@ struct ClipVolume {
             c = Plane(z*f.upY.w+y); d = Plane(z*f.upY.w-y)
             e = Plane(z); g = Plane(-z,40.1)
         }
+    }
+    /// One layer of the crown as the light sees it: what lies between two distances up the light. See Dapple.swift.
+    init(light: SIMD3<Float>, about: SIMD3<Float>, reach: SIMD2<Float>, from: Float, to: Float) {
+        origin = about
+        // The layers are drawn from straight trees.
+        trunks = (TrunkStand(.zero,KnotTable()),TrunkStand(.zero,KnotTable()))
+        let x = simd_normalize(simd_cross(V(0,1,0),light)), y = simd_cross(light,x)
+        let out = V(light.x,0,light.z)/max(1e-4,1-light.y*light.y)
+        a = Plane(x,reach.x); b = Plane(-x,reach.x)
+        c = Plane(y,reach.y); d = Plane(-y,reach.y)
+        e = Plane(out,-from); g = Plane(-out,to)
     }
     func trunk(_ line: UInt32) -> TrunkStand {line == 2 ? trunks.1 : trunks.0}
     /// The eye as a thing at this height of that tree sees it, for all that goes by how far off a thing is.
@@ -1085,7 +1099,7 @@ enum Residency {
 final class OakModel: @unchecked Sendable {
     let bark: Bark
     let radialSamples: MTLBuffer
-    fileprivate let wood: GpuMesh
+    let wood: GpuMesh
     fileprivate let leaves: LeafMesh?, needles: NeedleMesh?
     let twigs: Twigs
     fileprivate let life: LifeMesh
@@ -1139,7 +1153,8 @@ final class OakModel: @unchecked Sendable {
         twigs = try Twigs(device, grove)
         if let tracer = LightTracer.shared(device), let sway = wood.movement {
             tracer.light(.init(trunk:strips.vertices,rows:grove.trunkTop,limbs:wood.vertices,order:wood.indices,
-                               corners:grove.wood.vertices.count,triangles:grove.wood.indices.count/3,leaves:grove.leaves.vertices),
+                               corners:grove.wood.vertices.count,triangles:grove.wood.indices.count/3,leaves:grove.leaves.vertices,sun:bark.sun,
+                               low:bark.grid.base,high:bark.course.length),
                          trunk:(strips.light,4),limbs:(sway,wood.lightStart))
         }
         life = try LifeMesh(device, grove)
@@ -1221,7 +1236,9 @@ final class Renderer {
     let shade: MTLRenderPipelineState
     let library: MTLLibrary
     let libraryName: String
-    private let sprigs, dapple, cloudNoise: MTLTexture
+    private let sprigs, cloudNoise: MTLTexture
+    /// The shade of the crowns.
+    private let veils: CrownVeils
     /// Solid things hide what is behind them. Soft ones lie over it and hide nothing.
     private let depthState, softState: MTLDepthStencilState
     static let shadowEdge: Float = 1536
@@ -1334,25 +1351,7 @@ final class Renderer {
         textures = [0:try kit.texture("Bark"),1:try kit.texture("Grain"),2:try kit.texture("Detail"),
                     3:try kit.texture("Canopy"),5:try kit.texture("Coat")]
         sprigs = try kit.texture("Sprigs")
-        let vol = MTLTextureDescriptor()
-        let w = OakSun.width, h = OakSun.height, count = OakSun.slices
-        vol.textureType = .type3D
-        vol.width = w
-        vol.height = h
-        vol.depth = count
-        vol.pixelFormat = .r8Unorm
-        vol.storageMode = .shared
-        vol.usage = .shaderRead
-        guard let stamp = bundle.url(forResource:"Dapple",withExtension:"bin"),
-              let data = try? Data(contentsOf:stamp,options:.mappedIfSafe), data.count==w*h*count
-        else {throw Failure.missingAsset("Dapple")}
-        guard let field = device.makeTexture(descriptor:vol) else {throw Failure.noBuffer}
-        data.withUnsafeBytes { bytes in
-            field.replace(region:MTLRegionMake3D(0,0,0,w,h,count),mipmapLevel:0,slice:0,
-                          withBytes:bytes.baseAddress!,bytesPerRow:w,bytesPerImage:w*h)
-        }
-        dapple = field
-        dapple.label = "Transmitted sunlight through the oak crown"
+        veils = try CrownVeils(library,queue:queue)
         bark = Bark(bundle)
         guard bark.complete else { throw Failure.missingAsset("Height or Growth") }
         trees = [try OakModel(device,bark:Bark(bark,course:course))]
@@ -1539,10 +1538,10 @@ final class Renderer {
                 rightGap = gap
             }
         }
-        let light = OakSun.direction
+        let light = pose.light.way, across = simd_normalize(simd_cross(axis,light)), rise = simd_cross(light,across)
         // Move the shadow camera in whole light-plane pixels. This keeps
         // branch shadows on the same piece of bark between steps.
-        let step = 2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull) / (Self.shadowEdge*OakSun.vertical.y)
+        let step = 2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull) / (Self.shadowEdge*rise.y)
         var focus = axis * (round((h + 1.17)/step)*step)
         if let flight, let leap = pose.crossing?.leap {
             // In the air it goes with the eye, from its place on the old tree to that on the new one.
@@ -1550,16 +1549,13 @@ final class Renderer {
             let out = bark.stance(leap.landing.angle,leap.landing.height)+ViewPose.eyeOffset
             focus = flight.eye+axis*1.17-simd_mix(from,to,SIMD3(repeating:flight.glide))*out
         }
-        let x = OakSun.across * (OakSun.scale/Float(OakSun.width))
-        let y = OakSun.vertical * (OakSun.scale/Float(OakSun.height))
-        let phase = pose.time * (OakSun.wind/(2 * .pi)) + 0.5/Float(OakSun.slices)
         return ForestFrame(eyeTime:F4(eye,pose.time),rightX:F4(right,aspect*fov),
                            upY:F4(top,fov),look:F4(look,pose.menu),light:F4(light,0),
                            left:paw(-1),right:paw(1),focus:F4(focus,flight == nil && pose.menu == 0 ? pose.rush : 0),
                            feedback:F4(a,eyeRadius-ViewPose.eyeOffset,1/Course.radius,0),
                            // Above a broken rim the grid is folded away, and a paw finds no wood there.
                            grid:F4(Float(Grove.trunkColumns),Float(own.trunkTop),bark.grid.base,TrunkGrid.perMetre),rootLeft:left,rootRight:rightRoot,
-                           sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)),
+                           sunX:F4(across,0),sunY:F4(rise,1/max(1e-4,1-light.y*light.y)),
                            breeze:OakBreeze.clock(pose.time*OakSun.wind),
                            skyShift:F4(FarView.aside(pose),flight?.reach ?? 0),
                            sun:pose.light.sun,skylight:pose.light.skylight,ground:pose.light.ground,
@@ -1649,7 +1645,7 @@ final class Renderer {
     static let textureSlots = 42
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
-        let own = textures.merging([6:shadowMap,7:sprigs,8:dapple,9:cloudNoise]) {$1}
+        let own = textures.merging([6:shadowMap,7:sprigs,8:veils.map,9:cloudNoise]) {$1}
         return ([own,laps]+partsOfScene.map(\.textures)).flatMap {$0.compactMap {one in Self.place(one.key).map {(slot:$0,texture:one.value)}}}
     }
     /// A simulator knows only the slots 0 to 30. See HIGH in Common.h.
@@ -1671,8 +1667,8 @@ final class Renderer {
 
     /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, signalling event: MTLSharedEvent) -> UInt64? {
-        guard contact != nil, let command = queue.makeCommandBuffer() else {return nil}
-        command.label = "Rays under the animal"
+        guard let command = queue.makeCommandBuffer() else {return nil}
+        command.label = "Shade of the crown and under the animal"
         trace(pose,frame:&frame,into:command)
         traced += 1
         command.encodeSignalEvent(event,value:traced)
@@ -1683,6 +1679,7 @@ final class Renderer {
 
     /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
+        shadeCrown(pose,frame:&frame,into:command)
         guard let contact, draws("contact") else {return}
         let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
         var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
@@ -1698,14 +1695,19 @@ final class Renderer {
         if shown > 0 {
             let body = Squirrel.Body(pose,flight:flight,bark:own.bark)
             if body.air < 0.99 {
-                let lap = ContactTracer.Lap(layer:2,angle:body.pose.angle,height:body.pose.height-0.070,across:0.150,along:0.230)
+                // The lower the sun stands to the bark, the further off its shadow falls. The map goes with it.
+                let light: SIMD3<Float> = pose.light.way, out: SIMD3<Float> = Course.radial(body.pose.angle)
+                let open: Float = max(0.3,simd_dot(out,light)), across: Float = simd_dot(Course.tangent(body.pose.angle),light)
+                let aside: Float = max(-0.065,min(0.065,-0.045*across/open))
+                let down: Float = max(0,min(0.05,0.045*(light.y/open-0.5)))
+                let lap = ContactTracer.Lap(layer:2,angle:body.pose.angle+aside/Course.radius,height:body.pose.height-0.070-down,across:0.172,along:0.236)
                 laps.append(lap)
                 frame.lapBody = lap.place
                 frame.laid.z = shown*(1-body.air)
                 skins.append(squirrel.skin(pose,flight:flight,bark:own.bark))
             }
         }
-        contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:dapple)
+        contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map)
     }
 
     /// Puts the trees and the eye where they are once the trunks have bent. `parameters` still has them straight.
@@ -1718,6 +1720,40 @@ final class Renderer {
             if arrived {(own,height) = (next.course,pose.crossing!.leap.landing.height)}
         }
         frame.grow(own:TrunkLine.of(own),other:other,at:height,length:own.length,still:pose.reduced,flying:pose.crossing != nil || pose.menu > 0)
+    }
+
+    /// Draws the layers of the crown that have their turn, of the tree that is climbed and of the other one.
+    private func shadeCrown(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
+        let (own,other) = standing(pose), arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
+        // The layers belong to straight trees, and so does the eye that asks for them.
+        let straight = frame.near, gone = pose.broken.map(\.limb), eye = SIMD3(straight.eyeTime.x,straight.eyeTime.y,straight.eyeTime.z), view = frame
+        // From the bark one looks up, so they lie about a place above the eye.
+        let height = max(own.bark.grid.base+4,straight.eyeTime.y+2)
+        func paint(_ e: CrownVeils.Drawing, _ model: OakModel, _ place: Placement, _ volume: ClipVolume, _ gone: [Int]) {
+            var place = place
+            place.grow = .zero
+            e.pipeline(veils.wood)
+            model.wood.draw(e,place:place,volume:volume,without:gone)
+            if let leaves = model.leaves {foliage.veil(e,leaves,place:place,volume:volume,without:gone,eye:eye,with:veils.leaves)}
+            if let needles = model.needles {kinds.needles.veil(e,needles,place:place,volume:volume,without:gone,with:veils.needles)}
+        }
+        var trees = [CrownVeils.Tree(number:pose.tree+(arrived ? 1 : 0),foot:.zero,began:own.bark.began,height:height) {e,volume in
+            paint(e,own,Placement.tree(own.course,autumn:0,dress:pose.dress(pose.tree+(arrived ? 1 : 0))),volume,arrived ? [] : gone)
+        }]
+        if arrived, let other {
+            let o = other.place.origin
+            trees.append(.init(number:pose.tree,foot:SIMD3(o.x,o.y,o.z),began:other.model.bark.began,height:height) {e,volume in
+                paint(e,other.model,other.place,volume,gone)
+            })
+        } else if let next = pose.next, pose.menu <= 0 {
+            let foot = Flight.offset(top:own.course.length,angle:next.angle)
+            // Its climb begins when the leap has landed.
+            let began = own.bark.began+(own.course.length-Crossing.landingHeight)/3
+            trees.append(.init(number:pose.tree+1,foot:foot,began:began,height:height) {[self] e,volume in
+                for part in parts(pose,volume,view) {paint(e,part.model,part.place,part.volume ?? volume,[])}
+            })
+        }
+        veils.encode(command,trees:trees,leaping:pose.crossing != nil,metres:pose.climbed,frame:&frame)
     }
     /// What both command paths hand to the shaders: the wood, and behind it the same in the space of the squirrel.
     static let frames = 2*MemoryLayout<ForestFrame>.stride
@@ -1734,6 +1770,10 @@ final class Renderer {
         }
         frame.dress(pose)
         frame.air = pose.air
+        // By day in the endless wood. The practice oak keeps its light.
+        if pose.course.top == .broken, pose.menu <= 0 {
+            PassingCloud.dim(&frame,by:PassingCloud.cover(time:pose.time,seed:pose.wood)*max(0,1-2*pose.light.skylight.w)*(1-pose.overcast))
+        }
         // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
         // -1 is the haze that shows the rays of the sun.
         frame.laid.w = lens == nil ? 1 : -1-Lens.haze(pose,weather:frame.weather,air:frame.air,sun:frame.sun.w,night:frame.skylight.w)
@@ -2074,7 +2114,7 @@ final class Renderer {
     }
 
     /// The camera needs the leaves' own shade for the rays in the air, and where the animal is.
-    var shadeOfLeaves: MTLTexture {dapple}
+    var shadeOfLeaves: MTLTexture {veils.map}
     var shadeOfWood: MTLTexture {textures[3]!}
     func look(_ pose: ViewPose, _ frame: ForestFrame, height: Int) {
         guard let lens else {return}
@@ -2162,7 +2202,7 @@ final class Renderer {
             look(pose,frame,height:output.height)
             #if PROFILE_SCENE
             // The whole of the camera counts as one stage, from its first pass to its last.
-            try lens.encode(command,output,shadow:shadow,dapple:dapple,crown:shadeOfWood,forest:&frame) { [stageCounters] pass,first,last in
+            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame) { [stageCounters] pass,first,last in
                 guard first || last, let stageCounters, let slot = pass.sampleBufferAttachments[0] else {return}
                 slot.sampleBuffer = stageCounters
                 slot.startOfVertexSampleIndex = first ? 8 : MTLCounterDontSample
@@ -2171,7 +2211,7 @@ final class Renderer {
                 slot.endOfFragmentSampleIndex = last ? 9 : MTLCounterDontSample
             }
             #else
-            try lens.encode(command,output,shadow:shadow,dapple:dapple,crown:shadeOfWood,forest:&frame)
+            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame)
             #endif
         }
         return command

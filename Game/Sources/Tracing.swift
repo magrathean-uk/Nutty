@@ -12,8 +12,8 @@ private enum Rays {
     }
 }
 
-/// Follows light through one tree while it is made, on the chip's own ray hardware where it has any. The
-/// sun stands still and only its colour changes with the hour, so this holds for every hour, costs a
+/// Follows light through one tree while it is made, on the chip's own ray hardware where it has any. Each
+/// height has the sun of the hour at which the squirrel comes by, so it is right where one looks, costs a
 /// frame nothing and cannot flicker. Without it every corner is given the open sky, as before.
 final class LightTracer: @unchecked Sendable {
     /// Rays for each corner. They are the same ones everywhere, so more would only smooth, not calm.
@@ -26,7 +26,7 @@ final class LightTracer: @unchecked Sendable {
     static let open: UInt32 = 0xff00_00ff
 
     private struct Job {
-        var count = SIMD4<UInt32>(), grid = SIMD4<UInt32>(), sun = SIMD4<Float>(OakSun.direction,LightTracer.reach)
+        var count = SIMD4<UInt32>(), grid = SIMD4<UInt32>(), sun = SIMD4<Float>(0,0,0,LightTracer.reach)
     }
     private let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -60,6 +60,9 @@ final class LightTracer: @unchecked Sendable {
         let trunk: MTLBuffer, rows: Int
         let limbs, order: MTLBuffer, corners: Int, triangles: Int
         let leaves: [OakVertex]
+        /// The sun for each height.
+        let sun: (Float) -> SIMD3<Float>
+        let low, high: Float
     }
     /// Fills in the light of the trunk and of the limbs, each from its own word on. Waits until it is done.
     func light(_ wood: Wood, trunk trunkLight: (MTLBuffer,Int), limbs limbLight: (MTLBuffer,Int)) {
@@ -67,6 +70,10 @@ final class LightTracer: @unchecked Sendable {
         let span = Grove.trunkColumns, wide = span/Self.columns, tall = wood.rows/Self.rows+1
         guard let some = device.makeBuffer(length:wide*tall*16,options:.storageModePrivate) else {return}
         var job = Job()
+        // Limbs reach a few metres above and below the trunk.
+        let low = wood.low.rounded(.down)-6, suns = (0..<max(2,Int(wood.high-low)+8)).map {F4(wood.sun(low+Float($0)),0)}
+        guard let sunList = device.makeBuffer(bytes:suns,length:suns.count*16) else {return}
+        (job.sun.x,job.sun.y) = (low,Float(suns.count))
         job.grid = SIMD4(UInt32(wood.rows),UInt32(span),UInt32(Self.rows),UInt32(Self.columns))
         func run(_ state: MTLComputePipelineState, _ count: Int, _ structure: MTLAccelerationStructure, _ bind: (MTLComputeCommandEncoder) -> Void) {
             for first in stride(from:0,to:count,by:Self.go) {
@@ -79,6 +86,7 @@ final class LightTracer: @unchecked Sendable {
                     e.setAccelerationStructure(structure,bufferIndex:1)
                     e.setBuffer(wood.limbs,offset:0,index:2)
                     e.setBuffer(wood.order,offset:0,index:3)
+                    e.setBuffer(sunList,offset:0,index:6)
                     bind(e)
                     e.dispatchThreads(MTLSize(width:min(Self.go,count-first),height:1,depth:1),
                                       threadsPerThreadgroup:MTLSize(width:state.threadExecutionWidth,height:1,depth:1))

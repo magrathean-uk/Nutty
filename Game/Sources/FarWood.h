@@ -191,10 +191,20 @@ vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Fram
     return corner;
 }
 
+// The same spots of sun as on the tree that is climbed, swaying with the crowns above. `q` is in metres. Where a
+// spot is hardly a pixel wide only the mean is left.
+inline float farSpots(float2 q,float wide,constant Frame& f,texture3d<float> field) {
+    constexpr sampler round(coord::normalized,s_address::repeat,t_address::repeat,r_address::clamp_to_edge,filter::linear);
+    float root=field.sample(round,float3((q+1.6f*f.wood.zw)/woodPeriod,(veilSlices-.5f)/veilSlices),level(0)).r;
+    return mix(.30f+1.7f*root*root,1.f,smoothstep(.05f,.20f,wide));
+}
 inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
-                     texture2d<float> noise) {
+                     texture2d<float> noise,texture3d<float> field) {
     float3 p=i.world;
     float3 N=normalize(i.normal);
+    // The height comes round with the period of the wood, sixteen metres, so eight of them count as one round here.
+    float spots=dot(N,f.light.xyz)<-.5f ? 1.f : farSpots(float2(.4f*dot(N.xz,normalize(float2(f.light.z,-f.light.x)))+7.3f*at.tone.x,i.height*(woodPeriod*.125f)),
+                         max(length(dfdx(p)),length(dfdy(p))),f,field);
     float3 T=surfaceU(dfdx(p),dfdy(p),dfdx(i.uv),dfdy(i.uv),float3(N.z,0,-N.x)), B=cross(N,T);
     float4 g=grain.sample(farSoft,i.uv);
     float2 slope=(g.xy*2.f-1.f)*2.3f;
@@ -238,7 +248,7 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<
         base=mix(base,float3(.42f,.45f,.48f),.16f*f.bark.z*(1.f-.8f*f.bark.w)*smoothstep(.50f,.75f,g.z)*saturate(.5f+N.y));
         base=mix(base,float3(.66f,.69f,.73f),f.bark.y*smoothstep(-.30f,.40f,lies));
     }
-    float3 c=base*(float3(i.sun)*saturate(dot(N,f.light.xyz))+float3(i.sky)*(.8f+.3f*N.y));
+    float3 c=base*(float3(i.sun)*(spots*saturate(dot(N,f.light.xyz)))+float3(i.sky)*(.8f+.3f*N.y));
     c=farNight(c,0,f);
     c=c*float(i.air.a)+float3(i.air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),1);
@@ -246,14 +256,14 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<
 
 fragment half4 farBarkPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                             texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
-                            texture2d<float> noise [[texture(9)]]) {
-    return farBark(i,f,at,bark,grain,noise);
+                            texture2d<float> noise [[texture(9)]],texture3d<float> field [[texture(8)]]) {
+    return farBark(i,f,at,bark,grain,noise,field);
 }
 // Only for a tree that comes or goes. It is laid over the wood behind it, without its far side.
 fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                               texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
-                              texture2d<float> noise [[texture(9)]]) {
-    half4 c=farBark(i,f,at,bark,grain,noise);
+                              texture2d<float> noise [[texture(9)]],texture3d<float> field [[texture(8)]]) {
+    half4 c=farBark(i,f,at,bark,grain,noise,field);
     c.a=half(at.origin.w*smoothstep(-.02f,.10f,dot(normalize(i.normal),normalize(f.eyeTime.xyz-i.world))));
     return c;
 }
@@ -369,7 +379,8 @@ vertex Sky farLayersVertex(uint i [[vertex_id]]) {
     float2 p=float2(i==1 ? 3 : -1,i==2 ? 3 : -1);
     return {float4(p,.99998f,1),p};
 }
-inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float turned,texture2d<float> litter,texture2d<float> noise) {
+inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float turned,texture2d<float> litter,texture2d<float> noise,
+                        texture3d<float> field) {
     // Two lays of the same tile, one turned, so that no pattern shows from high up.
     float2 q=float2(at.x*.809f-at.y*.588f,at.x*.588f+at.y*.809f);
     float broad=noise.sample(soft,at*.0021f+.2f,level(0)).r, mid=noise.sample(soft,at*.0083f+.6f,level(0)).r;
@@ -382,7 +393,8 @@ inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float tu
     // Last year's leaves are a dull brown in summer. Only fresh ones are orange.
     c=mix(float3(1.34f,.92f,.54f)*lum,c,.15f+.85f*turned);
     c=mix(c,float3(.30f,.46f,.11f)*(lum*1.6f),.62f*wild);
-    float patch=smoothstep(.50f,.66f,farDapple(float3(at.x,0,at.y),noise));
+    float patch=smoothstep(.50f,.66f,farDapple(float3(at.x,0,at.y),noise))
+        *farSpots(at,max(length(dx),length(dy)),f,field);
     patch=mix(1.f,patch,.45f+.55f*f.trees.x);
     // Bluebells and wood anemones have their weeks while the light still falls to the floor.
     float spring=f.trees.y*(1.f-smoothstep(.55f,1.f,f.trees.x))*(1.f-f.bark.y);
@@ -402,7 +414,8 @@ inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float tu
 }
 fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                               texture2d<float> noise [[texture(9)]],texture2d<float> strip [[texture(17)]],
-                              texture2d<float> litter [[texture(18)]],texture3d<float> heavens [[texture(4)]]) {
+                              texture2d<float> litter [[texture(18)]],texture3d<float> heavens [[texture(4)]],
+                              texture3d<float> field [[texture(8)]]) {
     float3 d=normalize(f.look.xyz+i.uv.x*f.rightX.xyz*f.rightX.w+i.uv.y*f.upY.xyz*f.upY.w);
     float pixel=max(length(dfdx(d)),length(dfdy(d)));
     // Steeply up there is only sky.
@@ -500,7 +513,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     if(open>.01f && floor) {
         // A white floor would end in a line against the mist. It goes over into it.
         float dim=max(f.bark.y,f.falls.z)*smoothstep(22.f,70.f,ground);
-        float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise),.3f,f);
+        float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise,field),.3f,f);
         under=mix(under,mix(close,air,smoothstep(10.f,45.f,ground))*mix(1.f,.86f,dim),mix(.8f,1.f,dim)*hazeShare(ground,0.f,f));
         sum+=open*mix(under,mistColour(f),mistShare(ground,0.f,f));
         open=0;

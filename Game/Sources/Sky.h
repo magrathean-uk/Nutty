@@ -95,7 +95,8 @@ inline float3 cloudLook(float3 d,float3 sun,float pixel,constant Frame& f,textur
     float2 q=d.xz/(d.y+.35f)+off*(-.42f+.46f*sin(t*.0131f+2.4f))+float2(-off.y,off.x)*(.10f+.44f*sin(t*.0093f+.4f));
     float Q=dot(q,q), y=(sqrt(max(0.f,1.f+Q*(1.f-.1225f)))-.35f*Q)/(1.f+Q);
     y=clamp(y,0.f,1.f);
-    float2 flat=q/max(1e-4f,sqrt(Q)), to=normalize(sun.xz);
+    // The clouds were lit from one side. That side stays where it is while the sun goes round, or the sky would turn.
+    float2 flat=q/max(1e-4f,sqrt(Q)), to=float2(.035f,.9994f);
     float2 at=float2(dot(flat,to),dot(flat,float2(-to.y,to.x)))*(acos(y)*.63661977f);
     float high=asin(sun.y)*57.29578f, over=f.air.y;
     float front=smoothstep(0.f,.42f,over*1.42f-(.5f+.5f*dot(d.xz,bearing.xz)));
@@ -146,14 +147,13 @@ inline float3 milkyWay(float3 d,texture2d<float> noise) {
 inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air,texture2d<float> clouds,texture2d<float> moon,
                      texture2d<float> noise) {
     float high=f.air.x, hour=skyHour(high);
-    float3 S=sunWay(f);
-    // The table goes with the true sun, though its glow may still stand where the shadows want it.
+    float3 S=sunTrue(f);
     float4 blue=airGlow(d,S,hour,air), haze=airRow(2,hour,air);
     // Between the last haze of the sun and the first of the moon one goes over into the other.
     float turn=smoothstep(-3.5f,-10.f,high);
-    float2 west=normalize(f.light.xz)*.9945f;
+    float2 west=float2(sin(f.air.w),cos(f.air.w))*.9945f;
     float3 low=high<-6.f ? float3(west.x,-.1045f,west.y) : S;
-    float c=dot(d,low), m=dot(d,f.light.xyz), day=saturate((high+6.f)/5.f);
+    float c=dot(d,low), m=dot(d,moonWay), day=saturate((high+6.f)/5.f);
     float3 sky=blue.rgb;
     float moonUp=smoothstep(6.f,-9.f,high);
     float3 hazy=haze.rgb*(1.f-turn), moony=float3(.72f,.92f,1.2f)*turn;
@@ -170,7 +170,7 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
         sky+=haze.rgb*(disc*(26.f*(1.f-smoothstep(.0062f,.0062f+max(.0016f,1.5f*pixel),away))+1.1f*exp(-away*75.f)+(f.laid.w<0.f ? 4.f*exp(-away*170.f) : 0.f)));
     }
     if(moonUp>0.f) {
-        float3 L=f.light.xyz;
+        float3 L=moonWay;
         float covered=0.f;
         if(m>.9998f) {
             // It leans, as it does on its way down.
@@ -299,9 +299,8 @@ vertex Glare glareVertex(constant Frame& f [[buffer(1)]],texture2d<float> sky [[
                          texture3d<float> field [[texture(8)]],texture3d<float> air [[texture(4)]],uint v [[vertex_id]]) {
     Glare o={};
     o.clip=float4(0,0,-1,1);
-    // What the leaves let through is only known for the place that the shadows were made for.
-    float stands=1.f-smoothstep(0.f,.35f,sunLow(f)), night=f.skylight.w;
-    if(dot(f.light.xyz,f.look.xyz)<.2f || stands<=0.f)return o;
+    float night=f.skylight.w;
+    if(dot(f.light.xyz,f.look.xyz)<.2f || f.sun.w<=0.f)return o;
     float3 A=normalize(cross(float3(0,1,0),f.light.xyz)), B=cross(f.light.xyz,A);
     float side[8], through=0.f;
     for(uint k=0;k<8;k++) {
@@ -311,7 +310,7 @@ vertex Glare glareVertex(constant Frame& f [[buffer(1)]],texture2d<float> sky [[
         side[k]=.65f*near+.35f*wide;
         through+=.125f*side[k];
     }
-    float broad=crownBroad(f.eyeTime.xyz,f,sky)*stands;
+    float broad=crownBroad(f.eyeTime.xyz,f,sky);
     through*=broad;
     // With no sun coming through there is nothing to lay over the picture.
     if(through<.02f)return o;

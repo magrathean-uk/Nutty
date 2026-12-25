@@ -77,7 +77,7 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     // From below one sees the bare underside of a twig, and its load only over the edge.
     float over=.55f+.45f*smoothstep(-.75f,.25f,V.y);
     float load=seasonSnow(f)*(birch ? .30f : 1.f)*(.70f+.45f*fract(own*3.3f))*over*(1.f-.5f*seasonThaw(f));
-    float3 where=p-(on-still)-at.origin.xyz;
+    float3 where=inCrown(p-(on-still),at);
     o.look=half4(half(there),half(load),half(crownBroad(where,f,sky)*mix(.35f,1.f,look.z)),far<11.f ? 1.h : 0.h);
     o.kind=half2(birch ? 1.h : 0.h,half(at.dress.y));
     d=p-f.eyeTime.xyz;
