@@ -50,6 +50,44 @@ The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/
 - **Still needed for the picture.** Original living oak with a measured fork and fine bark patch, a forelimb rig with fixed bone lengths, claw and pad materials, a fitted shadow body and original close woodland photography. A dry branch mesh or generic fur pack cannot establish those contacts.
 - **Still needed for movement and sound.** Matched vertical climbing observations, real paw-scale contact recordings on a measured oak sample and a clean quiet woodland bed. File integrity is checked. Art direction, listening quality and iPhone suitability remain untested.
 
+## Added on 25 December 2026
+
+Collected for other kinds of tree, snow and animals. All are marked CC0 by their publishers. The Poly Haven files were compared with the publisher's MD5 sums on arrival, the archives were tested in full, and the sounds open and report their lengths. A folder has one checksum, made from the sorted list of its files and their SHA-256 values.
+
+| Under `Assets/` | Source | What it is for | Bytes | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| `Pine/pine_bark/`, 5 files | [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva, CC0 | Scots pine, lower trunk | 155,446,593 | `2a48bcef2dfaed5cd86957155eb43c8e08f00eb081a5f9d1997e7bb7ca777691` |
+| `Pine/knotted_pine_bark/`, 5 files | [Knotted Pine Bark](https://polyhaven.com/a/knotted_pine_bark) by Dimitrios Savva, CC0 | Pine with knots and flakes | 154,138,382 | `91a50fb7a36adb7ffb968ac8d54156ab09f7f1336226b25e4b3267b73989b214` |
+| `Pine/pine_tree_01/`, 14 files | [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) by Rob Tuytel, Rico Cilliers, CC0 | Whole pine: limbs and needle twigs | 1,060,324,682 | `b4248c847997037a0df49c162941d0aec104e9c49d7fb9acd8b9383c1ed9cbbc` |
+| `Pine/pine_sapling_medium/`, 8 files | [Pine Sapling Medium](https://polyhaven.com/a/pine_sapling_medium) by Rob Tuytel, Rico Cilliers, CC0 | Younger pine: tufts and shoots | 311,532,717 | `b9fcaf1aba3ed302537605e2e18aada2c2fcc7c9f09d813868739b1e430fb855` |
+| `Birch/sakura_bark/`, 5 files | [Sakura Bark](https://polyhaven.com/a/sakura_bark) by Charlotte Baglioni, CC0 | Cross lines and relief for the birch. No free scan of birch bark was found | 170,879,948 | `5c167c5f9a50641d2a4625c0553faea9f2fb6a39770aef2dccb4a86d69f5e510` |
+| `Snow/snow_02/`, 5 files | [Snow 02](https://polyhaven.com/a/snow_02) by Rob Tuytel, CC0 | Snow on limbs and floor | 26,876,262 | `709c627dd8ef0ce9403f8aeb4fa2d58923bc7d1353f34dd456bb15f4cb3fd0a3` |
+| `Plants/fern_02/`, 5 files | [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel, Rico Cilliers, CC0 | Ferns on the floor | 10,836,560 | `0bf480fe31472e6490087ea016b49f896ef269a20bd46ab1877fb4651facd648` |
+| `Storm/tree_stump_01/`, 5 files | [Tree Stump 01](https://polyhaven.com/a/tree_stump_01) by Rob Tuytel, CC0 | Broken, weathered wood | 34,820,798 | `7b1b408027f1501df48aaf6493652b99e75abf268e0eac3d7ca5fd022120783a` |
+| `Storm/dead_tree_trunk_02/`, 5 files | [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) by Jenelle van Heerden, Rico Cilliers, CC0 | Broken, weathered wood | 46,183,643 | `b870a95f42ad834dc0f959b1e9fae9dc6f2661ae0db16e4858c0d8fbd3fa6659` |
+| `Pine/PineNeedles001_8K-PNG.zip` | [PineNeedles001](https://ambientcg.com/view?id=PineNeedles001) by ambientCG, CC0 | Needle pairs and tufts | 257,663,708 | `a589925e0ece063580fe560fb27d7972622dfdc4896d4135a5756aabc8c5bf68` |
+| `Snow/Snow014_4K-PNG.zip` | [Snow014](https://ambientcg.com/view?id=Snow014) by ambientCG, CC0 | Soft, fresh snow | 258,141,612 | `6076f303a2736dddc5b0685b8d1c433ad0af0bfe9ab0e66943222e5e2d009396` |
+| `Leaves/LeafSet004_2K-PNG.zip` | [LeafSet004](https://ambientcg.com/view?id=LeafSet004) by ambientCG, CC0 | Leaves for birch and other trees | 47,110,472 | `5d4a18c6b9247a62d7c94438b21b50e62f763c7f7d92e4dad392473b1834883d` |
+| `Leaves/LeafSet009_2K-PNG.zip` | [LeafSet009](https://ambientcg.com/view?id=LeafSet009) by ambientCG, CC0 | Leaves for birch and other trees | 50,944,073 | `01f47a858d0ab5ae471d4f189161619ddf684cc8a6dfca1dfc447dec407a4f0f` |
+| `Leaves/LeafSet010_2K-PNG.zip` | [LeafSet010](https://ambientcg.com/view?id=LeafSet010) by ambientCG, CC0 | Leaves for birch and other trees | 46,032,444 | `b6cdc55cbd71e0620fac637affa014dc22c079c4a7affc61fafa81d29d077c64` |
+| `Leaves/LeafSet014_2K-PNG.zip` | [LeafSet014](https://ambientcg.com/view?id=LeafSet014) by ambientCG, CC0 | Leaves for birch and other trees | 28,883,328 | `4f0cfaa6d47cbea0d34d4f47b163e9e1f303b893a9f1632caf08bac8e50b27d6` |
+| `Leaves/LeafSet021_2K-PNG.zip` | [LeafSet021](https://ambientcg.com/view?id=LeafSet021) by ambientCG, CC0 | Leaves for birch and other trees | 24,812,196 | `4901bf6b9fb8f999ad7387135beafa06409fd34ce97dc524fd968258d07f2f32` |
+| `Leaves/LeafSet023_2K-PNG.zip` | [LeafSet023](https://ambientcg.com/view?id=LeafSet023) by ambientCG, CC0 | Leaves for birch and other trees | 49,531,350 | `1de84f71c53220ea5e009dfb9636347f87cc100c11d06d552e5f16ce458a73d0` |
+| `Leaves/LeafSet024_2K-PNG.zip` | [LeafSet024](https://ambientcg.com/view?id=LeafSet024) by ambientCG, CC0 | Leaves for birch and other trees | 48,645,223 | `afc5e98c728d8550bc609218eb7b92c3e5aa47c4d449337efc479d1b95f55f06` |
+| `Sound/Animals/1667.wav` | [Sound 1667](https://bigsoundbank.com/UPLOAD/bwf-en/1667.wav) by Joseph Sardin, CC0 | Robin | 328,880 | `527d4cd5b3bff4334a976d19273866313b253960488613dc9edc6b43791d4b6b` |
+| `Sound/Animals/1668.wav` | [Sound 1668](https://bigsoundbank.com/UPLOAD/bwf-en/1668.wav) by Joseph Sardin, CC0 | Robin | 383,570 | `e794474aff5bc004cd5e9a8297cec5dc6fed20c50293b4c094de0fb381c252e4` |
+| `Sound/Animals/1669.wav` | [Sound 1669](https://bigsoundbank.com/UPLOAD/bwf-en/1669.wav) by Joseph Sardin, CC0 | Robin | 461,602 | `d3efbf28cbc64fe499e4b684fb7fb231393ee19b82e5bf2f305b300ccffca58d` |
+| `Sound/Animals/1670.wav` | [Sound 1670](https://bigsoundbank.com/UPLOAD/bwf-en/1670.wav) by Joseph Sardin, CC0 | Robin | 449,752 | `02276115894a2ecda9e771b98f4b24be6d0946982d51425a37d41797d0cb46b4` |
+| `Sound/Animals/1671.wav` | [Sound 1671](https://bigsoundbank.com/UPLOAD/bwf-en/1671.wav) by Joseph Sardin, CC0 | Robin | 321,142 | `fb22789bb3fc598125c167897156e803eb384d016176c1f00fdf064fd833ee32` |
+| `Sound/Animals/1672.wav` | [Sound 1672](https://bigsoundbank.com/UPLOAD/bwf-en/1672.wav) by Joseph Sardin, CC0 | Robin | 306,626 | `8056c665c12fdf821d97088a4e2c2d38199f9ccdf39e524f5e9ca1b79dc698dd` |
+| `Sound/Animals/1673.wav` | [Sound 1673](https://bigsoundbank.com/UPLOAD/bwf-en/1673.wav) by Joseph Sardin, CC0 | Robin | 380,818 | `45c442986022985bbf0fa8743a8d2eb6a340b9547e3207703962817156822239` |
+| `Sound/Animals/1000.wav` | [Sound 1000](https://bigsoundbank.com/UPLOAD/bwf-en/1000.wav) by Joseph Sardin, CC0 | Bumblebee | 1,054,098 | `628ab088119aa87b5778b1938f287be3c32b79b5e78975b23c9c806e5caf8baa` |
+| `Sound/Animals/1001.wav` | [Sound 1001](https://bigsoundbank.com/UPLOAD/bwf-en/1001.wav) by Joseph Sardin, CC0 | Bumblebee | 1,953,082 | `d84ea393afacbdbff1fdbb17d587a75c83e65da08101ec9b2473a004a2dd6265` |
+| `Sound/Animals/0146.wav` | [Sound 0146](https://bigsoundbank.com/UPLOAD/bwf-en/0146.wav) by Joseph Sardin, CC0 | Strong wind in a pine | 6,929,366 | `9b62b250ca33821b2f26b1f16f48cef813a9646f476f2c4854766fa25928b808` |
+| `Sound/Animals/2890.wav` | [Sound 2890](https://bigsoundbank.com/UPLOAD/bwf-en/2890.wav) by Joseph Sardin, CC0 | Steps in snow | 8,024,716 | `f15f009448bcc79f0a72a080e5cd1a6dd791004bb81fd4ced34a1a562d7f02dd` |
+| `Sound/Animals/0208.wav` | [Sound 0208](https://bigsoundbank.com/UPLOAD/bwf-en/0208.wav) by Joseph Sardin, CC0 | Steps in snow | 3,381,270 | `2930dfe1989b89ecca6df926c5c52c923590b9b16c7e3b4ab8918a3dbd1537f4` |
+| `Sound/Animals/3363.wav` | [Sound 3363](https://bigsoundbank.com/UPLOAD/bwf-en/3363.wav) by Joseph Sardin, CC0 | Steps in snow | 4,380,074 | `4e1ac25a697a1ea7ef913ab21fba280683ca36a82156c62576551819b7896275` |
+
 ## Exact file register
 
 All paths are relative to `Assets/`. The file links return to the publisher. Keep each glTF beside its buffer and textures. The hashes describe the local originals, so a future publisher revision can be identified.
