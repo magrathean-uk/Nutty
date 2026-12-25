@@ -681,6 +681,8 @@ private struct TrunkStrips {
     /// the others need not look for either.
     private static let block = 24
     private let marked:[Bool]
+    /// The fine strips along the outline. See Rim.swift.
+    fileprivate let rim: RimStrip
 
     /// `top` is the last row of wood. A broken trunk ends there.
     init(_ device: MTLDevice, _ radii: [Float], vertices grid: [OakVertex], bark: Bark, top: Int) throws {
@@ -703,7 +705,7 @@ private struct TrunkStrips {
         }
         // Nothing above the rim is ever drawn.
         let count = min(grid.count,(top+1)*strideCount)
-        guard let v = device.makeBuffer(length:count*MemoryLayout<TrunkVertex>.stride),
+        guard let v = device.makeBuffer(length:count*MemoryLayout<TrunkVertex>.stride+count),
               let buf = device.makeBuffer(bytes:order,length:order.count*MemoryLayout<UInt16>.stride) else {
             throw Renderer.Failure.noBuffer
         }
@@ -720,6 +722,7 @@ private struct TrunkStrips {
             }
         }
         self.marked = marked
+        rim = RimStrip(bark:bark,top:top,count:count,into:v)
         guard let glow = device.makeBuffer(length:(count+4)*4) else {throw Renderer.Failure.noBuffer}
         glow.contents().bindMemory(to:UInt32.self,capacity:count+4).initialize(repeating:LightTracer.open,count:count+4)
         memset(glow.contents(),0,16)
@@ -769,6 +772,7 @@ private struct TrunkStrips {
     func whole(_ e: some ForestDrawing, _ all: MTLBuffer, span: Range<Int>, place: Placement) {
         var packed = place
         packed.part.y |= 1
+        packed.part.w = rim.corners
         e.mesh(vertices, offset: 0, place: packed, wind: nil)
         e.indexed(all, count: span.count, type: .uint32, offset: span.lowerBound*4, base: 0)
     }
@@ -784,6 +788,7 @@ private struct TrunkStrips {
         var packed = place
         packed.part.y |= 1
         packed.part.z = 4
+        packed.part.w = shadow ? 0 : rim.corners
         e.mesh(vertices, offset: 0, place: packed, wind: light)
         let lowerEye = self.base + Float(bottom)/TrunkGrid.perMetre
         let eye = eye-F4(place.origin.x,place.origin.y,place.origin.z,0), foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
@@ -1216,6 +1221,7 @@ final class OakModel: @unchecked Sendable {
     let wood: GpuMesh
     fileprivate let leaves: LeafMesh?, needles: NeedleMesh?
     let twigs: Twigs
+    fileprivate let limbs: RimLimbs
     fileprivate let life: LifeMesh
     let robins: RobinPerches
     let bramble: Bramble
@@ -1265,6 +1271,7 @@ final class OakModel: @unchecked Sendable {
         #endif
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood),coarser:true)
+        limbs = RimLimbs(grove)
         leaves = grove.leaves.vertices.isEmpty ? nil : try LeafMesh(device, grove)
         needles = try NeedleMesh(device, grove)
         twigs = try Twigs(device, grove)
@@ -1287,7 +1294,7 @@ final class OakModel: @unchecked Sendable {
     }
 
     /// The trunk as something that hides, from the thinnest place of its wood. `below` the eye it is drawn for so many metres.
-    func post(below: Float) -> TrunkPost {TrunkPost(core:core-0.006,low:-below,top:bark.course.length-0.6)}
+    func post(below: Float) -> TrunkPost {TrunkPost(core:core-0.006-(Rim.on ? Rim.room : 0),low:-below,top:bark.course.length-0.6)}
     private let core: Float
 
     fileprivate func moss(near height: Float, behind: Bool) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
@@ -1385,9 +1392,10 @@ final class Renderer {
     private let rinds: RindModel
     private let heavens: SkyModel
     private let snow: SnowModel
+    private let rim: RimModel
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow]}
+    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1504,6 +1512,7 @@ final class Renderer {
         birch = try BirchModel(kit)
         heavens = try SkyModel(kit)
         snow = try SnowModel(kit)
+        rim = try RimModel(kit)
         rinds = try RindModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat,clusters:kit.clusters("hair","strandObject","strandMesh","strandPixel"),tasks:tasks)
@@ -1973,12 +1982,21 @@ final class Renderer {
         let drawStrips = true
         let clip: ClipVolume? = ClipVolume(frame,shadow:near), limbs = clip
         #endif
+        // The outline of a trunk, behind its rough mesh, whose pixels it takes away. See Rim.swift.
+        // Exactly nothing of rain, snow, frost and moon, so that nobody sees one pixel function follow the other.
+        let plain = frame.weather.y == 0 && frame.skylight.w == 0 && frame.bark.y == 0 && frame.bark.z == 0
+        func rims(_ tree: OakModel, _ place: Placement, _ from: Int, _ to: Int, _ volume: ClipVolume?, without gone: [Int] = []) {
+            guard !near, draws("rim") else {return}
+            rim.draw(encoder,tree.strips.rim,vertices:tree.strips.vertices,light:tree.strips.light,kind:tree.course.kind,whole:place.origin.w >= 1 && frame.look.w <= 0,
+                     from:from,to:to,place:place,frame:frame,volume:volume,dry:plain)
+            if place.origin.w >= 1 && frame.look.w <= 0 {
+                rim.draw(encoder,limbs:tree.limbs,vertices:tree.wood.vertices,wind:tree.wood.movement,light:tree.wood.lightStart,kind:tree.course.kind,place:place,volume:volume,without:gone,dry:plain)
+            }
+        }
         let post = near ? TrunkPost.none : post(pose)
         // The squirrel, its arms and what they touch are laid out on the straight trunk.
         let straight = frame.near
         // Wood that is there in full, with no blur of the lens over it, needs no holes.
-        // Exactly nothing of rain, snow, frost and moon, so that nobody sees one pixel function follow the other.
-        let plain = frame.weather.y == 0 && frame.skylight.w == 0 && frame.bark.y == 0 && frame.bark.z == 0
         func wooden(_ shown: Float, _ kind: TreeKind, trunk: Bool = false) {
             if near {return}
             let all = shown >= 1 && frame.look.w <= 0
@@ -2016,6 +2034,10 @@ final class Renderer {
         if drawStrips && draws("trunk") {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:clip,every:every,far:distant(1,own.course.kind,trunk:true),
                         clean:clean(1,own.course.kind))
+        }
+        if draws("trunk") {
+            rims(own,ground,bottom,top,clip,without:here ? [] : gone)
+            wooden(1,own.course.kind)
         }
         if draws("boughs") {
             wooden(1,own.course.kind)
@@ -2095,6 +2117,7 @@ final class Renderer {
                 model.strips.draw(encoder,from:max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),to:row(part.high),
                                   eye:frame.eyeTime,shadow:near,place:place,volume:volume,sooner:sooner,far:distant(1,part.kind,trunk:true),
                                   clean:clean(1,part.kind))
+                rims(model,place,max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),row(part.high),volume)
                 wooden(1,part.kind)
                 model.wood.draw(encoder,place:place,volume:volume,every:every,far:distant(1,part.kind))
                 if !near {encoder.pipeline(main)}
@@ -2108,6 +2131,7 @@ final class Renderer {
         wooden(place.origin.w,model.course.kind,trunk:true)
         model.strips.draw(encoder,from:near ? 0 : rooted(place.origin.y,model.bark.grid.base),to:model.trunkTop,eye:frame.eyeTime,shadow:near,place:place,volume:clip,
                           far:distant(place.origin.w,model.course.kind,trunk:true),clean:clean(place.origin.w,model.course.kind))
+        rims(model,place,near ? 0 : rooted(place.origin.y,model.bark.grid.base),model.trunkTop,clip,without:here ? gone : [])
         wooden(place.origin.w,model.course.kind)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [],every:every,far:distant(place.origin.w,model.course.kind))
         if !near {encoder.pipeline(main)}

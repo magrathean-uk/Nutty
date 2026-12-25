@@ -18,6 +18,7 @@
 #include "Bee.h"
 #include "Tracing.h"
 #include "Pine.h"
+#include "Rim.h"
 #include "Veils.h"
 #include "Visitor.h"
 #include "Dust.h"
@@ -95,7 +96,9 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
                           device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],
                           uint i [[vertex_id]]) {
     // The climbed trunk has a tighter vertex of its own.
-    Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
+    Vertex one=packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i];
+    if(packedTrunk(at) && at.part.w>0)one.p.xyz=rimSunk(one.p.xyz,i,f,at,(device const TrunkPoint*)v);
+    Raster o=put(one,f,at,radii,weights,i);
     o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half4(1,0,0,1);
     o.air=half4(airAt(o.world,f));
     o.slow=packedTrunk(at) && at.part.y>>4==0 ? half4(oakWaves(o.uv.x,o.local.y-at.origin.y,oakOwn(at.spin))) : half4(0);
@@ -281,7 +284,8 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         // from high up and not evenly from all round, so what covers a place takes more than its share.
         // From behind one sees the bark beside the animal, where the shade is thin, so it is drawn deeper there.
         under.x*=under.x*mix(1.f,under.x,f.laid.z);
-        ambient*=mix(half3(.085h,.055h,.038h),half3(1),half(under.x));
+        // On the start screen one looks into the gap from the side, and light comes in there from all the wood behind.
+        ambient*=mix(half3(.085h,.055h,.038h)*half(1.f+3.2f*saturate(f.look.w*1.6f)),half3(1),half(under.x));
     }
     half3 sunlight=half3(sunlit(f))*lit;
     // What is left behind a leaf came through it, and is green.

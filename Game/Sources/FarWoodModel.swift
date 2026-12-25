@@ -145,7 +145,7 @@ final class FarWoodModel: ScenePart {
     /// The same things out of the object and mesh stages, where the chip has them.
     private let clusters: (limbs: MTLRenderPipelineState, twigs: MTLRenderPipelineState, leaves: MTLRenderPipelineState, needles: MTLRenderPipelineState)?
     private let tasks: ClusterTasks?
-    private let behind, wood, sprays: MTLRenderPipelineState
+    private let behind, wood, rims, sprays: MTLRenderPipelineState
     private let limbs, twigs, leaves, needles: MTLRenderPipelineState
     /// The same for a wood that comes out of the photograph of the start screen.
     private let paleWood, paleLimbs, paleTwigs, paleLeaves, paleNeedles: MTLRenderPipelineState
@@ -156,12 +156,13 @@ final class FarWoodModel: ScenePart {
     private let thin: RingThinning
     private let solid, soft: MTLDepthStencilState
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[behind,wood,sprays,limbs,twigs,leaves,needles,paleWood,paleLimbs,paleTwigs,paleLeaves,paleNeedles]+(clusters.map {[$0.limbs,$0.twigs,$0.leaves,$0.needles]} ?? [])}
+    var pipelines: [MTLRenderPipelineState] {[behind,wood,rims,sprays,limbs,twigs,leaves,needles,paleWood,paleLimbs,paleTwigs,paleLeaves,paleNeedles]+(clusters.map {[$0.limbs,$0.twigs,$0.leaves,$0.needles]} ?? [])}
     var buffers: [MTLBuffer] {[vertices,indices,trunk,trunkOrder,joints,order,blades]+blade}
 
     init(_ kit: SceneKit) throws {
         behind = try kit.pipeline("farLayersVertex","farLayersPixel",blended:true)
         wood = try kit.pipeline("farOakVertex","farBarkPixel")
+        rims = try kit.pipeline("ringRimVertex","farBarkPixel")
         sprays = try kit.pipeline("farSprayVertex","farLeafPixel",blended:true)
         limbs = try kit.pipeline("ringLimbVertex","farBarkPixel")
         twigs = try kit.pipeline("ringTwigVertex","ringTwigPixel")
@@ -393,7 +394,19 @@ final class FarWoodModel: ScenePart {
                       part:[UInt32(p.plant.own*64),0,1,0],tone:F4(p.plant.own,8,frame.weather.z,0))
         }
         e.pipeline(wood)
-        if veil >= 1 {for p in pieces {stem(p)}}
+        if veil >= 1 {
+            for p in pieces {stem(p)}
+            if Rim.on {
+                // The rough outline of those near by. See Rim.h.
+                e.pipeline(rims)
+                for p in pieces where p.distance < 13.5 {
+                    var place = place(p,far,frame,veil)
+                    place.part.w = p.distance < 8 ? 256 : 128
+                    e.mesh(trunk,offset:0,place:place,wind:nil)
+                    e.draw(.triangleStrip,count:Int(place.part.w)*2+2,instances:6)
+                }
+            }
+        }
         for p in plants where p.plant.kind == 2 {
             e.mesh(vertices,offset:0,place:bed(p),wind:nil)
             e.indexed(indices,count:herbs[2].limbs.count,type:.uint32,offset:herbs[2].limbs.lowerBound*4,base:0)

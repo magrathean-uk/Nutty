@@ -26,6 +26,10 @@ struct TrunkGrid {
     }
 }
 
+/// One big limb: its first corner in the mesh of the wood, and its rings. For the rough outline in
+/// Rim.swift. It stands here because some tests build the trees without that file.
+struct RimStem {let first, sides, rings, limb: Int}
+
 /// What a player would call a tree by: the one with the scar, the mossy one, the silver one. It
 /// comes from the seed alone and changes no rule of the climb.
 struct Habit {
@@ -434,7 +438,23 @@ struct Bark {
     private func carved(_ theta: Float, _ height: Float) -> Float {
         let detail = (sample(heightField,theta,height) / 255 - 0.5) * (course.birch ? BirchTree.relief(course,height) : 0.036*habit.relief)
         let rib = course.birch ? 0 : sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
-        return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height)
+        return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height) + uneven(theta,height)
+    }
+
+    /// Swellings and hollows from a hand to a forearm long, which no trunk is without. Paws and claws feel them, for they
+    /// are in the radius. The eye does not ride over them, so they are no part of `form`. Near a limb there are none.
+    private func uneven(_ theta: Float, _ height: Float) -> Float {
+        let much: Float = switch course.kind {
+        case .oak: course.seed == 0 ? 0.7 : 1
+        case .pine, .birch: 0.6
+        case .cherry, .beech: 1.15
+        }
+        let own = Float(course.seed%89)*0.37
+        let long = 0.0075*sin(11.3*height+2*theta+own+1.1*sin(3.1*height+theta))
+        let short = 0.0055*sin(19.7*height-3*theta+2*own+0.9*sin(2*theta+5.1*height))+0.0035*sin(33*height+5*theta+3*own+sin(7.3*height))
+        let some = 0.6+0.4*sin(0.9*height+theta+own)
+        guard abs(long+short) > 0.0004 else {return 0}
+        return much*some*(long+short)*open(theta,height)
     }
 
     /// A crown thins out above the finish. A broken trunk is as thick at the top as it was climbed.
@@ -790,6 +810,8 @@ struct Grove {
     private(set) var trunkTop: Int
     /// Where each limb with its twigs and leaves ends in the index lists, for a limb that breaks.
     private(set) var limbRanges = [(wood:Int,leaves:Int)]()
+    /// The rings of the big limbs: the first corner, the sides and how many. A limb wears its rim over them, see Rim.swift.
+    private(set) var stems = [RimStem]()
     /// The limbs that a storm has broken off.
     private(set) var torn = [Limb]()
     /// Where the needles of each limb end in the list.
@@ -1035,6 +1057,7 @@ struct Grove {
             }
         }
         if let collar = collar { join(collar,at:start) }
+        if collar != nil {stems.append(RimStem(first:start,sides:sides,rings:points.count+count,limb:limbRanges.count))}
         for j in 0..<(points.count+count-1) {
             for k in 0..<sides {
                 let m = UInt32(start+j*(sides+1)+k), b = m + UInt32(sides+1)
