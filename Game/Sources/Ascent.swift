@@ -561,6 +561,11 @@ struct Ascent: Equatable, Sendable {
     /// Feels the bark and the wind of this tick. Returns the patch under the body, if it is on one.
     private mutating func tread() -> Int? {
         guard weather else {return nil}
+        // Fire dries the bark under the claws, and what blows does not turn it.
+        guard burning == 0 else {
+            climb.footing = .firm
+            return nil
+        }
         let season = Season.counting(metres:Float(metres),seed:seed)
         let (slick,patch) = Footing.slick(climb.height,climb.angle,patches,season,furrows:climb.course.furrows)
         climb.footing = Footing(slick:min(1,slick*tempo.bite),push:Footing.push(climb.angle,season)*Footing.open(climb)*tempo.bite)

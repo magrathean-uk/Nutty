@@ -139,7 +139,7 @@ struct CostChecks {
             // COST_BLAZE=2.5 has the squirrel burn, COST_FIREBALL=1 lays a clot of burning resin a metre ahead.
             if let t = Float(ProcessInfo.processInfo.environment["COST_BLAZE"] ?? "") {pose.blaze = .at(since:t,left:Blaze.burns-t,out:nil)}
             if let d = Float(ProcessInfo.processInfo.environment["COST_FIREBALL"] ?? "") {pose.finds.append(Find(id:990,kind:.fireball,height:pose.height+d,angle:pose.angle+0.1))}
-            try autoreleasepool {
+            return try autoreleasepool {
                 let before = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(w)/Float(h))
                 encoding = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-before)/1e6

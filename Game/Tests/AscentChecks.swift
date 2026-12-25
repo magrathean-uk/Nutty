@@ -295,6 +295,18 @@ struct AscentChecks {
         expect(relit > burns && coat[relit - 1] > 0.05 && coat[relit - 1] < 0.95, "the second fire comes while the coat heals, \(coat[max(1, relit) - 1])")
         expect(zip(coat, coat.dropFirst()).allSatisfy {abs($0 - $1) < 0.01} && coat[relit...].prefix(burns).min()! >= coat[relit - 1] - 0.01, "the coat does not jump back")
 
+        // Ice, water and wind have no hold on it while it burns. Some woods begin in the frost.
+        let frosty = (1...4000 as ClosedRange<UInt32>).first {Season.counting(metres: 20, seed: $0).frost > 0.6} ?? 1
+        var icy = Course(length: 200, limbs: [], sideLimbs: [])
+        (icy.finds, icy.top) = ([find(0, .fireball, 40)], .broken)
+        var cold = Ascent(.endless, seed: frosty, first: icy, weather: true), firm = true, slid = false
+        cold.start()
+        while cold.climb.height < 150 && cold.phase == .climbing {
+            _ = cold.step(steer: cold.ticks / 60 % 2 == 0 ? 1 : -1)
+            if cold.burning > 0 {firm = firm && cold.climb.footing == .firm} else {slid = slid || cold.climb.footing != .firm}
+        }
+        expect(firm && slid, "frozen bark is firm in the fire, and only then")
+
         // Over the edge it burns on, and on the next tree.
         var over = started(.endless, seed: 5, limbs: [Limb(height: 6, angle: 3, halfWidth: 0.4, radius: 0.15)], finds: [find(0, .fireball, 13)])
         var air = 0, ground = 0, started = 0, ended = 0
