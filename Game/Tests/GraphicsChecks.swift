@@ -277,7 +277,8 @@ struct GraphicsChecks {
         print(gpu.name, width, height, count, "matched frames, one command in flight")
         for (i, p) in presenters.enumerated() {
             print(names[i], p.driver)
-            try testOverlap(gpu, p, poses, scaled: i == 2)
+            // One burst can miss a fault of timing, so there are five.
+            for _ in 0..<5 { try testOverlap(gpu, p, poses, scaled: i == 2) }
             for n in 0..<12 {
                 let target = n < 3 ? resized : screen
                 let (result, _) = try measure(p, poses[250+n], target)

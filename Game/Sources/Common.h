@@ -17,6 +17,9 @@ struct Frame {
     float4 floor;
     // The back of the squirrel seen from behind, and how much that view counts.
     float4 clear;
+    // Where the traced maps of the two hands and of the body lie: angle, height and half their size in
+    // radians and metres. Then how much each counts, and the room above white. See Tracing.swift.
+    float4 lap[3], laid;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 struct Place { float4 origin, spin; uint4 part; float4 tone; };
@@ -32,6 +35,8 @@ struct Raster {
     // sun the wood round about lets through (crownBroad).
     half4 air;
     half broad;
+    // Open sky, light from lit bark and light from lit leaves, as Tracing.h followed them.
+    half3 light;
 #if defined(CHECK_CULLING)
     float collar [[flat]];
 #endif
@@ -73,12 +78,19 @@ inline float moonSide(float3 N,constant Frame& f) {
 }
 // The film. Deep shade comes out nearly as dark as it is, so that it stays readable, and the shoulder
 // is long: a leaf against the sky keeps its colour. Black stays black at every hour.
-inline float3 finishLight(float3 c,float exposure) {
+// `room` is how many times brighter than white paper the screen can get, 1 on an ordinary one. Only what
+// would be blown out goes up there: the sun, glints, gaps in the crown. The rest stays exactly as it is.
+inline float3 finishLightIn(float3 c,float exposure,float room) {
     c=max(c*exposure,0.0f);
     // Each colour goes over the shoulder by itself and would turn pale there. This gives back what is lost.
     c=max(mix(float3(dot(c,float3(.25f,.65f,.10f))),c,1.10f),0.f);
-    return saturate(c*(2.51f*c+.052f)/(c*(2.50f*c+.62f)+.142f));
+    float3 seen=saturate(c*(2.51f*c+.052f)/(c*(2.50f*c+.62f)+.142f));
+    if(room<=1.f)return seen;
+    float over=saturate((max(c.r,max(c.g,c.b))-1.3f)*.18f);
+    return seen*(1.f+(room-1.f)*over*(2.f-over));
 }
+// Every place that finishes its light has the frame at hand as `f`.
+#define finishLight(c,exposure) finishLightIn(c,exposure,f.laid.w)
 // What the wood fades into below a high branch.
 inline float3 deepMist(constant Frame& f) {
     return mix(f.skylight.xyz*float3(.17f,.24f,.13f)+f.sun.xyz*.015f,float3(.020f,.042f,.085f),f.skylight.w);

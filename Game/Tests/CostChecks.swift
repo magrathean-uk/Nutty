@@ -12,7 +12,7 @@ import Foundation
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", menu}
-    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow"]
+    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]
     private struct Key: Hashable {let view: View, variant: String}
 
@@ -129,6 +129,18 @@ struct CostChecks {
         }
         print(device.name,w,h,"colour samples",renderer.samples,"rounds",loops)
         for i in 0..<36 { _ = try render(climb[i]) }
+        // The rays go ahead of both passes, where the counter has no mark. So the clock is set by pictures
+        // without them, and what they take is what a command has beyond its passes.
+        var spans = [(Double,UInt64)]()
+        func calibrate() throws {
+            renderer.without = ["contact"]
+            for pose in climb {
+                let now = try render(pose)
+                guard now.ticks.allSatisfy({ $0 != UInt64.max && $0 > 0 }) else {throw Failure.invalid}
+                spans.append((now.ms,now.ticks.max()!-now.ticks.min()!))
+            }
+            renderer.without = []
+        }
         if env["COST_COUNT"] == "1" {
             // What a renderer that works tile by tile has to carry: triangles by pipeline, and how often each
             // one covers the whole picture. More than once in all is light worked out and thrown away, except
@@ -157,8 +169,10 @@ struct CostChecks {
             (renderer.count,renderer.shadowCount) = (nil,nil)
         }
         let start = anchor()
-        let variants = [""]+(env["COST_PARTS"] == "1" ? parts : [])
-        var quickest = [Key:[(ms: Double, ticks: [UInt64])]](), spans = [(Double,UInt64)]()
+        try calibrate()
+        // COST_PARTS may also name the parts, with commas between them.
+        let variants = [""]+(env["COST_PARTS"] == "1" ? parts : parts.filter {(env["COST_PARTS"] ?? "").split(separator:",").map(String.init).contains($0)})
+        var quickest = [Key:[(ms: Double, ticks: [UInt64])]]()
         let places = Dictionary(uniqueKeysWithValues:views.map {($0,poses($0))})
         for _ in 0..<loops {
             for view in views {
@@ -174,7 +188,6 @@ struct CostChecks {
                             // With a part left out, a stage may have nothing to do and leaves no mark.
                             guard now.ticks.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
                                   (0..<4).allSatisfy({ now.ticks[2*$0+1] >= now.ticks[2*$0] }) else {throw Failure.invalid}
-                            spans.append((now.ms,now.ticks.max()!-now.ticks.min()!))
                         }
                         if i == best.count {best.append(now)} else if now.ms < best[i].ms {best[i] = now}
                     }
@@ -182,7 +195,7 @@ struct CostChecks {
                 }
             }
         }
-        renderer.without = []
+        try calibrate()
         // The same with fewer samples, which is what a hot phone falls back to.
         var fewer = [Int:[View:[Double]]]()
         for count in [2,1] where env["COST_SAMPLES"] == "1" && renderer.samples == 4 {
@@ -214,7 +227,7 @@ struct CostChecks {
             print(view.rawValue.padding(toLength:12,withPad:" ",startingAt:0),stages.indices.map { j in
                 let list = columns.map {$0[j]}
                 return stages[j]+String(format:" %.2f/%.2f",p(list,0.5),p(list,0.95))
-            }.joined(separator:"  "),"ms p50/p95")
+            }.joined(separator:"  "),"ms p50/p95, rays",String(format:"%.2f",p(columns.map {$0[0]-$0[1...].reduce(0,+)},0.5)))
             for count in [2,1] {
                 if let list = fewer[count]?[view] {print("    samples",count,String(format:"command %.2f/%.2f",p(list,0.5),p(list,0.95)))}
             }

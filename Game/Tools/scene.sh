@@ -1,0 +1,8 @@
+#!/bin/bash
+# scene.sh : the Swift files that draw the wood, for every tool that builds them without the app. A new file
+# of the scene is named here and nowhere else.
+printf 'Sources/%s.swift ' \
+  World Climb Paws Oak Foliage FarWood FindModels Flight \
+  Daylight SquirrelRig Squirrel SquirrelWaiting ChaseView MenuView Weather Ascent \
+  Forest Renderer ArmsModel BodyShade Tracing WoodModel FoliageModel FarWoodModel \
+  Life LifeModel Robin RobinBody RobinModel Bee BeeModel

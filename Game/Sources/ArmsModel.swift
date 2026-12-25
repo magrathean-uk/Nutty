@@ -310,6 +310,23 @@ final class ArmsModel: ScenePart {
     var textures: [Int:MTLTexture] {[19:locks]}
     var buffers: [MTLBuffer] {skins.flatMap(\.buffers)+short+long+ribbons.values+[shade,shadeOrder]+rigs.flatMap {$0}}
 
+    /// False where rays do it better. See Tracing.swift.
+    var ownShade = true
+    private func write(_ rows: [[SIMD4<Float>]]) {
+        if rows == written {return}
+        turn = (turn+1)%Self.copies
+        for i in 0...1 {rows[i].withUnsafeBytes {rigs[turn][i].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}}
+        written = rows
+    }
+    /// Both arms for the rays of Tracing.swift.
+    func skins(_ frame: ForestFrame, bark: Bark) -> [ContactTracer.Skin] {
+        let wood = ArmPose.wood(bark)
+        write([Float(-1),1].map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)})
+        return [0,1].map {i in
+            .init(part:UInt32(i+1),vertices:skins[i].vertices,order:skins[i].indices,first:0,count:skins[i].count,rig:rigs[turn][i])
+        }
+    }
+
     /// `shown` below one lets them go grain by grain as the camera leaves the head. `colour` is the
     /// pipeline to go back to afterwards. It is nil in the sun's pass: that map is too coarse for a
     /// finger, so the arms throw their own shade on the bark instead.
@@ -318,11 +335,7 @@ final class ArmsModel: ScenePart {
         guard let colour else {return}
         let sides: [Float] = [-1,1]
         let wood = ArmPose.wood(bark), rows = sides.map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)}
-        if rows != written {
-            turn = (turn+1)%Self.copies
-            for i in 0...1 {rows[i].withUnsafeBytes {rigs[turn][i].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}}
-            written = rows
-        }
+        write(rows)
         func place(_ i: Int, _ spin: F4 = .zero, _ count: Int = 0) -> Placement {
             Placement(origin:F4(0,0,0,shown),spin:spin,part:[UInt32(i+1),0,UInt32(count),0])
         }
@@ -336,7 +349,7 @@ final class ArmsModel: ScenePart {
             e.indexed(skins[i].indices,count:coated[i],type:.uint32,offset:0,base:0)
         }
         let (across,along) = Self.patch
-        if frame.skyShift.w < 1 {
+        if frame.skyShift.w < 1 && ownShade {
             e.pipeline(contact)
             // The shade must not hide what is drawn after it.
             e.depth(soft)

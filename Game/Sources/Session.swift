@@ -406,6 +406,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
         guard let gpu = canvas.device else {failure = "Metal is unavailable on this device.";return}
         canvas.colorPixelFormat = Renderer.colourFormat
+        if let layer = canvas.layer as? CAMetalLayer {WideLight.dress(layer)}
         #if !targetEnvironment(simulator)
         if gpu.supportsFamily(.apple7) {
             canvas.depthStencilStorageMode = .memoryless

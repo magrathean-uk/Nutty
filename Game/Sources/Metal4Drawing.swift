@@ -90,6 +90,11 @@ final class Metal4Drawing: ModernDrawing {
     private let queue: MTL4CommandQueue
     private let slots: [Slot]
     private var next = 0
+    /// Rays are followed on the renderer's own queue. This one waits for them.
+    private let traced: MTLSharedEvent
+    private let finished: MTLSharedEvent
+    /// Frames handed over so far, the value of `finished` after the last of them.
+    private var drawn: UInt64 = 0
     private let constants: MTLBuffer
     private let resident: MTLResidencySet
     /// Metal 4 does not keep buffers alive. A tree that is let go waits until no frame can still use it.
@@ -102,10 +107,12 @@ final class Metal4Drawing: ModernDrawing {
     init(_ scene: Renderer, allowScaling: Bool) throws {
         self.scene = scene
         let device = scene.device
-        guard let queue = device.makeMTL4CommandQueue(),
+        guard let queue = device.makeMTL4CommandQueue(), let traced = device.makeSharedEvent(), let finished = device.makeSharedEvent(),
               let constants = device.makeBuffer(length: 16, options: .storageModeShared)
         else { throw Renderer.Failure.noDevice }
         self.queue = queue
+        self.traced = traced
+        self.finished = finished
         self.constants = constants
         // Element zero doubles as the all-zero wind weight on rigid meshes.
         constants.contents().initializeMemory(as: UInt8.self, repeating: 0, count: constants.length)
@@ -116,6 +123,7 @@ final class Metal4Drawing: ModernDrawing {
         for state in scene.scenePipelines { resident.addAllocation(state) }
         resident.addAllocation(constants)
         let textures = scene.sceneTextures(shadowMap: shadowMap)
+        for texture in scene.everyLap { resident.addAllocation(texture) }
         for (_, texture) in textures { resident.addAllocation(texture) }
         for slot in slots {
             resident.addAllocation(slot.frame)
@@ -125,7 +133,7 @@ final class Metal4Drawing: ModernDrawing {
             }
             slot.table.setAddress(slot.frame.gpuAddress, index: 1)
         }
-        if allowScaling, MTLFXSpatialScalerDescriptor.supportsMetal4FX(device) {
+        if allowScaling, !WideLight.on, MTLFXSpatialScalerDescriptor.supportsMetal4FX(device) {
             effects = try? Effects(scene)
             if let effects { resident.addAllocation(effects.copy) }
         }
@@ -194,7 +202,9 @@ final class Metal4Drawing: ModernDrawing {
         command.useResidencySet(slot.attachments)
 
         scene.pixels = colourTarget.height
-        let frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
+        var frame = scene.uniforms(pose, aspect: Float(target.width) / Float(target.height))
+        let rays = scene.trace(pose, frame: &frame, signalling: traced)
+        for (index, texture) in scene.laps { slot.table.setTexture(texture.gpuResourceID, index: index) }
         slot.frame.contents().storeBytes(of: frame, as: ForestFrame.self)
         try attend(to: scene.trees)
         slot.places.count = 0
@@ -255,9 +265,15 @@ final class Metal4Drawing: ModernDrawing {
             completion(result)
             withExtendedLifetime(self) {}
         }
+        if let rays { queue.waitForEvent(traced, value: rays) }
+        // With the wait for the rays alone, overlapping frames showed blocks of wrong shade. The barriers
+        // between frames no longer seemed to hold, so the order of whole frames is asked for here.
+        if drawn > 0 { queue.waitForEvent(finished, value: drawn) }
         if let drawable { queue.waitForDrawable(drawable) }
         let stamp = CACurrentMediaTime()
         queue.commit([command], options: options)
+        drawn += 1
+        queue.signalEvent(finished, value: drawn)
         submitted = true
         next = (next + 1) % slots.count
         if let drawable {

@@ -272,6 +272,8 @@ struct ForestFrame {
     var floor = F4.zero
     /// The back of the squirrel seen from behind, and how much that view counts. Leaves keep out of the way to it.
     var clear = F4.zero
+    /// Where the traced maps of both hands and of the body lie, and how much each counts. See Tracing.swift.
+    var lapLeft = F4.zero, lapRight = F4.zero, lapBody = F4.zero, laid = F4.zero
 
     /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
     /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
@@ -500,7 +502,10 @@ private struct TrunkStrips {
     let upperEye: Float
     private let base: Float
     private let top: Int
-    private let vertices, indices: MTLBuffer
+    fileprivate let vertices: MTLBuffer
+    private let indices: MTLBuffer
+    /// What sky and lit wood send to each corner, after four words that stay empty. See Tracing.swift.
+    fileprivate let light: MTLBuffer
     struct Band {
         let low, high:Int
         let core, edge, outer:Float
@@ -542,6 +547,11 @@ private struct TrunkStrips {
         }
         let packed = v.contents().bindMemory(to:TrunkVertex.self,capacity:count)
         for i in 0..<count {packed[i] = TrunkVertex(grid[i])}
+        guard let glow = device.makeBuffer(length:(count+4)*4) else {throw Renderer.Failure.noBuffer}
+        glow.contents().bindMemory(to:UInt32.self,capacity:count+4).initialize(repeating:LightTracer.open,count:count+4)
+        memset(glow.contents(),0,16)
+        glow.label = "Light on the trunk"
+        light = glow
         v.label = "Climbing oak"
         vertices = v
         buf.label = "Reusable oak strip"
@@ -562,7 +572,7 @@ private struct TrunkStrips {
         }
     }
 
-    var buffers: [MTLBuffer] { [vertices, indices] }
+    var buffers: [MTLBuffer] { [vertices, indices, light] }
 
     #if CHECK_CULLING
     /// Every triangle of the grid, on the very vertices of play. What differs then was left out.
@@ -581,7 +591,8 @@ private struct TrunkStrips {
         // Tells the vertex shaders of the wood that the vertices are packed.
         var packed = place
         packed.part.y = 1
-        e.mesh(vertices, offset: 0, place: packed, wind: nil)
+        packed.part.z = 4
+        e.mesh(vertices, offset: 0, place: packed, wind: light)
         let lowerEye = self.base + Float(bottom)/TrunkGrid.perMetre
         let eye = eye-F4(place.origin.x,place.origin.y,place.origin.z,0), foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         let wide = 2*Float.pi/Float(centres.count)
@@ -649,17 +660,23 @@ struct GpuMesh {
     let vertices: MTLBuffer
     let indices: MTLBuffer
     let count: Int
-    private let movement: MTLBuffer?
+    fileprivate let movement: MTLBuffer?
+    /// Where the traced light of the corners begins behind their wind, in words. 0 where there is none.
+    fileprivate let lightStart: Int
 
     /// `limbs` holds the end of every solid limb in the index list, in order.
     init(_ device:MTLDevice,_ mesh:OakMesh,label:String,batchSize:Int = 0,
          wind:[OakBreeze.Weight] = [],limbs:[Int] = []) throws {
         if wind.isEmpty {
             movement = nil
+            lightStart = 0
         } else {
             guard wind.count == mesh.vertices.count,
-                  let data = device.makeBuffer(bytes:wind,length:wind.count*MemoryLayout<OakBreeze.Weight>.stride)
+                  let data = device.makeBuffer(length:wind.count*(MemoryLayout<OakBreeze.Weight>.stride+4))
             else {throw Renderer.Failure.noBuffer}
+            wind.withUnsafeBytes {data.contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}
+            lightStart = wind.count*4
+            (data.contents()+lightStart*4).bindMemory(to:UInt32.self,capacity:wind.count).initialize(repeating:LightTracer.open,count:wind.count)
             data.label = label + " wind weights"
             movement = data
         }
@@ -694,7 +711,9 @@ struct GpuMesh {
 
     func draw(_ e: some ForestDrawing, place: Placement, span: Range<Int>? = nil,
               volume: ClipVolume? = nil, without gone: [Int] = [], only wanted: ((SectionBounds) -> Bool)? = nil) {
-        e.mesh(vertices, offset: 0, place: place, wind: movement)
+        var lit = place
+        if lightStart > 0 {lit.part.z = UInt32(lightStart)}
+        e.mesh(vertices, offset: 0, place: lit, wind: movement)
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         func send(_ slice: Range<Int>) {
             e.indexed(indices, count: slice.count, type: .uint32, offset: slice.lowerBound * 4, base: 0)
@@ -879,6 +898,11 @@ final class OakModel: @unchecked Sendable {
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood))
         leaves = try LeafMesh(device, grove)
+        if let tracer = LightTracer.shared(device), let sway = wood.movement {
+            tracer.light(.init(trunk:strips.vertices,rows:grove.trunkTop,limbs:wood.vertices,order:wood.indices,
+                               corners:grove.wood.vertices.count,triangles:wood.count/3,leaves:grove.leaves.vertices),
+                         trunk:(strips.light,4),limbs:(sway,wood.lightStart))
+        }
         life = try LifeMesh(device, grove)
         robins = try RobinPerches(device, grove)
         bramble = try Bramble(device, grove)
@@ -898,7 +922,7 @@ final class OakModel: @unchecked Sendable {
 final class Renderer {
     /// `busy` is no fault: the graphics chip has not yet finished the frames before this one.
     enum Failure: Error { case noDevice, noBuffer, noShader, missingAsset(String), encoding, busy }
-    static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
+    static let colourFormat: MTLPixelFormat = WideLight.on ? .rgba16Float : .bgra8Unorm_srgb
     /// 14 m of light way in steps of a quarter of a millimetre.
     static let shadowFormat: MTLPixelFormat = .depth16Unorm
     let device: MTLDevice
@@ -960,6 +984,10 @@ final class Renderer {
     private let foliage: FoliageModel
     private let farWood: FarWoodModel
     private let bodyShade: BodyShade
+    /// Rays under the animal, where the chip has the hardware for them.
+    private let contact: ContactTracer?
+    /// White maps for a chip that has not.
+    private let blank: MTLTexture
     private let life: LifeModel
     let robin: RobinModel
     let bee: BeeModel
@@ -1028,6 +1056,7 @@ final class Renderer {
             libraryName = "default"
         }
         self.library = library
+        LightTracer.prepare(library)
         let kit = SceneKit(device: device, library: library, bundle: bundle, samples: sampleCount, book: book)
         sky = try kit.pipeline("skyVertex", "skyPixel")
         main = try kit.pipeline("sceneVertex", "scenePixel")
@@ -1079,6 +1108,12 @@ final class Renderer {
         life = try LifeModel(kit)
         robin = try RobinModel(kit)
         bee = try BeeModel(kit)
+        contact = ContactTracer(library)
+        arms.ownShade = contact == nil
+        let none = MTLTextureDescriptor()
+        (none.textureType,none.arrayLength,none.pixelFormat) = (.type2DArray,3,.r8Unorm)
+        guard let blank = device.makeTexture(descriptor:none) else {throw Failure.noBuffer}
+        self.blank = blank
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1336,16 +1371,60 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
-    static let textureSlots = 22
+    /// Room for the kinds of tree that are still to come. The traced maps are the last two.
+    static let textureSlots = 38
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is free.
         let own = textures.merging([6:shadowMap,7:sprigs,8:dapple,9:cloudNoise]) {$1}
-        return ([own]+partsOfScene.map(\.textures)).flatMap {$0.map {(slot:$0.key,texture:$0.value)}}
+        return ([own,laps]+partsOfScene.map(\.textures)).flatMap {$0.map {(slot:$0.key,texture:$0.value)}}
+    }
+    /// The maps of the picture that was traced last. They change from one picture to the next.
+    var laps: [Int:MTLTexture] {contact?.textures ?? [36:blank,37:blank]}
+    var everyLap: [MTLTexture] {contact?.all ?? [blank]}
+
+    /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
+    func trace(_ pose: ViewPose, frame: inout ForestFrame, signalling event: MTLSharedEvent) -> UInt64? {
+        guard contact != nil, let command = queue.makeCommandBuffer() else {return nil}
+        command.label = "Rays under the animal"
+        trace(pose,frame:&frame,into:command)
+        traced += 1
+        command.encodeSignalEvent(event,value:traced)
+        command.commit()
+        return traced
+    }
+    private var traced: UInt64 = 0
+
+    /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie.
+    func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
+        guard let contact, draws("contact") else {return}
+        let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
+        var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
+        let held = 1-max(0,min(1,frame.skyShift.w))
+        if shown < 1, held > 0.01 {
+            for (i,paw) in [frame.left,frame.right].enumerated() {
+                laps.append(.init(layer:i,angle:paw.x,height:paw.y-0.036,across:0.046,along:0.082))
+            }
+            (frame.lapLeft,frame.lapRight) = (laps[0].place,laps[1].place)
+            (frame.laid.x,frame.laid.y) = ((1-shown)*held,(1-shown)*held)
+            skins += arms.skins(frame,bark:own.bark)
+        }
+        if shown > 0 {
+            let body = Squirrel.Body(pose,flight:flight,bark:own.bark)
+            if body.air < 0.99 {
+                let lap = ContactTracer.Lap(layer:2,angle:body.pose.angle,height:body.pose.height-0.035,across:0.130,along:0.195)
+                laps.append(lap)
+                frame.lapBody = lap.place
+                frame.laid.z = shown*(1-body.air)
+                skins.append(squirrel.skin(pose,flight:flight,bark:own.bark))
+            }
+        }
+        contact.encode(command,skins:skins,laps:laps,frame:frame,radii:own.radialSamples,sunlit:true,leaping:pose.crossing != nil)
     }
 
     func uniforms(_ pose: ViewPose, aspect: Float) -> ForestFrame {
         var frame = parameters(pose,aspect:aspect)
         frame.weather = pose.sky
+        frame.laid.w = WideLight.on ? WideLight.room : 1
         // Without the wind's clock the drops and leaves would hang in the air.
         if pose.reduced {(frame.weather.x,frame.weather.w) = (0,0)}
         #if CHECK_CULLING
@@ -1429,7 +1508,7 @@ final class Renderer {
             } else {wood.draw(encoder,place:ground,volume:clip,without:left)}
         }
         if !near {encoder.pipeline(main)}
-        if !near && shown > 0 && draws("body shade") {
+        if !near && shown > 0 && contact == nil && draws("body shade") {
             encoder.depth(softState)
             bodyShade.draw(encoder,pose:pose,flight:flight(pose),bark:own.bark,shown:shown)
             encoder.depth(depthState)
@@ -1596,6 +1675,7 @@ final class Renderer {
         let shadow = try classicShadow ?? makeShadow()
         if classicShadow == nil { classicShadow = shadow }
         var frame = uniforms(pose, aspect: aspect)
+        trace(pose,frame:&frame,into:command)
         let radii = radii(pose)
         func bind(_ encoder: MTLRenderCommandEncoder) {
             encoder.setVertexBytes(&frame, length: MemoryLayout<ForestFrame>.stride, index: 1)

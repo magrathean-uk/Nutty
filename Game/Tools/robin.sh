@@ -17,7 +17,7 @@ cat >"$root/Info.plist" <<'PLIST'
 PLIST
 xcrun -sdk macosx metal -c Sources/Forest.metal -o .build-cache/robin/forest.air
 xcrun -sdk macosx metallib .build-cache/robin/forest.air -o "$root/Resources/default.metallib"
-files=(Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel}.swift
+files=($(Tools/scene.sh)
   Tests/RobinChecks.swift)
 now=$(cat "${files[@]}" Tools/robin.sh | shasum -a 256)
 if [[ ! -x $root/MacOS/Robin || $now != "$(cat .build-cache/robin/built 2>/dev/null)" ]]; then

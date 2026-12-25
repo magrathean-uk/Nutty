@@ -33,7 +33,7 @@ if [[ ${2:-} != --forest ]]; then
 fi
 if [[ ${2:-} == --visibility ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -D CHECK_CULLING -D CHECK_COLLARS -parse-as-library \
-    Sources/{World,Climb,Tilt,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
+    $(Tools/scene.sh) Sources/{Tilt,SampleRun}.swift Tests/{LineChecks,VisibilityChecks,RouteChecks}.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --motion ]]; then
   if [[ -n ${REFERENCE_FOREST:-} ]]; then
     # Use an unchanged shader on the fine grid across all candidates.
@@ -43,18 +43,18 @@ elif [[ ${2:-} == --motion ]]; then
     shasum -a 256 "$REFERENCE_FOREST" | cut -d ' ' -f1
   fi
   xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
-    Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,SampleRun}.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
+    $(Tools/scene.sh) Sources/SampleRun.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --forest ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
-    Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,Presentation,Metal4Drawing,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
+    $(Tools/scene.sh) Sources/{Presentation,Metal4Drawing,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -D PROFILE_SCENE -parse-as-library \
-    Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,SampleRun}.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"
+    $(Tools/scene.sh) Sources/SampleRun.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --grips ]]; then
-  xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel}.swift \
+  xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library $(Tools/scene.sh) \
     Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
-  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,Life,LifeModel,Robin,RobinBody,RobinModel,Bee,BeeModel,WoodlandAudio}.swift \
+  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/WoodlandAudio.swift \
     Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"
 fi
 if [[ ${2:-} == --study ]]; then

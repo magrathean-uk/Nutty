@@ -47,6 +47,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Shade.h"
           - "$(SRCROOT)/Sources/Sky.h"
           - "$(SRCROOT)/Sources/Squirrel.h"
+          - "$(SRCROOT)/Sources/Tracing.h"
         outputFiles:
           - "$(DERIVED_FILE_DIR)/Forest41.air"
           - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Forest41.metallib"

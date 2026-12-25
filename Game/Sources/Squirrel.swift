@@ -457,6 +457,26 @@ final class SquirrelModel {
     var buffers: [MTLBuffer] {[vertices,indices,strands]+ribbons.values+rigs}
     var pipelines: [MTLRenderPipelineState] {[skin,hair]}
 
+    /// The bones of one picture, written where the shaders read them.
+    private func bones(_ pose: ViewPose, _ flight: Flight?, _ bark: Bark) -> (rows: [SIMD4<Float>], skeleton: [Rig.Segment]) {
+        let skeleton = Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark)
+        return (zip(skeleton,rest).flatMap {bone,inverse in
+            let m = (bone.matrix*inverse).transpose
+            return [m.columns.0,m.columns.1,m.columns.2]
+        },skeleton)
+    }
+    /// Its outline for the rays of Tracing.swift. They come before the sun's pass, which finds the same bones.
+    func skin(_ pose: ViewPose, flight: Flight?, bark: Bark) -> ContactTracer.Skin {
+        let rows = bones(pose,flight,bark).rows
+        if rows != written {
+            turn = (turn+1)%Self.copies
+            rows.withUnsafeBytes {rigs[turn].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}
+            written = rows
+        }
+        let range = parts[Rig.Part.shade.rawValue]
+        return .init(part:5,vertices:vertices,order:indices,first:range.offset/4,count:range.count,rig:rigs[turn])
+    }
+
     /// `shown` below one brings it in grain by grain. In the sun's pass only its outline is drawn,
     /// with the pipeline already set; `colour` is the pipeline to go back to afterwards. `eye` is
     /// where the camera is, `fov` half the height it sees at a metre, and `height` that of the
