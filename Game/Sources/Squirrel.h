@@ -37,6 +37,8 @@ struct SquirrelRaster {
     float open;
     // For an eye: the way to the viewer in head space, and how far the lid is down.
     float4 gaze;
+    // Skin of an ear: light comes through it.
+    float ear;
     float kind [[flat]];
     float shown [[flat]];
 };
@@ -94,7 +96,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     // other, the way out of the skin is lost; there it stands towards the eye.
     float shared=float((s.bones>>10)&127)/127.f, off_=dot(N,V);
     if(shared>.06f && shared<.94f && off_<.25f && (s.bones&31)!=((s.bones>>5)&31))N=normalize(N+V*(.35f-off_)*smoothstep(.06f,.20f,min(shared,1.f-shared)));
-    if(!lone && dot(N,V)<-.28f)return o;
+    if(!lone && dot(N,V)<(at.spin.y>1.5f && (s.bones&31)<19 ? -.12f : -.28f))return o;
     float3 rest=strandSigned(s.tip[0],s.tip[1],s.tip[2])*.08f;
     float width=float(s.width)/65535.f*.0005f*(lone ? 1.f : at.spin.z);
     float3 tip=squirrelMove(end,place+rest)-root;
@@ -131,10 +133,12 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float3 base=mix(near,far,smoothstep(.05f,.55f,t));
     // A low sun or a violet sky must not turn russet into red.
     float grey=dot(base,float3(.25f,.62f,.13f));
-    base=mix(float3(grey),base,.86f);
+    base=mix(float3(grey),base,.70f);
+    // Seen from afar fewer hairs stand for many, so each comes closer to the mean of the coat.
+    if(at.spin.y>1.5f && !lone)base*=mix(1.f,min(1.f,.12f/max(grey,.001f)),.55f);
     base=mix(base,grey*float3(1.44f,.96f,.55f),.75f*reddening(f));
     // Deep in the coat it is dark; tips stand in the open.
-    float deep=lone ? 1.f : mix(.32f,1.f,smoothstep(0.f,.68f,t));
+    float deep=lone ? 1.f : mix(mix(.40f,.62f,smoothstep(.014f,.026f,long_)),1.f,smoothstep(0.f,.68f,t));
     o.thick=lone ? mix(.85f,.25f,t) : mix(at.spin.y>1.5f || long_>.020f ? .97f : .80f,.45f,smoothstep(.55f,1.f,t));
     FurPlace h={T,N,view,t,deep,open,own,saturate(long_*60.f)};
     float3 c=furLight(h,base,p,l,f)*mix(1.f,1.12f,f.look.w);
@@ -170,6 +174,8 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     o.restNormal=v.n.xyz;
     o.colour=squirrelColour(v.uv.y);
     o.gaze=0;
+    float bones=floor(v.uv.x), first=fmod(bones,32.f), second=floor(bones/32.f);
+    o.ear=(first==5.f || first==6.f) ? 1.f : (second==5.f || second==6.f) ? saturate((v.uv.x-bones)/.9f) : 0.f;
     o.open=v.n.w;
     if(o.kind==22.f) {
         float3 centre=p-n*(squirrelEyeRadius*.001f), g=normalize(f.eyeTime.xyz-centre);
@@ -183,8 +189,8 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
 }
 
 fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
-                            texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                            texture3d<float> field [[texture(8)]]) {
+                            texture2d<float> sky [[texture(3)]],texture2d<float> coat [[texture(5)]],
+                            depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
     squirrelArrive(i.clip,i.shown);
     float3 p=i.world, N=normalize(i.normal), V=normalize(f.eyeTime.xyz-p), L=f.light.xyz, H=normalize(L+V);
     if(i.kind<21.f && dot(N,V)<.2f)N=normalize(N+V*(.25f-dot(N,V)));
@@ -193,10 +199,19 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
     float3 c;
     if(kind<21.f) {
         // Hair below hair: the coat's own colour, deep in shade.
-        float fine=squirrelNoise(i.rest*float3(5200.f,900.f,5200.f))*.6f+squirrelNoise(i.rest*float3(2100.f,420.f,2100.f))*.4f;
-        // It is wool in the shade of the hair, so it is greyer and much darker than the coat.
-        float3 base=mix(i.colour,float3(dot(i.colour,float3(.25f,.62f,.13f))),.35f)*(.60f+.70f*fine);
-        c=base*l.sun*saturate(dot(N,L)*.7f+.3f)*.30f+base*squirrelAmbient(N,p,l)*.46f*i.open;
+        // Coat.ktx is drawn on it, from the back and from the side. At rest nearly all hair runs to the tail.
+        float3 q=i.rest*1000.f;
+        float4 a=coat.sample(tile,float2(q.x,-q.y)/float2(16.f,24.f)), b=coat.sample(tile,float2(q.z+5.3f,9.1f-q.y)/float2(16.f,24.f));
+        float4 hair=mix(a,b,smoothstep(-.2f,.2f,abs(i.restNormal.x)-abs(i.restNormal.z)));
+        // Where the skin looks along the body, as the front of a thigh does, a third one is needed.
+        if(abs(i.restNormal.y)>.5f && i.rest.y<.09f)
+            hair=mix(hair,coat.sample(tile,float2(q.x+3.1f,-q.z)/float2(16.f,24.f)),smoothstep(.5f,.75f,abs(i.restNormal.y)));
+        // It lies in the shade of the hair above, so it is a little greyer and darker than that.
+        float3 base=mix(i.colour,float3(dot(i.colour,float3(.25f,.62f,.13f))),.46f)*float3(1.f,.95f,.86f)*((.02f+1.45f*hair.r)*(.55f+.75f*hair.a));
+        c=base*l.sun*saturate(dot(N,L)*.7f+.3f)*.40f+base*squirrelAmbient(N,p,l)*.60f*i.open;
+        c*=1.f-.40f*i.ear;
+        // The ear is thin: against the light the blood in it glows.
+        c+=float3(.20f,.066f,.034f)*(l.sun*(.12f*saturate(dot(-N,L)*.6f+.4f)+.30f*pow(saturate(dot(-V,L)),4.f))+l.side*.05f)*(.6f*i.ear*(.6f+.6f*hair.r));
     } else if(kind<22.5f) {
         // The eye: one dark bead. What one sees is the wood mirrored in it.
         float side=i.rest.x>0.f ? -1.f : 1.f;
