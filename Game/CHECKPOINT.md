@@ -1,5 +1,22 @@
 # Development checkpoint
 
+## 25 December 2026, night · a fast run
+
+| What changed | Where |
+| --- | --- |
+| The climb starts at 2.75 m/s and reaches 5 m/s after 56 m of fresh bark, 15 s into a clean run. A square hit costs 20 m of that ramp, made good in under five seconds. A boost reaches 6.25 m/s. The practice oak keeps its old pace and its exact results. | `Climb.Legs` in [Climb.swift](Sources/Climb.swift) |
+| Rows, sight, trails, boosts and hearts are spaced for the pace at which they are met, and every stretch is proved for it, also against a player who holds a full turn and grazes his way through. | [Forest.swift](Sources/Forest.swift) |
+| A tree is 175 to 195 m tall, so that a leap comes every 38 s as before. The tallest takes 156 MB on the GPU and 0.8 s to grow on an M3 Pro. | Forest.swift, `MossBeds` in [Oak.swift](Sources/Oak.swift) |
+| Above 2 m/s the squirrel bounds: both hands, both hind feet, a short flight. The stride grows to 0.90 m, with 5.6 bounds a second at most. | `Climb.Steps`, `ViewPose` in [Renderer.swift](Sources/Renderer.swift), [Squirrel.swift](Sources/Squirrel.swift) |
+
+| Check | Result |
+| --- | --- |
+| Model players, 200 woods each, alive after three minutes | weak 69% (49.5% before), middling 99% (99.5%), good 100% (100%) |
+| Last useful turn after a row comes into view | never less than 1.15 s |
+| Gait over 15 minutes of climbing | 3.16 million checks: a planted hand never slides, no hand enters wood |
+
+Recordings of endless runs made before this no longer replay, and best heights from before are not comparable. Heat, frame rate and the feel of the steering are for the phone.
+
 ## 24 December 2026, late · nothing pauses a climb by itself
 
 The owner met pauses in the middle of a climb, and asked for every text about tilt to go.
@@ -64,7 +81,7 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 
 | What changed | Where |
 | --- | --- |
-| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. | [Forest.swift](Sources/Forest.swift), `TrunkGrid` in [Oak.swift](Sources/Oak.swift) |
+| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. (Since 25 December a tree is 175 to 195 m, for the faster run.) | [Forest.swift](Sources/Forest.swift), `TrunkGrid` in [Oak.swift](Sources/Oak.swift) |
 | A real forest floor. Every trunk stands on it, with roots at the first tree. In a leap the floor of the next tree takes over. | `crownRay` in [Forest.metal](Sources/Forest.metal), `ForestFrame.floor` in [Renderer.swift](Sources/Renderer.swift) |
 | The arm that lost its paw in the middle of a leap is whole. | `grid` in [Renderer.swift](Sources/Renderer.swift) |
 | Hour and weather follow the metres climbed, one day in 240 m. | [Daylight.swift](Sources/Daylight.swift), [Weather.swift](Sources/Weather.swift) |

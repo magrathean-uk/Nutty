@@ -10,7 +10,7 @@
 | Only Start and Options on the start screen | Built. The practice oak is left to the tests. |
 | No pauses out of nowhere | Built. Late readings or a phone held nearly flat paused the climb. Neither can now. |
 | No texts about tilt | Built. They are gone from the start and pause screens. |
-| A run that speeds up fast | Next. The ramp, the spacing of the branches and the height of the trees are being worked out together, so that it stays fair. Squirrels at speed bound with both hands together, so the gait has to change as well. |
+| A run that speeds up fast | Built. From 2.75 to 5 m/s in 15 s, with rows, trails and trees spaced for the pace. Above 2 m/s the squirrel bounds, both hands and then both hind feet. Steering is one and a half times as strong as before; whether that feels right is for the owner to say. |
 | The best picture we can make, like real life | In work, in four parts at once. See the table below. |
 | Apple TV | Waits, on the owner's word. |
 
@@ -27,7 +27,7 @@ Edges, tone and shadows are settled last, when the parts stand together.
 
 ## What you can play today
 
-**The endless climb.** Tree after tree, each about sixty metres tall and grown from a seed, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
+**The endless climb.** Tree after tree, each about 185 metres tall at full pace and grown from a seed, a leap every 38 s,, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
 
 **The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown. Only tests and measurements open it.
 
