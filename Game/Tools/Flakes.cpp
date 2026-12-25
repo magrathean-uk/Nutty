@@ -16,7 +16,8 @@ constexpr int originX=1220, originY=6000;
 struct Raw { float x,y,l,h; };
 void require(bool ok) { if (!ok) {fprintf(stderr,"Cannot prepare local oak detail.\n");exit(1);} }
 static void read(vector<Raw>& out, string name, int channels) {
-    string file="../Assets/Oak/jolcham_oak_bark_01_"+name+"_8k.png";
+    auto from=getenv("OAK_SOURCES");
+    string file=(from?string(from):"../Assets/Oak")+"/jolcham_oak_bark_01_"+name+"_8k.png";
     auto fp=fopen(file.c_str(),"rb");require(fp);
     auto p=png_create_read_struct(PNG_LIBPNG_VER_STRING,nullptr,nullptr,nullptr);
     require(p);

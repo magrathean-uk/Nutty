@@ -5,6 +5,7 @@ import simd
 @main
 struct GripChecks {
     static func main() throws {
+        setvbuf(stdout,nil,_IOLBF,0)
         let device = MTLCreateSystemDefaultDevice()!
         let render = try Renderer(device:device)
         let grove = Grove(bark:render.bark)
@@ -15,7 +16,7 @@ struct GripChecks {
         for side: Float in [-1,1] {
             let paw = Paws.make(side:side)
             precondition(paw.indices.count/3 <= Paws.triangleLimit)
-            let ends = paw.vertices.filter { $0.position.w == 3 && $0.uvAux.y == 1 }
+            let ends = paw.vertices.filter { $0.position.w == 3 && $0.uvAux.w == 1 }
             precondition(ends.count == 4)
             tips += ends
         }
@@ -161,6 +162,7 @@ struct GripChecks {
             }
         }
         let inputs = device.makeBuffer(bytes:frames,length:frames.count*MemoryLayout<ForestFrame>.stride)!
+        let rigs = try bend(device,render,frames)
         let size = frames.count*8*MemoryLayout<SIMD4<Float>>.stride
         let results = device.makeBuffer(length:size,options:.storageModeShared)!
         let command = queue.makeCommandBuffer()!
@@ -172,6 +174,7 @@ struct GripChecks {
             let n = min(128,frames.count-start)
             encoder.setBuffer(inputs,offset:start*MemoryLayout<ForestFrame>.stride,index:1)
             encoder.setBuffer(results,offset:start*8*MemoryLayout<SIMD4<Float>>.stride,index:2)
+            encoder.setBuffer(rigs,offset:start*pair,index:4)
             encoder.dispatchThreads(.init(width:8,height:n,depth:1),threadsPerThreadgroup:.init(width:8,height:8,depth:1))
         }
         encoder.endEncoding()
@@ -223,7 +226,7 @@ struct GripChecks {
               "slide mm",worstSlide*1000,"in flight",flying,"minimum clearance mm",minClear*1000)
         fflush(stdout)
         precondition(planted>7000 && flying>20_000 && maxError<0.00003 && worstSlide<0.00001 && minClear>0.003)
-        try forearms(device,queue,library,render,inputs,frames,firstPair)
+        try forearms(device,queue,library,render,inputs,rigs,frames,firstPair)
         // Compare the full range of programmed and sampled camera poses
         // with the all-phase lower bounds from CollarChecks.windEnvelope.
         let eyeRadius = frames.map {hypotf($0.eyeTime.x,$0.eyeTime.z)}.max()!
@@ -231,23 +234,59 @@ struct GripChecks {
         print("Largest eye radius m",eyeRadius,"height m",eyeHeight,"over",frames.count,"poses")
         precondition(eyeRadius<0.510 && eyeHeight<Course.length+0.4)
         sunTrack(frames)
-        try volumes(device:device,library:library,queue:queue,render:render,poses:inputs,
+        try volumes(device:device,library:library,queue:queue,render:render,poses:inputs,rigs:rigs,
                     frames:frames,approach:firstApproach,planted:planted,roots:roots,terminal:terminal)
     }
 
+    /// Bytes of both arms of one pose.
+    static let pair = 2*ArmPose.rows*MemoryLayout<SIMD4<Float>>.stride
+
+    /// The bones of both arms in every pose, as the game works them out for a picture.
+    static func bend(_ device:MTLDevice,_ render:Renderer,_ frames:[ForestFrame]) throws -> MTLBuffer {
+        guard let made = device.makeBuffer(length:frames.count*pair,options:.storageModeShared) else {throw Renderer.Failure.noBuffer}
+        nonisolated(unsafe) let out = made.contents().bindMemory(to:SIMD4<Float>.self,capacity:made.length/16)
+        let bark = render.bark
+        nonisolated(unsafe) var elbows = [SIMD4<Float>](repeating:.zero,count:frames.count*2)
+        elbows.withUnsafeMutableBufferPointer {found in
+            nonisolated(unsafe) let found = found
+            DispatchQueue.concurrentPerform(iterations:frames.count) {i in
+                for (k,side) in [Float(-1),1].enumerated() {
+                    let arm = ArmPose(frames[i],side:side,radius:ArmPose.wood(bark))
+                    for (j,row) in arm.rows(side:side).enumerated() {out[(i*2+k)*ArmPose.rows+j] = row}
+                    // The bend inside the elbow and at the wrist, in degrees, and how far the bones stretch.
+                    let one = arm.bones[Paws.upper], two = arm.bones[Paws.fore], three = arm.bones[Paws.hand]
+                    func between(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+                        acos(max(-1,min(1,simd_dot(simd_normalize(a),simd_normalize(b)))))*180 / .pi
+                    }
+                    let stretch = max(simd_distance(one.a,one.b)/(simd_distance(Paws.shoulder,Paws.elbow)*Paws.scale),
+                                      simd_distance(two.a,two.b)/(simd_distance(Paws.elbow,Paws.wrist)*Paws.scale))
+                    found[i*2+k] = SIMD4(between(one.a-one.b,two.b-two.a),between(two.b-two.a,three.b-three.a),stretch,0)
+                }
+            }
+        }
+        let inside = elbows.map(\.x), wrists = elbows.map(\.y), stretch = elbows.map(\.z).max()!
+        print("Elbow inside",inside.min()!,inside.max()!,"degrees, wrist bend",wrists.max()!,"bones stretched",stretch)
+        fflush(stdout)
+        // A living joint: never folded shut, never bent back, and bones keep their length.
+        precondition(inside.allSatisfy(\.isFinite) && inside.min()! > 25 && inside.max()! < 178)
+        precondition(wrists.max()! < 100 && stretch < 1.01)
+        return made
+    }
+
     static func forearms(_ device:MTLDevice,_ queue:MTLCommandQueue,_ library:MTLLibrary,
-                         _ render:Renderer,_ input:MTLBuffer,_ frames:[ForestFrame],_ firstPair:Int) throws {
+                         _ render:Renderer,_ input:MTLBuffer,_ rigs:MTLBuffer,_ frames:[ForestFrame],_ firstPair:Int) throws {
         let state = try device.makeComputePipelineState(function:library.makeFunction(name:"inspectForearms")!)
-        // A line between the palm, wrist, elbow and upper arm. This
-        // measures kinks in the deformation, not a biological joint angle.
+        // Ten points along the upper arm and twelve along the forearm, on the bones themselves.
+        // Each bone has to stay all but straight, however a branch pushes it. The elbow between
+        // them is a real joint now: its range is checked in `bend`.
         var line = [OakVertex]()
+        let elbow = 10
         for side:Float in [-1,1] {
             for j in 0..<22 {
-                let y = Float(j)*0.008
-                let s = min(1,max(0,(y-0.013)/0.077)), t = max(0,(y-0.090)/0.082)
-                let x = side*(0.0015*min(1,y/0.013)+0.0092*s-0.0067*t)
-                let z = 0.008 + 0.001*min(1,y/0.013)+0.0198*s+0.0262*t
-                line.append(OakVertex([x,-y,z],[0,0,1],[0,0],material:2))
+                let upper = j<elbow, t = upper ? Float(j)/Float(elbow) : Float(j-elbow)/11
+                let from = upper ? Paws.shoulder : Paws.elbow, to = upper ? Paws.elbow : Paws.wrist
+                let p = (from+(to-from)*t)*Paws.scale
+                line.append(OakVertex([p.x*side,p.y,p.z],[0,0,1],[Float(upper ? Paws.upper : Paws.fore)*33,(upper ? 0 : 1)+t],material:2))
             }
         }
         let points = device.makeBuffer(bytes:line,length:line.count*MemoryLayout<OakVertex>.stride)!
@@ -260,6 +299,7 @@ struct GripChecks {
         for i in stride(from:0,to:frames.count,by:128) {
             e.setBuffer(input,offset:i*MemoryLayout<ForestFrame>.stride,index:1)
             e.setBuffer(out,offset:i*bytes,index:2)
+            e.setBuffer(rigs,offset:i*pair,index:4)
             e.dispatchThreads(.init(width:line.count,height:min(128,frames.count-i),depth:1),
                               threadsPerThreadgroup:.init(width:16,height:4,depth:1))
         }
@@ -279,13 +319,12 @@ struct GripChecks {
         }
         print("Across gap centres",(frames.count-firstPair)/2,"pairs, worst shift mm",movement*1000,"over 1 mm",jumps)
         fflush(stdout)
-        precondition(jumps==0 && movement>0)
         var turns = [Float](), longest:Float=0, worst:Float=0, whereWorst=0, joint=0
         for i in frames.indices {
             for side in 0...1 {
                 let start = i*44+side*22
                 var bend:Float = 0
-                for k in 1..<21 {
+                for k in 1..<21 where k != elbow {
                     let m = start+k
                     let u = p[m]-p[m-1], v = p[m+1]-p[m]
                     let c = simd_dot(simd_normalize(u),simd_normalize(v))
@@ -303,42 +342,43 @@ struct GripChecks {
         print("Forearm",q,"p95",turns[q*95/100],"p99",turns[q*99/100],"worst",worst,"at",whereWorst,joint,
               "over 30",turns.filter{$0>30}.count,"peak segment mm",longest*1000)
         fflush(stdout)
+        precondition(jumps==0 && movement>0)
         precondition(turns[q*95/100]<16 && turns[q*99/100]<20 && worst<30 && longest<0.014)
     }
 
     static func sunTrack(_ poses:[ForestFrame]) {
         var worst:Float = 0, margin:Float = 1, before:Float = 0, base:Float = 0
         var changes = 0
-        let count = Float(OakSun.slices)
-        let light = OakSun.direction
         // Sample the whole run, including roots and both sides of the seam.
         for p in poses {
-            let stamp = p.focus.y*OakSun.vertical.y*1536/4.10
+            let light = SIMD3(p.light.x,p.light.y,p.light.z)
+            let stamp = p.focus.y*p.sunY.y*1536/(2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull))
             worst = max(worst,abs(stamp-stamp.rounded()))
             if p.focus.y != before { changes += 1 }
             before = p.focus.y
             for hand in [p.left,p.right] {
                 let foot = Course.radial(hand.x)*hand.z + SIMD3(0,hand.y,0)
+                // Where the layers of the crown's shade are read, when they lie two metres above the eye.
                 func at(_ point:SIMD3<Float>) -> SIMD2<Float> {
-                    let v = SIMD4(point,Float(0))
-                    return SIMD2(simd_dot(p.sunX,v)+0.5,simd_dot(p.sunY,v)+p.sunY.w)
+                    let v = SIMD4(point-SIMD3(0,p.eyeTime.y+2,0),Float(0))
+                    return SIMD2(simd_dot(p.sunX,v),simd_dot(p.sunY,v))/CrownVeils.reach
                 }
                 let uv = at(foot)
-                margin = min(margin,uv.x,uv.y,1-uv.x,1-uv.y)
+                margin = min(margin,1-abs(uv.x),1-abs(uv.y))
                 base = max(base,simd_distance(uv,at(foot+light*9)))
             }
-            let z = (p.sunX.w - 0.5/count)*(2 * .pi)
-            precondition(abs(z-p.eyeTime.w*OakSun.wind)<0.00001)
+            precondition(abs(p.breeze.x-p.eyeTime.w*OakSun.wind)<0.00001)
         }
         print("Whole shadow pixel steps",changes,"max phase error px",worst,
-              "volume margin",margin,"sun ray drift UV",base)
+              "margin within the layers",margin,"sun ray drift",base)
         precondition(changes>1000 && worst<0.002 && margin>0.025 && base<0.00001)
     }
 
     static func volumes(device:MTLDevice, library:MTLLibrary, queue:MTLCommandQueue, render:Renderer,
-                        poses:MTLBuffer, frames:[ForestFrame], approach:Int, planted:Int,
+                        poses:MTLBuffer, rigs:MTLBuffer, frames:[ForestFrame], approach:Int, planted:Int,
                         roots:[Limb], terminal:Set<Int>) throws {
         let pipeline = try device.makeComputePipelineState(function:library.makeFunction(name:"inspectPawVolume")!)
+        let coat = try device.makeComputePipelineState(function:library.makeFunction(name:"inspectCoat")!)
         let bounds = roots.map {SIMD4<Float>($0.angle,$0.height,$0.halfWidth,$0.radius)}
         let limbs = device.makeBuffer(bytes:bounds,length:bounds.count*MemoryLayout<SIMD4<Float>>.stride)!
         let count = frames.count*2*4*6
@@ -353,12 +393,12 @@ struct GripChecks {
             let paw = Paws.make(side:part==1 ? -1:1)
             let points = device.makeBuffer(bytes:paw.vertices,length:paw.vertices.count*MemoryLayout<OakVertex>.stride)!
             precondition(paw.vertices.allSatisfy {(2..<6).contains(Int($0.position.w))})
-            total += paw.vertices.count
+            let grown = Paws.coat(side:part==1 ? -1:1), locks = grown.short+grown.long
+            let hairs = device.makeBuffer(bytes:locks,length:locks.count*MemoryLayout<SquirrelRig.Strand>.stride)!
+            total += paw.vertices.count+locks.count/5*4
             for base in stride(from:0,to:frames.count,by:512) {
                 guard let cmd = queue.makeCommandBuffer(),let e = cmd.makeComputeCommandEncoder()
                 else {throw Renderer.Failure.encoding}
-                e.setComputePipelineState(pipeline)
-                e.setBuffer(points,offset:0,index:0)
                 e.setBuffer(results,offset:0,index:2)
                 e.setBuffer(render.radialSamples,offset:0,index:3)
                 e.setBuffer(limbs,offset:0,index:4)
@@ -367,7 +407,14 @@ struct GripChecks {
                     var params = SIMD4<UInt32>(UInt32(part),UInt32(first),UInt32(bounds.count),UInt32(approach))
                     e.setBytes(&params,length:16,index:5)
                     e.setBuffer(poses,offset:first*MemoryLayout<ForestFrame>.stride,index:1)
+                    e.setBuffer(rigs,offset:first*pair,index:7)
+                    e.setComputePipelineState(pipeline)
+                    e.setBuffer(points,offset:0,index:0)
                     e.dispatchThreads(.init(width:paw.vertices.count,height:min(frames.count-first,128),depth:1),
+                                      threadsPerThreadgroup:.init(width:64,height:1,depth:1))
+                    e.setComputePipelineState(coat)
+                    e.setBuffer(hairs,offset:0,index:0)
+                    e.dispatchThreads(.init(width:locks.count/5,height:min(frames.count-first,128),depth:1),
                                       threadsPerThreadgroup:.init(width:64,height:1,depth:1))
                 }
                 e.endEncoding()

@@ -37,9 +37,8 @@ struct ForestChecks {
         print(gpu.name,"offscreen",width,height,"samples",renderer.samples)
     }
 
-    func pixels(_ pose: ViewPose, sky: Bool = true, name: String? = nil) throws -> [UInt8] {
+    func pixels(_ pose: ViewPose, name: String? = nil) throws -> [UInt8] {
         try autoreleasepool {
-            renderer.skyOnly = sky
             let cmd = try renderer.encode(pose,into:pass,aspect:aspect)
             cmd.commit()
             cmd.waitUntilCompleted()
@@ -62,98 +61,103 @@ struct ForestChecks {
         }
     }
 
-    func skyChecks() throws {
-        let start = ViewPose(height:0,angle:0,stride:0,time:0)
-        let first = try pixels(start,name:"front")
-        // Compare RGB bytes, ignoring the constant alpha channel.
-        func change(_ label: String, _ a: [UInt8], _ b: [UInt8]) -> Double {
-            var sum = 0, over = 0
-            for i in stride(from:0,to:a.count,by:4) {
-                var delta = 0
-                for c in 0..<3 {delta += abs(Int(a[i+c])-Int(b[i+c]))}
-                sum += delta
-                if delta >= 24 {over += 1}
-            }
-            let mean = Double(sum)/Double(width*height*3)
-            print(label,"mean absolute RGB difference",mean,"pixels with mean >=8",over,"of",width*height)
-            return mean
-        }
-        let repeatFrame = try pixels(start)
-        precondition(first == repeatFrame)
-        print("Paused sky identical")
-        var wrap = start
-        wrap.angle = 2 * .pi
-        let residual = change("360 deg",first,try pixels(wrap))
-        precondition(residual < 0.15)
-        let front = renderer.parameters(start,aspect:aspect)
-        // Reconstruct the finite crown independently in world space, then
-        // reproject landmarks into the new camera. A picture glued to the
-        // screen or turning the wrong way should fail in both directions.
-        typealias V = SIMD3<Float>
-        func xyz(_ v:F4) -> V { V(v.x,v.y,v.z) }
-        func check(_ label:String, angle:Float, rise:Float) throws {
-            var pose = start
-            pose.angle = angle
-            pose.height = rise
-            let other = try pixels(pose,name:label)
-            let view = renderer.parameters(pose,aspect:aspect)
-            precondition(front.light == view.light)
-            let difference = change(label,first,other)
-            precondition(difference > 10)
-            let origin = xyz(front.eyeTime)
-            let centre = V(0,5,0)
-            var samples = 0, matched = 0, fixed = 0
+    /// The wood round about has places of its own. A picture glued to the screen, one that turns the wrong
+    /// way, or one that jumps in the middle of a leap would all pass a look at a single still.
+    func woodChecks() throws {
+        // Mean difference of the RGB bytes over the part of the picture that `counts` picks.
+        func change(_ a: [UInt8], _ b: [UInt8], where counts: (Int,Int) -> Bool = {_,_ in true}) -> Double {
+            var sum = 0, n = 0
             for y in 0..<height {
-                for x in 0..<width {
-                    let ndcX = (Float(x)+0.5)*2/Float(width)-1
-                    let ndcY = 1-(Float(y)+0.5)*2/Float(height)
-                    let dx = xyz(front.rightX)*(ndcX*front.rightX.w)
-                    let dy = xyz(front.upY)*(ndcY*front.upY.w)
-                    let ray = simd_normalize(xyz(front.look) + dx + dy)
-                    let closest = origin + ray*simd_dot(centre-origin,ray)
-                    let hit = closest + ray*sqrt(36*36-simd_length_squared(closest-centre))
-                    let to = hit - xyz(view.eyeTime)
-                    let z = simd_dot(to,xyz(view.look))
-                    guard z > 0 else {continue}
-                    let u = simd_dot(to,xyz(view.rightX))/(view.rightX.w*z)
-                    let v = simd_dot(to,xyz(view.upY))/(view.upY.w*z)
-                    guard abs(u)<1, abs(v)<1 else {continue}
-                    let col = Int((u+1)*0.5*Float(width)), row = Int((1-v)*0.5*Float(height))
-                    guard col < width && row < height else {continue}
-                    for c in 0..<3 {
-                        let i = (y*width+x)*4+c
-                        matched += abs(Int(first[i])-Int(other[(row*width+col)*4+c]))
-                        fixed += abs(Int(first[i])-Int(other[i]))
-                    }
-                    samples += 1
+                for x in 0..<width where counts(x,y) {
+                    let i = (y*width+x)*4
+                    for c in 0..<3 {sum += abs(Int(a[i+c])-Int(b[i+c]))}
+                    n += 1
                 }
             }
-            print(label,"overlap",samples,"reprojected vs fixed RGB error",Double(matched)/Double(samples*3),
-                  Double(fixed)/Double(samples*3))
-            precondition(samples > width*height/6 && matched*2 < fixed)
+            precondition(n > 0)
+            return Double(sum)/Double(3*n)
         }
-        try check("left",angle:-0.75,rise:0)
-        try check("right",angle:0.75,rise:0)
-        try check("rise",angle:0,rise:10)
-        var breeze = start
-        breeze.time = 2.4
-        let next = try pixels(breeze,name:"drift")
-        precondition(change("Sky drift",first,next) > 0.5)
-        let ready = try pixels(start,sky:false)
-        let still = try pixels(start,sky:false)
-        precondition(ready == still)
-        let blown = try pixels(breeze,sky:false)
-        precondition(change("Whole scene at rest",ready,blown) > 0.5)
-        var wood = 0, moved = 0
-        for i in 0..<(width*height) {
-            let j = 4*i
-            if (0..<3).contains(where: {abs(Int(first[j+$0])-Int(ready[j+$0]))>12}) {
-                wood += 1
-                if (0..<3).contains(where: {abs(Int(blown[j+$0])-Int(ready[j+$0]))>12}) {moved += 1}
+        let start = ViewPose(height:6,angle:0.4,stride:14,time:3)
+        let first = try pixels(start,name:"start")
+        let again = try pixels(start)
+        print("The same moment twice",change(first,again))
+        precondition(first == again,"The same moment gives another picture")
+        var round = start
+        round.angle += 2 * .pi
+        let wrap = change(first,try pixels(round))
+        print("Once round the trunk",wrap)
+        precondition(wrap < 0.6)
+
+        // Through a leap the eye flies past every tree. Nothing may jump, least of all where the frame
+        // of the climb changes from the old tree to the new one.
+        let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
+        for course in [old,new] {renderer.keep([Course.practice,old,new],adding:try OakModel(renderer.device,bark:Bark(renderer.bark,course:course)))}
+        func leap(_ progress: Float, behind: Bool) -> ViewPose {
+            let launch = Climb.Hold(height:old.length,angle:0.5), landing = Climb.Hold(height:Crossing.landingHeight,angle:0.2)
+            var p = ViewPose(height:old.length,angle:0.5,stride:old.length/0.42,time:20+progress*Float(Crossing.ticks)/Climb.Tuning.ticksPerSecond)
+            (p.course,p.boughs,p.next) = (old,old.boughs,(new,landing.angle,1))
+            p.crossing = (Crossing(launch:launch,landing:landing),progress)
+            p.chase = behind ? 1 : 0
+            return p
+        }
+        // The whole leap as a film of sixtieths of a second.
+        for behind in [false,true] {
+            var last: [UInt8]?, steps = [Double](), light = [Double]()
+            for i in 0...Crossing.ticks/2 {
+                let now = try pixels(leap(Float(i*2)/Float(Crossing.ticks),behind:behind))
+                if let last {steps.append(change(last,now))}
+                last = now
+                var sum = 0
+                for i in stride(from:0,to:now.count,by:4) {sum += Int(now[i])+Int(now[i+1])+Int(now[i+2])}
+                light.append(Double(sum)/Double(3*width*height))
             }
+            // A step may be large where the eye moves fast, but not out of line with those around it.
+            var worst = (0.0,0), flash = (0.0,0), jump = (0.0,0)
+            for i in 2..<steps.count-2 {
+                let around = [steps[i-2],steps[i-1],steps[i+1],steps[i+2]].max()!
+                if steps[i]/(around+0.5) > worst.0 {worst = (steps[i]/(around+0.5),i)}
+                let drift = abs(light[i+1]-light[i])
+                let usual = [abs(light[i]-light[i-1]),abs(light[i+2]-light[i+1])].max()!
+                if drift-usual > flash.0 {flash = (drift-usual,i)}
+                // When the light itself jumps, nearly every pixel goes the same way, so the mean goes as far
+                // as the pixels do. Leaves that pass close to the eye change as much up as down.
+                if drift-usual > 2.5, drift/steps[i] > jump.0 {jump = (drift/steps[i],i)}
+            }
+            let change = Int(Flight.rebase*Float(Crossing.ticks)/2)
+            print("Leap",behind ? "from behind," : "through the eyes,","frames",steps.count,"largest step against its neighbours",worst.0,"at frame",worst.1,
+                  "sudden change of light",flash.0,"of 255 at frame",flash.1,"; the new tree takes over at frame",change)
+            print("  steps",steps.map {String(format:"%.1f",$0)}.joined(separator:" "))
+            print("  light",light.map {String(format:"%.1f",$0)}.joined(separator:" "))
+            // The moments round the greatest change of light, to be looked at.
+            for i in max(0,flash.1-2)...min(Crossing.ticks/2,flash.1+3) {
+                _ = try pixels(leap(Float(i*2)/Float(Crossing.ticks),behind:behind),name:"leap-\(behind ? "behind" : "eyes")-\(i)")
+            }
+            precondition(worst.0 < 1.6,"The picture jumps in a leap")
+            print("  of a sudden change, the share that goes one way",jump.0,"at frame",jump.1)
+            precondition(jump.0 < 0.3,"The light flickers in a leap")
         }
-        print("Foreground pixels varying by >12 in a channel",moved,"of",wood)
-        precondition(wood>width*height/4 && moved>wood/100)
+        // The next tree is there from the first moment of the leap, and not only half way over.
+        let there = leap(0.02,behind:true)
+        let whole = try pixels(there,name:"next")
+        // The same moment without it.
+        var alone = there
+        alone.next = nil
+        let near = change(whole,try pixels(alone))
+        // While its own wood is not ready, another oak stands in its place.
+        renderer.keep([Course.practice,old])
+        let standIn = change(try pixels(alone),try pixels(there))
+        precondition(standIn > 0.5,"No tree stands in for the next one")
+        print("What the next tree adds at the start of a leap",near)
+        precondition(near > 0.5)
+
+        // The wind moves the leaves and leaves the bark under the paws alone.
+        var breeze = start
+        breeze.time += 1.7
+        breeze.stride = start.stride
+        let blown = try pixels(breeze)
+        let crown = change(first,blown) {_,y in y < height/3}, bark = change(first,blown) {x,y in y > height*4/5 && abs(x-width/2) < width/8}
+        print("Wind in the crown",crown,"and on the bark",bark)
+        precondition(crown > 1 && bark < crown)
     }
 
     /// Drive a single command buffer at a time on an absolute schedule.
@@ -296,10 +300,10 @@ struct ForestChecks {
     func compareRelease(_ bundle: Bundle) throws {
         let shipping = try ForestChecks(renderer.device,width:width,height:height,readback:true,bundle:bundle)
         var count = 0, total = 0, changed = 0, visible = 0, worst = 0
-        var report = "case,tick,sky_only,mean_rgb_difference,changed_pixels,over_four,maximum\n"
-        func pair(_ pose:ViewPose, _ section:String, _ tick:Int, _ sky:Bool) throws {
-            let left = try pixels(pose,sky:sky)
-            let right = try shipping.pixels(pose,sky:sky)
+        var report = "case,tick,mean_rgb_difference,changed_pixels,over_four,maximum\n"
+        func pair(_ pose:ViewPose, _ section:String, _ tick:Int) throws {
+            let left = try pixels(pose)
+            let right = try shipping.pixels(pose)
             var different = 0, large = 0, sum = 0, peak = 0
             if left != right {
                 for j in stride(from:0,to:left.count,by:4) {
@@ -321,13 +325,12 @@ struct ForestChecks {
             visible += large
             worst = max(worst,peak)
             let mean = Double(sum)/Double(width*height*3)
-            report += "\(section),\(tick),\(sky),\(mean),\(different),\(large),\(peak)\n"
+            report += "\(section),\(tick),\(mean),\(different),\(large),\(peak)\n"
         }
         for i in 0..<12 {
             let pose = ViewPose(height:Float(i)*1.5,angle:Float(i)*Float.pi/6,
                                 stride:Float(i)*1.5/0.42,time:Float(i)*0.73)
-            try pair(pose,"azimuth",i,true)
-            try pair(pose,"azimuth",i,false)
+            try pair(pose,"azimuth",i)
         }
         for path: AuditScenario.Path in [.clean,.graze,.impact] {
             var run = Climb()
@@ -335,7 +338,7 @@ struct ForestChecks {
             while run.phase == .climbing {
                 let events = run.step(steer:path.steer(run.ticks))
                 if run.ticks%47==0 || run.phase != .climbing || events.contains(.scrape) {
-                    try pair(ViewPose(run:run),path.rawValue,run.ticks,false)
+                    try pair(ViewPose(run:run),path.rawValue,run.ticks)
                 }
             }
             precondition(run.ticks==path.terminalTick)
@@ -349,6 +352,8 @@ struct ForestChecks {
     }
 
     static func main() throws {
+        // A check that traps must still show what it had measured.
+        setbuf(stdout,nil)
         guard let gpu = MTLCreateSystemDefaultDevice() else { throw Renderer.Failure.noDevice }
         let env = ProcessInfo.processInfo.environment
         let seconds = Int(env["FOREST_SECONDS"] ?? "") ?? 0
@@ -367,7 +372,7 @@ struct ForestChecks {
             height:Int(env["FRAME_HEIGHT"] ?? "") ?? (seconds == 0 ? 852 : 2622),
             readback:seconds==0,bundle:seconds>0 ? package ?? .main : .main)
         if seconds == 0, let package {try test.compareRelease(package)}
-        else if seconds == 0 {try test.skyChecks()}
+        else if seconds == 0 {try test.woodChecks()}
         else {try test.pace(seconds:seconds,rate:rate)}
     }
 }

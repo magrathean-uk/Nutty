@@ -274,12 +274,17 @@ struct PlantChecks {
     /// conforms the tips to individual triangles, measured in a separate Metal check.
     static func clearances(_ bark: Bark) {
         let sides: [Float] = [-1, 1]
-        let points = sides.map { side -> [SIMD3<Float>] in
-            let vertices = Paws.make(side: side).vertices
-            return stride(from:0,to:vertices.count,by:5).map { SIMD3(vertices[$0].position.x, vertices[$0].position.y, vertices[$0].position.z) }
+        // Skin, claws and the tips of the hair, each with the bone that carries it.
+        let points = sides.map { side -> [(at: SIMD4<Float>, bone: Int)] in
+            let vertices = Paws.make(side: side).vertices, grown = Paws.coat(side: side), locks = grown.short+grown.long
+            return stride(from:0,to:vertices.count,by:5).map {
+                (SIMD4(vertices[$0].position.x,vertices[$0].position.y,vertices[$0].position.z,1),Int(vertices[$0].uvAux.x)&31)
+            } + stride(from:0,to:locks.count,by:7).map {
+                let s = locks[$0], root = SIMD3(Float(s.x),Float(s.y),Float(s.z))/32767*SquirrelRig.room
+                let tip = SIMD3(Float(s.tipX),Float(s.tipY),Float(s.tipZ))/32767*SquirrelRig.reach
+                return (SIMD4(root+tip,1),Int(s.bones&31))
+            }
         }
-        // Toe tips, palm and wrist, to see that loaded paws are in the picture and never cross.
-        let toe = SIMD3<Float>(0, 0.031, 0.004)
         for route in routes where route.name != "impact" {
             var run = route.limbs ? Climb() : Climb(limbs: [])
             run.start()
@@ -294,30 +299,23 @@ struct PlantChecks {
                 let eye = radial * (bark.stance(pose.angle, pose.height) + ViewPose.eyeOffset) + up * pose.height
                 let look = up * cos(ViewPose.pitch) - radial * sin(ViewPose.pitch)
                 let top = radial * cos(ViewPose.pitch) + up * sin(ViewPose.pitch)
-                func place(_ p: SIMD3<Float>, _ side: Float) -> SIMD3<Float> {
+                // The arms as the game bends them for this pose, without a branch beside them.
+                func grip(_ side: Float) -> SIMD4<Float> {
                     let paw = pose.paw(side)
-                    let r = bark.radius(paw.angle, paw.height)
-                    func ramp(_ x:Float, _ a:Float, _ b:Float) -> Float {
-                        let u = max(0,min(1,(x-a)/(b-a)))
-                        return u*u*(3-2*u)
-                    }
-                    var p = p
-                    let curl = min(1,paw.lift/0.012)
-                    let digit = ramp(p.y,0.006,0.028)*curl
-                    p.x *= 1-0.19*digit
-                    p.z += 0.0038*digit + 0.002*curl*ramp(-p.y,0.002,0.035)
-                    p.y -= 0.002*digit
-                    let lift = paw.lift * (1 - 0.45 * min(1, max(0, -p.y * 9)))
-                    let shoulder = ramp(-p.y,0.017,0.137)
-                    let root = bark.stance(pose.angle,pose.height)
-                    let radius = r + (root-r)*shoulder
-                    let home = pose.angle+side*0.145
-                    let angle = paw.angle + (home-paw.angle)*shoulder + p.x / Course.radius
-                    return Course.radial(angle) * (radius + p.z + lift) + up * (p.y + paw.height)
+                    return SIMD4(paw.angle,paw.height,bark.radius(paw.angle,paw.height),paw.lift)
                 }
+                let none = SIMD4<Float>.zero, right = Course.tangent(pose.angle)
+                let frame = ForestFrame(eyeTime:SIMD4(eye,pose.time),rightX:SIMD4(right,1),upY:SIMD4(top,1),look:SIMD4(look,0),light:none,
+                    left:grip(-1),right:grip(1),focus:none,feedback:SIMD4(pose.angle,bark.stance(pose.angle,pose.height),1/Course.radius,0),
+                    grid:none,rootLeft:none,rootRight:none,sunX:none,sunY:none,breeze:none,skyShift:none,sun:none,skylight:none,ground:none)
+                let arms = sides.map {ArmPose(frame,side:$0,radius:ArmPose.wood(bark))}, rows = zip(arms,sides).map {$0.rows(side:$1)}
                 for (i, side) in sides.enumerated() {
-                    for p in points[i] { nearest = min(nearest, simd_distance(place(p, side), eye)) }
-                    let d = place(toe, side) - eye, depth = simd_dot(d, look), fov = ViewPose.projectionScale(aspect:9.0/19.5)
+                    for p in points[i] {
+                        let m = p.bone*3, q = SIMD3(simd_dot(rows[i][m],p.at),simd_dot(rows[i][m+1],p.at),simd_dot(rows[i][m+2],p.at))
+                        nearest = min(nearest, simd_distance(q, eye))
+                    }
+                    // The pad of the longest finger.
+                    let d = arms[i].bones[Paws.finger(2,2)].b - eye, depth = simd_dot(d, look), fov = ViewPose.projectionScale(aspect:9.0/19.5)
                     let half = depth * fov
                     let inside = depth > 0 && abs(simd_dot(d, top)) < half
                         && abs(simd_dot(d, Course.tangent(pose.angle))) < half * 9 / 19.5
@@ -325,10 +323,10 @@ struct PlantChecks {
                     if inside { seen += 1 }
                     if pose.paw(side).lift == 0 { loadedLooks += 1; if inside { loadedSeen += 1 } }
                 }
-                // Along each arm, as spheres.
+                // Along each arm, from the shoulder to the knuckles.
                 func arm(_ side: Float) -> [SIMD3<Float>] {
-                    [SIMD3(0, 0.02, 0.006), SIMD3(0, 0.004, 0.006), SIMD3(0.0015 * side, -0.013, 0.009),
-                     SIMD3(0.004 * side, -0.034, 0.014), SIMD3(0.0067 * side, -0.056, 0.020)].map { place($0, side) }
+                    let bones = arms[side < 0 ? 0 : 1].bones
+                    return [0,0.25,0.5,0.75,1].flatMap {t in (0..<3).map {bones[$0].a+(bones[$0].b-bones[$0].a)*t}}
                 }
                 for a in arm(-1) { for b in arm(1) where simd_distance(a, b) < apart { apart = simd_distance(a, b); when = tick } }
             }

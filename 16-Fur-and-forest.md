@@ -61,7 +61,7 @@ Archive the source measurements, uncompressed guide data, seeds and 8K variants 
 ## What to try first
 
 1. **One dry wrist and one fork.** Run the opposite-gust test at the same angle and exposure. Compare the bending hairs with the current wrist. Judge at phone size, then inspect slow motion for clipping.
-2. **One moving shadow.** The [current bake](Captures/Measurements/Wind/shade.txt) has 16 wind phases. At 12–14 m none of the 12,000 [sampled bark points](Game/Tools/Dapple.swift) reached 10% leaf shade in any phase. Use that open stretch beside a shaded fork to check the contrast. When the wind changes, drive near shadows from the actual moving leaves. Remove their contribution from the broader bake so they cannot double the shade.
+2. **One moving shadow.** Built on 25 December 2026. The [bake with 16 phases of wind](Captures/Measurements/Wind/shade.txt) is gone. The crown is drawn as the sun sees it, in [four layers by their distance](Game/Sources/Dapple.swift) up the light, each blurred by the disc of the sun, and the layers sway with their twigs. What the near shadow map holds is left out of them, so nothing is shaded twice.
 3. **Three distinct oaks before a larger forest.** Compare a spreading, leaning and storm-damaged oak. Keep the first crossing easy. Expand the library only after the shape, landing and size checks pass.
 4. **Use the [offline pose sets](Materials/Woodland-04/README.md).** Pick one wrist. The same roots are available at rest, in opposing gusts, during a brush and shortly after release. Compare the shape under a fixed light before trying it on the moving paw. These poses still need an anatomical fit and a continuous response to wind.
 

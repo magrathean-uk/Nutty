@@ -38,3 +38,26 @@ struct PoseTiming {
         return Float((15*position + fraction)/16)
     }
 }
+
+/// The moment a frame is drawn for, on a display link that names its slots. The work begins a little early
+/// or late each time, and at 5 m/s every millisecond of that is half a centimetre. The slots themselves
+/// come evenly, so the run is stepped from slot to slot. A frame that begins too late for its own slot
+/// is shown in a later one, and is drawn for that.
+struct FrameSlots {
+    private var last = -Double.infinity
+    /// `opened` and `closes` are the link's timestamp and target. The answer is a whole number of slots
+    /// after `opened`, so it lags the picture by the same time in every frame.
+    mutating func moment(opened: Double, closes: Double, now: Double) -> Double {
+        let period = closes-opened
+        guard opened.isFinite, closes.isFinite, period > 0.004, period < 0.11, now >= opened-period, now-opened < 1 else {
+            last = now
+            return now
+        }
+        let moment = opened+max(0,((now-opened)/period).rounded(.down))*period
+        // Two callbacks can come close together after a hold-up. Each still gets a step of its own. What the
+        // clock is then ahead by, it gives back a tenth at a time, and never with a jerk.
+        let ahead = last+period-moment
+        last = ahead > 0 ? (ahead < 2*period ? last+period-0.1*ahead : last) : moment
+        return last
+    }
+}

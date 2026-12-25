@@ -31,7 +31,7 @@ struct DeliveryChecks {
                 for contact in run.step(steer:next) {
                     let k:Kind
                     switch contact {
-                    case .left,.right:k = .grip
+                    case .left,.right,.hind:k = .grip
                     case .collision:k = .impact
                     case .clear:k = .clear
                     case .finish:k = .finish

@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: Game
       - name: Install the Metal compiler
-        run: xcodebuild -downloadComponent MetalToolchain
+        run: for i in 1 2 3 4; do xcodebuild -downloadComponent MetalToolchain && exit 0; sleep 30; done; exit 1
       - name: Build
         run: |
           for spec in 'Nutty|iOS' 'NuttyTV|tvOS' 'NuttyMac|macOS'; do
@@ -43,22 +43,41 @@ jobs:
       - name: Compare the bundles with the source assets
         run: Game/Tools/check-bundle.sh "$RUNNER_TEMP"/Nutty*/Build/Products/Release*/Nutty.app
 
-  suite:
-    name: Run the check suite
+  parts:
+    name: Check the ${{ matrix.part }}
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [motion, growth, trees, sound]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: Game
       - name: Install the Metal compiler
-        run: xcodebuild -downloadComponent MetalToolchain
-      - name: Run the suite
+        run: for i in 1 2 3 4; do xcodebuild -downloadComponent MetalToolchain && exit 0; sleep 30; done; exit 1
+      - name: Run this part of the suite
         run: Game/Tools/test.sh
         env:
+          PART: ${{ matrix.part }}
           # One engine check follows the wall clock and a hosted Mac cannot keep up.
           AUDIO_PROOF_PACED: skip
+          WOODS: 60
+
+  suite:
+    # One name for the whole suite. It passes only if every part has passed.
+    name: Run the check suite
+    needs: parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.parts.result }}
+        run: test "$RESULT" = success
 
   remote:
     name: Press the Apple TV remote
@@ -70,7 +89,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: Game
       - name: Install the Metal compiler
-        run: xcodebuild -downloadComponent MetalToolchain
+        run: for i in 1 2 3 4; do xcodebuild -downloadComponent MetalToolchain && exit 0; sleep 30; done; exit 1
       - name: Start a 1080p Apple TV
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c "
@@ -86,6 +105,32 @@ jobs:
           xcodebuild test -project Game/Nutty.xcodeproj -scheme NuttyTV -configuration Release -destination "id=$id" \
             -derivedDataPath "$RUNNER_TEMP/tv" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
 
+  touch:
+    name: Press the iPhone buttons
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Game
+      - name: Install the Metal compiler
+        run: for i in 1 2 3 4; do xcodebuild -downloadComponent MetalToolchain && exit 0; sleep 30; done; exit 1
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          found=[d['udid'] for os,devices in sorted(json.load(sys.stdin)['devices'].items())
+                 if 'iOS-27' in os for d in devices if d['name'].startswith('iPhone 17')]
+          print(found[-1])")
+          echo "id=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
+      - name: Start, pause, resume, hit a branch and climb again
+        run: |
+          set -o pipefail
+          xcodebuild test -project Game/Nutty.xcodeproj -scheme Nutty -configuration Release -destination "id=$id" \
+            -derivedDataPath "$RUNNER_TEMP/phone" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
+
   keyboard:
     name: Play on a Mac
     runs-on: xcode-27
@@ -96,11 +141,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: Game
       - name: Install the Metal compiler
-        run: xcodebuild -downloadComponent MetalToolchain
+        run: for i in 1 2 3 4; do xcodebuild -downloadComponent MetalToolchain && exit 0; sleep 30; done; exit 1
       - name: Tab, Space and Return
         run: |
           # Keyboard navigation, as in System Settings.
           defaults write -g AppleKeyboardUIMode -int 2
           Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys
+      - name: Tilt, drag, pause and retry
+        run: PANEL_RATE=skip Game/Tools/panel.sh "$RUNNER_TEMP/panel"
       - name: Play an endless run over a leap
         run: TREES=1 Game/Tools/panel.sh "$RUNNER_TEMP/endless" --endless

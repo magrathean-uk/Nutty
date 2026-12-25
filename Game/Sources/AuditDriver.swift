@@ -4,6 +4,10 @@ enum AuditDriver {
     /// The bark ahead as a grid: cells round the trunk, in slices up it.
     private static let cells = 64, slices = 14
     private static let cell = 2 * Float.pi / Float(cells), slice: Float = 0.25
+    /// At speed the slices are longer, so that each still takes as long as crossing `reach` cells.
+    private static func slice(_ climb: Climb) -> Float {
+        slice*max(1,max(climb.speed,climb.legs == .quick ? climb.fullPace : 0)/Climb.Tuning.climbSpeed/climb.legs.turn)
+    }
     /// Cells it can cross while climbing one slice, a little under what the paws manage.
     private static let reach = 2
     /// One limb in this many is steered into, so that slips and lost hearts are measured too.
@@ -17,7 +21,7 @@ enum AuditDriver {
     /// Without `lapses` it keeps clear of everything, for checks that need a very long run.
     static func steer(_ run: Ascent, lapses: Bool = true) -> Float {
         guard run.phase == .climbing, run.crossing == nil, run.slip == nil else {return 0}
-        let climb = run.climb
+        let climb = run.climb, slice = slice(climb)
         var cost = [Float](repeating:0,count:slices*cells)
         /// Adds to every cell within these distances of a place on the bark.
         func mark(_ height: Float, _ angle: Float, _ along: Float, _ across: Float, _ value: Float) {
@@ -31,19 +35,24 @@ enum AuditDriver {
             }
         }
         for (index,limb) in climb.course.boughs.enumerated() where !climb.broken.contains(index) {
+            // Fire goes through whatever it reaches in time, and each limb is worth something.
+            if run.burning > Int(120*max(0,limb.height-climb.height)/max(1,climb.speed)) {
+                mark(limb.height,limb.angle,slice/2,limb.halfWidth/2,-3)
+                continue
+            }
             if lapses && index < climb.course.limbs.count && index != climb.hit && aims(climb.course.seed,index) {
-                mark(limb.height,limb.angle,limb.radius+Climb.Tuning.bodyHalfLength,limb.halfWidth/2,-200)
+                mark(limb.height,limb.angle,limb.radius+Climb.Tuning.bodyHalfLength+(slice-Self.slice)/2,limb.halfWidth/2,-200)
             } else {
-                mark(limb.height,limb.angle,limb.radius+Climb.Tuning.bodyHalfLength+clear.along,
+                mark(limb.height,limb.angle,limb.radius+Climb.Tuning.bodyHalfLength+clear.along+(slice-Self.slice)/2,
                      limb.halfWidth+Climb.Tuning.bodyHalfWidth+clear.across,1000)
             }
         }
         for find in climb.course.finds where !run.taken.contains(find.id) {
             let worth: Float = switch find.kind {
             case .acorn: 1
-            case .heart: run.hearts < Ascent.fullHearts ? 20 : 1
+            case .heart: run.hearts < run.full ? 20 : 1
             case .speed: 2
-            case .fireball: 3
+            case .fireball: 6
             }
             mark(find.height,find.angle,slice/2,cell,-worth)
         }
@@ -73,7 +82,7 @@ enum AuditDriver {
         if turn == 0 {return 0}
         // Let go early enough for the paws to brake.
         let v = climb.angularVelocity
-        let coming = v*abs(v)/(2*Climb.Tuning.turnBraking)+v*0.09
+        let coming = v*abs(v)/(2*Climb.Tuning.turnBraking*climb.legs.turn)+v*0.09
         return min(1,max(-1,(turn-coming)*4))
     }
 

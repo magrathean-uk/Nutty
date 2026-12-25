@@ -25,8 +25,12 @@ final class RunRecord {
         var segment: UInt16
         var source: Source
     }
+    /// The oldest reading that can still steer, as `hold` and `fade` in Tilt.swift have it.
+    private static let stale = 0.500001
     private static let header = "tick,segment,source,due_s,sample_s,delivery_s,demand,metres,radians,mps,radps,cleared,events,phase"
     private static let endlessMark = "nutty-run,endless,"
+    /// Follows the seed when wet bark, ice and gusts changed the climb. Older recordings do not have it.
+    private static let weatherMark = ",weather"
     private static let endlessHeader = "tick,segment,source,due_s,sample_s,delivery_s,demand,events,check"
     private static let checkEvery = 120
     private static let halfHour = 216_000
@@ -36,6 +40,9 @@ final class RunRecord {
     private let folder: URL
     /// Set for an endless run, which fills the next four instead of `rows`.
     private let seed: UInt32?
+    /// Written behind the seed when it is not the usual pace.
+    private let tempo: Tempo
+    private let weather: Bool
     private var tape: [Tick] = []
     private var news: [(tick: Int, events: [RunEvent])] = []
     private var checks: [UInt64] = []
@@ -43,11 +50,11 @@ final class RunRecord {
     private var last: (check: UInt64, ended: Bool) = (0,false)
 
     /// A seed asks for the record of an endless run.
-    static func configured(at now: Double, seed: UInt32? = nil, environment: [String:String] = ProcessInfo.processInfo.environment) -> RunRecord? {
+    static func configured(at now: Double, seed: UInt32? = nil, tempo: Tempo = .standard, weather: Bool = false, environment: [String:String] = ProcessInfo.processInfo.environment) -> RunRecord? {
         guard environment["NUTTY_RECORD"] == "1", environment["AUDIT_SECONDS"] == nil else {return nil}
         #if os(macOS)
         if let dir = environment["NUTTY_RECORD_DIR"], dir.hasPrefix("/") {
-            return RunRecord(now,folder:URL(fileURLWithPath:dir,isDirectory:true),seed:seed)
+            return RunRecord(now,folder:URL(fileURLWithPath:dir,isDirectory:true),seed:seed,tempo:tempo,weather:weather)
         }
         #endif
         #if os(iOS)
@@ -56,13 +63,15 @@ final class RunRecord {
         let directory: FileManager.SearchPathDirectory = .cachesDirectory
         #endif
         guard let dir = FileManager.default.urls(for:directory,in:.userDomainMask).first else {return nil}
-        return RunRecord(now,folder:dir.appendingPathComponent("Nutty-Steering",isDirectory:true),seed:seed)
+        return RunRecord(now,folder:dir.appendingPathComponent("Nutty-Steering",isDirectory:true),seed:seed,tempo:tempo,weather:weather)
     }
 
-    init(_ now: Double, folder: URL, seed: UInt32? = nil) {
+    init(_ now: Double, folder: URL, seed: UInt32? = nil, tempo: Tempo = .standard, weather: Bool = false) {
         origin = now
         self.folder = folder
         self.seed = seed
+        self.tempo = tempo
+        self.weather = weather
         if seed == nil {rows.reserveCapacity(2000)} else {tape.reserveCapacity(Self.halfHour)}
     }
     func resume() {
@@ -90,7 +99,7 @@ final class RunRecord {
     func csv() -> String {
         guard let seed else {return Self.csv(rows)}
         var data = Data()
-        Self.write(seed,tape,news,checks,last) {data.append(contentsOf:$0.utf8)}
+        Self.write(seed,tempo,weather,tape,news,checks,last) {data.append(contentsOf:$0.utf8)}
         return String(decoding:data,as:UTF8.self)
     }
     private static func csv(_ rows: [Row]) -> String {
@@ -125,7 +134,7 @@ final class RunRecord {
             if source == .tilt {
                 guard let time = Double(a[4]), let delivery = Double(a[5]),
                       time.isFinite, delivery.isFinite, time >= measured, delivery >= arrived,
-                      time <= due, delivery <= due, due-time <= 0.100001,
+                      time <= due, delivery <= due, due-max(time,delivery) <= stale,
                       delivery-time >= -0.005001 else {throw Invalid.row(i+1)}
                 measured = time
                 arrived = delivery
@@ -159,10 +168,10 @@ final class RunRecord {
         func mix(_ value: Int) {hash = (hash ^ UInt64(truncatingIfNeeded:value)) &* 0x100000001b3}
         func fine(_ value: Float) {mix(Int((value*1000).rounded()))}
         let climb = run.climb
-        for value in [Int(run.seed),run.ticks,run.tree,run.hearts,run.acorns,run.charged ? 1 : 0,run.boostLeft,
+        for value in [Int(run.seed),run.ticks,run.tree,run.hearts,run.acorns,run.burning,run.burnt,run.boostLeft,
                       run.crossing?.tick ?? -1,run.slip?.tick ?? -1,climb.passed,climb.broken.count,
                       run.taken.count,run.taken.reduce(0) {$0 &+ ($1 &+ 1) &* ($1 &+ 1)}] {mix(value)}
-        for value in [Float(run.metres),climb.height,climb.angle,climb.speed,climb.angularVelocity,climb.stride] {fine(value)}
+        for value in [Float(run.metres),climb.height,climb.angle,climb.speed,climb.angularVelocity,climb.stride,climb.warm] {fine(value)}
         return hash
     }
 
@@ -176,6 +185,7 @@ final class RunRecord {
             case .recovered: "recovered"
             case .broke(let limb): "broke:\(limb)"
             case .boost(let on): on ? "boost:on" : "boost:off"
+            case .fire(let on): on ? "fire:on" : "fire:off"
             case .leapt: "leapt"
             case .landed: "landed"
             case .ended: "ended"
@@ -183,11 +193,15 @@ final class RunRecord {
         }.joined(separator:"+")
     }
 
+    private static func first(_ seed: UInt32, _ tempo: Tempo, _ weather: Bool) -> String {
+        endlessMark+String(seed)+(tempo == .standard ? "" : ","+tempo.rawValue)+(weather ? weatherMark : "")
+    }
+
     /// Hands the file over a line at a time, so that saving never holds it all as text.
-    private static func write(_ seed: UInt32, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
+    private static func write(_ seed: UInt32, _ tempo: Tempo, _ weather: Bool, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
                               _ checks: [UInt64], _ last: (check: UInt64, ended: Bool),
                               line: (String) throws -> Void) rethrows {
-        try line("\(endlessMark)\(seed)\n\(endlessHeader)\n")
+        try line("\(first(seed,tempo,weather))\n\(endlessHeader)\n")
         func stamp(_ value: Double) -> String {value.isNaN ? "" : String(value)}
         var event = 0
         for (i,x) in tape.enumerated() {
@@ -213,9 +227,10 @@ final class RunRecord {
             defer {rest = rest[rest.index(after:end)...]}
             return String(decoding:rest[..<end],as:UTF8.self)
         }
-        guard let first = line(), let seed = seed(of:first), first == endlessMark+String(seed),
+        guard let first = line(), let seed = seed(of:first),
+              let (tempo,weather) = Tempo.allCases.flatMap({[($0,false),($0,true)]}).first(where:{Self.first(seed,$0.0,$0.1) == first}),
               line() == endlessHeader else {throw Invalid.header}
-        var run = Ascent(.endless,seed:seed)
+        var run = Ascent(.endless,seed:seed,tempo:tempo,weather:weather)
         run.start()
         var input: [Float] = []
         var previous = -1.0, segment = 1
@@ -238,7 +253,7 @@ final class RunRecord {
             if source == .tilt {
                 guard let time = Double(a[4]), let delivery = Double(a[5]),
                       time.isFinite, delivery.isFinite, time >= measured, delivery >= arrived,
-                      time <= due, delivery <= due, due-time <= 0.100001,
+                      time <= due, delivery <= due, due-max(time,delivery) <= stale,
                       delivery-time >= -0.005001 else {throw Invalid.row(tick)}
                 measured = time
                 arrived = delivery
@@ -256,11 +271,11 @@ final class RunRecord {
 
     func save() throws -> URL {
         guard let seed else {return try Self.save(rows, in: folder)}
-        return try Self.save(seed,tape,news,checks,last,in:folder)
+        return try Self.save(seed,tempo,weather,tape,news,checks,last,in:folder)
     }
 
     /// Written in pieces beside its final name, then read back without loading it and replayed.
-    private static func save(_ seed: UInt32, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
+    private static func save(_ seed: UInt32, _ tempo: Tempo, _ weather: Bool, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
                              _ checks: [UInt64], _ last: (check: UInt64, ended: Bool), in folder: URL) throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -270,7 +285,7 @@ final class RunRecord {
         try Data().write(to:part,options:.withoutOverwriting)
         let handle = try FileHandle(forWritingTo:part)
         var buffer = Data()
-        try write(seed,tape,news,checks,last) { text in
+        try write(seed,tempo,weather,tape,news,checks,last) { text in
             buffer.append(contentsOf:text.utf8)
             if buffer.count >= 1 << 16 {
                 try handle.write(contentsOf:buffer)
@@ -302,9 +317,9 @@ final class RunRecord {
         catch {fatalError("Keyboard recording failed: \(error)")}
         #else
         // The copy-on-write snapshot is independent of the next run.
-        DispatchQueue.global(qos:.utility).async { [rows, folder, seed, tape, news, checks, last] in
+        DispatchQueue.global(qos:.utility).async { [rows, folder, seed, tempo, weather, tape, news, checks, last] in
             do {
-                let url = if let seed {try Self.save(seed,tape,news,checks,last,in:folder)}
+                let url = if let seed {try Self.save(seed,tempo,weather,tape,news,checks,last,in:folder)}
                     else {try Self.save(rows, in: folder)}
                 print("Saved steering",url.lastPathComponent)
             }

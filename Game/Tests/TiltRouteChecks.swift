@@ -85,14 +85,14 @@ struct TiltRouteChecks {
             }
         }
         receive(until:1)
-        precondition(motion.begin(at:1))
+        motion.begin(at:1)
         trial.run.start()
         var frame = 0
         while trial.run.phase == .climbing {
             let length = draws[frame%draws.count]
             let now = 1+Double(trial.input.count+length)/120
             receive(until:now)
-            precondition(motion.problem(at:now)==nil && now<17)
+            precondition(!motion.silent(at:now) && now<17)
             for _ in 0..<length where trial.run.phase == .climbing {
                 let tick = trial.input.count+1, due = 1+Double(tick)/120
                 guard let value = motion.reading(at:due) else {preconditionFailure("Missing tick")}

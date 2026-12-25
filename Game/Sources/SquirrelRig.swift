@@ -22,21 +22,21 @@ enum SquirrelRig {
     static func body(headWay d: V) -> V {V(-d.x,d.z,d.y)}
 
     /// Eye centres and their radius, in head space.
-    static func eye(_ s: Float) -> V {V(s*9.0,0,0)}
-    static let eyeRadius: Float = 4.4
+    static func eye(_ s: Float) -> V {V(s*9.2,0,0)}
+    static let eyeRadius: Float = 4.3
     /// Which way an eye faces: well out to the side, a little forward and up.
     static func gaze(_ s: Float) -> V {simd_normalize(V(s*0.86,0.12,0.50))}
     /// The roots of the ears and their tips, without the tufts.
-    static func earRoot(_ s: Float) -> V {V(s*9.5,6.5,-17.0)}
-    static func earTip(_ s: Float) -> V {V(s*16.5,25.5,-20.5)}
+    static func earRoot(_ s: Float) -> V {V(s*9.8,5.4,-17.0)}
+    static func earTip(_ s: Float) -> V {V(s*16.6,26.6,-22.0)}
 
-    static func shoulder(_ s: Float) -> V {V(s*0.017,0.044,0.036)}
-    static func elbow(_ s: Float) -> V {V(s*0.0324,0.0468,0.0128)}
-    static func wrist(_ s: Float) -> V {V(s*0.0499,0.0685,-0.0082)}
-    static func palm(_ s: Float) -> V {V(s*0.0499,0.0815,-0.0137)}
-    static func hip(_ s: Float) -> V {V(s*0.017,-0.040,0.042)}
-    static func knee(_ s: Float) -> V {V(s*0.0448,-0.0139,0.0243)}
-    static func ankle(_ s: Float) -> V {V(s*0.0841,-0.0262,-0.0023)}
+    static func shoulder(_ s: Float) -> V {V(s*0.0135,0.044,0.036)}
+    static func elbow(_ s: Float) -> V {V(s*0.0289,0.0468,0.0128)}
+    static func wrist(_ s: Float) -> V {V(s*0.0464,0.0685,-0.0082)}
+    static func palm(_ s: Float) -> V {V(s*0.0464,0.0815,-0.0137)}
+    static func hip(_ s: Float) -> V {V(s*0.015,-0.040,0.042)}
+    static func knee(_ s: Float) -> V {V(s*0.0428,-0.0139,0.0243)}
+    static func ankle(_ s: Float) -> V {V(s*0.0821,-0.0262,-0.0023)}
     static func ball(_ s: Float) -> V {ankle(s)+toes(s)*0.0320-V(0,0,0.0090)}
     /// Which way the toes of a hind foot point at rest: half opened, so that no fold of skin has
     /// to be stretched far.
@@ -52,10 +52,12 @@ enum SquirrelRig {
         var a, b, up: V
         /// How thick what rides on it is drawn.
         var wide: Float = 1
+        /// The same from its back to its belly.
+        var deep: Float = 1
         var matrix: simd_float4x4 {
             let along = b-a, d = simd_normalize(along)
             let back = simd_normalize(up-d*simd_dot(up,d)), side = simd_cross(d,back)
-            return simd_float4x4(SIMD4(side*wide,0),SIMD4(along,0),SIMD4(back*wide,0),SIMD4(a,1))
+            return simd_float4x4(SIMD4(side*wide,0),SIMD4(along,0),SIMD4(back*wide*deep,0),SIMD4(a,1))
         }
     }
 
@@ -80,48 +82,37 @@ enum SquirrelRig {
         return all
     }()
 
-    /// The skin, in the order its parts lie in the file: what grows hair, the bare things (eyes,
+    /// The skin, in the order its parts lie in the file: what grows hair, the same more coarsely
+    /// for when it is further off, the bare things (eyes,
     /// nose, claws), and a coarse shape as thick as the coat, which casts the shadow.
-    enum Part: Int, CaseIterable {case coat, bare, shade}
+    enum Part: Int, CaseIterable {case coat, far, bare, shade}
 
-    /// The hair, a part to a tuft of the body, so that the far ones can be drawn first. Within a
-    /// part the hairs lie in the order they overlap, the uppermost last. The tail has eight, one
-    /// for each way its hair stands out: half of it is always behind the other half.
+    /// The hair, a part to a region of the body.
     enum Tuft: Int, CaseIterable {
-        case tail0, tail1, tail2, tail3, tail4, tail5, tail6, tail7
-        case trunk, head, leftArm, rightArm, leftLeg, rightLeg, whiskers
-        static let sectors = 8
-        var isTail: Bool {rawValue < Self.sectors}
+        case tail, trunk, head, leftArm, rightArm, leftLeg, rightLeg, whiskers
         /// How many straight pieces one of its hairs is drawn with, close to and further off.
         var steps: (near: Int, far: Int) {
             switch self {
             case .whiskers: (7,5)
-            case .trunk, .head: (4,3)
-            case .leftArm, .rightArm, .leftLeg, .rightLeg: (3,2)
-            default: (5,4)
-            }
-        }
-        /// Out of the middle of a bone, in its own directions, to the middle of the tuft.
-        var offset: V {
-            guard isTail else {return .zero}
-            let turn = (Float(rawValue)+0.5)/Float(Self.sectors)*2 * .pi
-            return V(cos(turn),0,sin(turn))*0.012
-        }
-        /// The bone in the middle of it.
-        var bone: Int {
-            switch self {
-            case .tail0, .tail1, .tail2, .tail3, .tail4, .tail5, .tail6, .tail7: SquirrelRig.tail+4
-            case .trunk: SquirrelRig.mid
-            case .head, .whiskers: SquirrelRig.head
-            case .leftArm: SquirrelRig.arms+1
-            case .rightArm: SquirrelRig.arms+4
-            case .leftLeg: SquirrelRig.legs+1
-            case .rightLeg: SquirrelRig.legs+4
+            case .tail: (3,2)
+            default: (2,2)
             }
         }
     }
 
-    /// One hair as it lies in the file: 28 bytes, `Strand` in Forest.metal.
+    /// So many hairs that grow side by side are kept, thinned and left out together.
+    static let clump = 64
+    /// What the game asks of a clump before it draws any of it.
+    struct Clump {
+        /// Its middle and its bones, as a corner of the skin has them.
+        var place: SIMD4<Float>
+        /// The way out of the skin, and the cosine of how far a hair of it may look away from that.
+        var way: SIMD4<Float>
+        /// The width of its hairs, their length, which `Tuft` they are of and how many there are.
+        var size: SIMD4<Float>
+    }
+
+    /// One hair, or one whisker, as it lies in the file: 28 bytes, `Strand` in Fur.h.
     struct Strand {
         /// The root in shares of `room`, signed.
         var x, y, z: Int16
@@ -137,5 +128,22 @@ enum SquirrelRig {
         /// its own.
         var root, tip: UInt32
     }
-    static let room: Float = 0.32, reach: Float = 0.08, widest: Float = 0.0005, highest: Float = 0.02
+    static let room: Float = 0.32, reach: Float = 0.08, widest: Float = 0.005, highest: Float = 0.02
+}
+
+/// The colours of a coat, as shares of the chestnut one that lies in the file. Cream, grey and white
+/// hair keeps its own colour. The shaders find it behind the bones, `coatDye` in Fur.h.
+struct CoatPaint: Equatable, Sendable {
+    /// Body and brush. W is not used.
+    var body = SIMD4<Float>(1,1,1,0), tail = SIMD4<Float>(1,1,1,0)
+    /// The grey of winter flanks and, in W, how much of it there is.
+    var flank = SIMD4<Float>(1,1,1,0)
+    static let chestnut = CoatPaint()
+    /// How many rows the shaders read.
+    static let count = 3
+    var rows: [SIMD4<Float>] {[body,tail,flank]}
+    /// Part of the way to another coat.
+    func towards(_ other: CoatPaint, _ share: Float) -> CoatPaint {
+        CoatPaint(body:body+(other.body-body)*share,tail:tail+(other.tail-tail)*share,flank:flank+(other.flank-flank)*share)
+    }
 }

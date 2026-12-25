@@ -99,7 +99,7 @@ struct LineChecks {
             var run = Climb(limbs:[])
             run.start()
             for i in 0...60 { _ = sensor.read(x:0,y:-1,at:Double(i)/120,idle:true) }
-            precondition(sensor.calibrate())
+            sensor.calibrate()
             var hand: Float = incoming == 0 ? 0 : (incoming < 0 ? -2 : 2)+incoming*13
             func read(_ n: Int) -> Float {
                 let r = Double(hand)*Double.pi/180

@@ -1,5 +1,124 @@
 # Development checkpoint
 
+## 25 December 2026, evening · what the owner found on the phone
+
+The owner played the build of 14:20 on hard and from behind, on an iPhone 17 Pro Max, and gave a list. Everything on it is built.
+
+| What was wrong or asked for | What there is now | Where |
+| --- | --- | --- |
+| 25 to 45 pictures a second | The wood is drawn at 1.9 million points and brought to the size of the screen by the lens. A dry day has pixels of its own. Leaves, needles and the ring are chosen in clusters by the graphics chip. A phone that is late gives up one thing after another, from what the eye misses least. | [Lens.h](Sources/Lens.h), [Kinds.h](Sources/Kinds.h), [Clusters.swift](Sources/Clusters.swift), [Thrift.swift](Sources/Thrift.swift) |
+| No numbers from the phone | A recorder in builds made with `NUTTY_DIAGNOSTICS=YES`: every picture's times by stage, every second's state, all events, films of what looked wrong. | [Recorder.swift](Sources/Recorder.swift), [phone-read.sh](Tools/phone-read.sh), [phone-draw.sh](Tools/phone-draw.sh) |
+| Hard was easy | Rows closer together, walls of two limbs, less warning, two hearts, more slip and stronger gusts. | `Tempo` and `Drive` in [World.swift](Sources/World.swift), [Forest.swift](Sources/Forest.swift) |
+| Finds hard to see | Larger, with a glow of their own that falls on the bark. | [FindModels.swift](Sources/FindModels.swift), [Finds.h](Sources/Finds.h) |
+| A fireball | A burning clot of resin, very rare. The squirrel burns, limbs burst, fire lights the wood, the coat is singed and grows back. Sound for each part of it. | [Fire.swift](Sources/Fire.swift), [Fire.h](Sources/Fire.h), [Singe.h](Sources/Singe.h), [Embers.swift](Sources/Embers.swift) |
+| Trees cut with a knife | Rims: the outline of trunk and limbs has the relief of its bark, on the start screen too. | [Rim.swift](Sources/Rim.swift), [Rim.h](Sources/Rim.h) |
+| Glitches in Options | One oak for the start screen at every pace. | [Session.swift](Sources/Session.swift) |
+| Footmarks in snow | Each paw presses its own, with snow pushed to the side. | [Snow.h](Sources/Snow.h) |
+
+Also new: two trees to choose from in a leap, wet moss with three sorts of shoots, clear ice with cracks, single wet leaves, the sounds of the whole year.
+
+| Measured on the phone | GPU, median | 95% | shown |
+| --- | --- | --- | --- |
+| Build of 14:20, two samples | 22.5 ms | | 44.6 pictures a second |
+| Build of 15:30, four samples | 14.0 ms | 18.5 ms | 58.6 pictures a second, 102 of 3,342 late |
+
+| Measured on an M3 Pro at 1.55 million points, four samples | median | 95% |
+| --- | --- | --- |
+| Through its eyes | 4.73 ms | 5.13 ms |
+| From behind, and while it burns | 5.36 and 6.46 ms | 5.72 and 7.19 ms |
+| Leap, through its eyes and from behind | 4.50 and 4.15 ms | 5.12 and 5.53 ms |
+| Start screen | 4.32 ms | 4.36 ms |
+
+The rules were proved again for all three paces on a machine with 32 cores: 284,112 checks of the climb, every forest, and 75 million of the weather. On hard a model of the owner lasts 87 s at the median.
+
+**Not known.** How the newest build runs on the phone, and how the fire sounds to somebody who listens.
+
+## 25 December 2026, day · a whole year in one wood
+
+The owner set the goal: build everything in the plans, real life first. Some thirty parts were made side by side, each in files of its own, and joined one after another.
+
+| What a player meets now | Where |
+| --- | --- |
+| Nothing appears in sight. The next tree stands there from the start, the wood round about does not change in a leap, trees are grown two ahead. | [RunLog.swift](Sources/RunLog.swift), [pops.sh](Tools/pops.sh), [hitch.sh](Tools/hitch.sh) |
+| Five kinds of tree: oak, Scots pine, silver birch, cherry, beech. Nine sorts of bark, lichens, hollows, rain tracks. Trees of a kind stand together. | `TreeKind` in [World.swift](Sources/World.swift), [Pine.swift](Sources/Pine.swift), [Birch.swift](Sources/Birch.swift), [Cherry.swift](Sources/Cherry.swift), [RindModel.swift](Sources/RindModel.swift) |
+| No trunk is straight. The wood bends in the shaders. The rules, the hands and the shade of the crown live on a straight trunk. | [TrunkLine.swift](Sources/TrunkLine.swift), [TrunkFrame.swift](Sources/TrunkFrame.swift) |
+| The trees round about are grown from trunk to twig, with every leaf on its stalk and a gap of sky between crowns. | [RingWood.cpp](Tools/RingWood.cpp), [FarWoodModel.swift](Sources/FarWoodModel.swift) |
+| A sky worked out from the air, path-traced clouds that drift and glow at dusk, a moon with its face. | [Sky.h](Sources/Sky.h), [SkyModel.swift](Sources/SkyModel.swift) |
+| A sun that moves. Light under the crown is drawn as the sun sees it, in layers that sway. Rays trace the light of a tree while it is made, and the shade under the animal live. | [Dapple.swift](Sources/Dapple.swift), [Daylight.swift](Sources/Daylight.swift), [Tracing.swift](Sources/Tracing.swift) |
+| A camera behind the scene: sun rays, soft glow, slow exposure, bright and dark held in one picture, HDR on a screen that has it. | [Lens.swift](Sources/Lens.swift), [Lens.h](Sources/Lens.h) |
+| A year: spring buds, summer, autumn, snow, ice, fog and thaw, 450 m to a season. Wet bark, ice, moss, wet leaves and drifts let claws slide a little, gusts push. No heart is ever lost to them, and Options turns it off. | [Season.swift](Sources/Season.swift), [Winter.swift](Sources/Winter.swift), [Ascent.swift](Sources/Ascent.swift) |
+| A robin, a bumblebee, a second squirrel, a pine marten at dusk, each with its sound. | [Visitor.swift](Sources/Visitor.swift), [Robin.swift](Sources/Robin.swift), [Bee.swift](Sources/Bee.swift), [Voices.swift](Sources/Voices.swift) |
+| A leaner squirrel with a back of one piece, a bound that gathers and stretches, a leap in one long line. | [Squirrel.swift](Sources/Squirrel.swift), [Flight.swift](Sources/Flight.swift) |
+| Three paces, practice of a missed branch, what ended the run, 32 goals, records, eight coats. | [Options.swift](Sources/Options.swift), [Goals.swift](Sources/Goals.swift), [Records.swift](Sources/Records.swift), [Coats.swift](Sources/Coats.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% | that morning, median |
+| --- | --- | --- | --- |
+| Through its eyes | 6.91 ms | 7.33 ms | 3.35 ms |
+| From behind | 7.60 ms | 8.00 ms | 3.91 ms |
+| Leap, through its eyes and from behind | 5.27 and 5.51 ms | 7.10 and 7.46 ms | 2.33 and 2.63 ms |
+| Start screen | 5.22 ms | 5.25 ms | 3.13 ms |
+
+The proof of the weather ran at all three paces on a machine with 32 cores: 960,000 climbs of the latest player that the rules allow, in the worst weather, without a heart lost.
+
+**Not known.** Heat, frame rate and battery on a phone. The picture costs about twice what it did in the morning, and bringing that down is in hand.
+
+## 25 December 2026, night · the wood and the squirrel made anew
+
+Several people worked on the picture and the sound at once, each on files of their own, in up to four rounds, and the parts were joined after every round.
+
+| Part | Where |
+| --- | --- |
+| Arms solved anew for every frame, hair and light in it, tail, leap | [ArmsModel.swift](Sources/ArmsModel.swift), [Paws.swift](Sources/Paws.swift), [Squirrel.swift](Sources/Squirrel.swift), [Arms.h](Sources/Arms.h), [Squirrel.h](Sources/Squirrel.h), [Fur.h](Sources/Fur.h), baked by [SquirrelBake.swift](Tools/SquirrelBake.swift) |
+| The trees round about, the floor, the sky | [FarWood.swift](Sources/FarWood.swift), [FarWoodModel.swift](Sources/FarWoodModel.swift), [FarWood.h](Sources/FarWood.h), [Sky.h](Sources/Sky.h), baked by [farwood.py](Tools/farwood.py) in Blender |
+| Bark, moss, limbs, characters of oak | [Bark.h](Sources/Bark.h), [Moss.h](Sources/Moss.h), [Oak.swift](Sources/Oak.swift), textures from [plates.sh](Tools/plates.sh), [cushion.sh](Tools/cushion.sh) and [detail.sh](Tools/detail.sh) |
+| Leaves, and the light that falls through them | [Leaves.h](Sources/Leaves.h), [Foliage.swift](Sources/Foliage.swift), [FoliageModel.swift](Sources/FoliageModel.swift), [Dapple.swift](Sources/Dapple.swift) |
+| Ivy, fungi, holes, ferns | [Life.swift](Sources/Life.swift), [LifeModel.swift](Sources/LifeModel.swift), [Life.h](Sources/Life.h) |
+| Light, shade, air, exposure, finds, the camera behind | [Common.h](Sources/Common.h), [Forest.metal](Sources/Forest.metal), [Shade.h](Sources/Shade.h), [BodyShade.swift](Sources/BodyShade.swift), [ChaseView.swift](Sources/ChaseView.swift), [Flight.swift](Sources/Flight.swift), [Finds.h](Sources/Finds.h) |
+| Four samples per pixel, two when the phone is hot or late | [Presentation.swift](Sources/Presentation.swift), [Metal4Drawing.swift](Sources/Metal4Drawing.swift) |
+| The bound, wind, rain and the leap for the ear | [WoodlandAudio.swift](Sources/WoodlandAudio.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% |
+| --- | --- | --- |
+| Through its eyes | 2.90 ms | 3.24 ms |
+| From behind | 3.19 ms | 3.70 ms |
+| Leap, through its eyes and from behind | 2.10 and 2.27 ms | 3.06 and 3.08 ms |
+| Start screen | 2.79 ms | 2.83 ms |
+
+`Tools/inspect.sh OUT --cost` gives these numbers, `COST_PARTS=1` with each part left out in turn. Textures take 127 MB and a tree about 110 MB.
+
+**Not known.** Heat, frame rate and battery on a phone. Nobody has listened to the new sound. The camera and the leap were judged from stills and checks, not by playing.
+
+## 25 December 2026, night · a fast run
+
+| What changed | Where |
+| --- | --- |
+| The climb starts at 2.75 m/s and reaches 5 m/s after 56 m of fresh bark, 15 s into a clean run. A square hit costs 20 m of that ramp, made good in under five seconds. A boost reaches 6.25 m/s. The practice oak keeps its old pace and its exact results. | `Climb.Legs` in [Climb.swift](Sources/Climb.swift) |
+| Rows, sight, trails, boosts and hearts are spaced for the pace at which they are met, and every stretch is proved for it, also against a player who holds a full turn and grazes his way through. | [Forest.swift](Sources/Forest.swift) |
+| A tree is 175 to 195 m tall, so that a leap comes every 38 s as before. The tallest takes 156 MB on the GPU and 0.8 s to grow on an M3 Pro. | Forest.swift, `MossBeds` in [Oak.swift](Sources/Oak.swift) |
+| Above 2 m/s the squirrel bounds: both hands, both hind feet, a short flight. The stride grows to 0.90 m, with 5.6 bounds a second at most. | `Climb.Steps`, `ViewPose` in [Renderer.swift](Sources/Renderer.swift), [Squirrel.swift](Sources/Squirrel.swift) |
+
+| Check | Result |
+| --- | --- |
+| Model players, 200 woods each, alive after three minutes | weak 69% (49.5% before), middling 99% (99.5%), good 100% (100%) |
+| Last useful turn after a row comes into view | never less than 1.15 s |
+| Gait over 15 minutes of climbing | 3.16 million checks: a planted hand never slides, no hand enters wood |
+
+Recordings of endless runs made before this no longer replay, and best heights from before are not comparable. Heat, frame rate and the feel of the steering are for the phone.
+
+## 24 December 2026, late · nothing pauses a climb by itself
+
+The owner met pauses in the middle of a climb, and asked for every text about tilt to go.
+
+**Cause.** The rules allowed two. A gap of more than 0.1 s between two readings, or a reading that arrived more than 0.1 s late, counted as a lost sensor. Any hitch of the phone does that, and taking up a new tree is one. And a phone held within about 16° of flat counted as lying down. Which of them the owner met is not known, because nothing was recorded.
+
+| What changed | Where |
+| --- | --- |
+| Late, missing or broken readings never stop a climb. The last lean holds for 0.25 s, fades over the next 0.25 s, and the next reading steers from the same neutral. | `MotionSteering` in [Tilt.swift](Sources/Tilt.swift) |
+| Nearly flat, the sideways part of gravity steers. It meets the usual angle without a jump. A start works in any position, also before the sensor has said a word. | `lean` and `calibrate` in Tilt.swift |
+| After a second of silence the sensor is asked again, and a finger may steer meanwhile. | `listen` and `acceptsDrag` in [Session.swift](Sources/Session.swift) |
+| Swipes from the edge of the screen belong to the game first, so that a thumb does not pull down a panel, which pauses it. | [Nutty.swift](Sources/Nutty.swift) |
+| No text about tilt on any screen. | Nutty.swift |
+
 ## 24 December 2026, night · start at once, and two buttons
 
 The owner played the build on the phone. Everything worked. Two of the points raised are settled here: nobody should have to hold the phone still before a start, and the start screen should have nothing but Start and Options.
@@ -50,7 +169,7 @@ The owner played the endless climb on his iPhone. He found the trees too short a
 
 | What changed | Where |
 | --- | --- |
-| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. | [Forest.swift](Sources/Forest.swift), `TrunkGrid` in [Oak.swift](Sources/Oak.swift) |
+| A tree is sixty metres instead of seventeen: four proved stretches on top of each other. A leap comes every forty seconds. (Since 25 December a tree is 175 to 195 m, for the faster run.) | [Forest.swift](Sources/Forest.swift), `TrunkGrid` in [Oak.swift](Sources/Oak.swift) |
 | A real forest floor. Every trunk stands on it, with roots at the first tree. In a leap the floor of the next tree takes over. | `crownRay` in [Forest.metal](Sources/Forest.metal), `ForestFrame.floor` in [Renderer.swift](Sources/Renderer.swift) |
 | The arm that lost its paw in the middle of a leap is whole. | `grid` in [Renderer.swift](Sources/Renderer.swift) |
 | Hour and weather follow the metres climbed, one day in 240 m. | [Daylight.swift](Sources/Daylight.swift), [Weather.swift](Sources/Weather.swift) |

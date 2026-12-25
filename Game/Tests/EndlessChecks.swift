@@ -21,12 +21,15 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
     var trees = 1, shots = 0, nextShot = 0.0, hearts = 3, letGo = false, stage = 0
 
     static func main() {
+        // A driver that aborts must still show how far the run had come.
+        setbuf(stdout,nil)
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        for key in ["bestMetres","bestEndlessMetres","bestAcorns","highRate","telemetry","dragOnly","kind"] {
+        for key in ["bestMetres","bestEndlessMetres","bestAcorns","records","pace","highRate","telemetry","dragOnly","kind"] {
             UserDefaults.standard.removeObject(forKey:key)
         }
+        if let file = RecordStore.usual {try? FileManager.default.removeItem(at:file)}
         let runner = EndlessChecks()
         app.delegate = runner
         withExtendedLifetime(runner) {app.run()}
@@ -113,7 +116,8 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
             return
         }
         if now-began > 60+Double(goal)*50 {fail("Too slow")}
-        session.dragInput(letGo ? 0 : AuditDriver.steer(run))
+        // It steers into a limb now and then, but only with all its hearts: the run is to get to the goal.
+        session.dragInput(letGo ? 0 : AuditDriver.steer(run,lapses:run.hearts == run.full))
     }
 
     func snapshot(_ name: String) {

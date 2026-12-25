@@ -22,11 +22,16 @@ struct SurfaceChecks {
         }
         let colour = try texture("Bark",2048,8192,.astc_6x6_srgb)
         let grain = try texture("Grain",2048,8192,.astc_5x5_ldr)
-        let fine = try texture("Detail",4096,4096,.astc_4x4_ldr)
-        let sky = try texture("Canopy",4096,2048,.astc_5x5_srgb)
+        let fine = try texture("Detail",2048,2048,.astc_4x4_ldr)
+        let sky = try texture("Canopy",2048,1024,.astc_5x5_srgb)
         let coat = try texture("Coat",1024,1536,.astc_4x4_ldr)
         let shoots = try texture("Sprigs",2048,2048,.astc_4x4_srgb)
-        print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat,shoots].reduce(0){$0+$1.allocatedSize})
+        // The close bark is laid over the broad chart. Its colour is sRGB, its form and the moss are data.
+        let plates = try texture("Plates",4096,4096,.astc_6x6_srgb)
+        let form = try texture("Form",4096,4096,.astc_6x6_ldr)
+        let cushion = try texture("Cushion",2048,2048,.astc_4x4_ldr)
+        let bare = try texture("BareWood",2048,4096,.astc_6x6_ldr)
+        print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat,shoots,plates,form,cushion,bare].reduce(0){$0+$1.allocatedSize})
         let roughPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : nil
         let reference = try roughPath.map {try Array(Data(contentsOf:URL(fileURLWithPath:$0)))}
         if let reference {precondition(reference.count==256*2304)}

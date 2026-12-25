@@ -27,7 +27,7 @@ struct RecordChecks {
                     let t = Double(index)/100
                     motion.receive(x:0,y:-1,measured:t,received:t+0.003)
                 }
-                precondition(motion.begin(at:1))
+                motion.begin(at:1)
             }
             for tick in 0..<2400 where run.phase == .climbing {
                 let pause = name=="clean" && tick>=270
@@ -50,7 +50,7 @@ struct RecordChecks {
                         motion.receive(x:sin(angle),y:-cos(angle),measured:t,received:delivery)
                         sampleIndex += 1
                     }
-                    precondition(motion.problem(at:due) == nil)
+                    precondition(!motion.silent(at:due))
                     reading = motion.reading(at:due)
                     value = reading!.demand
                 }
@@ -85,17 +85,19 @@ struct RecordChecks {
         let saved = try FileManager.default.contentsOfDirectory(atPath:tmp.path)
         precondition(saved.count==4)
         try endless(tmp)
+        try endless(tmp,weather:true)
         try longRun(tmp)
         print("Passed recording opt-in, pause, contacts, exact replay and rejection of corrupt data")
     }
 
     /// A whole endless run, over several trees with hits, as the audit's driver climbs it.
-    static func endless(_ tmp: URL) throws {
-        let folder = tmp.appendingPathComponent("endless")
+    /// With weather the recording says so, and replays only in it.
+    static func endless(_ tmp: URL, weather: Bool = false) throws {
+        let folder = tmp.appendingPathComponent(weather ? "weather" : "endless")
         let seed: UInt32 = 20_261_224
         precondition(RunRecord.configured(at:0,seed:seed,environment:[:]) == nil)
-        let tape = RunRecord(1,folder:folder,seed:seed)
-        var run = Ascent(.endless,seed:seed), readings = [Float](), leaps = 0, hits = 0
+        let tape = RunRecord(1,folder:folder,seed:seed,weather:weather)
+        var run = Ascent(.endless,seed:seed,weather:weather), readings = [Float](), leaps = 0, hits = 0
         run.start()
         var open = ""
         while run.phase == .climbing {
@@ -130,6 +132,9 @@ struct RecordChecks {
         for column in [0,1,2,3,4,5,6,7,8] {rejected(changed(10,column,"nan"))}
         rejected(changed(121,8,"0"))                           // the checksum of tick 120
         rejected(changed(0,2,String(seed+1)))                  // another wood
+        let mark = ",weather\n"                                // the other choice of weather
+        rejected(weather ? text.replacingOccurrences(of:mark,with:"\n")
+                 : lines[0]+mark+lines.dropFirst().joined(separator:"\n"))
         rejected(lines.dropLast(2).joined(separator:"\n")+"\n") // cut short
         rejected(text+lines[2]+"\n")
         // Steering that no longer leads where it did, on every row from the start.
@@ -156,8 +161,9 @@ struct RecordChecks {
         watch.resume()
         defer {watch.cancel()}
         let seed: UInt32 = 20_261_224, ticks = 216_000
-        let tape = RunRecord(1,folder:folder,seed:seed)
-        var run = Ascent(.endless,seed:seed)
+        // At the easy pace: at the others the driver does not last that long.
+        let tape = RunRecord(1,folder:folder,seed:seed,tempo:.easy)
+        var run = Ascent(.endless,seed:seed,tempo:.easy)
         run.start()
         while run.ticks < ticks {
             precondition(run.phase == .climbing,"The driver must last half an hour")

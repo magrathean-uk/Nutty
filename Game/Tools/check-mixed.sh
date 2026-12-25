@@ -34,7 +34,7 @@ for capture in "$@"; do
     if [[ "$scenario" == endless ]]; then
         if [[ ! -x "$work/endless" ]]; then
             xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 6 -parse-as-library \
-                "$game"/Sources/{World,Climb,Ascent,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift \
+                "$game"/Sources/{World,Climb,Ascent,Season,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift \
                 "$game/Tests/CaptureChecks.swift" -o "$work/endless"
         fi
         if [[ -f "$raw" ]]; then

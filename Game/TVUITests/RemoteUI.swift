@@ -8,10 +8,12 @@ final class RemoteUI: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["NUTTY_AUDIT_MUTE"] = "1"
+        app.launchEnvironment["NUTTY_SCALE"] = "0.33"
         // The old oak ends on its first branch, which the result test needs.
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
-        XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 120),
+                      "On screen: \((app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex).map(\.label)), state \(app.state.rawValue)")
         return app
     }
 

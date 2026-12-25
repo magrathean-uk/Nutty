@@ -115,7 +115,7 @@ Use independent random sequences for simulation, decorative effects and sound va
 
 ### Which anti-aliasing method earns its cost?
 
-Use [the phone comparison](15-Effects-and-immersion.md). Measure native 1× first and keep it if it holds the target rate. If it does not, try MetalFX Temporal with a single-sample scene. Avoid additional temporal AA and MSAA on that path. Reserve up to 2× MSAA for the native or spatial fallback if it improves leaf edges. Retain the earlier 4× Mac measurements as history.
+Use [the phone comparison](15-Effects-and-immersion.md). Native 1× with four samples is the default since 24 December 2026. Measure it first and keep it if it holds the target rate. If it does not, go down to two samples or one, then try MetalFX Temporal with a single-sample scene. Avoid additional temporal AA and MSAA on that path.
 
 Compare the following at matched total GPU time on the same turn. Check scaler availability, supported formats, content dimensions and ratios on each OS and GPU before selecting a path. Keep an ordinary resolved Metal output available if a scaler is unsupported.
 
