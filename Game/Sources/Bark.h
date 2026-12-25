@@ -443,7 +443,7 @@ inline Lie paperLie(Lie a) {
     return a;
 }
 // The scan was lit softly and warm. In the light of this wood the paper has to be deeper to be as orange.
-constant float3 paperHue=float3(.88f,.69f,.61f);
+constant float3 paperHue=float3(.80f,.70f,.66f);
 // The trunk of a pine at height `y`: thick grey plates at the foot, redder as they thin out, and from
 // `start` metres on the orange paper, which first shows where single plates have come off.
 inline Wood pineTrunk(texture2d<float> grain,DenseBark dense,DenseBark paper,Lie lie,float turn,float y,float start,

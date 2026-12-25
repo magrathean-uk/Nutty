@@ -86,11 +86,13 @@ inline float3 cloudsAt(float2 at,float row,float high,float pixel,float2 q,textu
     float edge=a.a*(1.f-a.a), cover=edge>.004f ? saturate(a.a+edge*(row>.5f ? .35f : 1.3f)*tornAt(q,noise)) : a.a;
     return float3(float2(a.r*a.r*1.2f,lit*lit*2.5f)*(cover/max(a.a,.01f)),cover);
 }
-// All clouds along `d`. They drift by a few degrees and back in many minutes, no more, for the light in them
-// belongs to one place of the sun. A shower comes up from where the wind blows.
+// All clouds along `d`. They drift over the wood and back in some minutes, so that every tree has another sky
+// above it and mostly some blue. The light in them belongs to one place of the sun, so they do not go round.
+// A shower comes up from where the wind blows.
 inline float3 cloudLook(float3 d,float3 sun,float pixel,constant Frame& f,texture2d<float> clouds,texture2d<float> noise) {
     float t=f.eyeTime.w;
-    float2 q=d.xz/(d.y+.35f)+float2(.21f*sin(t*.0083f+.6f),.16f*sin(t*.0061f+2.1f));
+    float2 off=normalize(sun.xz);
+    float2 q=d.xz/(d.y+.35f)+off*(-.42f+.46f*sin(t*.0131f+2.4f))+float2(-off.y,off.x)*(.10f+.44f*sin(t*.0093f+.4f));
     float Q=dot(q,q), y=(sqrt(max(0.f,1.f+Q*(1.f-.1225f)))-.35f*Q)/(1.f+Q);
     y=clamp(y,0.f,1.f);
     float2 flat=q/max(1e-4f,sqrt(Q)), to=normalize(sun.xz);
@@ -192,9 +194,12 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
     // Through a whole sheet of rain cloud little of the colour of a low sun comes down, and less of its light.
     float sheet=f.air.y*(1.f-smoothstep(4.f,30.f,high));
     sun=mix(sun,float3(dot(sun,float3(.21f,.72f,.07f)))*float3(1.06f,.98f,.98f),.72f*f.air.y)*(1.f-.35f*sheet);
+    // A low sun shines on their undersides, and they glow against a sky that has gone deep. By night they are
+    // dark, but for their edges.
+    float eve=smoothstep(16.f,3.f,high)*(1.f-smoothstep(-3.f,-7.f,high))*(1.f-sheet), dark=smoothstep(-5.f,-12.f,high);
     // Light that has gone through so much water has lost its blue: a rain cloud is grey.
     even=mix(even,float3(dot(even,float3(.21f,.72f,.07f)))*float3(.97f,1.f,1.05f),.8f*f.air.y);
-    float3 lit=cloud.x*(even*mix(1.05f,.62f,f.air.y)+sun*float3(.030f,.036f,.024f))+cloud.y*sun*mix(.39f,.27f,f.air.y);
+    float3 lit=cloud.x*mix(.55f+.45f*cloud.x,1.f,f.air.y)*(even*(mix(1.05f,.62f,f.air.y)*(1.f-.42f*eve-.55f*dark))+sun*float3(.030f,.036f,.024f))+cloud.y*sun*(mix(.39f,.27f,f.air.y)*(1.f+3.6f*eve));
     // Where it is thin the glow behind it comes through, and its edge blazes.
     if(thin>0.f)lit+=(hazy*(.55f*ahead(c,.86f)+.10f*ahead(c,.965f))+moony*(.5f*ahead(m,.86f)))*(thin*blue.a*(1.f-.8f*f.air.y));
     return sky*clear+lit;

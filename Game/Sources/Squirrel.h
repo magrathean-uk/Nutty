@@ -66,7 +66,7 @@ inline float3 squirrelEye(float3 d,float side) {
 // `umber` is 1 for what is brown and not russet: a marten, or a nut.
 inline float3 squirrelTint(float3 base,constant Frame& f,float umber=0) {
     float grey=dot(base,float3(.25f,.62f,.13f));
-    base=mix(float3(grey),base,mix(.63f,.72f,f.look.w))*float3(.80f,.80f,.76f);
+    base=mix(float3(grey),base,mix(.72f,.98f,f.look.w))*mix(float3(.80f,.80f,.76f),float3(1.02f,.90f,.80f),f.look.w);
     base=mix(base,grey*mix(float3(1.44f,.96f,.55f),float3(1.22f,.98f,.70f),umber),.75f*reddening(f));
     return base*(1.f-.17f*f.weather.y);
 }
@@ -77,7 +77,7 @@ inline float3 squirrelOwn(float3 base,float3 tone) {
 }
 // Under the moon colour goes, and what light there is lies on the fur rather than on the bark.
 inline float3 squirrelFinish(float3 c,constant Frame& f) {
-    c*=mix(1.f,.82f,f.look.w);
+    c*=mix(1.f,.95f,f.look.w);
     float night=f.skylight.w;
     if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.09f,.98f,.82f),.34f*night)*(1.f-.10f*night*night);
     // Full sun must not bleach the coat: what is brightest is held back and keeps its colour.
