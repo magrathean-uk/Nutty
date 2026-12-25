@@ -145,6 +145,17 @@ inline float grained(float2 at,float there,constant Frame& f) {
     float grain=fract(52.9829189f*fract(dot(at,float2(.06711056f,.00583715f))));
     return f.feedback.w<0.f ? floor(saturate(there)*-f.feedback.w+grain)/-f.feedback.w : (grain<there ? 1.f : 0.f);
 }
+// From behind the squirrel no limb may stand between it and the eye, nor shut out the picture as the eye goes
+// past. That much of the wood at `p` is there. The foot of the limb stays on the bark, and so does its
+// shade. ChaseView.swift has the same numbers.
+inline float outOfTheWay(float3 p,constant Frame& f) {
+    if(f.clear.w<=0.f)return 1.f;
+    float3 way=f.clear.xyz-f.eyeTime.xyz, to=p-f.eyeTime.xyz;
+    float along=dot(to,way)/dot(way,way);
+    float there=max(smoothstep(.17f,.36f,length(to-way*saturate(along))),smoothstep(.75f,1.f,along));
+    if(f.skyShift.w<=0.f)there=max(there,1.f-smoothstep(.02f,.07f,length(p.xz)-f.feedback.y));
+    return mix(1.f,there,f.clear.w);
+}
 inline float shadowEdge(float2 q) { return 1.f-smoothstep(.93f,.995f,max(abs(q.x),abs(q.y))); }
 constant float shadowTexel=1.f/1536.f;
 inline float visibility(float3 p,constant Frame& f,depth2d<float> map) {

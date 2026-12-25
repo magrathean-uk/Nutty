@@ -144,7 +144,7 @@ inline SquirrelLight armLight(float direct,float3 p,constant Frame& f) {
     l.sun=f.sun.xyz*direct;
     float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
     // So near the eye they lie in the shade of the head. A little more of the sky keeps them off the bark.
-    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.45f*f.skylight.w)*(1.f+.50f*(1.f-f.skylight.w)+1.1f*f.skylight.w*f.skylight.w);
+    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.05f*f.skylight.w)*(1.f+.50f*(1.f-f.skylight.w)+1.1f*f.skylight.w*f.skylight.w);
     l.ground=f.ground.xyz;
     l.side=mix(l.sky*float3(.74f,.70f,.48f)+f.sun.xyz*.03f,l.sky,f.skylight.w);
     l.wood=f.skyShift.w<.5f ? .45f+.55f*smoothstep(-.02f,.075f,length(p.xz)-f.feedback.y) : 1.f;
@@ -160,7 +160,7 @@ inline float3 armTint(float3 base,constant Frame& f) {
 inline float3 armFinish(float3 lit,constant Frame& f) {
     float grey=dot(lit,float3(.21f,.72f,.07f));
     if(f.skylight.w>0.f)
-        lit=mix(lit,grey*float3(.80f,.98f,1.36f),.60f*f.skylight.w)*(1.f+.70f*f.skylight.w*f.skylight.w);
+        lit=mix(lit,grey*float3(1.10f,.97f,.80f),.62f*f.skylight.w)*(1.f+.12f*f.skylight.w*f.skylight.w);
     // Full sun on fur this close must not bleach it: what is brightest is held back and keeps its colour.
     constexpr float knee=.13f;
     float over=max(0.f,grey-knee);

@@ -362,6 +362,41 @@ struct Inspect {
                 views.append(p)
             }
         }
+        if let pass = ProcessInfo.processInfo.environment["PASS_VIEWS"] {
+            // Close past a limb from behind at 5 m/s, as "tree,limb,side": 18 sixtieths of a second. The side is
+            // -1 or 1 where the body just clears the wood.
+            let v = pass.split(separator:",").compactMap {Float($0)}, course = Forest(seed:7).tree(Int(v[0])), limb = course.boughs[Int(v[1])]
+            renderer.keep([course],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+            views = (0..<18).map { i in
+                let height = limb.height-0.35+Float(i)*5/60
+                var p = ViewPose(height:height,angle:limb.angle+v[2]*(limb.halfWidth+Climb.Tuning.bodyHalfWidth),stride:height/0.9,time:20+Float(i)/60)
+                (p.course,p.boughs,p.chase,p.tree,p.wood,p.climbed) = (course,course.boughs,1,Int(v[0]),7,20)
+                return p
+            }
+        }
+        // A whole run with the pilot of the audits at the controls, over so many trees, as a film of
+        // sixtieths. RUN_STEP=6 takes every sixth picture, RUN_FROM and RUN_TO are seconds.
+        var numbers: [Int]?
+        if let count = Int(ProcessInfo.processInfo.environment["RUN_VIEWS"] ?? "") {
+            func setting(_ name: String, _ other: Double) -> Double {Double(ProcessInfo.processInfo.environment[name] ?? "") ?? other}
+            let seed = UInt32(setting("SEED",7)), step = Int(setting("RUN_STEP",6)), from = setting("RUN_FROM",0), to = setting("RUN_TO",1e9)
+            var run = Ascent(.endless,seed:seed), last = run, frame = 0
+            views = []
+            numbers = []
+            run.start()
+            while run.tree < count && run.phase == .climbing {
+                for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
+                let now = Double(frame)/60
+                if frame.isMultiple(of:step), now >= from, now < to {
+                    var p = ViewPose(from:last,to:run,blend:1)
+                    p.chase = Float(setting("RUN_CHASE",1))
+                    views.append(p)
+                    numbers!.append(frame)
+                }
+                frame += 1
+            }
+            print("Run of",frame,"frames,",run.metres,"m, hearts left",run.hearts)
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
         // Any of the views from behind the squirrel.
@@ -384,6 +419,11 @@ struct Inspect {
                     }
                 }
                 if behind {pose.chase = 1}
+                if numbers != nil {
+                    for course in [pose.course]+(pose.next.map {[$0.course]} ?? []) where renderer.model(course) == nil {
+                        renderer.keep([pose.course]+(pose.next.map {[$0.course]} ?? []),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                    }
+                }
                 if !cameras.isEmpty {renderer.closeUp = cameras[i % cameras.count]}
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(width)/Float(height))
                 cmd.commit()
@@ -400,7 +440,7 @@ struct Inspect {
                 let image=CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:width*4,
                                   space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:bytes as CFData)!,
                                   decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
-                let url=folder.appendingPathComponent("pose-\(i).png")
+                let url=folder.appendingPathComponent(numbers.map {String(format:"run-%05d.png",$0[i])} ?? "pose-\(i).png")
                 let dst=CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString,1,nil)!
                 CGImageDestinationAddImage(dst,image,nil)
                 precondition(CGImageDestinationFinalize(dst))

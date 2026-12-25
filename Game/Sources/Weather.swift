@@ -80,7 +80,7 @@ struct Showers {
     private static let leaves = 56
     /// Dust in the air of a fast run.
     private static let dust = 64
-    let rain, fall, air, glow: MTLRenderPipelineState
+    let rain, fall, air, glow, find: MTLRenderPipelineState
     /// Rain is hidden by wood but hides nothing.
     private let glass: MTLDepthStencilState
 
@@ -110,6 +110,7 @@ struct Showers {
         // Seen as the drops are, only smaller and slower.
         air = try pipeline("air","rain",blended:true)
         glow = try pipeline("glow","glow",blended:true)
+        find = try pipeline("findGlow","findGlow",blended:true)
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = false

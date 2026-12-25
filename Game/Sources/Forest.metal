@@ -22,7 +22,7 @@ inline Vertex moveOak(Vertex v,constant Frame& f,device const float4* weights,ui
 }
 
 // Finds rest on the bark and turn with its face. Chips fly out from the break.
-inline Vertex carry(Vertex v,constant Place& at) {
+inline Vertex carry(Vertex v,constant Place& at,constant Frame& f) {
     float3 p=v.p.xyz, n=v.n.xyz;
     float s=sin(at.spin.x),c=cos(at.spin.x);
     if(at.part.x==4) {
@@ -33,6 +33,13 @@ inline Vertex carry(Vertex v,constant Place& at) {
         // Up the trunk with the squirrel's push, outwards, then down.
         p+=float3(sin(k*3.f+own)*.9f,2.7f+1.3f*cos(own),.42f+.36f*sin(own))*t*(1.f-.22f*t);
         p.y-=4.9f*t*t;
+    } else if(v.p.w==11.f) {
+        // The winged seeds twirl on their thread, faster when the wind takes them. FindModels has the same line.
+        float a=f.breeze.x*2.6f+1.1f*sin(f.breeze.x*.71f+at.spin.z)+at.spin.z*2.f, sa=sin(a), ca=cos(a);
+        p.z-=.027f;
+        p.xz=float2(p.x*ca+p.z*sa,p.z*ca-p.x*sa);
+        n.xz=float2(n.x*ca+n.z*sa,n.z*ca-n.x*sa);
+        p.z+=.027f;
     }
     p*=at.spin.y;
     v.p.xyz=at.origin.xyz+float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
@@ -43,7 +50,7 @@ inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const flo
                   device const float4* weights,uint i) {
     if(at.part.x==5) return squirrelPlace(v,f,weights,i);
     if(at.part.x>2){
-        Vertex there=carry(v,at);
+        Vertex there=carry(v,at,f);
         Raster o=seenAt(there.p.xyz,there.n.xyz,there,f);
         o.local=v.p.xyz;
         return o;
@@ -86,6 +93,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
     if(!solid) {
         there=at.origin.w;
         if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+        if(i.kind>=1.f && i.kind<1.5f)there=min(there,outOfTheWay(p,f));
         there=grained(i.clip.xy,there,f);
         if(there<=0.f)discard_fragment();
     }
@@ -109,7 +117,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
     bool wood=i.kind<1.5f, arm=i.kind>1.5f && i.kind<5.5f, find=i.kind>7.5f;
     if(find){
         float3 axis=surfaceU(dx,dy,tx,ty,normalize(float3(p.z,0,-p.x)));
-        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,f.eyeTime.w,detail);
+        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail);
         s.base=look.base;
         s.normal=look.normal;
         s.rough=look.rough;
@@ -179,7 +187,8 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
             // Finds catch the moon: a hard point on the shell and a pale rim, over a little of
             // their own colour.
             float h2=NoH*NoH, h8=h2*h2*h2*h2, rim=(1-NoV)*(1-NoV);
-            night+=(f.sun.xyz*(h8*h8*h8*h8*h8*.6f+rim*.10f)+s.base*.12f)*f.skylight.w;
+            night+=(f.sun.xyz*(h8*h8*h8*h8*h8*.6f+rim*.10f)+s.base*(i.kind<11.5f ? .10f : .02f))*f.skylight.w;
+            if(i.kind>14.5f)night=mix(night,dot(night,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.3f),.55f*f.skylight.w);
         } else {
             if(wood) night+=barkMoon(s,f,direct,NoH,NoV);
             // A limb stands out from the trunk behind it: that is what the squirrel must dodge.

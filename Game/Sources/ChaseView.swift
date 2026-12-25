@@ -35,14 +35,12 @@ struct ChaseView {
         let swell = flight?.swell ?? 0
         let far = chest-body.forward*(Self.back+0.24*swell)+body.back*(Self.out+0.20*swell)
         self.chest = chest
-        // Pulled right in, it is beside the back: just over a limb that the squirrel has cleared.
-        let near = chest-body.forward*0.07+body.back*0.25
-        let room = body.air < 1 ? Self.room(from:chest,to:far,near:near,boughs:body.pose.boughs) : 1
-        var place = near+(far-near)*(room+(1-room)*body.air)
+        // It never gives way to a limb: that would be a jolt for each one it passes. The wood in between
+        // goes instead, see `shown(_:eye:chest:)`.
+        var place = far
         let shift = body.pose.reaction
         place += body.right*shift.x+body.forward*shift.y+body.back*shift.z
-        // Close in, it tips towards the bark to keep the animal in the picture.
-        let pitch = ViewPose.pitch+shift.w+0.45*(1-room)*(1-body.air)
+        let pitch = ViewPose.pitch+shift.w
         let look = body.forward*cos(pitch)-body.back*sin(pitch)
         let top = body.back*cos(pitch)+body.forward*sin(pitch)
         // In the air the flight already holds the frame, so only the place moves.
@@ -53,34 +51,18 @@ struct ChaseView {
         self.up = simd_normalize(simd_mix(up,crown,V(repeating:t)))
     }
 
-    /// How far out from `near` towards `far` the camera may stand with no limb between it and
-    /// the chest: 1 in open air. It shrinks smoothly as wood comes into the line, so the
-    /// camera slides in and out rather than jumping.
-    private static func room(from chest: V, to far: V, near: V, boughs: [Limb]) -> Float {
-        var room: Float = 1
-        for k in 1...24 {
-            let s = Float(k)/24
-            let p = near+(far-near)*s
-            let blocked = max(blocks(p,boughs),blocks(chest+(p-chest)*0.65,boughs))
-            room = min(room,1-blocked*(1-s+1/24))
-        }
-        return max(0,room)
+    /// Metres round the line from the eye to the back in which no limb is drawn, and those over which it
+    /// comes back. `outOfTheWay` in Common.h has the same numbers.
+    static let gone: Float = 0.17, whole: Float = 0.36
+    /// How much is drawn of the wood of a limb at `p`, 0...1. Beside the squirrel itself all of it is.
+    static func shown(_ p: V, eye: V, chest: V) -> Float {
+        let way = chest-eye, to = p-eye, along = simd_dot(to,way)/simd_dot(way,way)
+        let off = simd_distance(to,way*min(1,max(0,along)))
+        return max(ease((off-gone)/(whole-gone)),ease((along-0.75)/0.25))
     }
-
-    /// 1 inside the wood of a bough, falling to 0 a little way off it. The shape follows the
-    /// drawn limbs: out along the radius, sweeping aside, rising and tapering.
-    private static func blocks(_ p: V, _ boughs: [Limb]) -> Float {
-        var most: Float = 0
-        for limb in boughs {
-            let radial = Course.radial(limb.angle), along = simd_dot(p,radial)
-            let s = along-Course.radius
-            guard along > 0.1 && s < 2.4 else {continue}
-            let taper = max(0.35,1-0.34*max(0,s))
-            let sweep: Float = (limb.angle >= 0 ? 0.15 : -0.15)*max(0,s)
-            let across = (simd_dot(p,Course.tangent(limb.angle))-sweep)/(limb.halfWidth*Course.radius*taper+0.035)
-            let high = (p.y-limb.height-0.18*max(0,s))/(limb.radius*taper+0.035)
-            most = max(most,ease((1.35-hypotf(across,high))/0.35))
-        }
-        return most
+    /// Whether a box may hold wood that is not all there.
+    static func touches(_ centre: V, _ half: V, eye: V, chest: V) -> Bool {
+        let way = chest-eye, along = min(1,max(0,simd_dot(centre-eye,way)/simd_dot(way,way)))
+        return simd_distance(centre,eye+way*along) < whole+simd_length(half)
     }
 }
