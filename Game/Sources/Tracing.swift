@@ -17,20 +17,20 @@ private enum Rays {
 /// frame nothing and cannot flicker. Without it every corner is given the open sky, as before.
 final class LightTracer: @unchecked Sendable {
     /// Rays for each corner. They are the same ones everywhere, so more would only smooth, not calm.
-    private static let trunkRays: UInt32 = 192, limbRays: UInt32 = 96
+    private static let trunkRays: UInt32 = 192, limbRays: UInt32 = 96, sunRays: UInt32 = 16
     /// Every so many rows and columns of the trunk, and corners in one go. A small go lets a picture in between.
     private static let rows = 4, columns = 3, go = 16_384
     /// How far a ray looks, in metres. What is further away belongs to the wood round about.
     private static let reach: Float = 7
     /// All open sky, nothing thrown back.
-    static let open: UInt32 = 0xff
+    static let open: UInt32 = 0xff00_00ff
 
     private struct Job {
         var count = SIMD4<UInt32>(), grid = SIMD4<UInt32>(), sun = SIMD4<Float>(OakSun.direction,LightTracer.reach)
     }
     private let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let limbs, trunk, spread: MTLComputePipelineState
+    private let limbs, trunk, spread, shade: MTLComputePipelineState
 
     /// The renderer hands in its library, and every tree that is made later finds the tracer here.
     static func shared(_ device: MTLDevice) -> LightTracer? {lock.withLock {made?.device === device ? made : nil}}
@@ -46,12 +46,13 @@ final class LightTracer: @unchecked Sendable {
         guard Rays.wanted(device),
               let queue = device.makeCommandQueue(),
               let a = library.makeFunction(name:"traceLimbs"), let b = library.makeFunction(name:"traceTrunk"),
-              let c = library.makeFunction(name:"spreadTrunk"),
+              let c = library.makeFunction(name:"spreadTrunk"), let d = library.makeFunction(name:"shadeTrunk"),
               let limbs = try? device.makeComputePipelineState(function:a),
               let trunk = try? device.makeComputePipelineState(function:b),
-              let spread = try? device.makeComputePipelineState(function:c) else {return nil}
+              let spread = try? device.makeComputePipelineState(function:c),
+              let shade = try? device.makeComputePipelineState(function:d) else {return nil}
         queue.label = "Light of a tree"
-        (self.queue,self.limbs,self.trunk,self.spread) = (queue,limbs,trunk,spread)
+        (self.queue,self.limbs,self.trunk,self.spread,self.shade) = (queue,limbs,trunk,spread,shade)
     }
 
     struct Wood {
@@ -62,12 +63,12 @@ final class LightTracer: @unchecked Sendable {
     }
     /// Fills in the light of the trunk and of the limbs, each from its own word on. Waits until it is done.
     func light(_ wood: Wood, trunk trunkLight: (MTLBuffer,Int), limbs limbLight: (MTLBuffer,Int)) {
-        guard let structure = build(wood) else {return}
+        guard let structure = build(wood), let boughs = build(wood,limbsOnly:true) else {return}
         let span = Grove.trunkColumns, wide = span/Self.columns, tall = wood.rows/Self.rows+1
         guard let some = device.makeBuffer(length:wide*tall*16,options:.storageModePrivate) else {return}
         var job = Job()
         job.grid = SIMD4(UInt32(wood.rows),UInt32(span),UInt32(Self.rows),UInt32(Self.columns))
-        func run(_ state: MTLComputePipelineState, _ count: Int, _ bind: (MTLComputeCommandEncoder) -> Void) {
+        func run(_ state: MTLComputePipelineState, _ count: Int, _ structure: MTLAccelerationStructure, _ bind: (MTLComputeCommandEncoder) -> Void) {
             for first in stride(from:0,to:count,by:Self.go) {
                 autoreleasepool {
                     guard let command = queue.makeCommandBuffer(), let e = command.makeComputeCommandEncoder() else {return}
@@ -88,13 +89,13 @@ final class LightTracer: @unchecked Sendable {
             }
         }
         job.count.y = Self.trunkRays
-        run(trunk,wide*tall) {e in
+        run(trunk,wide*tall,structure) {e in
             e.setBuffer(some,offset:0,index:4)
             e.setBuffer(wood.trunk,offset:0,index:5)
         }
         job.count.y = Self.limbRays
         job.count.w = UInt32(limbLight.1)
-        run(limbs,wood.corners) {e in e.setBuffer(limbLight.0,offset:0,index:4)}
+        run(limbs,wood.corners,structure) {e in e.setBuffer(limbLight.0,offset:0,index:4)}
         guard let command = queue.makeCommandBuffer(), let e = command.makeComputeCommandEncoder() else {return}
         job.count = SIMD4(UInt32(wide*tall),0,0,UInt32(trunkLight.1))
         e.setComputePipelineState(spread)
@@ -106,10 +107,16 @@ final class LightTracer: @unchecked Sendable {
         e.endEncoding()
         command.commit()
         command.waitUntilCompleted()
+        // The shade of limbs on the trunk, at every corner. It goes into the byte that the others leave.
+        job.count = SIMD4(0,Self.sunRays,0,UInt32(trunkLight.1))
+        run(shade,(span+1)*(wood.rows+1),boughs) {e in
+            e.setBuffer(trunkLight.0,offset:0,index:4)
+            e.setBuffer(wood.trunk,offset:0,index:5)
+        }
     }
 
     /// The trunk with every fourth row, the limbs as they are and each leaf as a lozenge of its own size.
-    private func build(_ wood: Wood) -> MTLAccelerationStructure? {
+    private func build(_ wood: Wood, limbsOnly: Bool = false) -> MTLAccelerationStructure? {
         let span = Grove.trunkColumns+1
         var order = [UInt32](), blades = [SIMD4<Float>]()
         for row in stride(from:0,to:wood.rows-3,by:4) {
@@ -118,7 +125,7 @@ final class LightTracer: @unchecked Sendable {
                 order += [a,a+2,b,b,a+2,b+2]
             }
         }
-        for v in wood.leaves {
+        for v in limbsOnly ? [] : wood.leaves {
             let leaf = LeafRecord(v)
             guard leaf.cell < LeafRecord.shoot else {continue}
             func at(_ x: Float, _ y: Float) -> SIMD4<Float> {SIMD4(leaf.anchor+leaf.pose.act(SIMD3(x,y,0)*leaf.length),0)}
@@ -134,6 +141,7 @@ final class LightTracer: @unchecked Sendable {
         guard !order.isEmpty, let trunkOrder = device.makeBuffer(bytes:order,length:order.count*4) else {return nil}
         var parts = [triangles(wood.trunk,MemoryLayout<TrunkVertex>.stride,trunkOrder,order.count/3),
                      triangles(wood.limbs,MemoryLayout<OakVertex>.stride,wood.order,wood.triangles)]
+        if limbsOnly {parts.removeFirst()}
         if !blades.isEmpty {
             guard let list = device.makeBuffer(bytes:blades,length:blades.count*16) else {return nil}
             parts.append(triangles(list,16,nil,blades.count/3))
@@ -179,8 +187,14 @@ final class ContactTracer {
     }
 
     private static let copies = 4
-    /// Points of the maps of sky and of sun, and rays from each. A shadow has the finer edge.
-    private static let sky = (wide:64,high:104,rays:UInt32(28)), sun = (wide:192,high:312,rays:UInt32(5))
+    /// Points of the maps of sky and of sun. A shadow has the finer edge.
+    private static let sky = (wide:64,high:104), sun = (wide:192,high:312)
+    /// Rays from one point of each map, from the fewest to the most. The sky has four times as many, since
+    /// neighbours share theirs. A phone that comes late or gets hot goes down one step after another, and no
+    /// step changes a point by more than a shade or two. See RayPolicy in Presentation.swift.
+    private static let steps: [(sky: UInt32, sun: UInt32)] = [(4,3),(5,3),(6,4),(7,4),(8,5)]
+    static let most = steps.count-1
+    var step = most
     private struct Copy {let sky, sun: MTLTexture}
     /// The skin of the arms or of the body for the rays. Its tree of boxes is built once. For every picture
     /// that one is drawn over the pose at hand, which is quicker, and always starts from the same tree: a
@@ -190,7 +204,7 @@ final class ContactTracer {
         let skins: [MTLBuffer], posed: [MTLAccelerationStructure], scratch: [MTLBuffer]
         var built = false
         init?(_ device: MTLDevice, corners: Int, descriptor: (MTLBuffer?) -> MTLPrimitiveAccelerationStructureDescriptor) {
-            let skins = (0..<ContactTracer.copies).compactMap {_ in device.makeBuffer(length:corners*12,options:.storageModePrivate)}
+            let skins = (0..<ContactTracer.copies).compactMap {_ in device.makeBuffer(length:corners*12,options:ContactTracer.kept)}
             let sizes = device.accelerationStructureSizes(descriptor:descriptor(skins.first))
             let room = max(16,sizes.buildScratchBufferSize,sizes.refitScratchBufferSize)
             let scratch = skins.compactMap {_ in device.makeBuffer(length:room,options:.storageModePrivate)}
@@ -201,20 +215,28 @@ final class ContactTracer {
         }
     }
     /// By the number of corners: the arms, the body, and both while the camera moves from one to the other.
-    /// The leap has its own, under the negative number. It was meant to make the first pictures of a leap
-    /// quicker, where rays take up to 2.4 ms, and did not. The cause is still to be found.
     private var shapes: [Int:Shape] = [:]
     private let device: MTLDevice
-    private let pose, trace: MTLComputePipelineState
+    private let pose, open, middle, sun, warm: MTLComputePipelineState
     private var list: [Copy]
+    /// The middle of the sun, at every other point. Only one picture at a time uses it.
+    private let coarse: MTLTexture
+    #if PROFILE_SCENE
+    /// Marks before and after the skin, its boxes and the rays, for Tests/CostChecks.swift.
+    var marks: MTLCounterSampleBuffer?
+    private(set) var skin: MTLBuffer?
+    private static let kept = MTLResourceOptions.storageModeShared
+    #else
+    private static let kept = MTLResourceOptions.storageModePrivate
+    #endif
     private var turn = 0
     var textures: [Int:MTLTexture] {[36:list[turn].sky,37:list[turn].sun]}
     var all: [MTLTexture] {list.flatMap {[$0.sky,$0.sun]}}
 
-    private static func map(_ device: MTLDevice, _ wide: Int, _ high: Int, _ label: String) -> MTLTexture? {
+    private static func map(_ device: MTLDevice, _ wide: Int, _ high: Int, _ label: String, layers: Int = 3) -> MTLTexture? {
         let d = MTLTextureDescriptor()
         d.textureType = .type2DArray
-        (d.width,d.height,d.arrayLength,d.pixelFormat) = (wide,high,3,.r8Unorm)
+        (d.width,d.height,d.arrayLength,d.pixelFormat) = (wide,high,layers,.r8Unorm)
         d.usage = [.shaderRead,.shaderWrite]
         d.storageMode = .private
         let made = device.makeTexture(descriptor:d)
@@ -224,20 +246,22 @@ final class ContactTracer {
     init?(_ library: MTLLibrary) {
         device = library.device
         guard Rays.wanted(device),
-              let a = library.makeFunction(name:"poseSkin"), let b = library.makeFunction(name:"traceUnder"),
-              let pose = try? device.makeComputePipelineState(function:a),
-              let trace = try? device.makeComputePipelineState(function:b) else {return nil}
-        (self.pose,self.trace) = (pose,trace)
+              let coarse = Self.map(device,Self.sun.wide/2,Self.sun.high/2,"Middle of the sun") else {return nil}
+        let made = ["poseSkin","traceSky","traceSunFirst","traceSun","warmUnder"].compactMap {library.makeFunction(name:$0)}
+            .compactMap {[device] in try? device.makeComputePipelineState(function:$0)}
+        guard made.count == 5 else {return nil}
+        (pose,open,middle,sun,warm) = (made[0],made[1],made[2],made[3],made[4])
+        self.coarse = coarse
         list = []
         for _ in 0..<Self.copies {
-            guard let sky = Self.map(device,Self.sky.wide,Self.sky.high,"Sky under the animal"),
+            guard let sky = Self.map(device,Self.sky.wide,Self.sky.high,"Sky under the animal",layers:4),
                   let sun = Self.map(device,Self.sun.wide,Self.sun.high,"Sun under the animal") else {return nil}
             list.append(Copy(sky:sky,sun:sun))
         }
     }
 
     /// Before the picture that reads the maps.
-    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, sunlit: Bool, leaping: Bool) {
+    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, crown: MTLTexture, dapple: MTLTexture) {
         let corners = skins.reduce(0) {$0+$1.count}
         guard corners > 0, !laps.isEmpty else {return}
         func descriptor(_ skin: MTLBuffer?) -> MTLPrimitiveAccelerationStructureDescriptor {
@@ -248,12 +272,25 @@ final class ContactTracer {
             whole.usage = .refit
             return whole
         }
-        let key = leaping ? -corners : corners
-        if shapes[key] == nil {shapes[key] = Shape(device,corners:corners,descriptor:descriptor)}
-        guard let shape = shapes[key] else {return}
+        if shapes[corners] == nil {shapes[corners] = Shape(device,corners:corners,descriptor:descriptor)}
+        guard let shape = shapes[corners] else {return}
         turn = (turn+1)%Self.copies
         let skin = shape.skins[turn], scratch = shape.scratch[turn], structure = shape.posed[turn]
-        guard let e = command.makeComputeCommandEncoder() else {return}
+        func compute(_ mark: Int) -> MTLComputeCommandEncoder? {
+            // What does not wait for each other runs at once.
+            let way = MTLComputePassDescriptor()
+            way.dispatchType = .concurrent
+            #if PROFILE_SCENE
+            if let marks, let slot = way.sampleBufferAttachments[0] {
+                (slot.sampleBuffer,slot.startOfEncoderSampleIndex,slot.endOfEncoderSampleIndex) = (marks,mark,mark+1)
+            }
+            #endif
+            return command.makeComputeCommandEncoder(descriptor:way)
+        }
+        #if PROFILE_SCENE
+        self.skin = skin
+        #endif
+        guard let e = compute(0) else {return}
         var frame = frame
         e.label = "Skin of the animal"
         e.setComputePipelineState(pose)
@@ -283,20 +320,36 @@ final class ContactTracer {
         b.refit(sourceAccelerationStructure:shape.first,descriptor:whole,destinationAccelerationStructure:structure,
                 scratchBuffer:scratch,scratchBufferOffset:0)
         b.endEncoding()
-        guard let t = command.makeComputeCommandEncoder() else {return}
+        guard let t = compute(2) else {return}
+        let rays = Self.steps[max(0,min(Self.most,step))], maps = list[turn]
         t.label = "Light under the animal"
-        t.setComputePipelineState(trace)
         t.setBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
         t.setBuffer(radii,offset:0,index:3)
         t.setAccelerationStructure(structure,bufferIndex:4)
-        for lap in laps {
-            for (map,rays,sun) in [(list[turn].sky,Self.sky.rays,UInt32(0)),(list[turn].sun,Self.sun.rays,1)] where sun == 0 || sunlit {
-                var job = SIMD4<UInt32>(UInt32(lap.layer),rays,sun,0)
+        func run(_ state: MTLComputePipelineState, _ map: MTLTexture, _ count: UInt32) {
+            t.setComputePipelineState(state)
+            t.setTexture(map,index:0)
+            for lap in laps {
+                var job = SIMD4<UInt32>(UInt32(lap.layer),count,0,0)
                 t.setBytes(&job,length:16,index:2)
-                t.setTexture(map,index:0)
                 t.dispatchThreads(MTLSize(width:map.width,height:map.height,depth:1),
                                   threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
             }
+        }
+        run(open,maps.sky,rays.sky)
+        run(middle,coarse,1)
+        t.memoryBarrier(scope:.textures)
+        t.setTexture(coarse,index:1)
+        run(sun,maps.sun,rays.sun)
+        if laps.contains(where:{$0.layer == 2}) {
+            t.memoryBarrier(scope:.textures)
+            t.setComputePipelineState(warm)
+            t.setTexture(maps.sky,index:0)
+            t.setTexture(maps.sun,index:1)
+            t.setTexture(crown,index:3)
+            t.setTexture(dapple,index:8)
+            t.dispatchThreads(MTLSize(width:Self.sky.wide/2,height:Self.sky.high/2,depth:1),
+                              threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
         }
         t.endEncoding()
     }
@@ -304,9 +357,15 @@ final class ContactTracer {
 
 /// Light brighter than white paper, on a screen that can show it. The picture is then kept in 16-bit float
 /// and only the sun, glints and the gaps in the crown go up there. It takes more memory, more power and the
-/// smaller picture of MetalFX for a hot phone, so it is asked for with NUTTY_WIDE=1.
+/// smaller picture of MetalFX for a hot phone, so the player has to switch it on: "Bright highlights" in
+/// Options, or NUTTY_WIDE=1. Every pipeline is made for it, so it holds from the next start of the game.
 enum WideLight {
-    static let on = ProcessInfo.processInfo.environment["NUTTY_WIDE"] == "1"
+    static let key = "brightHighlights"
+    static let on: Bool = {
+        let env = ProcessInfo.processInfo.environment
+        if let asked = env["NUTTY_WIDE"] {return asked == "1"}
+        return env["AUDIT_SECONDS"] == nil && UserDefaults.standard.bool(forKey:key)
+    }()
     /// Times as bright as white. The screen itself holds back what it cannot show just then.
     static let room: Float = 2.5
     /// Tells the layer of the game what is in its pictures.

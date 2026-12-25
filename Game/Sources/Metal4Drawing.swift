@@ -64,6 +64,8 @@ final class Metal4Drawing: ModernDrawing {
         let frame: MTLBuffer
         let attachments: MTLResidencySet
         let places: PlaceList
+        /// One for each pass of the glare.
+        let glare: [MTL4ArgumentTable]
         var scaling: ScaledImage?
         var destination: MTLTexture?
         var depth: MTLTexture?
@@ -76,6 +78,9 @@ final class Metal4Drawing: ModernDrawing {
             table = try device.makeArgumentTable(descriptor: bindings)
             attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
             places = try PlaceList(device)
+            let one = MTL4ArgumentTableDescriptor()
+            (one.maxTextureBindCount, one.maxBufferBindCount) = (1, 1)
+            glare = try (0..<(WideLight.on ? 4 : 0)).map { _ in try device.makeArgumentTable(descriptor: one) }
             guard let allocator = device.makeCommandAllocator(),
                   let command = device.makeCommandBuffer(),
                   let frame = device.makeBuffer(length: MemoryLayout<ForestFrame>.stride, options: .storageModeShared)
@@ -251,6 +256,7 @@ final class Metal4Drawing: ModernDrawing {
             if let image { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
             oak.encoder.endEncoding()
             if let image { try image.present(on: command, target: target) }
+            else if let glare = scene.glare { try lay(glare, over: target, slot) }
         } catch {
             command.endCommandBuffer()
             throw error
@@ -304,6 +310,31 @@ final class Metal4Drawing: ModernDrawing {
         encoder.label = title
         encoder.setArgumentTable(slot.table, stages: [.vertex, .fragment])
         return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places, twins: scene.twins)
+    }
+
+    /// The passes of Glare.swift. Each waits for the one before it.
+    private func lay(_ glare: Glare, over target: MTLTexture, _ slot: Slot) throws {
+        guard target.usage.contains(.shaderRead), let small = glare.prepare(target) else { return }
+        if small.fresh {
+            for texture in small.all { resident.addAllocation(texture) }
+            resident.commit()
+        }
+        for (i, step) in glare.steps(target).enumerated() {
+            let pass = MTL4RenderPassDescriptor()
+            pass.colorAttachments[0].texture = step.to
+            pass.colorAttachments[0].loadAction = step.to === target ? .load : .dontCare
+            pass.colorAttachments[0].storeAction = .store
+            guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
+            encoder.label = "Glare"
+            encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment, visibilityOptions: .device)
+            let table = slot.glare[i]
+            table.setTexture(step.from.gpuResourceID, index: 0)
+            table.setAddress(step.way.gpuAddress, index: 0)
+            encoder.setArgumentTable(table, stages: .fragment)
+            encoder.setRenderPipelineState(step.state)
+            encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+        }
     }
 
     private func selectImage(target: MTLTexture, enabled: Bool) -> ScaledImage? {

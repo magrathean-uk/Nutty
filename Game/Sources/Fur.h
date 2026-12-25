@@ -68,7 +68,7 @@ inline void squirrelArrive(float4 clip,float shown) {
 }
 // What falls on a place: the sun through the crown, and the wood's own soft light, which is
 // pale from the sky, green from the leaves round about and dim towards the trunk.
-struct SquirrelLight { float3 sun, sky, side, ground; float wood; };
+struct SquirrelLight { float3 sun, sky, side, ground; float wood; float3 bark=0; };
 inline float squirrelSun(float3 p,float3 N,constant Frame& f,texture2d<float> sky,
                          depth2d<float> shadows,texture3d<float> field) {
     float direct=underCrown(p,f,sky,field)*visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows);
@@ -96,9 +96,20 @@ inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
     l.sky+=f.sun.xyz*float3(.050f,.043f,.033f)*day;
     l.ground=f.ground.xyz;
     l.side=mix(l.sky*mix(float3(.74f,.70f,.48f),float3(.92f,.76f,.54f),f.look.w)+f.sun.xyz*.03f,l.sky,f.skylight.w);
+    // What stands over the tree here keeps the sky from the animal as it does from the bark, and sends its own light.
+    l.sky=l.sky*mix(float3(.55f,.52f,.47f),float3(1),saturate(1.18f*f.about.x))+f.sun.xyz*(barkGlow*f.about.y+leafGlow*f.about.z);
     float clear=length(p.xz)-f.feedback.y;
     l.wood=f.look.w>0.f || f.skyShift.w<.5f ? smoothstep(-.02f,.075f,clear) : 1.f;
     return l;
+}
+// What the sunlit bark right under the animal hands on to its belly and flanks. See warmUnder in Tracing.h.
+inline float3 squirrelBark(float3 p,constant Frame& f,texture2d_array<float> under) {
+    if(f.laid.z<=0.f)return float3(0);
+    float4 lap=f.lap[2];
+    float x=atan2(p.x,p.z)-lap.x;
+    float2 st=float2((x-6.2831853f*round(x/6.2831853f))/lap.z,(p.y-lap.y)/lap.w)*.5f+.5f;
+    float near=1.f-smoothstep(.03f,.12f,length(p.xz)-f.feedback.y);
+    return f.sun.xyz*float3(.230f,.165f,.105f)*(under.sample(leafSampler,clamp(st,.02f,.98f)*.5f,3,level(0)).r*near*f.laid.z);
 }
 // Soft light on a surface that looks towards N.
 inline float3 squirrelAmbient(float3 N,float3 p,SquirrelLight l) {
@@ -108,7 +119,7 @@ inline float3 squirrelAmbient(float3 N,float3 p,SquirrelLight l) {
     c=mix(c,l.sky,smoothstep(.45f,1.f,up));
     // The trunk takes its share of the sky and gives back a little brown.
     float towards=saturate(.5f-.5f*dot(N,out));
-    return c*mix(1.f,.30f+.45f*l.wood,towards)+float3(.055f,.040f,.026f)*l.sky*towards;
+    return c*mix(1.f,.30f+.45f*l.wood,towards)+(float3(.055f,.040f,.026f)*l.sky+l.bark)*towards;
 }
 
 // How far a low sun, a violet sky or rain would turn russet into red.

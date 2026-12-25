@@ -461,9 +461,20 @@ struct Inspect {
                 if i>=views.count { samples.append(ms); return }
                 print(gpu.name, "pose",i,"height",pose.height,"angle",pose.angle,"GPU ms",ms)
                 var bytes=Data(count:width*height*4)
-                bytes.withUnsafeMutableBytes { ptr in
+                if WideLight.on {
+                    // White and all above it is white here. What is of use is the glare round it.
+                    var wide=[Float16](repeating:0,count:width*height*4)
+                    target.getBytes(&wide,bytesPerRow:width*8,from:MTLRegionMake2D(0,0,width,height),mipmapLevel:0)
+                    for k in 0..<width*height {
+                        for (to,from) in [(0,2),(1,1),(2,0)] {
+                            let c=min(1,max(0,Float(wide[k*4+from])))
+                            bytes[k*4+to]=UInt8((c<=0.0031308 ? 12.92*c : 1.055*pow(c,1/2.4)-0.055)*255)
+                        }
+                        bytes[k*4+3]=255
+                    }
+                } else {bytes.withUnsafeMutableBytes { ptr in
                     target.getBytes(ptr.baseAddress!,bytesPerRow:width*4,from:MTLRegionMake2D(0,0,width,height),mipmapLevel:0)
-                }
+                }}
                 let info=CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue).union(.byteOrder32Little)
                 let image=CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:width*4,
                                   space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:bytes as CFData)!,

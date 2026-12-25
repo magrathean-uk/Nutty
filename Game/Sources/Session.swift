@@ -149,6 +149,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #endif
         }
     }
+    /// Light brighter than white. See WideLight in Tracing.swift.
+    @Published var brightHighlights = Choice.brightHighlights.saved {
+        didSet {
+            keep(.brightHighlights,brightHighlights)
+            warning = brightHighlights == WideLight.on ? nil : "Bright highlights change the next time Nutty starts."
+        }
+    }
     /// See the climb from behind the squirrel instead of through its eyes.
     @Published var behind = Choice.behind.saved { didSet { keep(.behind,behind) } }
     /// Where the camera is on its way between the two, and where it is going.
@@ -169,7 +176,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// The choices on the start screen survive a relaunch. A frame audit
     /// sets its own and must neither read nor change what the player picked.
     private enum Choice: String {
-        case highRate, telemetry, dragOnly, behind
+        case highRate, telemetry, dragOnly, behind, brightHighlights
         @MainActor var saved: Bool {
             guard ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil else {return false}
             #if os(iOS)
@@ -519,7 +526,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         canvas.clearColor = MTLClearColorMake(0.025,0.042,0.029,1)
         canvas.isPaused = true
         canvas.delegate = self
-        canvas.framebufferOnly = true
+        // The glare reads the finished picture.
+        canvas.framebufferOnly = !WideLight.on
         #if targetEnvironment(simulator)
         // A hosted simulator has no graphics chip and needs a second for one full picture. The tests that
         // press buttons ask for a small one.

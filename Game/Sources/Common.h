@@ -23,6 +23,9 @@ struct Frame {
     // Degrees that the sun stands above the horizon, how much of the sky is overcast, and the mist near
     // the floor. See Daylight.swift.
     float4 air;
+    // The light of the tree about the animal: open sky, light from lit bark, light from lit leaves, and 1
+    // while the limbs that throw their traced shade on the trunk are all there.
+    float4 about;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 struct Place { float4 origin, spin; uint4 part; float4 tone; };
@@ -38,8 +41,9 @@ struct Raster {
     // sun the wood round about lets through (crownBroad).
     half4 air;
     half broad;
-    // Open sky, light from lit bark and light from lit leaves, as Tracing.h followed them.
-    half3 light;
+    // Open sky, light from lit bark, light from lit leaves and the sun that far limbs leave, as Tracing.h
+    // followed them.
+    half4 light;
 #if defined(CHECK_CULLING)
     float collar [[flat]];
 #endif
@@ -53,6 +57,8 @@ constexpr sampler cmp(coord::normalized, address::clamp_to_edge, filter::linear,
 // Today's light, as in ForestFrame. The time of day is measured as a difference from it, so
 // that at noon every correction is exactly nothing.
 constant float3 noonSun=float3(3.75f,3.13f,2.30f), noonSky=float3(.75f,.86f,1.04f);
+// Lit bark warms what faces it, lit leaves turn it green. In shares of the sun's light.
+constant float3 barkGlow=float3(.150f,.108f,.070f), leafGlow=float3(.060f,.098f,.026f);
 // How golden the direct light is. 0 at noon, in the morning and under the moon.
 inline float warmth(float3 sun) {
     return saturate(((sun.r-sun.b)/max(sun.r,.001f)-.40f)*3.f);

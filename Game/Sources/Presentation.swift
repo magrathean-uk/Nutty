@@ -88,6 +88,32 @@ struct SamplePolicy {
     mutating func startAgain() {(bad,good) = (0,0)}
 }
 
+/// How many rays are followed under the animal. They are the first thing that a late or hot phone saves on,
+/// before the samples, because nobody sees it: one step at a time, and none changes a point by more than a
+/// shade. They come back the same way after a calm that gets longer each time it proves too early.
+struct RayPolicy {
+    static let most = ContactTracer.most
+    private(set) var step = most, goal = most
+    private(set) var patience = 10
+    private var bad = 0, good = 0, age = 0, risen = false
+
+    mutating func second(frames: Int, late: Int, load: Double, hot: Bool) {
+        age += 1
+        if !hot && frames < 20 {return}
+        let trouble = late*10 > frames
+        bad = trouble ? bad+1 : 0
+        good = !hot && late*50 <= frames && load < 0.70 ? good+1 : 0
+        if goal > 0 && (hot || bad >= 2) {
+            if risen && age < 120 {patience = min(1800,patience*2)}
+            (goal,bad,good,age) = (0,0,0,0)
+        } else if goal < Self.most && good >= patience {
+            (goal,bad,good,age,risen) = (Self.most,0,0,0,true)
+        }
+    }
+    /// Asked every quarter of a second.
+    mutating func move() {step += (goal-step).signum()}
+}
+
 /// How often a second a phone with a fast display shows a new picture. At 5 m/s a squirrel's length goes by
 /// in three sixtieths, so more pictures are a real gain, but only when every one of them comes in time. An
 /// uneven 120 looks worse than an even 60. So it begins at 60, goes to 80 or 120 once the graphics chip
@@ -229,7 +255,7 @@ final class Presentation {
     private let requireModern: Bool
     /// Only a phone or a Mac at play steps down. Whoever names a number of samples gets that number.
     private let mayStep: Bool
-    private var sampling = SamplePolicy()
+    private var sampling = SamplePolicy(), rays = RayPolicy(), raysMoved = 0.0
     /// Only where the display follows the game and nobody has asked for one rate.
     private let mayHurry: Bool
     private var pace = RatePolicy()
@@ -344,6 +370,7 @@ final class Presentation {
             // The first look, and one after a pause, only set the clock.
             if past < 1.5 {
                 let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                rays.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
                 sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
                 if mayHurry && rate >= 60 {
                     pace.second(frames:seen.frames,late:seen.late,time:seen.usual,samples:scene.sampling,
@@ -351,6 +378,11 @@ final class Presentation {
                 }
             }
             secondBegan = now
+        }
+        if now-raysMoved > 0.25 {
+            raysMoved = now
+            rays.move()
+            scene.rays = rays.step
         }
         let covered = pose.crossing.map {$0.progress > 0.2 && $0.progress < 0.7} ?? (pose.menu >= 1)
         sampling.rise(covered:covered)

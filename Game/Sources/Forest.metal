@@ -17,6 +17,7 @@
 #include "Pine.h"
 #include "Visitor.h"
 #include "Dust.h"
+#include "Glare.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.
@@ -75,7 +76,7 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
                           uint i [[vertex_id]]) {
     // The climbed trunk has a tighter vertex of its own.
     Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
-    o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half3(1,0,0);
+    o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half4(1,0,0,1);
     o.air=half4(airAt(o.world,f));
     o.broad=half(crownBroad(at.part.x==0 ? o.world-at.origin.xyz : o.world,f,sky));
     return o;
@@ -100,7 +101,11 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
         float2 st=float2(x,y)*.5f+.5f;
         // The map fades out before its edge.
         float there=f.laid[k]*smoothstep(1.f,.86f,max(abs(x),abs(y)));
-        left*=mix(float2(1),float2(sky.sample(leafSampler,st,k,level(0)).r,sun.sample(leafSampler,st,k,level(0)).r),there);
+        // Each of four neighbours holds a quarter of the rays to the sky. Their mean holds them all.
+        float2 o=.5f/float2(sky.get_width(),sky.get_height());
+        float open=.25f*(sky.sample(leafSampler,st+o,k,level(0)).r+sky.sample(leafSampler,st-o,k,level(0)).r
+                         +sky.sample(leafSampler,st+float2(o.x,-o.y),k,level(0)).r+sky.sample(leafSampler,st+float2(-o.x,o.y),k,level(0)).r);
+        left*=mix(float2(1),float2(open,sun.sample(leafSampler,st,k,level(0)).r),there);
     }
     return left;
 }
@@ -183,8 +188,13 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     float3 lift=N*.0013f;
     if(direct>0.f) {
         direct*=s.furrow;
-        if(wood)direct*=dot(face,L)>-.10f ? (dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)<20.f ? softVisibility(p+face*.0013f,face,f,shadows) : visibility(p+face*.006f,f,shadows))*smoothstep(-.10f,.05f,dot(face,L)) : 0.f;
-        else direct*=visibility(p+lift,f,shadows);
+        float map=1.f;
+        if(wood)map=dot(face,L)>-.10f ? (dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)<20.f ? softVisibility(p+face*.0013f,face,f,shadows) : visibility(p+face*.006f,f,shadows))*smoothstep(-.10f,.05f,dot(face,L)) : 0.f;
+        else map=visibility(p+lift,f,shadows);
+        // A limb far above throws a shade as wide and soft as the sun's own disc makes it. The rays have found
+        // it, also where the sun's map does not reach. Within that soft edge they are right and the map is too hard.
+        float limb=mix(1.f,float(i.light.w),f.about.w);
+        direct*=mix(min(map,limb),limb,4.f*limb*(1.f-limb));
     }
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
@@ -206,7 +216,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     float below=0.f;
     if(wood) {
         // What stands over this place keeps the sky from it and sends its own light instead.
-        float3 light=float3(i.light);
+        float3 light=float3(i.light.xyz);
         // What looks down sees the dark floor of the wood and not the sky. The old guess at the light from
         // below goes where the rays have found the true one.
         below=saturate(-1.2f*normalize(i.normal.xyz).y)*(1.f-f.skylight.w);
@@ -216,7 +226,8 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         ambient=ambient*mix(float3(.30f,.27f,.22f),float3(1),saturate(1.18f*light.x))+f.sun.xyz*(barkGlow*light.y+leafGlow*light.z);
         // Under the animal the little light that is left comes back from its fur. Most light in a wood comes
         // from high up and not evenly from all round, so what covers a place takes more than its share.
-        under.x*=sqrt(under.x);
+        // From behind one sees the bark beside the animal, where the shade is thin, so it is drawn deeper there.
+        under.x*=under.x*mix(1.f,under.x,f.laid.z);
         ambient*=mix(float3(.085f,.055f,.038f),float3(1),under.x);
     }
     float3 sunlight=f.sun.xyz*direct;

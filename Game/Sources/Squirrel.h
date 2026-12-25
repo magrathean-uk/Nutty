@@ -43,6 +43,7 @@ struct SquirrelRaster {
     // Skin of an ear: light comes through it.
     float ear;
     float direct;
+    half3 bark;
     float kind [[flat]];
     float shown [[flat]];
 };
@@ -99,7 +100,7 @@ struct StrandRaster {
 vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& f [[buffer(1)]],
                                  constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                  texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                 texture3d<float> field [[texture(8)]],
+                                 texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(36)]],
                                  uint i [[vertex_id]],uint instance [[instance_id]]) {
     StrandRaster o;
     o.clip=float4(0,0,-1,1);
@@ -143,6 +144,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
 
     float3 lit=root+N*min(.006f,long_*.3f);
     SquirrelLight l=squirrelLamps(squirrelSun(lit,N,f,sky,shadows,field),lit,f);
+    l.bark=squirrelBark(lit,f,under);
     float3 near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
     float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
     float open=float(s.near>>24)/255.f;
@@ -220,7 +222,8 @@ inline float4 squirrelCoat(texture2d<float> coat,float3 rest,float3 n,float3 way
 vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
                                      constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                      texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                     texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
+                                     texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(36)]],
+                                     uint i [[vertex_id]]) {
     Vertex v=vertices[i];
     SquirrelBone m=squirrelBone(v.uv.x,rig);
     float3 rest=v.p.xyz, p=squirrelMove(m,rest), n=normalize(squirrelTurn(m,v.n.xyz));
@@ -253,6 +256,7 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     o.world=p;
     // The corners lie so close together that the sun need not be asked for at every pixel.
     o.direct=dot(n,f.eyeTime.xyz-p)>-.3f*distance(f.eyeTime.xyz,p) ? squirrelSun(p,n,f,sky,shadows,field) : 0.f;
+    o.bark=half3(squirrelBark(p,f,under));
     o.clip=squirrelClip(p,f);
     return o;
 }
@@ -263,6 +267,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& f [[bu
     float3 p=i.world, N=normalize(i.normal), V=normalize(f.eyeTime.xyz-p), L=f.light.xyz, H=normalize(L+V);
     if(i.kind<21.f && dot(N,V)<.2f)N=normalize(N+V*(.25f-dot(N,V)));
     SquirrelLight l=squirrelLamps(i.direct,p,f);
+    l.bark=float3(i.bark);
     float kind=i.kind;
     float3 c;
     if(kind<21.f) {

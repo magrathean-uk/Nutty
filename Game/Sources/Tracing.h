@@ -5,10 +5,8 @@
 #include "Bark.h"
 
 // What one corner of the wood gets, in four bytes: open sky, light thrown back by lit bark, light from lit
-// leaves. The last byte is free.
-inline half3 openLight(uint x) {return half3(half(x&255u),half(x>>8&255u),half(x>>16&255u))/255.h;}
-// Lit bark warms what faces it, lit leaves turn it green. In shares of the sun's light.
-constant float3 barkGlow=float3(.150f,.108f,.070f), leafGlow=float3(.060f,.098f,.026f);
+// leaves, and how much of the sun the limbs a good way off leave it.
+inline half4 openLight(uint x) {return half4(half(x&255u),half(x>>8&255u),half(x>>16&255u),half(x>>24))/255.h;}
 
 // No pipeline of the picture traces, so a library for a chip without rays is still whole.
 #if __METAL_VERSION__ >= 240 && !defined(CHECK_CULLING) && !defined(CHECK_GRIPS)
@@ -69,7 +67,7 @@ inline float4 traceAt(float3 p,float3 N,constant TraceJob& job,primitive_acceler
         if(hit.geometry_id==2)sum.z+=lit;
         else sum.y+=lit;
     }
-    return float4(sum/float(job.count.y),0);
+    return float4(sum/float(job.count.y),1);
 }
 inline uint packedLight(float4 v) {
     uint4 b=uint4(round(saturate(v)*255.f));
@@ -95,6 +93,31 @@ kernel void traceTrunk(constant TraceJob& job [[buffer(0)]],primitive_accelerati
     float3 p=float3(places[row*(job.grid.y+1)+column].place), N=normalize(float3(p.x,0,p.z)+1e-9f);
     some[i]=traceAt(p+N*.030f,N,job,wood,limbs,order);
 }
+// How much of the sun the limbs leave each corner of the trunk. It has the soft edge that the width of the
+// sun gives, wider the further off the limb. What is nearer than a forearm is left to the sun's map, for
+// that is sharper than the corners lie. Leaves are left to the shade of the crown.
+kernel void shadeTrunk(constant TraceJob& job [[buffer(0)]],primitive_acceleration_structure limbs [[buffer(1)]],
+                       device uint* light [[buffer(4)]],device const TrunkPoint* places [[buffer(5)]],uint k [[thread_position_in_grid]]) {
+    uint i=job.count.z+k;
+    if(i>=job.count.x)return;
+    float3 p=float3(places[i].place), N=normalize(float3(p.x,0,p.z)+1e-9f), L=job.sun.xyz;
+    float3 A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
+    float open=1.f;
+    if(dot(N,L)>-.1f) {
+        intersector<> look;
+        look.assume_geometry_type(geometry_type::triangle);
+        look.force_opacity(forced_opacity::opaque);
+        look.accept_any_intersection(true);
+        open=0.f;
+        for(uint n=0;n<job.count.y;n++) {
+            float d=sqrt((float(n)+.5f)/float(job.count.y))*.011f, a=float(n)*2.39996323f;
+            ray s(p+N*.03f,normalize(L+A*(d*cos(a))+B*(d*sin(a))),.45f,30.f);
+            open+=look.intersect(s,limbs).type==intersection_type::none ? 1.f : 0.f;
+        }
+        open/=float(job.count.y);
+    }
+    light[job.count.w+i]=(light[job.count.w+i]&0x00ffffffu)|uint(round(open*255.f))<<24;
+}
 kernel void spreadTrunk(constant TraceJob& job [[buffer(0)]],device const float4* some [[buffer(1)]],
                         device uint* light [[buffer(2)]],uint i [[thread_position_in_grid]]) {
     uint row=i/(job.grid.y+1), column=i%(job.grid.y+1)%job.grid.y, wide=job.grid.y/job.grid.w;
@@ -106,6 +129,9 @@ kernel void spreadTrunk(constant TraceJob& job [[buffer(0)]],device const float4
 
 // MARK: Under the animal
 
+// Where the rays count height from: the whole metre below the eye. A tree is up to 190 m tall, and up there
+// numbers are coarse beside triangles of a few millimetres. The rays took three times as long.
+inline float3 nearby(constant Frame& f) {return float3(0,floor(f.eyeTime.y),0);}
 // Its skin as it stands in this picture, three corners to a triangle. `part.x` is 1 or 2 for an arm and 5
 // for the body, `part.y` the first index and `part.z` the first corner to write.
 kernel void poseSkin(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
@@ -119,41 +145,103 @@ kernel void poseSkin(device const Vertex* vertices [[buffer(0)]],constant Frame&
         p=squirrelMove(m,v.p.xyz);
         // The coat stands out from the skin, and the brush is nearly all coat.
         bool brush=fmod(floor(v.uv.x),32.f)>=19.f;
-        p+=normalize(squirrelTurn(m,v.n.xyz))*(brush ? .004f : .0025f);
+        p+=normalize(squirrelTurn(m,v.n.xyz))*(brush ? .007f : .0035f);
     } else {
         Raster o=armPlace(v,f,part.x,radii,rig);
         p=o.world+o.normal.xyz*(v.p.w==2.f ? .0006f : 0.f);
     }
-    skin[part.z+k]=p;
+    skin[part.z+k]=p-nearby(f);
 }
-// A small map of the bark round each hand and under the body: how much sky the animal leaves it, and how
-// much of the sun. `job.x` is the layer, `job.y` the number of rays, `job.z` 1 for the sun.
-kernel void traceUnder(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],
-                       primitive_acceleration_structure skin [[buffer(4)]],
-                       texture2d_array<float,access::write> map [[texture(0)]],uint2 at [[thread_position_in_grid]]) {
-    float2 q=(float2(at)+.5f)/float2(map.get_width(),map.get_height())*2.f-1.f;
-    float4 lap=f.lap[job.x];
+// Where a point of a map lies on the bark, as the rays count it. `lap` is as in Frame.
+struct Under { float3 p, N; };
+inline Under underAt(uint2 at,uint2 size,float4 lap,constant Frame& f,device const float* radii) {
+    float2 q=(float2(at)+.5f)/float2(size)*2.f-1.f;
     float angle=lap.x+q.x*lap.z, height=lap.y+q.y*lap.w;
-    float r=surfaceRadius(angle,height,f,radii);
-    float3 N=float3(sin(angle),0,cos(angle)), p=N*(r+.0005f)+float3(0,height,0), L=f.light.xyz;
+    float3 N=float3(sin(angle),0,cos(angle));
+    return {N*(surfaceRadius(angle,height,f,radii)+.0005f)+float3(0,height-nearby(f).y,0),N};
+}
+inline intersector<> anySkin() {
     intersector<> look;
     look.assume_geometry_type(geometry_type::triangle);
     look.force_opacity(forced_opacity::opaque);
     look.accept_any_intersection(true);
+    return look;
+}
+// How much sky the animal leaves the bark. `job.x` is the layer and `job.y` the number of rays of one point.
+// Four neighbours share one set of rays, a quarter each, and the picture reads the mean of the four. Which
+// quarter a point gets goes by its place on the bark, so nothing moves over the bark with the animal.
+kernel void traceSky(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],
+                     primitive_acceleration_structure skin [[buffer(4)]],
+                     texture2d_array<float,access::write> map [[texture(0)]],uint2 at [[thread_position_in_grid]]) {
+    uint2 size=uint2(map.get_width(),map.get_height());
+    float4 lap=f.lap[job.x];
+    Under u=underAt(at,size,lap,f,radii);
+    int2 place=int2(at)+int2(round(lap.xy/(2.f*lap.zw/float2(size))));
+    uint mine=uint(place.x&1)+2u*uint(place.y&1);
+    intersector<> look=anySkin();
+    float open=0.f, all=0.f;
+    for(uint i=0;i<job.y;i++) {
+        float3 way=traceWay(4*i+mine,4*job.y,u.N);
+        // On an upright trunk most light comes from above, so what stands over a place darkens it most. That
+        // is why the shade of an animal lies below it, with no sun at all.
+        float much=.10f+saturate(.30f+.85f*way.y);
+        ray s(u.p,way,0.f,.30f);
+        all+=much;
+        if(look.intersect(s,skin).type==intersection_type::none)open+=much;
+    }
+    map.write(float4(open/all),at,job.x);
+}
+// The middle of the sun alone, at every other point each way. Where this is the same all round, so is the
+// whole disc, and the finer map needs no rays there.
+kernel void traceSunFirst(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],
+                          primitive_acceleration_structure skin [[buffer(4)]],
+                          texture2d_array<float,access::write> map [[texture(0)]],uint2 at [[thread_position_in_grid]]) {
+    Under u=underAt(at,uint2(map.get_width(),map.get_height()),f.lap[job.x],f,radii);
+    float open=1.f;
+    if(dot(u.N,f.light.xyz)>0.f && anySkin().intersect(ray(u.p,f.light.xyz,0.f,.40f),skin).type!=intersection_type::none)open=0.f;
+    map.write(float4(open),at,job.x);
+}
+kernel void traceSun(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],
+                     primitive_acceleration_structure skin [[buffer(4)]],
+                     texture2d_array<float,access::write> map [[texture(0)]],
+                     texture2d_array<float,access::read> first [[texture(1)]],uint2 at [[thread_position_in_grid]]) {
+    int2 middle=int2(at/2), last=int2(first.get_width(),first.get_height())-1;
+    float sum=0.f;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)sum+=first.read(uint2(clamp(middle+int2(x,y),int2(0),last)),job.x).r;
+    if(sum<.5f || sum>8.5f) {map.write(float4(sum<.5f ? 0.f : 1.f),at,job.x);return;}
+    Under u=underAt(at,uint2(map.get_width(),map.get_height()),f.lap[job.x],f,radii);
+    float3 L=f.light.xyz;
+    if(dot(u.N,L)<=0.f) {map.write(float4(1),at,job.x);return;}
+    // The sun is a disc, a little wider here than in the sky for what leaves and air strew round it.
+    float3 A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
+    intersector<> look=anySkin();
     float open=0.f;
-    if(job.z==1) {
-        // The sun is a disc, a little wider here than in the sky for what leaves and air strew round it.
-        float3 A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
-        if(dot(N,L)<=0.f) {map.write(float4(1),at,job.x);return;}
-        for(uint i=0;i<job.y;i++) {
-            float u=sqrt((float(i)+.5f)/float(job.y))*.011f, a=float(i)*2.39996323f;
-            ray s(p,normalize(L+A*(u*cos(a))+B*(u*sin(a))),0.f,.40f);
-            open+=look.intersect(s,skin).type==intersection_type::none ? 1.f : 0.f;
-        }
-    } else for(uint i=0;i<job.y;i++) {
-        ray s(p,traceWay(i,job.y,N),0.f,.22f);
+    for(uint i=0;i<job.y;i++) {
+        float d=sqrt((float(i)+.5f)/float(job.y))*.011f, a=float(i)*2.39996323f;
+        ray s(u.p,normalize(L+A*(d*cos(a))+B*(d*sin(a))),0.f,.40f);
         open+=look.intersect(s,skin).type==intersection_type::none ? 1.f : 0.f;
     }
     map.write(float4(open/float(job.y)),at,job.x);
+}
+// How brightly the sun lies on the bark round each place under the body: what the bark hands on to belly
+// and flanks. It goes into the first quarter of a layer of its own, at half as many points. No rays.
+kernel void warmUnder(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],
+                      texture2d_array<float,access::write> map [[texture(0)]],
+                      texture2d_array<float> sun [[texture(1)]],texture2d<float> sky [[texture(3)]],
+                      texture3d<float> field [[texture(8)]],uint2 at [[thread_position_in_grid]]) {
+    uint2 size=uint2(map.get_width(),map.get_height())/2;
+    float4 lap=f.lap[2];
+    float2 middle=(float2(at)+.5f)/float2(size);
+    float sum=0.f;
+    for(uint i=0;i<12;i++) {
+        // Six centimetres round about, more from close by.
+        float d=(float(i)+.5f)/12.f*.060f, a=float(i)*2.39996323f;
+        float2 st=middle+float2(d*cos(a)*f.feedback.z,d*sin(a))/(2.f*lap.zw);
+        float angle=lap.x+(st.x*2.f-1.f)*lap.z;
+        float3 N=float3(sin(angle),0,cos(angle)), p=N*f.feedback.y+float3(0,lap.y+(st.y*2.f-1.f)*lap.w,0);
+        sum+=saturate((crownBroad(p,f,sky)*crownField(p,f,field)-.08f)*1.087f)*saturate(dot(N,f.light.xyz))
+            *sun.sample(leafSampler,st,2,level(0)).r;
+    }
+    map.write(float4(sum/12.f),at,3);
 }
 #endif

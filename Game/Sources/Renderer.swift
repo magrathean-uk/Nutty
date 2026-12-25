@@ -301,6 +301,8 @@ struct ForestFrame {
     var lapLeft = F4.zero, lapRight = F4.zero, lapBody = F4.zero, laid = F4.zero
     /// How high the sun stands, how overcast the sky is, and the mist. See Daylight.swift.
     var air = F4.zero
+    /// The light of the tree about the animal, as a corner of the trunk has it, and 0 once a limb is gone.
+    var about = F4(1,0,0,1)
 
     /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
     /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
@@ -607,6 +609,23 @@ private struct TrunkStrips {
     }
 
     var buffers: [MTLBuffer] { [vertices, indices, light] }
+
+    /// The light on the trunk round one place, the mean of a patch as big as the animal.
+    func about(_ angle: Float, _ height: Float) -> F4 {
+        let cols = Grove.trunkColumns, words = light.contents().bindMemory(to:UInt32.self,capacity:light.length/4)
+        let row = (height-base)*TrunkGrid.perMetre, column = (Climb.wrap(angle)/(2*Float.pi)+0.5)*Float(cols)
+        var sum = F4.zero, all: Float = 0
+        for j in Int(row)-7...Int(row)+8 where j >= 0 && j <= top {
+            for k in stride(from:Int(column)-10,through:Int(column)+11,by:3) {
+                // Less towards the edge, so that nothing jumps when a row comes in.
+                let much = max(0,1-abs(Float(j)-row)/8)*max(0,1-abs(Float(k)-column)/11)
+                let x = words[4+j*(cols+1)+(k+cols)%cols]
+                sum += F4(Float(x & 255),Float(x>>8 & 255),Float(x>>16 & 255),Float(x>>24))*much
+                all += much
+            }
+        }
+        return all > 0 ? sum/(all*255) : F4(1,0,0,1)
+    }
 
     #if CHECK_CULLING
     /// Every triangle of the grid, on the very vertices of play. What differs then was left out.
@@ -1077,6 +1096,11 @@ final class Renderer {
     var without: Set<String> = []
     /// Counts the pass of the picture, or that of the sun's map.
     var count, shadowCount: SceneCount?
+    var rayMarks: MTLCounterSampleBuffer? {
+        get {contact?.marks}
+        set {contact?.marks = newValue}
+    }
+    var raySkin: MTLBuffer? {contact?.skin}
     private func measure(_ descriptor: MTLRenderPassDescriptor, at base: Int) {
         guard let counters = stageCounters, let slot = descriptor.sampleBufferAttachments[0] else { return }
         slot.sampleBuffer = counters
@@ -1130,6 +1154,8 @@ final class Renderer {
     private let bodyShade: BodyShade
     /// Rays under the animal, where the chip has the hardware for them.
     private let contact: ContactTracer?
+    /// Only where the player asked for light above white.
+    let glare: Glare?
     /// White maps for a chip that has not.
     private let blank: MTLTexture
     private let life: LifeModel
@@ -1257,6 +1283,7 @@ final class Renderer {
         robin = try RobinModel(kit)
         bee = try BeeModel(kit)
         contact = ContactTracer(library)
+        glare = Glare(library)
         arms.ownShade = contact == nil
         let none = MTLTextureDescriptor()
         (none.textureType,none.arrayLength,none.pixelFormat) = (.type2DArray,3,.r8Unorm)
@@ -1522,11 +1549,11 @@ final class Renderer {
     }
 
     /// Buffers that stay for as long as the renderer. Trees bring their own.
-    var sceneBuffers: [MTLBuffer] {([chips]+finds).flatMap(\.buffers)+squirrel.buffers+partsOfScene.flatMap(\.buffers)}
+    var sceneBuffers: [MTLBuffer] {([chips]+finds).flatMap(\.buffers)+squirrel.buffers+partsOfScene.flatMap(\.buffers)+(glare?.buffers ?? [])}
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (glare?.pipelines ?? []) }
     /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 36 and 37 the traced maps.
     static let textureSlots = 38
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
@@ -1536,6 +1563,11 @@ final class Renderer {
     }
     /// The maps of the picture that was traced last. They change from one picture to the next.
     var laps: [Int:MTLTexture] {contact?.textures ?? [36:blank,37:blank]}
+    /// How many rays go out for each picture, from 0 to ContactTracer.most.
+    var rays: Int {
+        get {contact?.step ?? ContactTracer.most}
+        set {contact?.step = newValue}
+    }
     var everyLap: [MTLTexture] {contact?.all ?? [blank]}
 
     /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
@@ -1567,14 +1599,14 @@ final class Renderer {
         if shown > 0 {
             let body = Squirrel.Body(pose,flight:flight,bark:own.bark)
             if body.air < 0.99 {
-                let lap = ContactTracer.Lap(layer:2,angle:body.pose.angle,height:body.pose.height-0.035,across:0.130,along:0.195)
+                let lap = ContactTracer.Lap(layer:2,angle:body.pose.angle,height:body.pose.height-0.070,across:0.150,along:0.230)
                 laps.append(lap)
                 frame.lapBody = lap.place
                 frame.laid.z = shown*(1-body.air)
                 skins.append(squirrel.skin(pose,flight:flight,bark:own.bark))
             }
         }
-        contact.encode(command,skins:skins,laps:laps,frame:frame,radii:own.radialSamples,sunlit:true,leaping:pose.crossing != nil)
+        contact.encode(command,skins:skins,laps:laps,frame:frame,radii:own.radialSamples,crown:textures[3]!,dapple:dapple)
     }
 
     func uniforms(_ pose: ViewPose, aspect: Float) -> ForestFrame {
@@ -1582,6 +1614,13 @@ final class Renderer {
         frame.weather = pose.sky
         frame.laid.w = WideLight.on ? WideLight.room : 1
         frame.air = pose.air
+        let flight = flight(pose), arrived = flight?.arrived == true, landing = pose.crossing?.leap.landing
+        let place = arrived ? (landing?.angle ?? pose.angle,landing?.height ?? pose.height) : (pose.angle,pose.height)
+        // In the air it stands in the open.
+        let open = flight?.reach ?? 0
+        frame.about = standing(pose).own.strips.about(place.0,place.1)*(1-open)+F4(1,0,0,1)*open
+        // The shade of a limb that broke off is still on the trunk of its tree.
+        frame.about.w = arrived || pose.broken.isEmpty ? 1 : 0
         // Without the wind's clock the drops and leaves would hang in the air.
         if pose.reduced {(frame.weather.x,frame.weather.w) = (0,0)}
         #if CHECK_CULLING
@@ -1940,6 +1979,7 @@ final class Renderer {
         #endif
         drawColour(drawing, pose: pose, frame: frame)
         render.endEncoding()
+        if let target = pass.colorAttachments[0].texture {glare?.encode(command,over:target)}
         return command
     }
 }

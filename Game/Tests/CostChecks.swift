@@ -186,6 +186,43 @@ struct CostChecks {
             }
             (renderer.count,renderer.shadowCount) = (nil,nil)
         }
+        if env["COST_RAYS"] == "1" {
+            // What the rays take by themselves: the skin, its boxes and the rays, in shares that only compare
+            // with each other. Then what is odd about the skin they meet.
+            let d = MTLCounterSampleBufferDescriptor()
+            (d.counterSet,d.storageMode,d.sampleCount) = (clock,.shared,4)
+            let marks = try device.makeCounterSampleBuffer(descriptor:d)
+            renderer.rayMarks = marks
+            let leap = poses(.leap), behind = poses(.leapBehind)
+            let running = poses(.behind)
+            let looks: [(String,[ViewPose])] = [("eyes",Array(climb[4..<10])),("leap",Array(leap[0..<9])),
+                                                ("behind",Array(running[4..<8])),("leap behind",Array(behind[0..<5]))]
+            for (name,list) in looks {
+                for (i,pose) in list.enumerated() {
+                    var best = [UInt64](repeating:.max,count:3), whole = Double.infinity
+                    for _ in 0..<6 {
+                        whole = min(whole,try render(pose).ms)
+                        let t = try marks.resolveCounterRange(0..<4)!.withUnsafeBytes {p in (0..<4).map {p.loadUnaligned(fromByteOffset:$0*8,as:UInt64.self)}}
+                        for (k,v) in [t[1] &- t[0],t[2] &- t[1],t[3] &- t[2]].enumerated() {best[k] = min(best[k],v)}
+                    }
+                    var low = SIMD3<Float>(repeating:.infinity), high = -low, broken = 0, longest: Float = 0
+                    if let skin = renderer.raySkin {
+                        let p = skin.contents().bindMemory(to:Float.self,capacity:skin.length/4)
+                        var last = SIMD3<Float>.zero
+                        for c in 0..<skin.length/12 {
+                            let v = SIMD3(p[c*3],p[c*3+1],p[c*3+2])
+                            guard v.x.isFinite && v.y.isFinite && v.z.isFinite else {broken += 1;continue}
+                            if c%3 > 0 {longest = max(longest,simd_distance(v,last))}
+                            (low,high,last) = (simd_min(low,v),simd_max(high,v),v)
+                        }
+                    }
+                    let share = best.map {Double($0)/1000}
+                    print(name,i,String(format:"%.2f ms, skin %.0f boxes %.0f rays %.0f",whole,share[0],share[1],share[2]),
+                          "broken",broken,"longest side",longest,"size",high-low)
+                }
+            }
+            renderer.rayMarks = nil
+        }
         let start = anchor()
         try calibrate()
         // COST_PARTS may also name the parts, with commas between them.
