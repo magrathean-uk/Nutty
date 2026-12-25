@@ -4,7 +4,7 @@ import simd
 
 /// The red squirrel.
 ///
-/// Its skin and the tufts of its coat are sculpted by Tools/SquirrelBake.swift into
+/// Its skin and every hair of its coat are sculpted by Tools/SquirrelBake.swift into
 /// Assets/Squirrel.bin; SquirrelRig.swift holds what the two agree on. Everything follows at
 /// most two bones. The skeleton is worked out afresh from each pose, with no memory and no
 /// simulation, so a still and a replay show the same animal. It climbs (below) or waits beside
@@ -146,7 +146,7 @@ enum Squirrel {
         let q = simd_slerp(turn(one),turn(two),t)
         let a = one.a+(two.a-one.a)*t+out
         let long = mix(simd_distance(one.a,one.b),simd_distance(two.a,two.b),t)
-        return Segment(a:a,b:a+q.act(V(0,1,0))*long,up:q.act(V(0,0,1)),wide:mix(one.wide,two.wide,t))
+        return Segment(a:a,b:a+q.act(V(0,1,0))*long,up:q.act(V(0,0,1)),wide:mix(one.wide,two.wide,t),deep:mix(one.deep,two.deep,t))
     }
 
     private static func climbing(_ body: Body, bark: Bark) -> [Segment] {
@@ -183,7 +183,7 @@ enum Squirrel {
         spine[1] += V(-0.003*sway*walk-0.003*turn,0.004*gather,0.008*flex+0.012*hump)
         spine[2] += V(0.002*sway*walk,0,0.004*flex+0.010*hump)
         spine[3] += V(0.006*sway*walk+0.003*turn,-0.002*gather,0.008*slip)
-        spine[4] += V(0.003*sway*walk+0.007*turn,-0.003*gather,0.010*slip-0.004*air)
+        spine[4] += V(0.003*sway*walk+0.007*turn,-0.003*gather+0.005*air*(1-ramp(0.6,0.95,u)),0.010*slip-0.004*air)
         spine[5] += V(0.020*turn+0.002*sin(pose.time*2.1)*(1-moving),-0.004*gather-0.008*slip,
                       0.014*slip-0.012*air*(1-ramp(0.7,1,u)))
         if bound > 0 {
@@ -221,15 +221,17 @@ enum Squirrel {
             let across = grip.angle+s*(0.004+0.016*slip)/Course.radius
             var paw = wood(across,grip.height+0.016*slip,0.0035+grip.lift*1.4)
             if air > 0 {
-                // Thrown forward and wide off the edge, then down and apart to meet the new bark.
-                let meet = ramp(0.55,0.9,u)
-                let flying = at(V(s*mix(0.066,0.052,meet),mix(0.100,0.106,meet),mix(0.034,-0.004,meet)))
+                // Side by side in front, the head between them, then down and apart to meet the new bark.
+                let meet = ramp(0.60,0.92,u)
+                let flying = at(V(s*mix(0.026,0.046,meet),mix(0.134,0.112,meet),mix(0.030,-0.004,meet)))
                 paw += (flying-paw)*air
             }
             let along = simd_normalize(forward+right*(s*(0.12+0.3*slip)))
             let hand = paw-along*0.0125+up*0.0052
             root = gliding(root,hand,Rig.arm.0+Rig.arm.1,0.024)
-            let bend = joint(root,hand,Rig.arm.0,Rig.arm.1,towards:right*s-forward*0.7-up*0.10)
+            // In the air both blades slide forward, and the elbows stay in below the chest.
+            root += (forward*0.013-right*(s*0.003))*air
+            let bend = joint(root,hand,Rig.arm.0,Rig.arm.1,towards:right*(s*(1-0.45*air))-forward*0.7-up*(0.10+0.65*air))
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:hand,up:up),Segment(a:hand,b:paw,up:up)]
         }
         for s: Float in [-1,1] {
@@ -240,11 +242,12 @@ enum Squirrel {
             var along = simd_normalize(forward+right*(s*(0.52+0.25*slip)))
             var heel = toe-along*0.0325+up*0.0095
             if air > 0 {
-                // Legs trail straight after the push and come through under the belly to land.
-                let meet = ramp(0.45,0.92,u)
-                let flying = at(V(s*mix(0.060,0.046,meet),mix(-0.122,-0.026,meet),mix(0.036,-0.002,meet)))
-                let pushed: V = right*(s*0.42)-forward, reaching: V = forward+right*(s*0.35)
-                let trail = simd_normalize(simd_mix(pushed,reaching,V(repeating:meet)))
+                // They push off, trail close together below the root of the tail, and swing through under
+                // the belly to land.
+                let meet = ramp(0.52,0.94,u), trailing = ramp(0.14,0.36,u), under = sin(.pi*meet)
+                let flying = at(V(s*mix(mix(0.034,0.019,trailing),0.044,meet),mix(-0.168,-0.026,meet),mix(0.026,-0.002,meet)-0.026*under))
+                let pushed: V = right*(s*0.10)-forward, reaching: V = forward+right*(s*0.35)
+                let trail = simd_normalize(simd_mix(pushed,reaching,V(repeating:meet))-up*(0.9*under))
                 toe += (flying-toe)*air
                 along = simd_normalize(simd_mix(along,trail,V(repeating:air)))
                 heel = toe-along*0.0325+up*(0.0095*(1-air*(1-meet)))
@@ -253,7 +256,9 @@ enum Squirrel {
             let tucked = max(0,0.034-simd_distance(root,heel))
             heel += (right*(s*0.6)-forward*0.8)*tucked
             root = gliding(root,heel,Rig.leg.0+Rig.leg.1,0.016)
-            let bend = joint(root,heel,Rig.leg.0,Rig.leg.1,towards:right*(s*0.80)+forward*(0.95-air*(1-ramp(0.45,0.9,u))*0.9)-up*0.60)
+            // Stretched out behind, the knees stay in below the hips.
+            let long = air*(1-ramp(0.52,0.9,u))
+            let bend = joint(root,heel,Rig.leg.0,Rig.leg.1,towards:right*(s*(0.80-0.60*long))+forward*(0.95-0.55*long)-up*(0.60+0.30*long))
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:heel,up:up),Segment(a:heel,b:toe,up:up)]
         }
 
@@ -269,7 +274,7 @@ enum Squirrel {
             let t = Float(i+1)/Float(Rig.tailBones)
             // At speed the tail streams out straight behind.
             let calm = 1-0.65*min(1,pose.rush)*(1-air)
-            var rise = mix((0.34-0.75*t+0.50*t*t)*calm,0.05+0.22*sin(.pi*(t-0.9*u)),air), side = mix((0.42*sin(.pi*t*1.1)-0.10*t)*calm-turn*0.35*t,0.34*sin(.pi*(1.3*t-1.5*u)),air)
+            var rise = mix((0.34-0.75*t+0.50*t*t)*calm,0.03+0.10*sin(.pi*(t-0.9*u)),air), side = mix((0.42*sin(.pi*t*1.1)-0.10*t)*calm-turn*0.35*t,0.17*sin(.pi*(1.3*t-1.5*u)),air)
             rise += flare*(0.12+0.40*t)+slip*0.30*t
             side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)
             return simd_normalize(-forward+up*rise+right*side)
@@ -303,7 +308,12 @@ enum Squirrel {
                 let angle = atan2(p.x,p.z), out = hypotf(p.x,p.z), floor = bark.radius(angle,p.y)+0.020
                 return out < floor ? p+Course.radial(angle)*(floor-out) : p
             })
-        for i in 0..<Rig.tailBones {all.append(Segment(a:line[i],b:line[i+1],up:up))}
+        for i in 0..<Rig.tailBones {
+            // In the air the hair parts to both sides, and the brush lies on it flat and wide.
+            var piece = Segment(a:line[i],b:line[i+1],up:up)
+            (piece.wide,piece.deep) = (1+0.28*air,1-0.25*air)
+            all.append(piece)
+        }
         return all
     }
 
@@ -370,17 +380,20 @@ enum Tail {
 /// into the next of a few copies of the rig, so that a frame still being drawn keeps its own.
 final class SquirrelModel {
     private typealias Rig = SquirrelRig
-    private static let copies = 16, batch = 64
+    private static let copies = 16, batch = Rig.clump, bones = Rig.bones*3
     private let vertices, indices, strands: MTLBuffer
     /// Triangles along 64 hairs of so many steps, the same for every batch.
     private let ribbons: [Int:MTLBuffer]
     private let rigs: [MTLBuffer]
     private let rest: [simd_float4x4]
-    /// Where each part of SquirrelRig.Part lies in the indices, and each tuft in the strands.
-    private let parts, tufts: [(offset: Int, count: Int)]
+    /// Where each part of SquirrelRig.Part lies in the indices.
+    private let parts: [(offset: Int, count: Int)]
+    private let clumps: [Rig.Clump]
+    /// The clumps that are drawn, sorted by the steps of their hairs and by how many of these, in eighths.
+    private var drawn = [[SIMD4<Float>]](repeating:[],count:8*16)
     private let skin, hair: MTLRenderPipelineState
-    /// How many tufts an older chip passes over for each one it draws.
-    private let thin: Int
+    /// The share of the coat that an older chip draws.
+    private let thin: Float
     private var turn = 0
     private var written: [SIMD4<Float>] = []
 
@@ -399,11 +412,14 @@ final class SquirrelModel {
         }
         let vertexBytes = Int(header[1])*MemoryLayout<OakVertex>.stride, split = 2+Rig.Part.allCases.count
         let (parts,indexBytes) = lay(header[2..<split],4)
-        let (tufts,hairBytes) = lay(header[split...],MemoryLayout<Rig.Strand>.stride)
-        guard header[0] == 0x33_52_51_53, data.count == head*4+vertexBytes+indexBytes+hairBytes
+        let count = header[split...].reduce(0) {$0+Int($1)}
+        let hairBytes = count*Self.batch*MemoryLayout<Rig.Strand>.stride, clumpBytes = count*MemoryLayout<Rig.Clump>.stride
+        guard header[0] == 0x33_52_51_53, data.count == head*4+vertexBytes+indexBytes+hairBytes+clumpBytes
         else {throw Renderer.Failure.missingAsset("Squirrel")}
         self.parts = parts
-        self.tufts = tufts
+        clumps = data.withUnsafeBytes {bytes in
+            (0..<count).map {bytes.loadUnaligned(fromByteOffset:data.count-clumpBytes+$0*MemoryLayout<Rig.Clump>.stride,as:Rig.Clump.self)}
+        }
         func buffer(_ label: String, _ length: Int, _ from: UnsafeRawPointer) throws -> MTLBuffer {
             guard let b = device.makeBuffer(bytes:from,length:length) else {throw Renderer.Failure.noBuffer}
             b.label = label
@@ -419,17 +435,18 @@ final class SquirrelModel {
             var list: [UInt16] = []
             for i in 0..<Self.batch {
                 for k in 0..<steps {
-                    let a = UInt16(i*2*(steps+1)+k*2)
-                    list += [a,a+1,a+3,a,a+3,a+2]
+                    let a = UInt16(i*(2*steps+1)+k*2)
+                    list += k < steps-1 ? [a,a+1,a+3,a,a+3,a+2] : [a,a+1,a+2]
                 }
             }
             ribbons[steps] = try list.withUnsafeBytes {try buffer("Ribbons of \(steps)",$0.count,$0.baseAddress!)}
         }
         self.ribbons = ribbons
         (skin,hair) = pipelines
-        thin = device.supportsFamily(.apple8) ? 1 : 2
+        thin = device.supportsFamily(.apple8) ? 1 : 0.55
+        let room = Self.bones+count
         rigs = try (0..<Self.copies).map { _ in
-            guard let rig = device.makeBuffer(length:Rig.bones*3*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
+            guard let rig = device.makeBuffer(length:room*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
             else {throw Renderer.Failure.noBuffer}
             rig.label = "Squirrel bones"
             return rig
@@ -453,12 +470,15 @@ final class SquirrelModel {
         #endif
         let body = Squirrel.Body(pose,flight:flight,bark:bark), skeleton = Squirrel.skeleton(body,bark:bark)
         var rows: [SIMD4<Float>] = []
-        rows.reserveCapacity(Rig.bones*3)
+        rows.reserveCapacity(Self.bones+(colour == nil ? 0 : 6000))
         for (bone,inverse) in zip(skeleton,rest) {
             let m = (bone.matrix*inverse).transpose
             rows += [m.columns.0,m.columns.1,m.columns.2]
         }
-        // The sun's pass and the eye's share one copy.
+        let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
+        var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []
+        if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown)}
+        // The sun's pass writes the bones, the eye's the same with the hair it sees.
         if rows != written {
             turn = (turn+1)%Self.copies
             rows.withUnsafeBytes {rigs[turn].contents().copyMemory(from:$0.baseAddress!,byteCount:$0.count)}
@@ -473,32 +493,72 @@ final class SquirrelModel {
             send(.shade)
             return
         }
-        // From afar every second tuft stands for two. What is thinner than a pixel is left out.
-        let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
-        let near = scale > 5000
         e.pipeline(hair)
-        // The nearest first, and the skin last: what lies behind them need not be lit.
-        let order: [Rig.Tuft] = pose.perch > 0.5 ? [.leftArm,.rightArm,.head,.leftLeg,.rightLeg,.trunk,.tail,.whiskers]
-            : [.tail,.leftLeg,.rightLeg,.trunk,.leftArm,.rightArm,.head,.whiskers]
-        for tuft in order where near || tuft != .whiskers {
-            #if PROFILE_SCENE
-            if without == "tufts" {break}
-            #endif
-            var range = tufts[tuft.rawValue]
-            // Close to, its broad tufts would lie six deep.
-            if near && tuft == .tail {range.count = range.count/2}
-            let steps = near ? tuft.steps.near : tuft.steps.far
-            let limb = [.leftArm,.rightArm,.leftLeg,.rightLeg].contains(tuft)
-            let pass = tuft == .whiskers ? 1 : near && !limb ? thin : thin*2
-            let wider = tuft == .whiskers ? max(1,1.4/(0.0001*scale)) : near && tuft == .tail ? 1.5*Float(thin) : pow(Float(pass),near ? 0.7 : 0.95)
-            let drawn = (range.count+pass-1)/pass
-            e.mesh(strands,offset:range.offset,place:Placement(origin:F4(0,0,0,shown),
-                   spin:F4(Float(steps),Float(pass),wider,Float(height)),part:[5,0,UInt32(range.count),near ? 1 : 0]),wind:rigs[turn])
-            e.indexed(ribbons[steps]!,count:Self.batch*steps*6,type:.uint16,offset:0,base:0,instances:(drawn+Self.batch-1)/Self.batch)
+        #if PROFILE_SCENE
+        if without == "tufts" {draws = []}
+        #endif
+        for d in draws {
+            e.mesh(strands,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:F4(Float(d.steps),0,0,0),
+                   part:[5,UInt32(d.first),0,0]),wind:rigs[turn])
+            e.indexed(ribbons[d.steps]!,count:d.hairs*(d.steps*6-3),type:.uint16,offset:0,base:0,instances:d.count)
         }
         e.pipeline(skin)
         send(.bare)
-        send(near ? .coat : .far)
+        send(scale > 5000 ? .coat : .far)
         e.pipeline(colour)
     }
+
+    /// Adds to `rows` a line for each clump of hair that can be seen, as strandVertex reads it. A hair is
+    /// to be about a pixel wide: where it would be finer, fewer and wider ones cover the same. As that
+    /// goes by the distance alone, the coat thins out evenly on the camera's way back.
+    private func choose(_ rows: inout [SIMD4<Float>], eye: SIMD3<Float>, pixels: Float, near: Bool, shown: Float)
+        -> [(steps: Int, hairs: Int, first: Int, count: Int)] {
+        for key in drawn.indices {drawn[key].removeAll(keepingCapacity:true)}
+        let kinds = Rig.Tuft.allCases
+        rows.withUnsafeBufferPointer {rows in
+            for (i,c) in clumps.enumerated() {
+                let kind = kinds[Int(c.size.z)], packed = c.place.w, whole = packed.rounded(.down)
+                let a = Int(whole)%32*3, b = Int(whole)/32*3, w = min(1,max(0,(packed-whole)/0.9)), p = SIMD4(c.place.x,c.place.y,c.place.z,1)
+                let way = SIMD4(c.way.x,c.way.y,c.way.z,0)
+                let x = rows[a]*(1-w)+rows[b]*w, y = rows[a+1]*(1-w)+rows[b+1]*w, z = rows[a+2]*(1-w)+rows[b+2]*w
+                let place = SIMD3((x*p).sum(),(y*p).sum(),(z*p).sum())
+                let to = eye-place, far = max(0.05,simd_length(to))
+                let facing = simd_dot(simd_normalize(SIMD3((x*way).sum(),(y*way).sum(),(z*way).sum())),to)/far
+                var share: Float = 1, wider: Float = 1
+                let wide = c.size.x*pixels/far
+                if kind == .whiskers {
+                    // From afar they are too fine to show.
+                    share = min(1,max(0,scaleOf(pixels/far)))
+                    if share <= 0 {continue}
+                    wider = max(1,0.95/wide)
+                } else {
+                    // Hair on the far side is behind the body. The brush is thin, so there one sees some of it.
+                    let brush = kind == .tail, spread = max(0,1-c.way.w*c.way.w).squareRoot()
+                    if facing+spread < (brush ? -0.45 : -0.22) {continue}
+                    share = min(1,wide/Self.fine)*thin
+                    wider = pow(1/share,0.92)
+                    // Close to, the coat is deeper than it needs to be from afar.
+                    share *= pow(share,0.25)
+                    // Seen from above each hides its neighbour's root, and the skin below does its part. The
+                    // outline keeps them all.
+                    let open = min(1,max(0,(facing-0.30)/0.45))
+                    share *= 1-(kind == .head ? 0.10 : brush ? 0.30 : 0.28*min(1,max(0,(0.95-wide)/0.4)))*open
+                    if brush && facing < -0.2 {share *= 0.6}
+                }
+                let hairs = share*shown*c.size.w
+                if hairs < 0.05 {continue}
+                let steps = near ? kind.steps.near : kind.steps.far, eighth = min(8,Int(hairs/8)+1)
+                drawn[steps*16+eighth].append(SIMD4(Float(i),hairs,wider,shown))
+            }
+        }
+        var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []
+        for (key,list) in drawn.enumerated() where !list.isEmpty {
+            draws.append((key/16,key%16*8,rows.count,list.count))
+            rows += list
+        }
+        return draws
+    }
+    /// How wide a hair is to be, in pixels.
+    private static let fine: Float = 0.75
+    private func scaleOf(_ pixels: Float) -> Float {(pixels-4200)/1200}
 }

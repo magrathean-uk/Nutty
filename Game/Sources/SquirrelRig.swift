@@ -52,10 +52,12 @@ enum SquirrelRig {
         var a, b, up: V
         /// How thick what rides on it is drawn.
         var wide: Float = 1
+        /// The same from its back to its belly.
+        var deep: Float = 1
         var matrix: simd_float4x4 {
             let along = b-a, d = simd_normalize(along)
             let back = simd_normalize(up-d*simd_dot(up,d)), side = simd_cross(d,back)
-            return simd_float4x4(SIMD4(side*wide,0),SIMD4(along,0),SIMD4(back*wide,0),SIMD4(a,1))
+            return simd_float4x4(SIMD4(side*wide,0),SIMD4(along,0),SIMD4(back*wide*deep,0),SIMD4(a,1))
         }
     }
 
@@ -85,22 +87,32 @@ enum SquirrelRig {
     /// nose, claws), and a coarse shape as thick as the coat, which casts the shadow.
     enum Part: Int, CaseIterable {case coat, far, bare, shade}
 
-    /// The hair, a part to a region of the body. Within a part the tufts lie in no order at all, so that
-    /// passing over every second one thins the coat evenly.
+    /// The hair, a part to a region of the body.
     enum Tuft: Int, CaseIterable {
         case tail, trunk, head, leftArm, rightArm, leftLeg, rightLeg, whiskers
-        /// How many straight pieces one of its tufts is drawn with, close to and further off.
+        /// How many straight pieces one of its hairs is drawn with, close to and further off.
         var steps: (near: Int, far: Int) {
             switch self {
             case .whiskers: (7,5)
-            case .tail: (3,3)
-            case .trunk, .head: (2,2)
+            case .tail: (3,2)
             default: (2,2)
             }
         }
     }
 
-    /// One tuft of hair, or one whisker, as it lies in the file: 28 bytes, `Strand` in Fur.h.
+    /// So many hairs that grow side by side are kept, thinned and left out together.
+    static let clump = 64
+    /// What the game asks of a clump before it draws any of it.
+    struct Clump {
+        /// Its middle and its bones, as a corner of the skin has them.
+        var place: SIMD4<Float>
+        /// The way out of the skin, and the cosine of how far a hair of it may look away from that.
+        var way: SIMD4<Float>
+        /// The width of its hairs, their length, which `Tuft` they are of and how many there are.
+        var size: SIMD4<Float>
+    }
+
+    /// One hair, or one whisker, as it lies in the file: 28 bytes, `Strand` in Fur.h.
     struct Strand {
         /// The root in shares of `room`, signed.
         var x, y, z: Int16
