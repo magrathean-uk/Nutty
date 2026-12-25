@@ -49,6 +49,22 @@ inline float3 squirrelWay(float2 e) {
     if(z<0.f)e=(1.f-abs(e.yx))*select(float2(1),float2(-1),e<0.f);
     return normalize(float3(e,z));
 }
+// The loose skin of the flanks. Where the spine draws together it lies in soft folds across the body, and
+// where it stretches it is smooth. `slack` is above zero drawn together and below it stretched. The skin and
+// the roots of its hair ask here with the same place, so that they stay on each other.
+struct SkinFold { float slack, out, slope; };
+inline SkinFold squirrelFold(uint a,uint b,float w,float3 rest,float3 n,SquirrelBone m) {
+    SkinFold o={0,0,0};
+    if(a>3)return o;
+    float body=b>4 ? 1.f-w : 1.f;
+    o.slack=clamp((1.f-length(float3(m.x.y,m.y.y,m.z.y)))*4.f,-1.f,1.f)*body;
+    float side=smoothstep(.25f,.75f,abs(n.x))*max(0.f,o.slack);
+    if(side<=0.f)return o;
+    float x=rest.y*520.f+1.6f*sin(rest.z*150.f+rest.x*40.f)+1.1f*sin(rest.y*170.f-rest.z*90.f);
+    o.out=.00075f*side*sin(x);
+    o.slope=.00075f*520.f*side*cos(x);
+    return o;
+}
 inline float squirrelHash(float3 p) {
     p=fract(p*float3(.1031f,.1030f,.0973f));
     p+=dot(p,p.yxz+33.33f);
@@ -138,7 +154,8 @@ inline float3 strandSigned(short x,short y,short z) {return float3(x,y,z)/32767.
 // first shine that sits towards the tip, a second one in the hair's own colour towards the root
 // (Kajiya and Kay, with the two shifted lobes of Scheuermann), and what comes through it when the
 // sun is behind. `deep` is how much of the light gets down to this part of the hair.
-struct FurPlace { float3 way, out, view; float t, deep, open, own, thin; };
+// `guard` is 1 for the long smooth hairs that stand over the wool. They catch the light one by one.
+struct FurPlace { float3 way, out, view; float t, deep, open, own, thin; float guard=0; };
 inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant Frame& f) {
     float3 L=f.light.xyz, H=normalize(L+h.view);
     float TL=dot(h.way,L), across=sqrt(max(0.f,1.f-TL*TL));
@@ -151,7 +168,7 @@ inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant 
     float3 deepened=mix(base*.5f,sqrt(base)*base,.6f);
     float3 c=base*l.sun*(across*facing*mix(.55f,.90f,facing))*h.deep;
     // The first shine is pale but never white: the hair is thin and the next one shows through it.
-    c+=l.sun*(one*(sqrt(base)*.030f)+base*two*.20f)*(facing*h.deep);
+    c+=l.sun*(one*(sqrt(base)*(.030f+.085f*h.guard))+base*two*(.20f+.14f*h.guard))*(facing*h.deep);
     // Light that has been through its neighbours comes back in a deeper colour.
     c+=deepened*l.sun*((1.f-h.deep)*.16f*facing+through*2.4f*mix(.3f,1.f,h.t)*h.thin);
     float3 soft=normalize(h.out+h.way*(.35f*dot(h.way,h.view)));

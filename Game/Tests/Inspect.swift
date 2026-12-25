@@ -281,11 +281,15 @@ struct Inspect {
         if ProcessInfo.processInfo.environment["GAIT_VIEWS"] == "1" {
             // One whole bound in twelve steps, through its eyes and then from behind, at 2, 3 and
             // 5 m/s. The squirrel really runs there, on a tree whose branches are left out of its way.
-            let course = Forest(seed:7).tree(1)
+            // GAIT_SPEEDS="5", GAIT_BEHIND="1", GAIT_STEPS=4, GAIT_TREE=0 and CLIMBED=20 choose less of it, and the hour.
+            let set = ProcessInfo.processInfo.environment
+            func list(_ name: String, _ other: [Float]) -> [Float] {set[name].map {$0.split(separator:",").compactMap {Float($0)}} ?? other}
+            let parts = Int(list("GAIT_STEPS",[12])[0]), climbed = list("CLIMBED",[20])[0], tree = Int(list("GAIT_TREE",[1])[0])
+            let course = Forest(seed:7).tree(tree)
             renderer.keep([course],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
             let lean = Float(ProcessInfo.processInfo.environment["LEAN"] ?? "") ?? 0
             views = []
-            for speed: Float in [2,3,5] {
+            for speed in list("GAIT_SPEEDS",[2,3,5]) {
                 var run = Climb(course:Course(length:400,limbs:[],sideLimbs:[]),legs:.quick), stills: [ViewPose] = []
                 run.start()
                 run.land(at:.init(height:2,angle:0.4),speed:speed,ticks:0)
@@ -294,8 +298,8 @@ struct Inspect {
                 var last = run
                 // Three seconds to settle, then one stride. Take the first gap between rows after that.
                 while run.stride < 14 {last = run; run.warm = 0; _ = run.step(steer:run.stride > 11 ? lean : 0)}
-                for i in 0..<12 {
-                    let goal = 14+Float(i)/12
+                for i in 0..<parts {
+                    let goal = 14+Float(i)/Float(parts)
                     while run.stride < goal {last = run; run.warm = 0; _ = run.step(steer:lean)}
                     var p = ViewPose(from:last,to:run,blend:(goal-last.stride)/(run.stride-last.stride))
                     p.rush = max(0,speed-1.5)/3.5
@@ -304,13 +308,14 @@ struct Inspect {
                 // Lay the stride into open bark, half way between two rows.
                 let rows = course.limbs.map(\.height), low = stills[0].height
                 let shift = (rows[1]+rows[2])/2-2.2-low
-                for behind: Float in [0,1] {
+                for behind in list("GAIT_BEHIND",[0,1]) {
                     views += stills.map { still in
                         var p = still, steps = still.steps!
                         p.height += shift
                         for paw in Climb.Paw.allCases {steps[paw].hold.height += shift}
                         (p.steps,p.course,p.boughs,p.chase) = (steps,course,course.boughs,behind)
-                        (p.tree,p.wood,p.climbed) = (1,7,20)
+                        (p.tree,p.wood,p.climbed) = (tree,7,climbed)
+                        if set["CLIMBED"] != nil {p.light = Daylight(hour:Daylight.hour(metres:climbed)).under(rain:p.shaded)}
                         p.time = 3+still.time
                         return p
                     }
@@ -513,6 +518,16 @@ struct Inspect {
                     }
                 }
                 if !staged.isEmpty {(renderer.closeUp,renderer.visitor.staged) = (staged[i % staged.count].camera,(staged[i % staged.count].place,staged[i % staged.count].moment))}
+                if let orbit = ProcessInfo.processInfo.environment["ORBIT"], pose.crossing == nil {
+                    // Any side of the running squirrel, as "round,over,metres away,half the height seen": 0,0 is from
+                    // below along the trunk, 0,1.57 straight down on its back, 1.57,0 from its right.
+                    let v = orbit.split(separator:",").compactMap {Float($0)}, bark = renderer.model(pose.course)!.bark
+                    let body = Squirrel.Body(pose,flight:nil,bark:bark), aim = body.origin+body.back*0.035+body.forward*0.02
+                    let out = body.back*sin(v[1])+(body.right*sin(v[0])-body.forward*cos(v[0]))*cos(v[1])
+                    let top = simd_normalize(v[1] > 0.7 ? body.forward : body.back)
+                    let right = simd_normalize(simd_cross(-out,top))
+                    renderer.closeUp = MenuView(eye:aim+out*v[2],forward:-out,up:simd_cross(right,-out),right:right,fov:v[3]/v[2])
+                }
                 if !cameras.isEmpty {renderer.closeUp = cameras[i % cameras.count]}
                 for before in i < onTheWay.count ? onTheWay[i] : [] {
                     let cmd = try renderer.encode(before,into:pass,aspect:Float(width)/Float(height))

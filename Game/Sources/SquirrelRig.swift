@@ -27,8 +27,8 @@ enum SquirrelRig {
     /// Which way an eye faces: well out to the side, a little forward and up.
     static func gaze(_ s: Float) -> V {simd_normalize(V(s*0.86,0.12,0.50))}
     /// The roots of the ears and their tips, without the tufts.
-    static func earRoot(_ s: Float) -> V {V(s*9.5,6.5,-17.0)}
-    static func earTip(_ s: Float) -> V {V(s*16.5,25.5,-20.5)}
+    static func earRoot(_ s: Float) -> V {V(s*7.6,7.2,-16.5)}
+    static func earTip(_ s: Float) -> V {V(s*11.4,27.0,-19.5)}
 
     static func shoulder(_ s: Float) -> V {V(s*0.017,0.044,0.036)}
     static func elbow(_ s: Float) -> V {V(s*0.0324,0.0468,0.0128)}

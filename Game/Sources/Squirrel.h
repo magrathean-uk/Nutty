@@ -122,10 +122,15 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     SquirrelBone m=squirrelBone(a,b,float((s.bones>>10)&127)/127.f,rig);
     float3 own_=squirrelWay(float2(as_type<char2>(s.normal))/127.f), N=normalize(squirrelTurn(m,own_));
     float3 place=strandSigned(s.root[0],s.root[1],s.root[2])*.32f, root=squirrelMove(m,place);
+    SkinFold fold=squirrelFold(a,b,float((s.bones>>10)&127)/127.f,place,own_,m);
+    root+=N*fold.out;
+    N=normalize(N-normalize(float3(m.x.y,m.y.y,m.z.y))*fold.slope);
     SquirrelBone end=squirrelBone(a,b,float((s.bones>>17)&127)/127.f,rig);
     float own=float(s.far>>24)/255.f, wet=lone ? 0.f : f.weather.y;
     float3 rest=strandSigned(s.tip[0],s.tip[1],s.tip[2])*.08f;
-    float3 tip=squirrelMove(end,place+rest)-root;
+    float3 tip=squirrelMove(end,place+rest)+N*fold.out-root;
+    // Drawn together the coat stands up, stretched it lies down.
+    tip+=N*(fold.slack>0.f ? length(rest)*.20f*fold.slack : dot(tip,N)*.35f*fold.slack);
     // In winter the tufts of the ears are twice as long.
     if(!lone && (a==5 || a==6))tip*=1.f+.55f*max(f.bark.y,f.bark.z)*smoothstep(.006f,.014f,length(rest));
     float long_=length(rest), arch=float((s.bones>>24)&31)/31.f*.02f*(1.f-.6f*wet), t=float(corner/2)/float(steps);
@@ -154,8 +159,8 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float3 near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
     float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
     float open=float(s.near>>24)/255.f;
-    // Where the brush points at the eye one looks down on its tips, not in at the roots.
-    float high=brush ? max(t,.55f*smoothstep(.70f,.97f,dot(normalize(tip),view))) : t;
+    // Where hair points at the eye one looks down on its tips, not in at the roots.
+    float high=lone ? t : max(t,(brush ? .55f : .80f)*smoothstep(brush ? .70f : .20f,.90f,dot(normalize(tip),view)));
     float3 base=squirrelTint(squirrelOwn(coatDye(mix(near,far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),brush,coatFlank(a,own_),rig),at.tone.xyz),f,at.tone.w);
     // No two hairs are quite the same, and the last third of most is paler. From afar one stands for a
     // few, so there they come closer to each other.
@@ -168,7 +173,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     // Seen from above, roots lie under other hair. At the outline one looks in between them.
     float laid=smoothstep(.15f,.80f,facing);
     float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,open);
-    FurPlace h={T,N,view,t,deep,open*.95f,own,saturate(long_*60.f)};
+    FurPlace h={T,N,view,t,deep,open*.95f,own,saturate(long_*60.f),lone || brush ? 0.f : smoothstep(.90f,.92f,own)*smoothstep(.2f,.6f,t)};
     float3 c=furLight(h,base,p,l,f);
     float edge=1.f-saturate(abs(facing)), edge_=edge*edge*edge;
     // Water on the coat holds a cold line of sky, and the moon an edge.
@@ -238,6 +243,16 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     SquirrelBone m=squirrelBone(v.uv.x,rig);
     float3 rest=v.p.xyz, p=squirrelMove(m,rest), n=normalize(squirrelTurn(m,v.n.xyz));
     SquirrelRaster o;
+    if(v.p.w<21.f) {
+        float whole=floor(v.uv.x);
+        SkinFold fold=squirrelFold(uint(fmod(whole,32.f)),uint(whole/32.f),saturate((v.uv.x-whole)/.9f),rest,v.n.xyz,m);
+        p+=n*fold.out;
+        n=normalize(n-normalize(float3(m.x.y,m.y.y,m.z.y))*fold.slope);
+    } else if(v.p.w==23.f && f.look.w>0.f) {
+        // It sniffs, in short bouts.
+        float now=f.eyeTime.w, bout=fract((now+.6f)/4.3f);
+        p+=f.upY.xyz*(.00022f*sin(now*41.f)*smoothstep(0.f,.03f,bout)*smoothstep(.22f,.16f,bout)*f.look.w);
+    }
     o.kind=v.p.w;
     o.shown=at.origin.w;
     o.rest=rest;
@@ -283,7 +298,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
     float3 c;
     if(kind<21.f) {
         float4 hair=squirrelCoat(coat,i.rest,normalize(i.restNormal),i.restWay,f.look.w>0.f);
-        float t=hair.a, tone=mix(clamp(.62f+1.2f*(hair.r-.60f),.30f,1.f),clamp(.66f+.9f*(hair.r-.60f),.42f,1.f),f.look.w), own=hair.b;
+        float t=max(hair.a,.62f*smoothstep(.20f,.90f,dot(normalize(i.way),V))), tone=mix(clamp(.62f+1.2f*(hair.r-.60f),.30f,1.f),clamp(.66f+.9f*(hair.r-.60f),.42f,1.f),f.look.w), own=hair.b;
         float3 T=normalize(i.way-N*dot(i.way,N)+1e-5f), B=cross(N,T);
         // Its tip stands up a little from the skin; its round side leans the light to left and right.
         T=normalize(T+N*(.10f+.22f*t)+B*((own-.5f)*.16f));

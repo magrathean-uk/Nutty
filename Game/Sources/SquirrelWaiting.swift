@@ -41,7 +41,7 @@ extension Squirrel {
         spine[1] += V(0.0006,0,0)*breath
         spine[2] += V(0.0009,0.0002,0)*breath
         let backs = [V(0.98,0.10,0.18),V(0.97,0,-0.12),V(0.89,0,-0.44),V(0.78,0,-0.62)]
-        for i in 0..<3 {all.append(Segment(a:at(spine[i]),b:at(spine[i+1]),up:way(backs[i])))}
+        for i in 0..<3 {all.append(Segment(a:at(spine[i]),b:at(spine[i+1]),up:way(backs[i]),wide:1+breath*[0.004,0.013,0.008][i]))}
 
         // The head turns quickly from one stillness to the next, never drifting.
         let slot = floor(t/2.3), into = t/2.3-slot
@@ -71,8 +71,8 @@ extension Squirrel {
         all.append(Segment(a:onHead(Rig.spine[4]),b:onHead(Rig.spine[5]),up:way(turn.act(V(0,1,0)))))
         for (i,s) in [Float(-1),1].enumerated() {
             let flick = pow(max(0,sin(t*1.7+s*1.9)),60)*0.005
-            let ear = Rig.rest[Rig.ears+i]
-            all.append(Segment(a:onHead(ear.a),b:onHead(ear.b+V(s*flick,-flick,0)),up:way(turn.act(V(0,0,1)))))
+            let ear = Rig.rest[Rig.ears+i], own = pose.reduced ? 0 : -s*listening(t,s)
+            all.append(Segment(a:onHead(ear.a),b:onHead(ear.b+V(s*flick,-flick,0)),up:way(turn.act(V(sin(own),0,cos(own))))))
         }
 
         /// Where the body carries a shoulder or a hip, from its place in the resting body.
