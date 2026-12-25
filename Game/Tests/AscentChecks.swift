@@ -330,6 +330,11 @@ struct AscentChecks {
         let burnt = paused.blaze().singe
         for _ in 0..<500 {_ = paused.step(steer: 0)}
         expect(paused.blaze().singe < burnt, "and it does heal")
+        // One that was missed on the way up lies there no more in practice: the branch is to be dodged, not burnt.
+        var missed = started(.endless, limbs: [], finds: [find(0, .fireball, 4)], length: 200)
+        missed.rehearse(from: .init(height: 1, angle: 0), speed: 2, warm: 0)
+        for _ in 0..<500 {_ = missed.step(steer: 0)}
+        expect(missed.high > 5 && missed.burning == 0 && missed.blaze().heat == 0, "a fireball that was missed lights nobody in practice")
         mercy()
     }
     static func started2(over limb: Limb) -> Ascent {
@@ -356,7 +361,7 @@ struct AscentChecks {
                     var run = Ascent(.endless, seed: wood, first: lit)
                     run.start()
                     // It starts below the fire, at full pace, and holds the side on which it lies.
-                    run.rehearse(from: .init(height: start - 1, angle: 0), speed: Climb.Pace.full * course.drive.speed, warm: Climb.Pace.ramp)
+                    run.rehearse(from: .init(height: start - 1, angle: 0), speed: Climb.Pace.full * course.drive.speed, warm: Climb.Pace.ramp, fires: true)
                     while run.burning == 0 && run.phase == .climbing && run.climb.height < start + 1 {_ = run.step(steer: 0)}
                     guard run.burning > 0, start + 1 + 7 * run.climb.fullPace < course.limbs.last!.height else {continue}
                     var driver = Forest.Driver(reaction: course.drive.patience), clean = true, out = 0

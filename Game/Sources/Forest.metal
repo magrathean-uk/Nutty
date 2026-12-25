@@ -365,6 +365,7 @@ fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,rinds,rindForms,growths,true);
 }
 
+#include "Slick.h"
 #include "Kinds.h"
 
 // MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view

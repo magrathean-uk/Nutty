@@ -145,22 +145,32 @@ final class SnowModel: ScenePart {
     /// As flakes, powder, breaths and drips in Snow.h.
     private static let motes = 9000+150+7+70, powder = 44, beds = 44, blooms = 36
     private struct Sheet {let wide, high: Int; let order: MTLBuffer; let count: Int}
-    private let sheet, seep, stuck, ice, flake, twig, puff, bloom, flower: MTLRenderPipelineState
-    /// Close by, further off and far away, and the few corners of a leaf.
-    private let near, middle, far, leaf: Sheet
+    private let ice, flake, twig, puff, bloom, flower: MTLRenderPipelineState
+    /// Moss where it is closed, its rim and its tufts, water and ice, the wet under leaves, ice that hangs, and leaves.
+    private let core, mat, tuft, glaze, film, drip, glued: MTLRenderPipelineState
+    /// The corners of a leaf.
+    private let blade: Sheet
+    /// A slippery place is drawn in bands of a quarter of a metre, each as fine as its way from the eye asks for.
+    private let bands: [Sheet]
     /// The shoots of a spray, fewer of them with the distance.
     private let twigOrder: [MTLBuffer]
     private let trail = SnowTrail()
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[sheet,seep,stuck,ice,flake,twig,puff,bloom,flower]}
-    var buffers: [MTLBuffer] {[near,middle,far,leaf].map(\.order)+twigOrder}
+    var pipelines: [MTLRenderPipelineState] {[ice,flake,twig,puff,bloom,flower,core,mat,tuft,glaze,film,drip,glued]}
+    var buffers: [MTLBuffer] {([blade]+bands).map(\.order)+twigOrder}
     private var beds: [PatchBed] = []
 
     init(_ kit: SceneKit) throws {
-        sheet = try kit.pipeline("sheetVertex","sheetPixel")
-        seep = try kit.pipeline("sheetVertex","seepPixel",blended:true)
-        stuck = try kit.pipeline("stuckVertex","stuckPixel")
         ice = try kit.pipeline("iceVertex","icePixel",blended:true)
+        // In the middle the mat hides the bark for good. Being solid it saves the chip the light on what lies under it.
+        // At its rim it thins out by single shoots.
+        core = try kit.pipeline("mossCoreVertex","mossSolidPixel")
+        mat = try kit.pipeline("mossRimVertex","mossMatPixel",blended:true)
+        tuft = try kit.pipeline("tuftVertex","tuftPixel")
+        glaze = try kit.pipeline("slickVertex","glazePixel",blended:true)
+        film = try kit.pipeline("slickVertex","filmPixel",blended:true)
+        drip = try kit.pipeline("dripVertex","dripPixel",blended:true)
+        glued = try kit.pipeline("gluedVertex","gluedPixel")
         twig = try kit.pipeline("twigVertex","twigPixel",blended:true)
         flake = try kit.pipeline("flakeVertex","flakePixel",blended:true)
         func grid(_ wide: Int, _ high: Int) throws -> Sheet {
@@ -173,7 +183,8 @@ final class SnowModel: ScenePart {
             }
             return Sheet(wide:wide,high:high,order:try kit.buffer(list,"Sheet on the bark"),count:list.count)
         }
-        (near,middle,far,leaf) = (try grid(41,81),try grid(21,41),try grid(11,17),try grid(4,4))
+        blade = try grid(5,7)
+        bands = try [(29,17),(21,11),(13,6),(7,3)].map {try grid($0.0,$0.1)}
         twigOrder = try Twigs.shoots.map { shoots in
             try kit.buffer((0..<Twigs.most).flatMap { card in
                 (0..<shoots).flatMap { shoot in
@@ -187,7 +198,7 @@ final class SnowModel: ScenePart {
         bloom = try kit.pipeline("bloomVertex","bloomPixel",blended:true)
         flower = try kit.pipeline("flowerVertex","flowerPixel")
         puff = try kit.pipeline("powderVertex","flakePixel",blended:true)
-        textures = [35:try kit.texture("SnowForm")]
+        textures = [35:try kit.texture("SnowForm"),43:try kit.texture("MossMat")]
     }
 
     private func bed(_ course: Course, _ wood: UInt32) -> [Patch] {
@@ -215,7 +226,6 @@ final class SnowModel: ScenePart {
              soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
         guard pose.course.top == .broken, pose.menu <= 0 else {return}
         let now = pose.season, lens = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z), line = TrunkLine.on ? ForestFrame.line(foot) : 0
-        var list: [(patch: Patch, far: Float, place: Placement)] = []
         for patch in bed(tree.course,pose.wood) {
             // Moss is there all the year. The weather only changes how it looks.
             // A drift is a part of the bark itself, for it fills the furrows. See snowOnBark.
@@ -223,49 +233,96 @@ final class SnowModel: ScenePart {
             let shown = patch.kind == .moss ? 1 : patch.shown(now)
             guard shown > 0.004 else {continue}
             let middle = foot+Course.radial(patch.angle)*Course.radius+SIMD3(0,patch.height,0)
-            if let volume, !volume.touches(middle,SIMD3(0.5,patch.halfLength+0.05,0.5),line:line) {continue}
+            if let volume, !volume.touches(middle,SIMD3(0.5,1.12*patch.halfLength+0.05,0.5),line:line) {continue}
             // The eye as the straight tree would have it, on which the patches lie.
             let eye = volume?.home(lens,line,at:middle.y) ?? lens
             // On the far side of the trunk nothing of it can be seen.
             let out = SIMD2(eye.x-foot.x,eye.z-foot.z), away = simd_length(out)
-            let turned = abs(Climb.wrap(patch.angle-atan2(out.x,out.y)))-patch.halfWidth
+            let turned = abs(Climb.wrap(patch.angle-atan2(out.x,out.y)))-1.12*patch.halfWidth
             guard turned < acos(min(1,0.30/max(0.31,away)))+0.15 else {continue}
-            var place = Placement(origin:F4(foot,1),spin:F4(patch.angle,patch.height,patch.halfWidth,patch.halfLength))
-            place.grow.x = line
-            place.tone = F4(shown,Float(patch.id)*1.37+Float(tree.course.seed%89)*0.11,tree.bark.grid.base,Float(tree.bark.grid.rows))
-            list.append((patch,max(0,abs(middle.y-eye.y)-patch.halfLength),place))
-        }
-        func send(_ kinds: [Patch.Kind]) {
-            for one in list where kinds.contains(one.patch.kind) {
-                let grid = one.far < 4 ? near : one.far < 12 ? middle : far
-                var place = one.place
-                place.part = [UInt32(one.patch.kind.rawValue),0,UInt32(grid.wide),UInt32(grid.high)]
-                e.mesh(grid.order,offset:0,place:place,wind:tree.radialSamples)
-                e.indexed(grid.order,count:grid.count,type:.uint16,offset:0,base:0)
-            }
-        }
-        if list.contains(where:{$0.patch.kind == .moss}) {e.pipeline(sheet);send([.moss])}
-        if list.contains(where:{$0.patch.kind == .leaves}) {
-            e.pipeline(stuck)
-            for one in list where one.patch.kind == .leaves {
-                e.mesh(leaf.order,offset:0,place:one.place,wind:tree.radialSamples)
-                e.indexed(leaf.order,count:leaf.count,type:.uint16,offset:0,base:0,
-                          instances:Int(34*one.patch.halfWidth*one.patch.halfLength+8))
-            }
-        }
-        if list.contains(where:{$0.patch.kind == .seep}) {
-            e.depth(soft)
-            e.pipeline(seep)
-            send([.seep])
-            e.depth(solid)
+            spread(e,patch,shown,tree,foot:foot,line:line,lens:lens,volume:volume,soft:soft,solid:solid)
         }
         // Bluebells and wood anemones about the foot, while the light still falls to the floor. floorLook has the same sum.
         let spring = now.buds*(1-Season.ease(0.55,1,now.leaf))*(1-min(1,4*now.snow))
         if foot == .zero, spring > 0.08, frame.floor.x < 20, frame.look.y < 0.72 {
             let shift = FarView(pose,frame).shift
             e.pipeline(flower)
-            e.mesh(near.order,offset:0,place:Placement(origin:F4(shift,1),spin:F4(spring,0,0,0)),wind:nil)
+            e.mesh(blade.order,offset:0,place:Placement(origin:F4(shift,1),spin:F4(spring,0,0,0)),wind:nil)
             e.draw(.triangleStrip,count:8,instances:Self.beds*Self.beds*12)
+        }
+    }
+
+    /// Bands of a slippery place next to each other that are drawn alike.
+    private struct Run {let step, first: Int; var count: Int}
+    /// How far from the eye the bands of each fineness go, and how many tufts stand in one of the first three.
+    private static let reach: [Float] = [0.75,2.0,5.5,.infinity], tufts = [1500,520,170], band: Float = 0.25
+
+    /// One slippery place on its bark, just where the rules have it. Slick.h has the shapes.
+    private func spread(_ e: some ForestDrawing, _ patch: Patch, _ shown: Float, _ tree: OakModel, foot: SIMD3<Float>, line: UInt32,
+                        lens: SIMD3<Float>, volume: ClipVolume?, soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
+        let bark = tree.bark, long = 1.12*patch.halfLength, count = Int((2*long/Self.band).rounded(.up)), around = Course.radial(patch.angle)
+        var runs = [Run]()
+        for k in 0..<count {
+            let low = Float(k)*Self.band, high = min(low+Self.band,2*long), y = foot.y+patch.height-long+(low+high)/2
+            // The way round it is as wide as the ellipse of the rules is there.
+            let nearest = max(0,min(abs(low-long),abs(high-long))), over = (low-long)*(high-long) < 0
+            let wide = 1.12*patch.halfWidth*(over ? 1 : max(0,1-nearest*nearest/(long*long)).squareRoot())
+            let deep = Course.radius*(1-cos(min(wide,1.2)))/2+0.05, side = Course.radius*sin(min(wide,1.5))+0.04
+            let half = SIMD3(abs(around.z)*side+abs(around.x)*deep,(high-low)/2+0.03,abs(around.x)*side+abs(around.z)*deep)
+            let middle = SIMD3(foot.x,y,foot.z)+around*(Course.radius-deep+0.05)
+            if let volume, !volume.touches(middle,half,line:line) {continue}
+            let eye = volume?.home(lens,line,at:y) ?? lens
+            let away = simd_length(SIMD3(max(0,abs(eye.x-middle.x)-half.x),max(0,abs(eye.y-y)-(high-low)/2),max(0,abs(eye.z-middle.z)-half.z)))
+            let step = Self.reach.firstIndex {away < $0}!
+            if let last = runs.last, last.step == step, last.first+last.count == k {runs[runs.count-1].count += 1}
+            else {runs.append(Run(step:step,first:k,count:1))}
+        }
+        guard !runs.isEmpty else {return}
+        var place = Placement(origin:F4(foot,1),spin:F4(patch.angle,patch.height,patch.halfWidth,patch.halfLength))
+        place.grow.x = line
+        place.tone = F4(shown,Float(patch.id)*1.37+Float(tree.course.seed%89)*0.11,bark.grid.base,Float(bark.grid.rows))
+        place.dress = bark.course.habit.shown
+        place.part = [UInt32(patch.kind.rawValue),UInt32(bark.course.kind.rawValue)<<4,0,0]
+        // The rim has two sides, and each of them is an instance.
+        func sheets(_ state: MTLRenderPipelineState, sides: Int = 1) {
+            e.pipeline(state)
+            for run in runs {
+                let grid = bands[run.step]
+                (place.part.z,place.part.w) = (UInt32(grid.wide),UInt32(grid.high))
+                (place.grow.z,place.grow.w) = (UInt32(run.first),UInt32(run.step))
+                e.mesh(grid.order,offset:0,place:place,wind:tree.radialSamples)
+                e.indexed(grid.order,count:grid.count,type:.uint16,offset:0,base:0,instances:run.count*sides)
+            }
+        }
+        func strewn(_ state: MTLRenderPipelineState, corners: Int, _ many: [Int]) {
+            e.pipeline(state)
+            for run in runs where run.step < many.count {
+                (place.part.z,place.part.w) = (UInt32(many[run.step]),0)
+                (place.grow.z,place.grow.w) = (UInt32(run.first),UInt32(run.step))
+                e.mesh(blade.order,offset:0,place:place,wind:tree.radialSamples)
+                e.draw(.triangleStrip,count:corners,instances:many[run.step]*run.count)
+            }
+        }
+        switch patch.kind {
+        case .moss:
+            sheets(core)
+            strewn(tuft,corners:6,Self.tufts)
+            sheets(mat,sides:2)
+        case .seep:
+            e.depth(soft)
+            sheets(glaze)
+            strewn(drip,corners:12,[12,12,8])
+            e.depth(solid)
+        case .leaves:
+            // The leaves first: what they hide of the wet under them is then never lit.
+            e.pipeline(glued)
+            (place.part.z,place.part.w) = (UInt32(blade.wide),UInt32(blade.high))
+            e.mesh(blade.order,offset:0,place:place,wind:tree.radialSamples)
+            e.indexed(blade.order,count:blade.count,type:.uint16,offset:0,base:0,instances:Int(210*patch.halfWidth*patch.halfLength)+16)
+            e.depth(soft)
+            sheets(film)
+            e.depth(solid)
+        case .drift: break
         }
     }
 
@@ -329,7 +386,7 @@ final class SnowModel: ScenePart {
             deep *= frame.bark.y*(1-0.6*frame.bark.w)
             guard deep > 0.04 else {continue}
             let place = Course.radial(step.hold.angle)*(Course.radius+0.012)+SIMD3(0,step.hold.height,0)
-            e.mesh(near.order,offset:0,place:Placement(origin:F4(place,1),spin:F4(step.hold.angle,age,Float((step.beat*4+paw.rawValue)%997),deep),grow:Placement.on(1).grow),wind:nil)
+            e.mesh(blade.order,offset:0,place:Placement(origin:F4(place,1),spin:F4(step.hold.angle,age,Float((step.beat*4+paw.rawValue)%997),deep),grow:Placement.on(1).grow),wind:nil)
             e.draw(.triangleStrip,count:4,instances:Self.powder)
         }
     }

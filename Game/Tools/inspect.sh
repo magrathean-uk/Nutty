@@ -6,7 +6,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 root="$p/Inspect.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
-cp Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 if [[ ${DETAIL_2K:-0} == 1 ]]; then
   clang++ -O2 -std=c++23 Tools/first-mip.cpp -o "$p/strip"
   "$p/strip" Assets/Detail.ktx "$p/Detail.ktx"

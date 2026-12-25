@@ -9,7 +9,10 @@ import UniformTypeIdentifiers
 /// `home` compares the start screen and the way into the climb before the first tree of each pace. `ready` and `climb`
 /// play the real session in a small window, change everything there is at random moments and look at every picture that
 /// goes to the screen: none may differ from both neighbours by more than they do from each other, and none may be a
-/// step in a picture that is otherwise calm. `panel` says what the system's own drawing of the panels costs.
+/// step in a picture that is otherwise calm. The tail swishes and the bark rushes by without any tap, so each of the two
+/// plays first without them. On the start screen the places that moved then are left out afterwards, and the limit stays
+/// what it was for all others. In the climb everything moves, and there taps may not flash more than none did. Nor may
+/// they make more pictures late. `panel` says what the system's own drawing of the panels costs.
 @main
 @MainActor
 final class ToggleChecks: NSObject, NSApplicationDelegate {
@@ -105,6 +108,9 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
     var random = Forest.Random(seed:UInt32(env["SEED"] ?? "") ?? 5,number:1)
     var began = 0.0, nextTap = 0.0, calmFrom = 0.0, last = "", lastAt = 0.0
     lazy var seconds = Double(Self.env["SECONDS"] ?? "") ?? 45
+    /// Nobody taps yet.
+    var quiet = true, natural = [Float](repeating:0,count:across*down), moves = [Bool](repeating:false,count:across*down)
+    lazy var still = Double(Self.env["QUIET"] ?? "") ?? 25
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let bounds = (NSScreen.builtIn ?? .main)?.visibleFrame else {fail("No Mac display")}
         let size = mode == "panel" ? NSSize(width:440,height:956) : NSSize(width:300,height:652)
@@ -180,19 +186,46 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
             if session.phase == .climbing {session.dragInput(AuditDriver.steer(session.testRun))}
             if session.phase == .paused && now-lastAt > 1.5 {session.action();note("resume")}
             // A new run is a cut that everybody expects.
-            if session.phase == .impact {finish()}
+            if session.phase == .impact {
+                session.action()
+                note("start")
+                calmFrom = now+3
+            }
         }
-        if now > nextTap && (mode == "ready" || session.metres > 1 || session.phase == .paused) {
+        if quiet {
+            // Both views have to show how much moves in them. What the change itself does is not looked at.
+            if mode == "climb" && session.phase == .climbing && now-viewed > still/3 {
+                session.behind.toggle()
+                note("view")
+                calmFrom = max(calmFrom,now+1.5)
+            }
+            if now-began > still {learn(now)}
+        } else if now > nextTap && (mode == "ready" || session.metres > 1 || session.phase == .paused) {
             tap()
             // Mostly at the pace of a hand, now and then as quick as it goes.
             nextTap = now+Double(random.unit() < 0.3 ? random.within(0.02,0.12) : random.within(0.25,0.9))
         }
-        if now-began > seconds {finish();return}
+        if !quiet && now-began > seconds {finish();return}
         DispatchQueue.main.asyncAfter(deadline:.now()+0.004) {self.tick()}
     }
 
     // MARK: Every picture
 
+    private var calmly: (flash: Float, late: Double, places: Double) = (0,0,0)
+    /// The end of the time without taps: what moved by itself, with the places next to it, and how smooth it was.
+    private func learn(_ now: Double) {
+        for y in 0..<Self.down {for x in 0..<Self.across {
+            moves[y*Self.across+x] = (max(0,y-1)...min(Self.down-1,y+1)).contains {j in
+                (max(0,x-1)...min(Self.across-1,x+1)).contains {natural[j*Self.across+$0] > 0.01}
+            }
+        }}
+        calmly = (flashes.map(\.0).max() ?? 0,Double(gaps.count)/(now-began),Double(moves.count {$0})/Double(moves.count))
+        print(String(format:"Without taps, %.0f s: %d pictures, %d late, longest %.0f ms, most like a flash %.4f, %.1f %% of the places move",now-began,pictures,
+                     gaps.count,(gaps.map(\.0).max() ?? 0)*1000,calmly.flash,calmly.places*100))
+        quiet = false
+        (flashes,steps,gaps,shots,pictures) = ([],[],[],[],0)
+        (began,nextTap,calmFrom) = (now,now+0.5,now+0.2)
+    }
     struct Shot {let small: [SIMD4<Float16>], after: String, since: Double, at: Double, wide: Bool, phase: RunPhase, gap: Double}
     static let across = 48, down = 104
     private var shots: [Shot] = [], before = 0.0
@@ -232,7 +265,7 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
         }
     }
     /// How far two pictures lie apart: the mean of all places and of the hundredth that differs most, in eye steps from 0 to 1.
-    static func apart(_ a: Shot, _ b: Shot) -> (all: Float, worst: Float) {
+    static func apart(_ a: Shot, _ b: Shot, without moves: [Bool]) -> (all: Float, worst: Float) {
         // At 5 m/s the furrows go by so fast that a fine grid sees them come back every other picture. What the eye would
         // take for a flash there is as large as a hand, so the climb is judged in blocks of eight by eight.
         if a.phase == .climbing && b.phase == .climbing {
@@ -246,7 +279,7 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
             return (list.reduce(0,+)/Float(list.count),list.max()!)
         }
         var list = [Float](repeating:0,count:a.small.count)
-        for i in list.indices {
+        for i in list.indices where !moves[i] {
             let d = abs(SIMD4<Float>(a.small[i])-SIMD4<Float>(b.small[i]))
             list[i] = max(d.x,max(d.y,d.z))
         }
@@ -263,7 +296,9 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
         if shot.gap > (session.requestedRate ?? 60 >= 60 ? 0.034 : 0.05) {gaps.append((shot.gap,place))}
         if shots.count > 3 {shots.removeFirst()}
         guard shots.count == 3 else {return}
-        let (a,b,c) = (shots[0],shots[1],shots[2]), one = Self.apart(a,b), two = Self.apart(b,c), both = Self.apart(a,c)
+        let (a,b,c) = (shots[0],shots[1],shots[2]), out = mode == "ready" ? moves : nowhere
+        let one = Self.apart(a,b,without:out), two = Self.apart(b,c,without:out), both = Self.apart(a,c,without:out)
+        if quiet && mode == "ready" {watchMoves(a,b,c)}
         let there = String(format:"%.0f ms after %@, %@, at %.2f s, wide %d %d %d",b.since*1000,b.after,"\(b.phase)",b.at-began,a.wide ? 1 : 0,b.wide ? 1 : 0,c.wide ? 1 : 0)
         let flash = max(min(one.all,two.all)-both.all,(min(one.worst,two.worst)-both.worst)*0.3)
         flashes.append((flash,there))
@@ -271,12 +306,20 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
         // After a late picture things have moved on, and in a pause the camera may be on its way to the other view.
         let calm = b.phase != .climbing && shots.allSatisfy({$0.gap < 0.026}) && b.at-viewed > 1.2
         if calm {steps.append((one.all-max(0,two.all),there))}
-        if flash > 0.006 && saved < 6 {
+        if !quiet && flash > limit && saved < 6 {
             saved += 1
             for (k,s) in shots.enumerated() {save(s,"flash-\(saved)-\(k)")}
-        } else if calm && one.all-two.all > 0.010 && saved < 10 {
+        } else if !quiet && calm && one.all-two.all > 0.010 && saved < 10 {
             saved += 1
             for (k,s) in shots.enumerated() {save(s,"step-\(saved)-\(k)")}
+        }
+    }
+    private let nowhere = [Bool](repeating:false,count:across*down)
+    /// How much each place flashes by itself.
+    private func watchMoves(_ a: Shot, _ b: Shot, _ c: Shot) {
+        func far(_ a: SIMD4<Float16>, _ b: SIMD4<Float16>) -> Float {let d = abs(SIMD4<Float>(a)-SIMD4<Float>(b));return max(d.x,max(d.y,d.z))}
+        for i in natural.indices {
+            natural[i] = max(natural[i],min(far(a.small[i],b.small[i]),far(b.small[i],c.small[i]))-far(a.small[i],c.small[i]))
         }
     }
     private var saved = 0
@@ -286,6 +329,8 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
         let bytes: [UInt8] = s.small.flatMap {(p: SIMD4<Float16>) -> [UInt8] in [byte(p.z),byte(p.y),byte(p.x),255]}
         Self.write(bytes,Self.across,Self.down,output.appendingPathComponent(name+".png"))
     }
+    /// What counts as a flash. In the climb a fifth more than without taps, for the greatest of many numbers is a matter of luck.
+    private var limit: Float {mode == "climb" ? max(0.006,calmly.flash*1.2) : 0.006}
     func finish() -> Never {
         session.testTaken = nil
         print(mode,pictures,"pictures in",Int(CACurrentMediaTime()-began),"s")
@@ -297,7 +342,10 @@ final class ToggleChecks: NSObject, NSApplicationDelegate {
         list("Steps in a calm picture",steps)
         print("Late pictures",gaps.count)
         for one in gaps.sorted(by:{$0.0 > $1.0}).prefix(6) {print(String(format:"   %.0f ms ",one.0*1000),one.1)}
-        let bad = flashes.contains {$0.0 > 0.006} || (mode == "ready" && steps.contains {$0.0 > 0.010})
+        let late = Double(gaps.count)/(CACurrentMediaTime()-began), slow = (late-calmly.late)*60 > 4
+        print(String(format:"Limit for a flash %.4f. Late pictures a minute: %.1f, without taps %.1f",limit,late*60,calmly.late*60))
+        if slow {print("FAIL taps make pictures late")}
+        let bad = slow || calmly.places > 0.4 || flashes.contains {$0.0 > limit} || (mode == "ready" && steps.contains {$0.0 > 0.010})
         print(bad ? "FAIL something twitches" : pictures < 200 ? "FAIL too few pictures to tell" : "Passed")
         exit(bad || pictures < 200 ? 1 : 0)
     }

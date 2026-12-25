@@ -78,6 +78,13 @@ final class Journal: Sendable {
                 all -= first.1
                 starts.removeFirst()
             }
+            // A start of several hours loses its first pictures, never the last two files.
+            let own = ((try? files.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil)) ?? [])
+            for old in own.filter({$0.lastPathComponent.hasPrefix("frames-")}).sorted(by:{$0.lastPathComponent < $1.lastPathComponent}).dropLast(3)
+                where all > Self.most {
+                all -= (try? old.resourceValues(forKeys:[.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0
+                try? files.removeItem(at:old)
+            }
             guard all > Self.most else {return}
             for old in ((try? files.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil)) ?? []).filter({$0.lastPathComponent.hasPrefix("film-")})
                 .sorted(by:{$0.lastPathComponent < $1.lastPathComponent}) where all > Self.most {

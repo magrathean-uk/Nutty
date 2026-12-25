@@ -298,6 +298,8 @@ inline Held held(uint id,device const Vertex* list,constant Frame& f,constant Pl
     }
     float stays=leafStays(l.slot,rank);
     if(stays<=0.f)return h;
+    // One right at the lens would fill the picture. It draws back to its stalk while the eye goes by.
+    if(far<.34f)l.length*=smoothstep(.10f,.34f,far);
     if(l.cell<48)l.length*=stays*leafGain(rank)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
     h.l=l;h.weight=weight;h.still=still;h.foot=foot;h.toEye=toEye;h.far=far;h.rank=rank;h.autumn=autumn;h.there=true;h.birch=birch;
     return h;

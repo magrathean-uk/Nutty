@@ -38,7 +38,9 @@ final class RecorderCamera: PictureTaker, @unchecked Sendable {
     }
     /// All that belongs to one size of the screen.
     private final class Set: @unchecked Sendable {
-        let wide, high: Int, plates: [Plate], ring: FilmRing, press: FilmPress
+        let wide, high: Int, plates: [Plate], ring: FilmRing
+        /// Changed on the film queue only.
+        var press: FilmPress
         /// Metal 4 wants to be told what a picture uses. Nothing on the older path.
         var home: AnyObject?
         init(_ wide: Int, _ high: Int, _ plates: [Plate], _ ring: FilmRing, _ press: FilmPress) {
@@ -56,7 +58,7 @@ final class RecorderCamera: PictureTaker, @unchecked Sendable {
     /// Everything that is not the chip's work. Nothing on it can hold up the game.
     private let queue = DispatchQueue(label:"dev.nutty.recorder.film",qos:.userInitiated)
     private let tell: @Sendable (String,[String:any Sendable]) -> Void
-    private var joined: ObjectIdentifier?
+    private var joined: ObjectIdentifier?, homes: [AnyObject] = []
 
     init(_ device: MTLDevice, _ folder: URL, tell: @escaping @Sendable (String,[String:any Sendable]) -> Void) {
         (self.device,self.folder,self.tell) = (device,folder,tell)
@@ -116,8 +118,10 @@ final class RecorderCamera: PictureTaker, @unchecked Sendable {
         guard let (set,plate) = plate(picture,at:frame.time(.began)), let small, let tiny, let home = set.home as? MTLResidencySet,
               let table = plate.table as? MTL4ArgumentTable, let e = command.makeComputeCommandEncoder() else {return nil}
         if joined != ObjectIdentifier(set) {
-            // An older set stays with the queue. It is a few megabytes, and sizes change once in a blue moon.
+            // A queue takes 32 of them. The one before stays until the next change: a picture under way may still need it.
             queue.addResidencySet(home)
+            homes.append(home)
+            if homes.count > 2 {queue.removeResidencySet(homes.removeFirst() as! MTLResidencySet)}
             joined = ObjectIdentifier(set)
         }
         e.label = "Recorder"
@@ -289,9 +293,11 @@ final class RecorderCamera: PictureTaker, @unchecked Sendable {
     /// The game leaves the screen or comes back to it. `then` is called when nothing is left to write.
     func playing(_ on: Bool, then: (@Sendable () -> Void)? = nil) {
         queue.async {[self] in
-            if let ring = state.withLockUnchecked({$0.set?.ring}) {
-                ring.playing = on
-                if !on {develop(ring,now:CACurrentMediaTime(),all:true)}
+            if let set = state.withLockUnchecked({$0.set}) {
+                set.ring.playing = on
+                if !on {develop(set.ring,now:CACurrentMediaTime(),all:true)}
+                // An iPhone takes the encoder away from a game that is not on the screen.
+                if on, let press = FilmPress(wide:set.wide,high:set.high) {set.press = press}
             }
             // The writer needs a moment of its own.
             if let then {queue.asyncAfter(deadline:.now()+0.3,execute:then)}

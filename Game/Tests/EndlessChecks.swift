@@ -21,6 +21,8 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
     var trees = 1, shots = 0, nextShot = 0.0, hearts = 3, letGo = false, stage = 0
 
     static func main() {
+        // A driver that aborts must still show how far the run had come.
+        setbuf(stdout,nil)
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")

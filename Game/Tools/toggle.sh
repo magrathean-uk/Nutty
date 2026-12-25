@@ -1,7 +1,7 @@
 #!/bin/bash
 # toggle.sh OUT [home|ready|climb|panel ...] : whether anything twitches when one taps. See Tests/ToggleChecks.swift.
-# home compares the start screen at every pace, ready and climb tap through all controls at random for 45 seconds
-# (SECONDS_EACH) and look at every picture, panel weighs what the system draws. Without a name it does the first three.
+# home compares the start screen at every pace, ready and climb look at every picture for 25 seconds (QUIET) without
+# taps and then for 45 (SECONDS_EACH) while all controls are tapped at random, panel weighs what the system draws. Without a name it does the first three.
 # The program stays in .build-cache/toggle and is built again only when a Swift file has changed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ app=.build-cache/toggle/Panel.app
 root=$app/Contents
 mkdir -p "$root/MacOS" "$root/Resources"
 rm -f "$root/Resources/"*
-cp -c Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp -c Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Panel</string><key>CFBundleIdentifier</key><string>dev.nutty.panel-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>

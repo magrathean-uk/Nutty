@@ -114,12 +114,14 @@ struct GaitChecks {
         }
 
         // In a full bound: hands, then feet, then nothing at all on the bark for a while.
-        let bounds = landings.filter(\.bound).sorted {$0.at < $1.at}
+        let bounds = landings.filter(\.bound).sorted {$0.at < $1.at}, end = strides.last ?? 0
         for (i,right) in bounds.enumerated() where right.paw == .rightHand && i > 0 {
             let near = bounds[max(0,i-4)...min(bounds.count-1,i+6)]
             guard let left = near.filter({$0.paw == .leftHand}).min(by:{abs($0.at-right.at) < abs($1.at-right.at)}),
                   let foot = near.first(where:{$0.paw == .leftFoot && $0.at > right.at}),
                   let other = near.filter({$0.paw == .rightFoot}).min(by:{abs($0.at-foot.at) < abs($1.at-foot.at)}) else {continue}
+            // The record may stop between two feet of one bound. Only a foot that has had the time to land can be missing.
+            guard end-foot.at > 0.1 else {continue}
             let apart = left.at-right.at
             led[apart > 0 ? 1 : 0] += 1
             expect(abs(apart) < 0.13,"the hands do not land together","\(apart)")

@@ -1,4 +1,5 @@
 import MetalKit
+import os
 import simd
 
 /// Whether light is followed by rays here. A simulator says that it can, and then takes minutes for one tree.
@@ -59,6 +60,8 @@ final class LightTracer: @unchecked Sendable {
         (self.queue,self.limbs,self.trunk,self.spread,self.shade) = (queue,limbs,trunk,spread,shade)
     }
 
+    /// True while a player waits for a tree. The class of a thread does not tell that to work that has begun.
+    static let hurry = OSAllocatedUnfairLock(initialState:false)
     struct Wood {
         /// The packed trunk: eight words a corner, `rows` rows above the first.
         let trunk: MTLBuffer, rows: Int
@@ -84,6 +87,9 @@ final class LightTracer: @unchecked Sendable {
         func run(_ state: MTLComputePipelineState, _ count: Int, _ structure: MTLAccelerationStructure, _ bind: (MTLComputeCommandEncoder) -> Void) {
             var first = 0, go = calm ? 512 : Self.go
             while first < count {
+                // Somebody may have begun to wait in the middle of it.
+                let calm = calm && !Self.hurry.withLock {$0}
+                if !calm {go = Self.go}
                 let many = min(go,count-first)
                 autoreleasepool {
                     guard let command = queue.makeCommandBuffer(), let e = command.makeComputeCommandEncoder() else {return}
@@ -286,10 +292,10 @@ final class ContactTracer {
         }
     }
 
-    /// Before the picture that reads the maps.
-    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, crown: MTLTexture, dapple: MTLTexture) {
+    /// Before the picture that reads the maps. Says whether there was anything to follow.
+    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, crown: MTLTexture, dapple: MTLTexture) -> Bool {
         let corners = skins.reduce(0) {$0+$1.count}
-        guard corners > 0, !laps.isEmpty else {return}
+        guard corners > 0, !laps.isEmpty else {return false}
         func descriptor(_ skin: MTLBuffer?) -> MTLPrimitiveAccelerationStructureDescriptor {
             let triangles = MTLAccelerationStructureTriangleGeometryDescriptor()
             (triangles.vertexBuffer,triangles.vertexStride,triangles.vertexFormat,triangles.triangleCount) = (skin,12,.float3,corners/3)
@@ -299,7 +305,7 @@ final class ContactTracer {
             return whole
         }
         if shapes[corners] == nil {shapes[corners] = Shape(device,corners:corners,descriptor:descriptor)}
-        guard let shape = shapes[corners] else {return}
+        guard let shape = shapes[corners] else {return false}
         turn = (turn+1)%Self.copies
         let skin = shape.skins[turn], scratch = shape.scratch[turn], structure = shape.posed[turn]
         func compute(_ mark: Int) -> MTLComputeCommandEncoder? {
@@ -316,7 +322,7 @@ final class ContactTracer {
         #if PROFILE_SCENE
         self.skin = skin
         #endif
-        guard let e = compute(0) else {return}
+        guard let e = compute(0) else {return false}
         var frame = frame
         e.label = "Skin of the animal"
         e.setComputePipelineState(pose)
@@ -337,16 +343,16 @@ final class ContactTracer {
         e.endEncoding()
         let whole = descriptor(skin)
         if !shape.built {
-            guard let b = command.makeAccelerationStructureCommandEncoder() else {return}
+            guard let b = command.makeAccelerationStructureCommandEncoder() else {return true}
             b.build(accelerationStructure:shape.first,descriptor:whole,scratchBuffer:scratch,scratchBufferOffset:0)
             b.endEncoding()
             shape.built = true
         }
-        guard let b = command.makeAccelerationStructureCommandEncoder() else {return}
+        guard let b = command.makeAccelerationStructureCommandEncoder() else {return true}
         b.refit(sourceAccelerationStructure:shape.first,descriptor:whole,destinationAccelerationStructure:structure,
                 scratchBuffer:scratch,scratchBufferOffset:0)
         b.endEncoding()
-        guard let t = compute(2) else {return}
+        guard let t = compute(2) else {return true}
         let rays = Self.steps[max(0,min(Self.most,step))], maps = list[turn]
         t.label = "Light under the animal"
         t.setBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
@@ -380,5 +386,6 @@ final class ContactTracer {
                               threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
         }
         t.endEncoding()
+        return true
     }
 }

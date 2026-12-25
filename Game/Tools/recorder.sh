@@ -14,7 +14,7 @@ if [[ ${RUN_ONLY:-0} != 1 ]]; then
   { echo '{"": {"swift-dependencies": "'$b'/objects/all.swiftdeps"}'; for f in "${files[@]}"; do n=$(basename "$f" .swift); echo ', "'$f'": {"object": "'$b/objects/$n.o'", "swift-dependencies": "'$b/objects/$n.swiftdeps'"}'; done; echo '}'; } >"$b/map.json"
   for kind in on off; do
     root=$(app $kind); mkdir -p "$root/MacOS" "$root/Resources"; rm -f "$root/Resources/"*
-    cp -c Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+    cp -c Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
     cat >"$root/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Recorder</string><key>CFBundleIdentifier</key><string>dev.nutty.recorder-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>NuttyDiagnostics</key><string>$([[ $kind == on ]] && echo YES)</string></dict></plist>

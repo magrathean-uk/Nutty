@@ -98,6 +98,18 @@ struct GraphicsChecks {
         return (result, cpu)
     }
 
+    /// The picture of a pose with nothing in it of the poses before. The shade of the crown lies in four layers, and each
+    /// picture paints only one of them anew. The others stay from the pictures before while they are near enough, so
+    /// the same pose drawn after other poses has a slightly other shade. Once each has had its turn all four are its own.
+    static func settled(_ presenter: Presentation, _ pose: ViewPose, _ target: Target) throws -> [UInt8] {
+        for _ in 0..<4 { _ = try measure(presenter, pose, target) }
+        let first = target.read()
+        _ = try measure(presenter, pose, target)
+        let again = target.read()
+        precondition(same(first, again, "A settled picture drawn once more"), "A pose never comes to rest")
+        return again
+    }
+
     static func compare(_ reference: [UInt8], _ test: [UInt8]) -> (changed: Int, mae: Double, bias: Double) {
         precondition(reference.count == test.count && !reference.isEmpty)
         var changed = 0, absolute = 0, shift = 0
@@ -261,6 +273,7 @@ struct GraphicsChecks {
               MTLFXSpatialScalerDescriptor.supportsMetal4FX(gpu) else { throw Renderer.Failure.noDevice }
         let legacy = try Renderer(device: gpu, preferModernShaders: false)
         let current = try Renderer(device: gpu)
+        precondition(try current.sceneTextures(shadowMap: current.makeShadow()).allSatisfy { $0.slot < Renderer.textureSlots }, "A texture lies beyond what Metal 4 is told to expect")
         precondition(current.libraryName == "Forest41" && legacy.libraryName == "default")
         let names = ["classic", "metal4", "metalfx"]
         let presenters = try [
@@ -298,9 +311,9 @@ struct GraphicsChecks {
         var behind = poses[250]
         behind.chase = 1
         _ = try measure(presenters[0], behind, resized)
-        let coat = resized.read()
-        _ = try measure(presenters[1], behind, resized)
-        let hair = compare(coat, resized.read())
+        let early = resized.read(), coat = try settled(presenters[0], behind, resized)
+        print("The squirrel right after other poses against the same one at rest:", compare(coat, early))
+        let hair = compare(coat, try settled(presenters[1], behind, resized))
         print("Squirrel from behind in a small window, Metal 4 against classic: RGB error", hair.mae)
         resized.save(coat,to:folder.appendingPathComponent("behind-classic.png"))
         resized.save(resized.read(),to:folder.appendingPathComponent("behind-metal4.png"))
@@ -318,15 +331,14 @@ struct GraphicsChecks {
         }
         var two: [[UInt8]] = []
         for presenter in presenters.prefix(2) {
-            _ = try measure(presenter, behind, resized)
-            two.append(resized.read())
+            two.append(try settled(presenter, behind, resized))
         }
         let across = compare(two[0], two[1]), against = compare(coat, two[0])
         print("Two samples, Metal 4 against classic: RGB error", across.mae, "and against four", against.mae)
         precondition(across.mae < 0.25 && against.mae > 0 && against.mae < 6 && abs(against.bias) < 0.5)
         precondition(legacy.sample(4) && current.sample(4))
-        _ = try measure(presenters[0], behind, resized)
-        precondition(same(coat,resized.read(),"The squirrel with four samples again"), "Four samples do not come back as they were")
+        let back = try settled(presenters[0], behind, resized)
+        precondition(same(coat,back,"The squirrel with four samples again"), "Four samples do not come back as they were")
         var timings = "index,tick,order,path,cpu_submit_ms,gpu_ms\n"
         var stats = "tick,path,changed_pixels,rgb_mae,signed_rgb_bias\n"
         let orders = [[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]

@@ -24,6 +24,20 @@ struct RunResult: Equatable {
     let coat: Coat?
     /// How the latest try at the branch went.
     var practice: Bool?
+
+    /// The result screen is built with this one while the game loads, so that everything in it has been drawn once: the
+    /// first picture of the bark alone holds an iPhone up for a third of a second. Whoever does not steer soon runs out of
+    /// hearts. It takes a moment, so ask for it away from the main thread.
+    static let example: RunResult = {
+        var run = Ascent(.endless,seed:1), track = Track()
+        run.start()
+        for _ in 0..<20_000 where run.phase == .climbing {
+            _ = run.step(steer:0)
+            track.note(run)
+        }
+        return RunResult(metres:123.4,best:567.8,trees:2,acorns:90,record:false,tempo:.standard,mishap:Mishap(run,track:track),
+                         goal:Goal.News(words:"Climb",done:false,have:1,of:2,next:nil),coat:nil,practice:nil)
+    }()
 }
 
 extension Tempo {

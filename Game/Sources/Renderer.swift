@@ -585,6 +585,7 @@ private struct MetalDrawing: ForestDrawing {
         }
     }
     func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
+        guard count > 0, instances > 0 else {return}
         #if PROFILE_SCENE
         self.count?.add(count/3*instances)
         #endif
@@ -593,6 +594,7 @@ private struct MetalDrawing: ForestDrawing {
                                       instanceCount: instances, baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        guard count > 0, instances > 0 else {return}
         #if PROFILE_SCENE
         self.count?.add((type == .triangle ? count/3 : count-2)*instances)
         #endif
@@ -1790,8 +1792,9 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
-    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames.
-    static let textureSlots = 43
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames, 43 the moss mat.
+    /// GraphicsChecks asks whether everything fits in.
+    static let textureSlots = 44
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:veils.map,9:cloudNoise]) {$1}
@@ -1816,11 +1819,12 @@ final class Renderer {
     }
     var everyLap: [MTLTexture] {(contact?.all ?? [blank])+fire.all}
 
-    /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
+    /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here. Where nothing
+    /// is painted afresh, as while the squirrel hangs still, there is nothing to hand over and nothing to wait for.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, signalling event: MTLSharedEvent) -> UInt64? {
         guard let command = queue.makeCommandBuffer() else {return nil}
         command.label = "Shade of the crown and under the animal"
-        trace(pose,frame:&frame,into:command)
+        guard trace(pose,frame:&frame,into:command) else {return nil}
         traced += 1
         command.encodeSignalEvent(event,value:traced)
         Watch.ahead(command)
@@ -1829,11 +1833,13 @@ final class Renderer {
     }
     private var traced: UInt64 = 0
 
-    /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie.
-    func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
-        shadeCrown(pose,frame:&frame,into:command)
-        if draws("fire") {fire.encode(command,pose:pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark,height:pixels)}
-        guard let contact, draws("contact") else {return}
+    /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie. Says whether
+    /// the command got anything to do.
+    @discardableResult
+    func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) -> Bool {
+        var some = shadeCrown(pose,frame:&frame,into:command)
+        if draws("fire"), fire.encode(command,pose:pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark,height:pixels) {some = true}
+        guard let contact, draws("contact") else {return some}
         let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
         var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
         let held = 1-max(0,min(1,frame.skyShift.w))
@@ -1860,7 +1866,7 @@ final class Renderer {
                 skins.append(squirrel.skin(pose,flight:flight,bark:own.bark))
             }
         }
-        contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map)
+        return contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map) || some
     }
 
     /// Puts the trees and the eye where they are once the trunks have bent. `parameters` still has them straight.
@@ -1877,7 +1883,7 @@ final class Renderer {
     }
 
     /// Draws the layers of the crown that have their turn, of the tree that is climbed and of the other one.
-    private func shadeCrown(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
+    private func shadeCrown(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) -> Bool {
         let (own,other) = standing(pose), arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         // The layers belong to straight trees, and so does the eye that asks for them.
         let straight = frame.near, gone = pose.broken.map(\.limb), eye = SIMD3(straight.eyeTime.x,straight.eyeTime.y,straight.eyeTime.z), view = frame
@@ -1907,7 +1913,7 @@ final class Renderer {
                 for part in parts(pose,volume,view) {paint(e,part.model,part.place,part.volume ?? volume,[])}
             })
         }
-        veils.encode(command,trees:trees,leaping:pose.crossing != nil,metres:pose.climbed,frame:&frame)
+        return veils.encode(command,trees:trees,leaping:pose.crossing != nil,metres:pose.climbed,frame:&frame)
     }
     /// What both command paths hand to the shaders: the wood, and behind it the same in the space of the squirrel.
     static let frames = 2*MemoryLayout<ForestFrame>.stride

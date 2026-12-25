@@ -8,6 +8,7 @@
 #pragma once
 #include "Bark.h"
 #include "FarWood.h"
+#include "Snow.h"
 
 // Metres that the rough mesh gives way at the rim. Nothing in the strip lies deeper.
 constant float rimRoom=.032f;
@@ -235,7 +236,9 @@ vertex Raster rimVertex(device const TrunkPoint* v [[buffer(0)]],constant Frame&
     float3 p=there.o.p.xyz;
     float radius=length(p.xz), share=rimShare(p.xz/max(radius,1e-4f),radius,rimEye(p.y,f,at),f.look.w)*there.room;
     if(share>0.f) {
-        float4 rise=share*rimRise(there,gone,RimBark{form,rinds,pine,paper,birch},at,f);
+        float4 rise=rimRise(there,gone,RimBark{form,rinds,pine,paper,birch},at,f);
+        if(seasonSnow(f)>0.f)rise=driftOver(rise,p,at.grow.x,at.origin.xyz,f);
+        rise*=share;
         p+=rise.xyz;
         // Steps that face the eye rise towards the rim, on either side of the trunk.
         there.o.uv.x+=hand*rise.w;

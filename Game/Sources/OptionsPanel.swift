@@ -1,54 +1,80 @@
 import SwiftUI
 
-/// Options, over the living wood: what can be set, the coats and the records. Each row is an ordinary
-/// control for a finger, VoiceOver and the remote. Keys and a controller move a ring from row to row.
-struct OptionsPanel: View {
-    @ObservedObject var session: Session
-    let ivory, accent, pine: Color
+/// Options, over the living wood: what can be set, the coats and the records, one panel for each. Each row is an
+/// ordinary control for a finger, VoiceOver and the remote. Keys and a controller move a ring from row to row.
+struct OptionsPanel: View, Equatable {
+    /// Everything that the page shows. Nothing else in the session makes it think again.
+    struct Figures: Equatable {
+        var shown: Bool, pointed: Control?
+        var tempo = Tempo.standard, coat = Coat.chestnut, records = Records()
+        var behind = false, grip = false, bright = false, drag = false, fast = false, counter = false
+        var paceChoice = false, gripChoice = false, brightChoice = false, steeringChoice = false, rateChoice = false, counterChoice = false
+        var asking = false
+        var rows: [Bool] {[gripChoice,brightChoice,steeringChoice,rateChoice,counterChoice]}
+
+        @MainActor init(_ s: Session, _ shelf: Shelf, shown: Bool) {
+            (self.shown,pointed,records) = (shown,s.pointed,s.records)
+            if shelf != .records {coat = s.coat}
+            if shelf == .records {asking = s.asking}
+            guard shelf == .all || shelf == .allHeld else {return}
+            (tempo,behind,grip,bright,drag,fast,counter) = (s.tempo,s.behind,s.weatherGrip,s.brightHighlights,s.dragOnly,s.highRate,s.telemetry)
+            (paceChoice,gripChoice,brightChoice) = (shelf == .all && s.kind == .endless,s.gripChoice,s.brightDisplay)
+            (steeringChoice,rateChoice,counterChoice) = (s.steeringChoice,s.fastDisplay,s.counterChoice)
+        }
+    }
+    let page: OptionsPage, shelf: Shelf
+    let figures: Figures
+    let session: Session
+    let ivory, accent: Color
+    #if os(tvOS)
+    @FocusState private var focus: Control?
+    #endif
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
     private func font(_ points: CGFloat, _ weight: Font.Weight) -> Font {.system(size:readable(points),weight:weight,design:.rounded)}
-    #if os(tvOS)
-    /// Changing the page must not leave the remote without anything to move from.
-    @FocusState private var focus: Control?
-    #endif
+    /// Away from the screen it stays as it was last seen, except that rows come and go at once. They depend on the
+    /// display, which is known only when the page has long been built, and a new one costs more than all the rest.
+    nonisolated static func == (a: Self, b: Self) -> Bool {a.figures == b.figures || !b.figures.shown && a.figures.rows == b.figures.rows}
 
-    private var title: String {
-        switch session.page {
-        case .coats: "Coat"
-        case .records: "Records"
-        default: "Options"
-        }
-    }
-
+    private var title: String {page == .coats ? "Coat" : page == .records ? "Records" : "Options"}
     var body: some View {
+        VStack(spacing:12) {
+            Spacer()
+            sheet
+        }
+        .padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
+        #if os(tvOS)
+        .seated(shelf,session,$focus)
+        #endif
+    }
+    private var sheet: some View {
         VStack(spacing:readable(12)) {
             Text(title).font(.system(size:readable(34),weight:.black,design:.serif)).italic()
                 .foregroundStyle(ivory).accessibilityAddTraits(.isHeader)
+            #if os(tvOS)
             ViewThatFits(in:.vertical) {
-                page
-                ScrollView {page}.scrollIndicators(.visible)
+                content
+                ScrollView {content}.scrollIndicators(.visible)
             }
+            #else
+            // To try it with and without scrolling would make every control twice.
+            Snug {ScrollView {content}.scrollIndicators(.visible).scrollBounceBehavior(.basedOnSize)}
+            #endif
             // Outside what scrolls, so that no answer is ever out of sight.
-            if session.page == .records {reset}
+            if page == .records {reset}
             Button {session.press(.back)} label: {
-                Text(session.page == .all ? "Done" : "Back").font(font(17,.semibold)).frame(minWidth:readable(120))
+                Text(page == .all ? "Done" : "Back").font(font(17,.semibold)).frame(minWidth:readable(120))
             }
             .quietStyle(tint:ivory).controlSize(.large)
-            .modifier(Ring(shown:session.pointed == .back,accent:accent,round:28))
+            .modifier(Ring(shown:figures.pointed == .back,accent:accent,round:28))
             #if os(tvOS)
             .focused($focus,equals:.back)
             #endif
         }
         .frame(maxWidth:readable(470))
-        #if os(tvOS)
-        .onAppear {focus = session.controls.first}
-        .onChange(of:session.page) {_,_ in focus = session.controls.first}
-        .onChange(of:session.asking) {_,_ in focus = session.controls.first}
-        #endif
     }
-    @ViewBuilder private var page: some View {
-        switch session.page {
+    @ViewBuilder private var content: some View {
+        switch page {
         case .coats: coats
         case .records: records
         default: settings
@@ -66,15 +92,13 @@ struct OptionsPanel: View {
         content().font(font(16,.medium)).foregroundStyle(ivory)
             .padding(.horizontal,readable(14)).padding(.vertical,readable(7))
             .frame(maxWidth:.infinity,minHeight:readable(46))
-            .modifier(Ring(shown:session.pointed == control,accent:accent,round:readable(14)))
+            .modifier(Ring(shown:figures.pointed == control,accent:accent,round:readable(14)))
             #if os(tvOS)
             .focused($focus,equals:control)
             #endif
     }
-    private func choice<Value: Hashable>(_ control: Control, _ name: String, _ value: Binding<Value>, _ all: [(String,Value)]) -> some View {
-        let picker = Picker(name,selection:value) {
-            ForEach(all,id:\.1) {Text($0.0).tag($0.1)}
-        }.pickerStyle(.segmented).labelsHidden()
+    private func choice<Value: Hashable & Sendable>(_ control: Control, _ name: String, _ now: Value, _ path: ReferenceWritableKeyPath<Session,Value>, _ all: [(String,Value)]) -> some View {
+        let picker = Choice(name:name,now:now,path:path,all:all,session:session).equatable()
         return row(control) {
             // With large text the choice goes below its name.
             // Told by the size of the text: to try both would make every choice twice while the picture waits.
@@ -91,6 +115,9 @@ struct OptionsPanel: View {
             }
             .accessibilityElement(children:.contain).accessibilityLabel(name)
         }
+    }
+    private func toggle(_ control: Control, _ name: String, _ on: Bool, _ path: ReferenceWritableKeyPath<Session,Bool>) -> some View {
+        row(control) {Switch(name:name,on:on,path:path,session:session,accent:accent).equatable()}
     }
     private func link(_ control: Control, _ name: String, _ value: String) -> some View {
         row(control) {
@@ -112,34 +139,34 @@ struct OptionsPanel: View {
     private var settings: some View {
         VStack(spacing:readable(10)) {
             plate {
-                if session.paceChoice {
-                    choice(.pace,"Pace",$session.tempo,Tempo.allCases.map {($0.name,$0)})
+                if figures.paceChoice {
+                    choice(.pace,"Pace",figures.tempo,\.tempo,Tempo.allCases.map {($0.name,$0)})
                     line
                 }
-                choice(.view,"View",$session.behind,[("Its eyes",false),("Behind",true)])
-                if session.gripChoice {
+                choice(.view,"View",figures.behind,\.behind,[("Its eyes",false),("Behind",true)])
+                if figures.gripChoice {
                     line
-                    row(.grip) {Toggle("Weather changes grip",isOn:$session.weatherGrip).tint(accent)}
+                    toggle(.grip,"Weather changes grip",figures.grip,\.weatherGrip)
                 }
-                if session.brightDisplay {
+                if figures.brightChoice {
                     line
-                    row(.bright) {Toggle("HDR",isOn:$session.brightHighlights).tint(accent)}
+                    toggle(.bright,"HDR",figures.bright,\.brightHighlights)
                 }
-                if session.steeringChoice {
+                if figures.steeringChoice {
                     line
-                    choice(.steering,"Steering",$session.dragOnly,[("Tilt",false),("Drag",true)])
+                    choice(.steering,"Steering",figures.drag,\.dragOnly,[("Tilt",false),("Drag",true)])
                 }
             }
             plate {
-                link(.coats,"Coat",session.coat.name)
+                link(.coats,"Coat",figures.coat.name)
                 line
-                link(.records,"Records",session.records.isEmpty ? "None yet" : String(format:"%.1f m",Double(session.bestEndless)))
+                link(.records,"Records",figures.records.isEmpty ? "None yet" : String(format:"%.1f m",figures.records.best(figures.tempo)))
             }
-            if session.fastDisplay || session.counterChoice {
+            if figures.rateChoice || figures.counterChoice {
                 plate {
-                    if session.fastDisplay {row(.rate) {Toggle("120 Hz",isOn:$session.highRate).tint(accent)}}
-                    if session.fastDisplay && session.counterChoice {line}
-                    if session.counterChoice {row(.counter) {Toggle("Frame counter",isOn:$session.telemetry).tint(accent)}}
+                    if figures.rateChoice {toggle(.rate,"120 Hz",figures.fast,\.highRate)}
+                    if figures.rateChoice && figures.counterChoice {line}
+                    if figures.counterChoice {toggle(.counter,"Frame counter",figures.counter,\.telemetry)}
                 }
             }
         }
@@ -155,12 +182,12 @@ struct OptionsPanel: View {
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:readable(8)),count:4),spacing:readable(8)) {
                 ForEach(Coat.allCases,id:\.self) {coat in swatch(coat)}
             }
-            Text("\(session.records.purse) \(session.records.purse == 1 ? "acorn" : "acorns") gathered in all. They earn coats and are not spent.")
+            Text("\(figures.records.purse) \(figures.records.purse == 1 ? "acorn" : "acorns") gathered in all. They earn coats and are not spent.")
                 .font(font(13,.medium)).foregroundStyle(ivory.opacity(0.8)).multilineTextAlignment(.center)
         }
     }
     private func swatch(_ coat: Coat) -> some View {
-        let earned = coat.price <= session.records.purse, worn = coat == session.coat, colours = coat.swatch
+        let earned = coat.price <= figures.records.purse, worn = coat == figures.coat, colours = coat.swatch
         return Button {session.press(.coat(coat))} label: {
             VStack(spacing:readable(4)) {
                 ZStack {
@@ -194,10 +221,10 @@ struct OptionsPanel: View {
         .focused($focus,equals:.coat(coat))
         #endif
         // One that is still to be earned is not disabled, which would dim its price too. A press does nothing.
-        .modifier(Ring(shown:session.pointed == .coat(coat),accent:accent,round:readable(14)))
+        .modifier(Ring(shown:figures.pointed == .coat(coat),accent:accent,round:readable(14)))
         .accessibilityElement(children:.ignore)
         .accessibilityLabel(coat.name)
-        .accessibilityValue(worn ? "Worn" : earned ? "Earned" : "\(coat.price) acorns needed, \(session.records.purse) gathered")
+        .accessibilityValue(worn ? "Worn" : earned ? "Earned" : "\(coat.price) acorns needed, \(figures.records.purse) gathered")
         .accessibilityAddTraits(worn ? [.isButton,.isSelected] : .isButton)
     }
 
@@ -217,7 +244,7 @@ struct OptionsPanel: View {
         value >= 1000 ? Int(value).formatted()+" m" : String(format:"%.1f m",value)
     }
     @ViewBuilder private var records: some View {
-        let all = session.records
+        let all = figures.records
         VStack(spacing:readable(10)) {
             plate {
                 ForEach(Tempo.allCases,id:\.self) {tempo in
@@ -238,7 +265,7 @@ struct OptionsPanel: View {
         }
     }
     @ViewBuilder private var reset: some View {
-        if session.asking {
+        if figures.asking {
             VStack(spacing:readable(8)) {
                 Text("Remove every record and start the goals again? Coats you have earned stay.")
                     .font(font(15,.semibold)).foregroundStyle(ivory).multilineTextAlignment(.center)
@@ -248,7 +275,7 @@ struct OptionsPanel: View {
                     answer(.eraseNow,"Remove",.destructive)
                 }
             }
-        } else if !session.records.isEmpty {
+        } else if !figures.records.isEmpty {
             answer(.erase,"Reset records",nil)
         }
     }
@@ -257,10 +284,46 @@ struct OptionsPanel: View {
             Text(words).font(font(15,.semibold)).foregroundStyle(role == .destructive ? Color(red:1,green:0.55,blue:0.48) : ivory)
         }
         .quietStyle(tint:ivory).controlSize(.regular)
-        .modifier(Ring(shown:session.pointed == control,accent:accent,round:20))
+        .modifier(Ring(shown:figures.pointed == control,accent:accent,round:20))
         #if os(tvOS)
         .focused($focus,equals:control)
         #endif
+    }
+}
+
+/// A control of the system answers each time its page is worked out, whether it has changed or not, and takes a
+/// millisecond for it. So each compares for itself, and a tap reaches only the one that was tapped.
+private struct Switch: View, Equatable {
+    let name: String, on: Bool
+    let path: ReferenceWritableKeyPath<Session,Bool>
+    let session: Session
+    let accent: Color
+    nonisolated static func == (a: Self, b: Self) -> Bool {a.on == b.on && a.name == b.name}
+    var body: some View {
+        Toggle(name,isOn:Binding(get:{on},set:{[session,path] in session[keyPath:path] = $0})).tint(accent)
+    }
+}
+private struct Choice<Value: Hashable & Sendable>: View, Equatable {
+    let name: String, now: Value
+    let path: ReferenceWritableKeyPath<Session,Value>
+    let all: [(String,Value)]
+    let session: Session
+    nonisolated static func == (a: Self, b: Self) -> Bool {a.now == b.now && a.name == b.name}
+    var body: some View {
+        Picker(name,selection:Binding(get:{now},set:{[session,path] in session[keyPath:path] = $0})) {
+            ForEach(all,id:\.1) {Text($0.0).tag($0.1)}
+        }.pickerStyle(.segmented).labelsHidden()
+    }
+}
+
+/// As high as what it holds, and never higher than there is room for. A scroll view alone takes all there is.
+private struct Snug: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let whole = subviews[0].sizeThatFits(ProposedViewSize(width:proposal.width,height:nil))
+        return CGSize(width:whole.width,height:min(whole.height,proposal.height ?? whole.height))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at:bounds.origin,proposal:ProposedViewSize(bounds.size))
     }
 }
 

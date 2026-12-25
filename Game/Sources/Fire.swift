@@ -145,10 +145,10 @@ final class FireModel: ScenePart {
 
     // MARK: The picture of the flames
 
-    /// Ahead of the wood. `arms` are the bones of both arms when it looks through its own eyes.
-    func encode(_ command: MTLCommandBuffer, pose: ViewPose, frame: ForestFrame, flight: Flight?, bark: Bark, height: Int) {
+    /// Ahead of the wood. `arms` are the bones of both arms when it looks through its own eyes. Says whether there was a flame.
+    func encode(_ command: MTLCommandBuffer, pose: ViewPose, frame: ForestFrame, flight: Flight?, bark: Bark, height: Int) -> Bool {
         plates = []
-        guard Self.burns(pose) else {return}
+        guard Self.burns(pose) else {return false}
         var jobs = [Job](), bones = [Bone]()
         let pixels = Float(height)*0.5/frame.upY.w
 
@@ -289,7 +289,7 @@ final class FireModel: ScenePart {
             // The tail swings far out towards the eye, and nothing of the animal may stand before its flames.
             add(job,near,near:eyes ? 0.13 : 0.34,steps:eyes ? 18 : 19,smoke:0.8,bright:!eyes ? 2.6 : pose.crossing == nil ? 2.0 : 2.8)
         }
-        guard !jobs.isEmpty, let e = command.makeComputeCommandEncoder() else {return}
+        guard !jobs.isEmpty, let e = command.makeComputeCommandEncoder() else {return false}
         e.label = "Flames"
         func run(_ state: MTLComputePipelineState, _ size: MTLSize, group: MTLSize) {
             e.setComputePipelineState(state)
@@ -318,6 +318,7 @@ final class FireModel: ScenePart {
         }
         e.endEncoding()
         plates.sort {$0.far > $1.far}
+        return true
     }
 
     /// Where the air goes past the animal: against its way, and up where it is slow.

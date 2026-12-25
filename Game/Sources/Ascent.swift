@@ -418,13 +418,15 @@ struct Ascent: Equatable, Sendable {
     }
     /// Back below a branch of the same tree, to try it once more. The first hit ends it, and nothing in
     /// it counts. The clock runs on, so that what broke stays broken for as long as it was.
-    mutating func rehearse(from place: Climb.Hold, speed: Float, warm: Float) {
+    /// `fires` leaves the fireballs of the tree where they are, for the checks that start below one.
+    mutating func rehearse(from place: Climb.Hold, speed: Float, warm: Float, fires: Bool = false) {
         guard kind == .endless else {return}
         climb.again(from:place,speed:speed,warm:warm)
         climb.goesOn = true
         (hearts,boostLeft,slip,crossing,landedAt) = (1,0,nil,nil,nil)
         // No fire in practice. The coat goes on healing.
         if burning > 0 {(burning,wentOut) = (0,ticks)}
+        if !fires {taken.formUnion(climb.course.finds.lazy.filter {$0.kind == .fireball}.map(\.id))}
         spared = -.infinity
         high = max(entry,place.height)
     }

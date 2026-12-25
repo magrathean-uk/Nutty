@@ -9,7 +9,7 @@ mkdir -p "$1"
 root=.build-cache/look/Inspect.app/Contents
 mkdir -p "$root/MacOS" "$root/Resources"
 rm -f "$root/Resources/"*
-cp -c Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp -c Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>

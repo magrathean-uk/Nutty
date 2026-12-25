@@ -58,6 +58,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Shade.h"
           - "$(SRCROOT)/Sources/Singe.h"
           - "$(SRCROOT)/Sources/Sky.h"
+          - "$(SRCROOT)/Sources/Slick.h"
           - "$(SRCROOT)/Sources/Snow.h"
           - "$(SRCROOT)/Sources/Spring.h"
           - "$(SRCROOT)/Sources/Squirrel.h"

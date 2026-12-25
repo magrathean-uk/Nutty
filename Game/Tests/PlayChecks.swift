@@ -187,7 +187,8 @@ struct PlayChecks {
             var once = run
             once.rehearse(from:start.place,speed:start.speed,warm:start.warm)
             expect(run == ended && once.phase == .climbing && once.climb.course == course && once.hearts == 1 && once.burning == 0,"the run itself stays as it ended")
-            expect(once.climb.broken == run.climb.broken && once.taken == run.taken,"what broke and was taken stays so")
+            expect(once.climb.broken == run.climb.broken && once.taken.isSuperset(of:run.taken)
+                && once.taken.subtracting(run.taken).allSatisfy {id in course.finds.contains {$0.id == id && $0.kind == .fireball}},"what broke and was taken stays so, and there is no fire")
             expect(once.metres <= run.metres && once.climb.speed <= climb.course.drive.speed*Climb.Pace.full,"no higher and no faster")
 
             // The whole warning: a turn left as late as the pace allows still clears it.
