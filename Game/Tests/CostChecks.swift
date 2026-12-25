@@ -12,7 +12,7 @@ import Foundation
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", menu}
-    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss"]
+    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","glow"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]
     private struct Key: Hashable {let view: View, variant: String}
 
@@ -129,6 +129,33 @@ struct CostChecks {
         }
         print(device.name,w,h,"colour samples",renderer.samples,"rounds",loops)
         for i in 0..<36 { _ = try render(climb[i]) }
+        if env["COST_COUNT"] == "1" {
+            // What a renderer that works tile by tile has to carry: triangles by pipeline, and how often each
+            // one covers the whole picture. More than once in all is light worked out and thrown away, except
+            // where solid things hide each other: there the phone only lights the front one.
+            let seen = SceneCount(device), sun = SceneCount(device)
+            (renderer.count,renderer.shadowCount) = (seen,sun)
+            for view in views {
+                var sums = [[String:(Double,Double)]](repeating:[:],count:2)
+                let list = poses(view)
+                for pose in list {
+                    _ = try render(pose)
+                    for (k,(tally,area)) in [(sun,1536*1536),(seen,w*h*renderer.samples)].enumerated() {
+                        for (i,name) in tally.names.enumerated() {
+                            let old = sums[k][name] ?? (0,0)
+                            sums[k][name] = (old.0+Double(tally.triangles[i])/Double(list.count),
+                                             old.1+Double(tally.samples(i))/Double(area*list.count))
+                        }
+                    }
+                }
+                for (k,title) in ["sun's map","picture"].enumerated() {
+                    let all = sums[k].values.reduce((0,0)) {($0.0+$1.0,$0.1+$1.1)}
+                    print(view.rawValue,title,String(format:"%.0f triangles, covered %.2f times:",all.0,all.1),
+                          sums[k].sorted {$0.value.1 > $1.value.1}.map {$0.key+String(format:" %.0fk/%.2f",$0.value.0/1000,$0.value.1)}.joined(separator:"  "))
+                }
+            }
+            (renderer.count,renderer.shadowCount) = (nil,nil)
+        }
         let start = anchor()
         let variants = [""]+(env["COST_PARTS"] == "1" ? parts : [])
         var quickest = [Key:[(ms: Double, ticks: [UInt64])]](), spans = [(Double,UInt64)]()
@@ -156,6 +183,22 @@ struct CostChecks {
             }
         }
         renderer.without = []
+        // The same with fewer samples, which is what a hot phone falls back to.
+        var fewer = [Int:[View:[Double]]]()
+        for count in [2,1] where env["COST_SAMPLES"] == "1" && renderer.samples == 4 {
+            renderer.keep(try renderer.book.twins(samples:count))
+            renderer.sample(count)
+            for round in 0..<loops {
+                for view in views {
+                    for (i,pose) in places[view]!.enumerated() {
+                        let now = try render(pose).ms
+                        if round == 0 {fewer[count,default:[:]][view,default:[]].append(now)}
+                        else {fewer[count]![view]![i] = min(fewer[count]![view]![i],now)}
+                    }
+                }
+            }
+            renderer.sample(4)
+        }
         let end = anchor()
         let tick = (end.time-start.time)*1000/Double(end.gpu-start.gpu)
         let ratios = spans.map {Double($0.1)*tick/$0.0}.sorted(), median = ratios[ratios.count/2]
@@ -172,6 +215,9 @@ struct CostChecks {
                 let list = columns.map {$0[j]}
                 return stages[j]+String(format:" %.2f/%.2f",p(list,0.5),p(list,0.95))
             }.joined(separator:"  "),"ms p50/p95")
+            for count in [2,1] {
+                if let list = fewer[count]?[view] {print("    samples",count,String(format:"command %.2f/%.2f",p(list,0.5),p(list,0.95)))}
+            }
             guard variants.count > 1 else {continue}
             let some = stride(from:0,to:rows.count,by:4).map {rows[$0].ms}, whole = some.reduce(0,+)/Double(some.count)
             print("   ",variants.dropFirst().map { name in

@@ -73,6 +73,11 @@ extension ViewPose {
         return SIMD4(-hit.side * 0.31,-0.44,0.115,hit.fatal ? 0.82 : 0.49)*travel
     }
 
+    /// The weight after a landing, `age` seconds on. It sets in without a jerk, as the leap ends without one.
+    static func settling(_ age: Float) -> SIMD4<Float> {
+        age > 0 && age < 0.6 ? SIMD4(0,-0.55,-0.10,1.1)*(17*age*age*exp(-18*age)) : .zero
+    }
+
     /// Part way through one simulation step, `blend` in 0...1.
     init(from previous: Climb, to run: Climb, blend: Float, tail: Float = 0, reduced: Bool = false) {
         func between(_ a: Float, _ b: Float) -> Float { a + (b - a) * blend }
@@ -149,7 +154,7 @@ extension ViewPose {
         if let landed = run.landedAt, !reduced {
             // Both hands take the weight, then the head comes up.
             let age = max(0,ticks-Float(landed))/second
-            if age < 0.5 {reaction += SIMD4(0,-0.55,-0.10,1.1)*(age*exp(-13*age))}
+            reaction += Self.settling(age)
         }
     }
 
@@ -264,6 +269,8 @@ struct ForestFrame {
     /// How high the eye is above the forest floor, and the height at which the picture of the
     /// far forest is taken for it. That one was photographed from the ground and only reaches so far.
     var floor = F4.zero
+    /// The back of the squirrel seen from behind, and how much that view counts. Leaves keep out of the way to it.
+    var clear = F4.zero
 
     /// The floor sinks away for the first eight metres. After that it only settles, because in
     /// a leap the next tree's floor takes over, and that one must not come rushing up. Every
@@ -368,9 +375,33 @@ protocol ForestDrawing {
     func depth(_ state: MTLDepthStencilState)
 }
 
+#if PROFILE_SCENE
+/// How many triangles each pipeline is given and how many samples of the picture it reaches. The cost tool
+/// uses it to see what is drawn more than once.
+final class SceneCount {
+    let seen: MTLBuffer
+    private(set) var names: [String] = [], triangles: [Int] = []
+    init(_ device: MTLDevice) {seen = device.makeBuffer(length:8*4096,options:.storageModeShared)!}
+    func begin() {(names,triangles) = ([],[]);memset(seen.contents(),0,seen.length)}
+    /// The place in the buffer for all that follows.
+    fileprivate func next(_ name: String) -> Int {names.append(name);triangles.append(0);return min(4095,names.count-1)*8}
+    fileprivate func add(_ count: Int) {if !triangles.isEmpty {triangles[triangles.count-1] += count}}
+    func samples(_ i: Int) -> Int {Int(seen.contents().load(fromByteOffset:i*8,as:UInt64.self))}
+}
+#endif
+
 private struct MetalDrawing: ForestDrawing {
     let encoder: MTLRenderCommandEncoder
-    func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state) }
+    var twins: PipelineTwins?
+    #if PROFILE_SCENE
+    var count: SceneCount?
+    #endif
+    func pipeline(_ state: MTLRenderPipelineState) {
+        encoder.setRenderPipelineState(twins?[state] ?? state)
+        #if PROFILE_SCENE
+        if let count {encoder.setVisibilityResultMode(.counting,offset:count.next(state.label ?? "?"))}
+        #endif
+    }
     func depth(_ state: MTLDepthStencilState) { encoder.setDepthStencilState(state) }
     func mesh(_ vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?) {
         var place = place
@@ -385,11 +416,17 @@ private struct MetalDrawing: ForestDrawing {
         }
     }
     func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
+        #if PROFILE_SCENE
+        self.count?.add(count/3*instances)
+        #endif
         encoder.drawIndexedPrimitives(type: .triangle, indexCount: count, indexType: type,
                                       indexBuffer: buffer, indexBufferOffset: offset,
                                       instanceCount: instances, baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        #if PROFILE_SCENE
+        self.count?.add((type == .triangle ? count/3 : count-2)*instances)
+        #endif
         encoder.drawPrimitives(type: type, vertexStart: 0, vertexCount: count, instanceCount: instances)
     }
 }
@@ -510,7 +547,9 @@ private struct TrunkStrips {
         func reach(_ far: Float, _ side: Float) -> Int {
             max(0,Int(level+side*(max(0,far*far-radius*radius)).squareRoot()*TrunkGrid.perMetre)) & ~3
         }
-        let edges = [0,reach(Self.quarter,-1),reach(Self.half,-1),reach(Self.half,1),reach(Self.quarter,1),Int.max]
+        // One point of the sun's map is wider than a row, so there the coarser ones begin sooner.
+        let half = shadow ? 1.2 : Self.half, quarter = shadow ? 4.5 : Self.quarter
+        let edges = [0,reach(quarter,-1),reach(half,-1),reach(half,1),reach(quarter,1),Int.max]
         let zones = every ? [(step:1,low:0,high:Int.max)] : zip([4,2,1,2,4],zip(edges,edges.dropFirst())).map {(step:$0,low:$1.0,high:$1.1)}
         for band in bands {
             let first = max(band.low,bottom), end = min(top,band.high)
@@ -629,17 +668,48 @@ struct GpuMesh {
     }
 }
 
+/// Every pipeline of the scene once more, for another number of samples. The parts go on naming the ones
+/// they made, and the drawing looks up what stands for them.
+struct PipelineTwins: @unchecked Sendable {
+    let samples: Int
+    fileprivate let list: [ObjectIdentifier:MTLRenderPipelineState]
+    var all: [MTLRenderPipelineState] {Array(list.values)}
+    subscript(_ state: MTLRenderPipelineState) -> MTLRenderPipelineState? {list[ObjectIdentifier(state)]}
+}
+/// Keeps how each pipeline was made. It is filled while the renderer comes up and only read after that.
+final class PipelineBook: @unchecked Sendable {
+    private var recipes: [(made: MTLRenderPipelineState, recipe: MTLRenderPipelineDescriptor)] = []
+    func make(_ device: MTLDevice, _ recipe: MTLRenderPipelineDescriptor) throws -> MTLRenderPipelineState {
+        let made = try device.makeRenderPipelineState(descriptor: recipe)
+        // The sun's map has one sample whatever the picture has.
+        if recipe.fragmentFunction != nil {recipes.append((made,recipe))}
+        return made
+    }
+    /// Takes a while, so ask for it away from the main thread.
+    func twins(samples: Int) throws -> PipelineTwins {
+        var list: [ObjectIdentifier:MTLRenderPipelineState] = [:]
+        for (made,recipe) in recipes {
+            let other = recipe.copy() as! MTLRenderPipelineDescriptor
+            other.rasterSampleCount = samples
+            if samples == 1 {(other.isAlphaToCoverageEnabled,other.isAlphaToOneEnabled) = (false,false)}
+            list[ObjectIdentifier(made)] = try made.device.makeRenderPipelineState(descriptor: other)
+        }
+        return PipelineTwins(samples:samples,list:list)
+    }
+}
+
 /// What a part of the picture needs to set itself up.
 struct SceneKit {
     let device: MTLDevice
     let library: MTLLibrary
     let bundle: Bundle
     let samples: Int
+    let book: PipelineBook
     /// A pair of shader functions by name. `blended` is for things finer than a pixel, which cover
     /// only their share of it.
     func pipeline(_ vertex: String, _ pixel: String? = nil, blended: Bool = false) throws -> MTLRenderPipelineState {
         let desc = MTLRenderPipelineDescriptor()
-        desc.label = vertex
+        desc.label = pixel ?? vertex
         guard let v = library.makeFunction(name: vertex) else { throw Renderer.Failure.noShader }
         desc.vertexFunction = v
         if let name = pixel {
@@ -659,7 +729,7 @@ struct SceneKit {
         }
         // Without a pixel function it is for the sun's map.
         desc.depthAttachmentPixelFormat = pixel == nil ? Renderer.shadowFormat : .depth32Float
-        return try device.makeRenderPipelineState(descriptor: desc)
+        return try book.make(device, desc)
     }
     /// A KTX file from Tools/texture.sh, with all its levels and its own colour space.
     func texture(_ name: String) throws -> MTLTexture {
@@ -755,6 +825,8 @@ final class Renderer {
     var stageCounters: MTLCounterSampleBuffer?
     /// Parts of the picture that Tests/CostChecks.swift leaves out, to see what each one costs.
     var without: Set<String> = []
+    /// Counts the pass of the picture, or that of the sun's map.
+    var count, shadowCount: SceneCount?
     private func measure(_ descriptor: MTLRenderPassDescriptor, at base: Int) {
         guard let counters = stageCounters, let slot = descriptor.sampleBufferAttachments[0] else { return }
         slot.sampleBuffer = counters
@@ -775,8 +847,22 @@ final class Renderer {
     let bark: Bark
     /// Trees ready to draw. The pose says which one the eye is on.
     private(set) var trees: [OakModel]
+    /// What the pipelines were made for, and what the next picture is drawn with.
     let samples: Int
-    private var aaColour, aaDepth: MTLTexture?
+    private(set) var sampling: Int
+    let book = PipelineBook()
+    private var others: [Int:PipelineTwins] = [:]
+    var twins: PipelineTwins? {sampling == samples ? nil : others[sampling]}
+    /// Takes in pipelines made from `book`.
+    func keep(_ twins: PipelineTwins) {others[twins.samples] = twins}
+    /// False when there are no pipelines for so many samples yet.
+    @discardableResult func sample(_ count: Int) -> Bool {
+        guard count == samples || others[count] != nil else {return false}
+        sampling = count
+        return true
+    }
+    /// Frames under way may still use the layers of the other number, so both stay.
+    private var layered: [Int:(colour: MTLTexture, depth: MTLTexture)] = [:]
     private let sky, main, whole, plants: MTLRenderPipelineState
     let shade: MTLRenderPipelineState
     let library: MTLLibrary
@@ -842,6 +928,7 @@ final class Renderer {
         let sampleCount = ([2,4].contains(requested) && device.supportsTextureSampleCount(requested)
                            && device.supportsFamily(.apple1)) ? requested : 1
         self.samples = sampleCount
+        sampling = sampleCount
         // OS 27 devices get a separate MSL 4.1 library. Keep the deployment
         // target library for older systems, simulators and reference tests.
         let library: MTLLibrary
@@ -856,7 +943,7 @@ final class Renderer {
             libraryName = "default"
         }
         self.library = library
-        let kit = SceneKit(device: device, library: library, bundle: bundle, samples: sampleCount)
+        let kit = SceneKit(device: device, library: library, bundle: bundle, samples: sampleCount, book: book)
         sky = try kit.pipeline("skyVertex", "skyPixel")
         main = try kit.pipeline("sceneVertex", "scenePixel")
         whole = try kit.pipeline("sceneVertex", "solidPixel")
@@ -870,7 +957,7 @@ final class Renderer {
         ds.isDepthWriteEnabled = false
         guard let soft = device.makeDepthStencilState(descriptor: ds) else { throw Failure.noBuffer }
         softState = soft
-        showers = try Showers(device,library,samples:sampleCount)
+        showers = try Showers(device,library,samples:sampleCount,book:book)
         // KTX files already contain all levels, the orientation and sRGB flag.
         textures = [0:try kit.texture("Bark"),1:try kit.texture("Grain"),2:try kit.texture("Detail"),
                     3:try kit.texture("Canopy"),5:try kit.texture("Coat")]
@@ -966,10 +1053,14 @@ final class Renderer {
         let eyeRadius = bark.stance(a,h) + ViewPose.eyeOffset
         var eye = flight?.eye ?? radial * (eyeRadius+shift.z) + axis*(h+shift.y) + Course.tangent(a)*shift.x
         var look = flight?.forward ?? forward, right = flight?.right ?? Course.tangent(a), top = flight?.up ?? up
+        var clear = F4.zero
         if pose.chase > 0 {
             let view = ChaseView(pose,flight:flight,bark:bark,eye:eye,forward:look,up:top,right:right)
             (eye,look,top,right) = (view.eye,view.forward,view.up,view.right)
+            clear = F4(view.chest,min(1,pose.chase)*(1-pose.menu))
         }
+        // The leap opens the view: the tree tops part and the floor lies far below.
+        if let flight, !pose.reduced {fov *= 1+0.10*flight.swell}
         if pose.menu > 0 {
             let view = closeUp ?? MenuView(head:MenuView.head(pose,bark:bark),angle:a,aspect:aspect)
             (eye,look,top,right,fov) = view.towards((eye,look,top,right,fov),share:pose.menu,out:radial)
@@ -1033,7 +1124,7 @@ final class Renderer {
                            breeze:OakBreeze.clock(pose.time*OakSun.wind),
                            skyShift:F4(flight?.skyShift ?? .zero,flight?.reach ?? 0),
                            sun:pose.light.sun,skylight:pose.light.skylight,ground:pose.light.ground,
-                           floor:floor)
+                           floor:floor,clear:clear)
     }
 
     #if CHECK_CULLING
@@ -1058,24 +1149,22 @@ final class Renderer {
     /// The per-sample colour and depth live only inside the render pass.
     /// Nothing with a single sample.
     func layers(for target: MTLTexture) throws -> (colour: MTLTexture, depth: MTLTexture)? {
-        if samples == 1 {return nil}
-        if aaColour?.width != target.width || aaColour?.height != target.height {
-            func temporary(_ format: MTLPixelFormat) -> MTLTexture? {
-                let desc = MTLTextureDescriptor()
-                desc.textureType = .type2DMultisample
-                desc.width = target.width
-                desc.height = target.height
-                desc.pixelFormat = format
-                desc.sampleCount = samples
-                desc.usage = .renderTarget
-                desc.storageMode = .memoryless
-                return device.makeTexture(descriptor:desc)
-            }
-            aaColour = temporary(Self.colourFormat)
-            aaDepth = temporary(.depth32Float)
+        if sampling == 1 {return nil}
+        if let there = layered[sampling], there.colour.width == target.width, there.colour.height == target.height {return there}
+        func temporary(_ format: MTLPixelFormat) -> MTLTexture? {
+            let desc = MTLTextureDescriptor()
+            desc.textureType = .type2DMultisample
+            desc.width = target.width
+            desc.height = target.height
+            desc.pixelFormat = format
+            desc.sampleCount = sampling
+            desc.usage = .renderTarget
+            desc.storageMode = .memoryless
+            return device.makeTexture(descriptor:desc)
         }
-        guard let aaColour, let aaDepth else {throw Failure.noBuffer}
-        return (aaColour,aaDepth)
+        guard let colour = temporary(Self.colourFormat), let depth = temporary(.depth32Float) else {throw Failure.noBuffer}
+        layered[sampling] = (colour,depth)
+        return (colour,depth)
     }
     private func antialiased(_ pass: MTLRenderPassDescriptor) throws -> MTLRenderPassDescriptor {
         guard let target = pass.colorAttachments[0].texture else {throw Failure.encoding}
@@ -1111,7 +1200,7 @@ final class Renderer {
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
     static let textureSlots = 22
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is free.
@@ -1125,9 +1214,9 @@ final class Renderer {
         // Without the wind's clock the drops and leaves would hang in the air.
         if pose.reduced {(frame.weather.x,frame.weather.w) = (0,0)}
         #if CHECK_CULLING
-        frame.feedback.w = marking ? 1 : (samples > 1 ? -1 : 0)
+        frame.feedback.w = marking ? 1 : (sampling > 1 ? -Float(sampling) : 0)
         #else
-        frame.feedback.w = samples > 1 ? -1 : 0
+        frame.feedback.w = sampling > 1 ? -Float(sampling) : 0
         #endif
         return frame
     }
@@ -1277,7 +1366,9 @@ final class Renderer {
         if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, sky: heaven)} else {heaven()}
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame, colour: main)
-        showers.draw(encoder, sky: frame.weather, rush: frame.focus.w)
+        // Only when the sun stands in the picture or just outside it, and not on the start screen.
+        let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
+        showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward)
     }
 
     /// Offscreen captures and the interactive view share the same two passes.
@@ -1300,17 +1391,26 @@ final class Renderer {
         depth.depthAttachment.clearDepth = 1
         #if PROFILE_SCENE
         measure(depth,at:0)
+        shadowCount?.begin()
+        if let shadowCount {depth.visibilityResultBuffer = shadowCount.seen}
         #endif
         guard let sun = command.makeRenderCommandEncoder(descriptor:depth) else { throw Failure.encoding }
         sun.label = "Contact and limb shadow"
         sun.setRenderPipelineState(shade)
         sun.setDepthBias(0.0001,slopeScale:1.2,clamp:0.002)
         bind(sun)
-        if draws("shadow") {drawWorld(MetalDrawing(encoder: sun), pose: pose, frame: frame, near: true)}
+        var sunward = MetalDrawing(encoder: sun)
+        #if PROFILE_SCENE
+        sunward.count = shadowCount
+        sunward.pipeline(shade)
+        #endif
+        if draws("shadow") {drawWorld(sunward, pose: pose, frame: frame, near: true)}
         sun.endEncoding()
         let colour = try antialiased(pass)
         #if PROFILE_SCENE
         measure(colour,at:4)
+        count?.begin()
+        if let count {colour.visibilityResultBuffer = count.seen}
         #endif
         guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
@@ -1321,7 +1421,11 @@ final class Renderer {
             render.setVertexTexture(t, index: i)
         }
         bind(render)
-        drawColour(MetalDrawing(encoder: render), pose: pose, frame: frame)
+        var drawing = MetalDrawing(encoder: render, twins: twins)
+        #if PROFILE_SCENE
+        drawing.count = count
+        #endif
+        drawColour(drawing, pose: pose, frame: frame)
         render.endEncoding()
         return command
     }

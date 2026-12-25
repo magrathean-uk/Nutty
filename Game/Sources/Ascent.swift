@@ -83,7 +83,7 @@ struct Ascent: Equatable, Sendable {
 
     /// The size of a thing to pick up, all round its place on the bark.
     private static let findSize: Float = 0.03
-    private static let landingSpeed: Float = 0.6
+    static let landingSpeed: Float = 0.6
     /// A slip goes this far down, further only when the way across asks for it. It ends this far
     /// beyond the edge of the limb, in radians, and at least this far from any other.
     private static let slipDrops: [Float] = [0.9, 1.2, 1.5]

@@ -73,7 +73,7 @@ inline float3 squirrelTint(float3 base,constant Frame& f) {
 inline float3 squirrelFinish(float3 c,constant Frame& f) {
     c*=mix(1.f,.86f,f.look.w);
     float night=f.skylight.w;
-    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.80f,.98f,1.36f),.82f*night)*(1.f+.48f*night*night);
+    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.80f,.98f,1.36f),.36f*night)*(1.f+.80f*night*night);
     // Full sun must not bleach the coat: what is brightest is held back and keeps its colour.
     constexpr float knee=.15f;
     float grey=dot(c,float3(.21f,.72f,.07f)), over=max(0.f,grey-knee);

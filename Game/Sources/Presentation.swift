@@ -1,4 +1,5 @@
 import MetalKit
+import os
 
 /// Timestamps use the GPU clock for either kind of submission. Only values,
 /// never a command buffer or drawable, cross back to the main actor.
@@ -39,8 +40,71 @@ struct ResolutionPolicy {
     }
 }
 
+/// How many samples a pixel gets. Four, until the frames of a phone come late for some seconds on end or
+/// it gets hot. Then two, which leaves edges a little rougher and nothing else. Four come back only after
+/// a long calm, and only at a moment that hides the change. Each time that proves too early, the next
+/// calm has to be longer, so that it can never swing to and fro.
+struct SamplePolicy {
+    static let full = 4, fewer = 2
+    /// Seconds of late frames before it steps down, and of calm before it may step up again.
+    static let trouble = 3, calm = 30, longest = 1800
+    private(set) var samples = full
+    private(set) var patience = calm
+    private var bad = 0, good = 0
+    /// Seconds since it last stepped up. Nothing is learnt from the first ones after the start.
+    private var age = 0, risen = false
+
+    /// One second of play: how many frames were shown, how many of them came late, and the share of its
+    /// time that the graphics chip was at work on a usual one.
+    mutating func second(frames: Int, late: Int, load: Double, hot: Bool) {
+        age += 1
+        // Heat counts even while little is drawn.
+        if hot {
+            good = 0
+            if samples == Self.full {stepDown()}
+            return
+        }
+        guard frames >= 20 else {return}
+        if samples == Self.full {
+            bad = late*10 > frames ? bad+1 : 0
+            if bad >= Self.trouble && (risen || age > 5) {stepDown()}
+        } else {
+            // Four samples cost up to half as much again.
+            good = late*50 <= frames && load < 0.55 ? good+1 : 0
+        }
+    }
+    private mutating func stepDown() {
+        if risen && age < 120 {patience = min(Self.longest,patience*2)}
+        samples = Self.fewer
+        (bad,good) = (0,0)
+    }
+    /// Asked before each frame. `covered` when a leap or the start screen hides the change.
+    mutating func rise(covered: Bool) {
+        guard samples == Self.fewer, covered, good >= patience else {return}
+        samples = Self.full
+        (bad,good,age,risen) = (0,0,0,true)
+    }
+    /// Another rate has other late frames.
+    mutating func startAgain() {(bad,good) = (0,0)}
+}
+
+/// What the frames of the running second were like, gathered wherever the graphics chip reports them.
+private struct Tally: Sendable {
+    var frames = 0, late = 0, busy = 0.0, last = 0.0
+    mutating func add(_ result: GPUResult, period: Double) {
+        guard result.error == nil, result.end > result.start, result.start > 0 else {return}
+        let long = result.end-result.start, gap = result.end-last
+        // A gap that the chip had no part in would not close with fewer samples.
+        if long > 0.92*period || (gap > 1.5*period && gap < 0.25 && long > 0.5*period) {late += 1}
+        frames += 1
+        busy += long/period
+        last = result.end
+    }
+}
+
 @MainActor
 protocol ModernDrawing: AnyObject {
+    func take(_ twins: PipelineTwins)
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable?,
                 scaled: Bool, minimumDuration: Double?, completion: @escaping GPUCompletion) throws -> Double
 }
@@ -63,6 +127,12 @@ final class Presentation {
     }
     private let scaling: Scaling
     private let requireModern: Bool
+    /// Only a phone or a Mac at play steps down. Whoever names a number of samples gets that number.
+    private let mayStep: Bool
+    private var sampling = SamplePolicy()
+    private let tally = OSAllocatedUnfairLock(initialState:Tally())
+    private var secondBegan = 0.0, stepRate = 0
+    private var building = false
     private(set) var failure: String?
     private(set) var usedScaling = false
 
@@ -78,6 +148,7 @@ final class Presentation {
         // The upscaler can cost more than drawing this scene at native size.
         // Keep both scaled modes opt-in until a given device shows a gain.
         scaling = Scaling(rawValue: environment["NUTTY_METALFX"] ?? "") ?? .off
+        mayStep = scene.samples == SamplePolicy.full && environment["NUTTY_SAMPLES"] == nil
         #if !targetEnvironment(simulator)
         if #available(macOS 26, iOS 26, tvOS 27.2, *), scene.device.supportsFamily(.metal4),
            environment["NUTTY_METAL"] != "legacy" {
@@ -91,11 +162,67 @@ final class Presentation {
         if requireModern && modern == nil { throw Renderer.Failure.noDevice }
     }
 
+    /// Makes the pipelines for another number of samples in the background and takes them in when they are ready.
+    func prepare(samples: Int, then: (@MainActor () -> Void)? = nil) {
+        guard !building else {return}
+        building = true
+        let book = scene.book
+        DispatchQueue.global(qos:.utility).async { [weak self] in
+            let made = Result {try book.twins(samples:samples)}
+            DispatchQueue.main.async { [weak self] in
+                guard let self else {return}
+                switch made {
+                case .success(let twins):
+                    self.building = false
+                    self.scene.keep(twins)
+                    self.modern?.take(twins)
+                // Then it stays with what it has, and does not ask again.
+                case .failure(let problem): print("No second set of pipelines",problem)
+                }
+                then?()
+            }
+        }
+    }
+
+    /// Before each frame of a display link.
+    private func chooseSamples(_ pose: ViewPose, rate: Int) {
+        if rate != stepRate {
+            stepRate = rate
+            sampling.startAgain()
+            secondBegan = 0
+        }
+        let now = CACurrentMediaTime(), past = now-secondBegan
+        if past >= 1 {
+            let seen = tally.withLock { sum in
+                let seen = sum
+                sum = Tally(last:sum.last)
+                return seen
+            }
+            // The first look, and one after a pause, only set the clock.
+            if past < 1.5 {
+                sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),
+                                hot:ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue)
+            }
+            secondBegan = now
+        }
+        sampling.rise(covered:pose.crossing.map {$0.progress > 0.2 && $0.progress < 0.7} ?? (pose.menu >= 1))
+        if sampling.samples != scene.sampling && !scene.sample(sampling.samples) {prepare(samples:sampling.samples)}
+    }
+
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor,
                 drawable: CAMetalDrawable?, displayLink: Bool, rate: Int, limitDuration: Bool,
                 completion: GPUCompletion?) throws -> Double {
         guard let output = pass.colorAttachments[0].texture else { throw Renderer.Failure.encoding }
         guard failure == nil else { throw Renderer.Failure.encoding }
+        let told: GPUCompletion?
+        if mayStep && displayLink {
+            chooseSamples(pose,rate:rate)
+            let tally = tally, period = 1/Double(max(1,rate))
+            told = { result in
+                tally.withLock {$0.add(result,period:period)}
+                completion?(result)
+            }
+        } else {told = completion}
         let minimum: Double? = !displayLink && limitDuration ? 0.016 : nil
         if let modern {
             if scaling == .adaptive { resolution.setRate(rate) }
@@ -104,7 +231,7 @@ final class Presentation {
             do {
                 return try modern.submit(pose, into: pass, drawable: drawable, scaled: useFX,
                                   minimumDuration: minimum) { [weak self] result in
-                    completion?(result)
+                    told?(result)
                     guard observeScale || result.error != nil else { return }
                     DispatchQueue.main.async { [weak self] in
                         guard let self else { return }
@@ -127,10 +254,10 @@ final class Presentation {
         let command: MTLCommandBuffer
         do { command = try scene.encode(pose, into: pass, aspect: aspect) } catch { gate.signal();throw error }
         command.addCompletedHandler { _ in gate.signal() }
-        if let completion {
+        if let told {
             command.addCompletedHandler { result in
                 let error = result.status == .completed ? nil : (result.error?.localizedDescription ?? "GPU command failed")
-                completion(GPUResult(start: result.gpuStartTime, end: result.gpuEndTime, error: error, scaled: false))
+                told(GPUResult(start: result.gpuStartTime, end: result.gpuEndTime, error: error, scaled: false))
             }
         }
         // Ask the command buffer to present, so Metal has scheduled the frame

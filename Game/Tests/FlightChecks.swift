@@ -18,7 +18,9 @@ struct FlightChecks {
         guard bark.complete else {print("usage: flight <Assets>");exit(2)}
         let steps = Crossing.ticks
         var closest: Float = 9, over: Float = 9, fastest: Float = 0, sharpest: Float = 0
-        for seed:UInt32 in 1...6 {
+        // "camera" as a second word leaves out the long search for wood in the way.
+        let quick = CommandLine.arguments.dropFirst(2).contains("camera")
+        for seed:UInt32 in quick ? [] : [1,2,3,4,5,6] {
             let forest = Forest(seed:seed)
             for number in 0..<2 {
                 let old = forest.tree(number), new = forest.tree(number+1)
@@ -62,12 +64,78 @@ struct FlightChecks {
                 }
             }
         }
-        print("Closest wood",closest,"m, least height over the rim",over,"m, fastest",fastest,"m/s, quickest look",sharpest,"rad/s")
+        for seed:UInt32 in 1...6 {
+            let forest = Forest(seed:seed)
+            let old = forest.tree(0), new = forest.tree(1)
+            let from = Bark(bark,course:old), to = Bark(bark,course:new)
+            for turn:Float in [-1.2,-0.4,0,0.7,1.2] {
+                for speed in [Climb.Pace.first,Climb.Pace.full*Ascent.boostPace] {
+                    camera(from,to,launch:Float(seed)*1.3+turn,landing:Float(seed)*1.3,speed:speed)
+                }
+            }
+        }
+        print("Through its eyes and from behind, the most that a sixtieth of a second changes the speed",kick,"m/s, the turning",twist,"rad/s",worst)
+        print("The squirrel lies at most",aside,"to the side and",under,"below or above the middle, of half a screen")
+        expect(kick.max() < 1.3,"the camera jerks")
+        expect(twist.max() < 0.5,"the camera turns with a jerk")
+        expect(aside < 0.75 && under < 0.85,"the squirrel leaves the picture")
+        if !quick {print("Closest wood",closest,"m, least height over the rim",over,"m, fastest",fastest,"m/s, quickest look",sharpest,"rad/s")}
         expect(closest > 0.075,"the eye goes through wood")
+        expect(quick || fastest > 0,"nothing was looked at")
         expect(over > 0.24,"the eye clips the torn top")
         expect(fastest < 9.5 && sharpest < 5.5,"the leap jerks")
         print("\(checks-failures)/\(checks) flight checks passed")
         if failures > 0 {exit(1)}
+    }
+
+    static var worst = ["",""]
+    static var kick = SIMD2<Float>.zero, twist = SIMD2<Float>.zero, aside: Float = 0, under: Float = 0
+
+    /// Both cameras from the last metre of the climb to half a second after the landing, as a film of
+    /// sixtieths. Neither their speed nor their turning may change with a jerk, and the squirrel stays in view.
+    static func camera(_ from: Bark, _ to: Bark, launch: Float, landing: Float, speed: Float) {
+        let old = from.course, new = to.course, axis = V(0,1,0), step: Float = 1.0/60
+        let leap = Crossing(launch:.init(height:old.length,angle:launch),landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed)
+        let foot = Flight.offset(top:old.length,angle:landing), frames = Crossing.ticks/2
+        func out(_ b: Bark, _ h: Climb.Hold) -> Float {b.stance(h.angle,h.height)+ViewPose.eyeOffset}
+        let far = (old:out(from,leap.launch),new:out(to,leap.landing))
+        for behind in 0..<2 {
+            var eyes = [V](), looks = [V]()
+            for i in -10...frames+30 {
+                let flying = i >= 0 && i <= frames, landed = i > frames
+                let age = Float(landed ? i-frames : 0)*step, course = landed ? new : old, bark = landed ? to : from
+                let height = landed ? Crossing.landingHeight+Ascent.landingSpeed*age : old.length+speed*step*Float(min(0,i))
+                var pose = ViewPose(height:height,angle:landed ? landing : launch,stride:height/0.42,time:Float(i)*step)
+                (pose.course,pose.boughs,pose.chase) = (course,course.boughs,1)
+                if !landed {pose.next = (new,landing,1)}
+                if landed {pose.reaction = ViewPose.settling(age)}
+                var flight: Flight?
+                if flying {
+                    pose.crossing = (leap,Float(i)/Float(frames))
+                    flight = Flight(leap,progress:Float(i)/Float(frames),out:far)
+                }
+                let arrived = landed || flight?.arrived == true, ground = arrived ? to : bark, radial = Course.radial(pose.angle)
+                let pitch = ViewPose.pitch+pose.reaction.w
+                var eye = flight?.eye ?? radial*(out(bark,.init(height:height,angle:pose.angle))+pose.reaction.z)+axis*(height+pose.reaction.y)
+                var look = flight?.forward ?? axis*cos(pitch)-radial*sin(pitch)
+                if behind == 1 {
+                    let top = flight?.up ?? radial*cos(pitch)+axis*sin(pitch), right = flight?.right ?? Course.tangent(pose.angle)
+                    let view = ChaseView(pose,flight:flight,bark:ground,eye:eye,forward:look,up:top,right:right)
+                    (eye,look) = (view.eye,view.forward)
+                    let to = view.chest-eye, tall = ViewPose.projectionScale(aspect:0.46), deep = simd_dot(to,look)
+                    aside = max(aside,abs(simd_dot(to,view.right))/(deep*tall*0.46))
+                    under = max(under,abs(simd_dot(to,view.up))/(deep*tall))
+                }
+                eyes.append(arrived ? eye+foot : eye)
+                looks.append(look)
+            }
+            for i in 1..<eyes.count-1 {
+                let now = simd_length(eyes[i+1]-eyes[i]*2+eyes[i-1])/step
+                if now > kick[behind] {(kick[behind],worst[behind]) = (now,"frame \(i-10) of \(frames) at \(speed) m/s, \(launch-landing) round")}
+                func turned(_ k: Int) -> V {simd_cross(looks[k],looks[k+1])/step}
+                if i+2 < looks.count {twist[behind] = max(twist[behind],simd_distance(turned(i),turned(i-1)))}
+            }
+        }
     }
 
     /// Wood that the path can come near, thinned to what matters at a hand's width.
