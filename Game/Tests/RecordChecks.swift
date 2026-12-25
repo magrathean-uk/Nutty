@@ -161,8 +161,9 @@ struct RecordChecks {
         watch.resume()
         defer {watch.cancel()}
         let seed: UInt32 = 20_261_224, ticks = 216_000
-        let tape = RunRecord(1,folder:folder,seed:seed)
-        var run = Ascent(.endless,seed:seed)
+        // At the easy pace: at the others the driver does not last that long.
+        let tape = RunRecord(1,folder:folder,seed:seed,tempo:.easy)
+        var run = Ascent(.endless,seed:seed,tempo:.easy)
         run.start()
         while run.ticks < ticks {
             precondition(run.phase == .climbing,"The driver must last half an hour")

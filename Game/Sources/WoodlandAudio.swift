@@ -682,7 +682,8 @@ extension Ascent {
                     return (.acorn(step:step),side(find.angle))
                 case .heart: return (.heart,side(find.angle))
                 case .speed: return (.speed,side(find.angle))
-                case .fireball: return (.charge,side(find.angle))
+                // Its sound is that of the fire, which comes with it.
+                case .fireball: return nil
                 }
             case .trail: return (.trail,0)
             case .hurt(let left): return left > 0 ? (.slip,climb.contactSide) : nil
@@ -691,6 +692,7 @@ extension Ascent {
             case .leapt: return (.leap,0)
             case .landed: return (.land,0)
             case .ended: return (.ended,0)
+            case .fire(let on): return on ? (.charge,0) : nil
             case .contact, .boost: return nil
             }
         }

@@ -48,6 +48,8 @@ growth() {
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/WeatherChecks.swift -o "$p/weather"
     "$p/weather"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/SpeedChecks.swift -o "$p/speed"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/PlayerChecks.swift -o "$p/players"
+    "$p/players" 60 900
     # The two do not need each other.
     "$p/speed" > "$p/firm.log" & firm=$!
     "$p/speed" 200 weather > "$p/weathered.log" & weathered=$!

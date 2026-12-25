@@ -200,6 +200,41 @@ struct Inspect {
                 return p
             }
         }
+        if let runs = ProcessInfo.processInfo.environment["RUNS"] {
+            // Moments of real runs, steered by the audit driver, as "pace,seed,since,seconds,behind;...": so many seconds
+            // since the start, since the first `fire`, or, as `row`, just when the next row after them comes into view.
+            views = try runs.split(separator:";").map { moment in
+                let v = moment.split(separator:",").map(String.init), tempo = Tempo(rawValue:v[0])!, wait = Float(v[3])!
+                var seed = UInt32(v[1])!, run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), last = run, fire: Int?
+                run.start()
+                while true {
+                    if run.phase != .climbing {
+                        // A run that ended before its fire: the next wood.
+                        guard v[2] == "fire" && seed < UInt32(v[1])!+20 else {break}
+                        seed += 1
+                        (run,fire) = (Ascent(.endless,seed:seed,tempo:tempo,weather:true),nil)
+                        run.start()
+                    }
+                    if run.next == nil {run.expect(Forest(seed:run.seed,tempo:tempo).tree(run.tree+1),number:run.tree+1)}
+                    last = run
+                    let events = run.step(steer:AuditDriver.steer(run,lapses:false)), climb = run.climb
+                    if fire == nil && events.contains(.fire(true)) {fire = run.ticks}
+                    guard Float(run.ticks-(v[2] == "fire" ? fire ?? 9_999_999 : 0))/120 >= wait else {continue}
+                    if v[2] != "row" {break}
+                    let row = climb.passed
+                    if run.crossing == nil, row < climb.course.limbs.count, last.climb.height < climb.course.limbs[row].height-climb.course.sight(row),
+                       climb.height >= climb.course.limbs[row].height-climb.course.sight(row) {break}
+                }
+                var p = ViewPose(from:last,to:run,blend:1)
+                p.chase = Float(v[4])!
+                let climb = run.climb, row = min(climb.passed,climb.course.limbs.count-1)
+                print("run",moment,"seed",seed,"tree",run.tree,"height",climb.height,"speed",climb.speed,"row in",climb.course.limbs[row].height-climb.height,"m, blaze",p.blaze,"burnt",run.burnt,"acorns",run.acorns)
+                for course in [p.course]+(p.next.map {[$0.course]} ?? []) where renderer.model(course) == nil {
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                }
+                return p
+            }
+        }
         if let places = ProcessInfo.processInfo.environment["PATCH_VIEWS"] {
             // The slippery places of a tree, "tree,metres climbed;...": each from two metres below it, from behind.
             // RIM lines give the outline that the rules have, in pixels, to lay over the picture.

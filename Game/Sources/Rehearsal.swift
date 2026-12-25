@@ -96,11 +96,19 @@ struct Mishap: Equatable, Sendable {
         }
         var first = row
         func bottom(_ row: Int) -> Float {row > 0 ? top(row-1)+0.05 : foot}
-        while first > 0 && bottom(first) > limbs[first].height-course.sight(first) {first -= 1}
-        let settle = 0.3*Climb.Pace.speed(course.warm+limbs[first].height)*course.tempo.speed
+        /// Metres to spare between the bark below a row and the place from which the row is in sight, 0.16 s at least.
+        func spare(_ row: Int) -> Float {
+            limbs[row].height-course.sight(row)-bottom(row)-0.16*Climb.Pace.speed(course.warm+limbs[row].height)*course.drive.speed
+        }
+        while first > 0 && spare(first) < 0 {
+            // Where all rows are close, the one with the longest way up to it among the three before.
+            if course.drive.rows > 4 {first = (max(0,row-3)..<row).reversed().max {spare($0) < spare($1)}!;break}
+            first -= 1
+        }
+        let settle = 0.3*Climb.Pace.speed(course.warm+limbs[first].height)*course.drive.speed
         let height = max(bottom(first),limbs[first].height-course.sight(first)-settle)
         let mark = track.passing(height)
-        let warm = mark?.warm ?? climb.warm, usual = Climb.Pace.speed(warm)*course.tempo.speed
+        let warm = mark?.warm ?? climb.warm, usual = Climb.Pace.speed(warm)*course.drive.speed
         return Start(place:.init(height:height,angle:mark?.angle ?? climb.angle),speed:min(usual,mark?.speed ?? usual),
                      warm:warm,row:row,done:top(row)+0.25*usual)
     }

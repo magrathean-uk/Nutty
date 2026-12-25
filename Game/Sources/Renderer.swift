@@ -149,6 +149,7 @@ extension ViewPose {
             last.tick += 1
             crossing = (crossing?.leap ?? air,min(1,last.shown(blend)))
             time += blend*Climb.Tuning.dt
+            blaze = run.blaze(blend)
             return
         }
         self.init(from:same ? previous.climb : run.climb,to:run.climb,blend:blend,tail:tail,reduced:reduced)
@@ -162,6 +163,7 @@ extension ViewPose {
             let old = SIMD2(previous.sway.back,previous.sway.over), new = SIMD2(run.sway.back,run.sway.over)
             sway = old+(new-old)*blend
         }
+        blaze = run.blaze(blend)
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
         // It stands there from the start of the climb.
         if let course = run.next, let angle = run.crossingAngle {next = (course,angle,1)}

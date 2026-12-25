@@ -104,22 +104,24 @@ struct ForestTreeChecks {
 
     /// A whole tree, as it is climbed: the stretches must meet, and the driver must get to the top.
     static func whole(_ tree: Course, _ number: Int, _ tally: inout Tally) {
-        let tempo = tree.tempo, name = "whole \(tempo) tree \(number)", heights = tree.limbs.map(\.height)
+        let tempo = tree.tempo, drive = tree.drive, begin = max(drive.gaps,drive.near/Drive.usual.near), name = "whole \(tempo) tree \(number)", heights = tree.limbs.map(\.height)
         tally.lengths.append(tree.length)
         // The same bounds as when a tree was 52 to 68 m, for the pace at which each metre is met.
-        let room = heights.map {Forest.room(tree.warm+$0,tempo)}, long = stride(from:0 as Float,to:tree.length,by:0.5).reduce(0) {$0+0.5/Forest.room(tree.warm+$1,tempo)}
-        tally.expect(long > 48*tempo.gaps && long < 68*max(1,tempo.gaps),"\(name): \(tree.length) m")
-        // At least 25 s from one leap to the next, however fast the squirrel is.
-        tally.expect((tree.length-(number == 0 ? Climb.Pace.ramp : 0))/Climb.Pace.full/tempo.speed+(number == 0 ? 14.5/tempo.speed : 0) > 25.5,"\(name): too short a climb")
-        tally.expect(heights.count == 4*Forest.stretches && tree.sideLimbs.count == 2*heights.count,"\(name): rows")
+        let room = heights.map {Forest.room(tree.warm+$0,speed:drive.speed)}, long = stride(from:0 as Float,to:tree.length,by:0.5).reduce(0) {$0+0.5/Forest.room(tree.warm+$1,speed:drive.speed)}
+        let rows = Float(drive.rows)/4
+        tally.expect(long > 48*drive.gaps*rows && long < 68*max(1,drive.gaps)*rows,"\(name): \(tree.length) m")
+        // At least 25 s from one leap to the next, however fast the squirrel is, and 18 where the rows are close. The next tree
+        // is grown and built within a few seconds.
+        tally.expect((tree.length-(number == 0 ? Climb.Pace.ramp : 0))/Climb.Pace.full/drive.speed+(number == 0 ? 14.5/drive.speed : 0) > (tempo == .easy ? 25.5 : 18),"\(name): too short a climb")
+        tally.expect(heights.count == drive.rows*Forest.stretches && tree.sideLimbs.count == 2*heights.count,"\(name): rows")
         for i in 1..<heights.count {
             let apart = (heights[i]-heights[i-1])/room[i-1]
-            tally.expect(apart >= 3.399*tempo.gaps && apart <= 5.4*max(1,tempo.gaps),"\(name): rows \(apart) apart")
+            tally.expect(apart >= 3.399*min(drive.gaps,begin*0.76) && apart <= 5.4*max(1,drive.gaps),"\(name): rows \(apart) apart")
         }
         // Wherever a boost lies, it is over before the row after next comes into view.
         for find in tree.finds where find.kind == .speed {
             let ahead = heights.indices.filter {heights[$0] > find.height}
-            tally.expect(ahead.count < 2 || heights[ahead[1]]-tree.sight(ahead[1])-find.height > Self.boosted*tempo.speed,"\(name): a boost meets the row after next")
+            tally.expect(ahead.count < 2 || heights[ahead[1]]-tree.sight(ahead[1])-find.height > Self.boosted(tempo,drive)*drive.speed,"\(name): a boost meets the row after next")
         }
         tally.expect(tree.finds.map(\.id) == Array(tree.finds.indices)
                      && zip(tree.finds,tree.finds.dropFirst()).allSatisfy {$0.height <= $1.height},"\(name): finds")
@@ -132,19 +134,20 @@ struct ForestTreeChecks {
             for steer: Float in [-1,0,1] {
                 for i in 0..<ways {
                     var climb = Forest.Entry(tree,angle:Float(i)*2 * .pi/Float(ways),perch:perch).climb
-                    while climb.phase == .climbing && climb.height < heights[3]+0.5 {_ = climb.step(steer:steer)}
+                    while climb.phase == .climbing && climb.height < heights[drive.rows-1]+0.5 {_ = climb.step(steer:steer)}
                     tally.expect(climb.phase == .impact,"\(name): steer \(steer) gets by from the bolder landing, turn \(i)")
                 }
             }
-            for angle in tree.boughs.filter({$0.height <= heights[3]}).map(\.angle)+(0..<ways).map({Float($0)*2 * .pi/Float(ways)}) {
-                var climb = Forest.Entry(tree,angle:angle,perch:perch).climb, driver = Forest.Driver(reaction:tempo.patience), clean = true
-                while climb.phase == .climbing && climb.height < heights[3]+0.5 {if climb.step(steer:driver.steer(climb)).contains(.scrape) {clean = false}}
+            for angle in tree.boughs.filter({$0.height <= heights[drive.rows-1]}).map(\.angle)+(0..<ways).map({Float($0)*2 * .pi/Float(ways)}) {
+                var climb = Forest.Entry(tree,angle:angle,perch:perch).climb, driver = Forest.Driver(reaction:drive.patience), clean = true
+                while climb.phase == .climbing && climb.height < heights[drive.rows-1]+0.5 {if climb.step(steer:driver.steer(climb)).contains(.scrape) {clean = false}}
                 tally.expect(climb.phase == .climbing && clean,"\(name): the late driver fails from the bolder landing at \(angle)")
             }
         }
         for i in 0..<6 {
             let entry = Forest.Entry(tree,angle:Float(i) * .pi/3,rate:0,ground:number == 0)
-            tally.expect(Forest.Driver(reaction:Forest.reaction).run(entry).clean,"\(name): the driver does not get to the top")
+            // From the third tree on, `hard` leaves less than the plain driver's 0.45 s.
+            tally.expect(Forest.Driver(reaction:min(Forest.reaction,drive.patience)).run(entry).clean,"\(name): the driver does not get to the top")
         }
     }
 
@@ -154,15 +157,17 @@ struct ForestTreeChecks {
         tally.rows[heights.count,default:0] += 1
         tally.expect(course.top == .broken,"\(name): top")
         // Measured in what the pace of the place makes of a metre. The bounds are those of the old climb.
-        func room(_ height: Float) -> Float {Forest.room(course.warm+height,course.tempo)}
-        let first = (heights[0]-landing)/room(landing), gapped = course.tempo.gaps
+        let drive = course.drive
+        func room(_ height: Float) -> Float {Forest.room(course.warm+height,speed:drive.speed)}
+        let first = (heights[0]-landing)/room(landing), gapped = drive.gaps, begin = max(gapped,drive.near/Drive.usual.near)
+        let inner = drive.rows > 4 && number%Forest.stretches < Forest.stretches-1, more = Float(drive.rows-4)*3.5
         let gaps = zip(heights,heights.dropFirst()).map {($1-$0)/room($0)}, long = landing+first+gaps.reduce(0,+)+1.3
-        tally.expect(long >= 14.5*min(1,gapped) && long <= 17.4*max(1,gapped),"\(name): length \(long)")
-        tally.expect(abs((course.length-heights.last!)/room(heights.last!)-1.3) < 0.001,"\(name): run above the last row")
-        tally.expect(first >= (number == 0 ? 3.6 : 2.6)*gapped-0.001,"\(name): first row at \(first)")
+        tally.expect(long >= (14.5+more)*min(1,gapped) && long <= (17.4+more)*max(1,gapped),"\(name): length \(long)")
+        tally.expect(abs((course.length-heights.last!)/room(heights.last!)-(inner ? Forest.link : 1.3)) < 0.001,"\(name): run above the last row")
+        tally.expect(first >= (number == 0 ? 3.6 : 2.6)*begin-0.001,"\(name): first row at \(first)")
         for apart in gaps {tally.expect(apart >= 3.399*gapped && apart <= 4.601*max(1,gapped),"\(name): rows \(apart) apart")}
         tally.expect(course.warm == Climb.Pace.ramp || number < Forest.stretches,"\(name): made for too slow a pace")
-        tally.expect(course.limbs.count <= 4 && course.sideLimbs.count <= 8,"\(name): too many limbs")
+        tally.expect(course.limbs.count == drive.rows && course.sideLimbs.count == 2*drive.rows,"\(name): too many limbs")
         tally.expect(course.sideLimbs.allSatisfy {heights.contains($0.height)},"\(name): side limb between rows")
         tally.expect(course.barkTurn >= 0 && course.barkTurn <= 2 * .pi,"\(name): bark turn")
         for height in heights {
@@ -181,10 +186,10 @@ struct ForestTreeChecks {
     }
 
     /// How far a boost carries at full speed, m.
-    static let boosted = Climb.Pace.full*Ascent.boostPace*Float(Ascent.boostTicks)/Climb.Tuning.ticksPerSecond
+    static func boosted(_ tempo: Tempo, _ drive: Drive) -> Float {Climb.Pace.full*tempo.boost*Float(tempo.boostTicks(drive))/Climb.Tuning.ticksPerSecond}
     /// How much further apart acorns lie than at the old pace, so that a turn can follow them.
     static func spread(_ course: Course, _ height: Float) -> Float {
-        max(1,Climb.Pace.speed(course.warm+height)*course.tempo.speed/Climb.Tuning.climbSpeed/Climb.Legs.quick.turn)
+        max(1,Climb.Pace.speed(course.warm+height)*course.drive.speed/Climb.Tuning.climbSpeed/Climb.Legs.quick.turn)
     }
 
     static func finds(_ course: Course, _ number: Int, _ name: String, _ tally: inout Tally) {
@@ -209,12 +214,12 @@ struct ForestTreeChecks {
                 let next = course.limbs.firstIndex {$0.height > find.height} ?? 99
                 tally.expect(next < course.limbs.count-1,"\(name): no row after a boost to be sure of")
                 if next < course.limbs.count-1 {
-                    tally.expect(course.limbs[next].height-find.height >= Forest.speedRoom*Forest.room(course.warm+course.limbs[next].height,course.tempo),"\(name): speed too near the next row")
-                    tally.expect(course.limbs[next+1].height-find.height-course.sight(next+1) > boosted*course.tempo.speed,"\(name): still fast when the row after next appears")
+                    tally.expect(course.limbs[next].height-find.height >= Forest.speedRoom*Forest.room(course.warm+course.limbs[next].height,speed:course.drive.speed),"\(name): speed too near the next row")
+                    tally.expect(course.limbs[next+1].height-find.height-course.sight(next+1) > boosted(course.tempo,course.drive)*course.drive.speed,"\(name): still fast when the row after next appears")
                 }
             }
             if find.kind == .fireball {
-                tally.expect(number >= 3 && course.limbs.contains {$0.height > find.height},"\(name): fireball")
+                tally.expect(number >= (course.tempo == .hard ? 1 : 2)*Forest.stretches && course.limbs.contains {$0.height > find.height && abs(Climb.wrap($0.angle-find.angle)) < 0.13},"\(name): fireball")
             }
         }
         let specials = finds.filter {$0.kind != .acorn}
@@ -265,13 +270,13 @@ struct ForestTreeChecks {
     /// latest moment to start the turn is searched for. Returns the angle it leaves with.
     static func join(_ course: Course, _ number: Int, _ angle: Float, _ name: String, _ tally: inout Tally) -> Float {
         let entry = Forest.Entry(course,angle:angle,rate:0,ground:number == 0)
-        var climb = entry.climb, driver = Forest.Driver(reaction:Forest.reaction)
+        var climb = entry.climb, driver = Forest.Driver(reaction:min(Forest.reaction,course.drive.patience))
         var row = 0, clean = true
         while climb.phase == .climbing {
             if row < climb.course.limbs.count && climb.height >= climb.course.limbs[row].height-climb.course.sight(row) {
                 let react = latest(climb,driver,row)
                 tally.react.append(react)
-                tally.expect(react >= course.tempo.warning,"\(name): \(react) s to react at row \(row)")
+                tally.expect(react >= course.drive.warning,"\(name): \(react) s to react at row \(row)")
                 row += 1
             }
             if climb.step(steer:driver.steer(climb)).contains(.scrape) {clean = false}
@@ -301,7 +306,8 @@ struct ForestTreeChecks {
         return Float(low)/Climb.Tuning.ticksPerSecond
     }
 
-    /// Going after either trail from the arriving angle still finishes without a touch.
+    /// Going after either trail from the arriving angle still finishes without a touch. Where rows are close the next one is in
+    /// sight all the way along the trail, so the driver turns for it sooner after the last acorn, as in `Forest.follows`.
     static func trails(_ course: Course, _ number: Int, _ angle: Float, _ name: String, _ tally: inout Tally) {
         for trail in Set(course.finds.filter {$0.kind == .acorn}.map(\.trail)) {
             let entry = Forest.Entry(course,angle:angle,rate:0,ground:number == 0)
@@ -310,7 +316,7 @@ struct ForestTreeChecks {
                 last += Climb.wrap(find.angle-last)
                 return Find(id:find.id,kind:.acorn,height:find.height,angle:last)
             }
-            tally.expect(Forest.Driver(reaction:Forest.reaction,trail:acorns).run(entry).clean,
+            tally.expect(Forest.Driver(reaction:course.drive.rows > 4 ? Forest.quick : Forest.reaction,trail:acorns).run(entry).clean,
                          "\(name): trail \(trail) leads into a limb")
         }
     }

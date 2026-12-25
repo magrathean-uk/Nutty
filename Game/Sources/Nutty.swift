@@ -193,28 +193,24 @@ private struct HeightLabel: View {
     }
 }
 
-/// The hearts left, and a mark for a held fireball and for the boost.
+/// The hearts left, and a mark for the boost.
 private struct RunMarks: View {
-    let hearts: Int
-    let charged, boosting: Bool
+    let hearts, full: Int
+    let boosting: Bool
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
 
     var body: some View {
         HStack(spacing:readable(5)) {
             HStack(spacing:readable(3)) {
-                ForEach(0..<Ascent.fullHearts,id:\.self) { index in
+                ForEach(0..<full,id:\.self) { index in
                     Image(systemName:index < hearts ? "heart.fill" : "heart")
                         .foregroundStyle(index < hearts ? Color(red:1,green:0.42,blue:0.36) : .white.opacity(0.55))
                 }
             }
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Hearts")
-            .accessibilityValue("\(hearts) of \(Ascent.fullHearts)")
-            if charged {
-                Image(systemName:"flame.fill").foregroundStyle(.orange).padding(.leading,readable(5))
-                    .accessibilityLabel("Fireball held")
-            }
+            .accessibilityValue("\(hearts) of \(full)")
             if boosting {
                 Image(systemName:"wind").padding(.leading,readable(5))
                     .accessibilityLabel("Speed boost")
@@ -442,7 +438,7 @@ struct ForestView: View {
                                 HeightLabel(counter:session.counter,best:endless ? session.bestShown : 0)
                             }
                             if endless && !session.rehearsing {
-                                RunMarks(hearts:session.hearts,charged:session.charged,boosting:session.boosting)
+                                RunMarks(hearts:session.hearts,full:session.fullHearts,boosting:session.boosting)
                                 AcornTally(count:session.acorns)
                             }
                         }.foregroundStyle(ivory)

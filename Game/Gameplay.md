@@ -2,7 +2,7 @@
 
 The squirrel runs up the trunk for you. Turn towards clear bark and release to stay on that side. A graze slows you down. The start screen has two buttons, Start climb and Options. Your best is kept on the device.
 
-**The climb.** Tree after tree until the hearts are gone. You start with three. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
+**The climb.** Tree after tree until the hearts are gone. You start with three, at Hard with two. A square hit costs one: the squirrel slides back below the branch on the open side and climbs on. On top of each tree it leaps to the next by itself, in 1.4 seconds, and lands facing the way it was going.
 
 **The bolder leap.** From the third leap on, more than one in four offers a choice. A string of acorns bends round the last two metres of bark to one side, hangs in the air on threads of gossamer and goes on up the next trunk. Hold the turn to that side for the last metre and a third of a second in the air, and the squirrel lands up to a metre and a half higher and further round, at three times the usual speed. The metres saved count, there are eleven acorns on the way, the first two in the air only for who leaps off close to the string, a whole string earns three more, and now and then a strawberry lies at its end. Let go too soon, or do nothing, and it lands where it always lands, with no heart lost. No choice is offered where a gust would push. Both landings are proved for every tree when it is grown.
 The old 18 m practice oak is no longer offered to players. It stays in the app for the tests and measurements, which open it with `NUTTY_KIND=practice` in the launch environment.
@@ -10,11 +10,11 @@ The old 18 m practice oak is no longer offered to players. It stays in the app f
 | On the bark in the endless climb | What it does |
 | --- | --- |
 | Acorn | Counts one. The last acorn of a full trail counts two. A trail runs along the bark beside the easy line. |
-| Wild strawberry | Gives back one lost heart. With all three it counts as an acorn. |
-| Maple keys | A quarter faster for two seconds: 6.25 m/s at full speed. A hit in that time ends it and costs no heart. |
-| Amber resin | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
+| Wild strawberry | Gives back one lost heart. With every heart it counts as an acorn. At Hard they are half as frequent. |
+| Maple keys | A quarter faster for two seconds: 6.25 m/s at full speed. From the second Standard tree on it lasts 1.7 seconds. A third faster for a second and a half at Hard. A hit in that time ends it and costs no heart. |
+| Fireball | The squirrel burns for six seconds, runs an eighth faster and goes straight through every branch that it or its flames touch. The first branch gives one acorn, the second two, the third three. No heart is lost, and bark, ice and wind do not matter. It burns on through a leap. A second one meanwhile starts the six seconds again, and a boost waits until the fire is out. What stands within 0.8 seconds after the last flame burns too, one second at Easy. Rare: the first lies on the third or fourth tree, at Hard on the second, and then one on every sixth to eighth, right before a branch. |
 
-**The pace.** The squirrel starts at 2.75 m/s and reaches 5 m/s after 56 metres, about 15 seconds into a clean run. There it stays. A square hit takes 20 metres off that ramp, which are made good in about four seconds. After a leap the pace is back in about a second and a half, after a graze sooner. Turning is half as strong again as on the practice oak. Rows stand further apart the faster they are met, about 10.5 m at full speed, and come into view 8 m ahead. The last turn that still works is never less than 1.1 seconds after that, as before. The practice oak keeps its even 1.5 m/s.
+**The pace.** The squirrel starts at 2.75 m/s and reaches 5 m/s after 56 metres, about 15 seconds into a clean run. There it stays. A square hit takes 20 metres off that ramp, which are made good in about four seconds. After a leap the pace is back in about a second and a half, after a graze sooner. Turning is half as strong again as on the practice oak. Rows stand further apart the faster they are met, about 10.5 m at full speed, and come into view 8 m ahead. The last turn that still works is never less than 1.1 seconds after that. That is the first oak at Standard. From there on every tree asks a little more, see Pace. The practice oak keeps its even 1.5 m/s.
 
 **The gait.** Above about 2 m/s the squirrel bounds. Both hands land almost together, one a tenth of a stride ahead, then both hind feet, then it is in the air for a moment. The leading hand changes now and then. A stride is 0.42 m at a walk and 0.90 m at 5 m/s, so there are never more than six bounds a second. The head sinks a few millimetres as the hands take the weight. Reduce Motion takes that away, and the opening of the view and the dust in the air with it.
 
@@ -50,11 +50,14 @@ After a pause the endless climb counts 3, 2, 1 before it goes on. With a game co
 
 **Pace.** Easy, Standard or Hard in Options, before a climb. Each has woods of its own, grown and proved at the speed at which they are climbed, and a best of its own.
 
-| Pace | Speed | Rows apart, in the time it takes to run there | Least time to begin a dodge |
-| --- | --- | --- | --- |
-| Easy | 0.8 × | 1.15 × | 1.3 s |
-| Standard | 1 × | 1 × | 1.1 s |
-| Hard | 1.15 × | 0.925 × | 0.9 s |
+| Pace | Speed | From one row to the next, at full speed | Least time to begin a dodge | Hearts | An acorn counts |
+| --- | --- | --- | --- | --- | --- |
+| Easy | 0.8 × | 2.4 s | 1.3 s | 3 | 1 |
+| Standard, first tree | 1 × | 2.2 s | 1.1 s | 3 | 1 |
+| Standard, second to sixth tree | 1.06 to 1.2 × | 1.3 to 1.1 s | 0.73 to 0.53 s | 3 | 1 |
+| Hard, first to third tree | 1.25 to 1.7 × | 1.1 to 1 s | 0.55 to 0.42 s | 2 | 2 |
+
+Easy is the same all the way. The other two grow quickly over the first trees and slowly after that, up to 1.35 and 1.85 times the usual speed. The pace changes only in a leap. The harder a tree, the more of its rows force a turn, the narrower the gaps, and the more rows have their way through on the far side of a wall of two branches. The leap is the breath between two hard stretches. At Hard a hit takes 34 metres off the ramp and wind and ice are 1.4 times as strong. `Tests/PlayerChecks.swift` measures with models of three players how long people last.
 
 **After a run.** The result screen says which side of a branch was caught and where the gap began. A strip of unrolled bark shows the way up to it. Practise that branch puts the squirrel back on the last clear bark below it, at the speed it had there, and counts 3, 2, 1. Passing the branch, hitting it or one press leads back to the result. Nothing in practice counts. Below that stands one goal at a time. After six runs without it another one is offered, and the first comes back later.
 

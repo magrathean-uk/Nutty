@@ -80,7 +80,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     @Published private(set) var hearts = Ascent.fullHearts
     @Published private(set) var acorns = 0
     @Published private(set) var trees = 1
-    @Published private(set) var charged = false
+    /// The most hearts at the pace of this run.
+    @Published private(set) var fullHearts = Ascent.fullHearts
     @Published private(set) var boosting = false
     /// 3, 2, 1 before a paused endless run goes on, so that the eyes and the hand can settle.
     @Published private(set) var countIn = 0
@@ -918,7 +919,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if hearts != run.hearts {hearts = run.hearts}
         if acorns != run.acorns {acorns = run.acorns}
         if trees != run.tree+1 {trees = run.tree+1}
-        if charged != run.charged {charged = run.charged}
+        if fullHearts != run.full {fullHearts = run.full}
         if boosting != (run.boostLeft > 0) {boosting = run.boostLeft > 0}
     }
 
@@ -1136,6 +1137,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             switch event {
             case .boost(let on): audio.boost(on)
             case .hurt: remark("hit")
+            case .fire(let on): remark(on ? "fire caught" : "fire out")
             case .leapt:
                 remark("leap")
                 wakeTap()

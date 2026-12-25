@@ -14,10 +14,13 @@ struct PlayChecks {
     }
 
     static func main() throws {
-        records()
-        goals()
-        for tempo in Tempo.allCases {practice(tempo)}
-        try replays()
+        // All of them, or those that are named: they do not need one another and may run side by side.
+        let words = CommandLine.arguments.dropFirst()
+        func wanted(_ name: String) -> Bool {words.isEmpty || words.contains(name)}
+        if wanted("records") {records()}
+        if wanted("goals") {goals()}
+        for tempo in Tempo.allCases where wanted(tempo.rawValue) {practice(tempo)}
+        if wanted("replays") {try replays()}
         print("\(checks-failures)/\(checks) play checks passed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -183,12 +186,12 @@ struct PlayChecks {
             let ended = run
             var once = run
             once.rehearse(from:start.place,speed:start.speed,warm:start.warm)
-            expect(run == ended && once.phase == .climbing && once.climb.course == course && once.hearts == 1 && !once.charged,"the run itself stays as it ended")
+            expect(run == ended && once.phase == .climbing && once.climb.course == course && once.hearts == 1 && once.burning == 0,"the run itself stays as it ended")
             expect(once.climb.broken == run.climb.broken && once.taken == run.taken,"what broke and was taken stays so")
-            expect(once.metres <= run.metres && once.climb.speed <= climb.course.tempo.speed*Climb.Pace.full,"no higher and no faster")
+            expect(once.metres <= run.metres && once.climb.speed <= climb.course.drive.speed*Climb.Pace.full,"no higher and no faster")
 
             // The whole warning: a turn left as late as the pace allows still clears it.
-            var driver = Forest.Driver(reaction:tempo.patience), seen: Int?, ticks = 0, clean = true
+            var driver = Forest.Driver(reaction:course.drive.patience), seen: Int?, ticks = 0, clean = true
             while once.phase == .climbing && once.climb.height < start.done && ticks < 1200 {
                 if seen == nil && once.climb.height >= row.height-course.sight(start.row) {seen = ticks}
                 let news = once.step(steer:driver.steer(once.climb))

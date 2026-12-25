@@ -35,6 +35,11 @@ enum AuditDriver {
             }
         }
         for (index,limb) in climb.course.boughs.enumerated() where !climb.broken.contains(index) {
+            // Fire goes through whatever it reaches in time, and each limb is worth something.
+            if run.burning > Int(120*max(0,limb.height-climb.height)/max(1,climb.speed)) {
+                mark(limb.height,limb.angle,slice/2,limb.halfWidth/2,-3)
+                continue
+            }
             if lapses && index < climb.course.limbs.count && index != climb.hit && aims(climb.course.seed,index) {
                 mark(limb.height,limb.angle,limb.radius+Climb.Tuning.bodyHalfLength+(slice-Self.slice)/2,limb.halfWidth/2,-200)
             } else {
@@ -45,9 +50,9 @@ enum AuditDriver {
         for find in climb.course.finds where !run.taken.contains(find.id) {
             let worth: Float = switch find.kind {
             case .acorn: 1
-            case .heart: run.hearts < Ascent.fullHearts ? 20 : 1
+            case .heart: run.hearts < run.full ? 20 : 1
             case .speed: 2
-            case .fireball: 3
+            case .fireball: 6
             }
             mark(find.height,find.angle,slice/2,cell,-worth)
         }
