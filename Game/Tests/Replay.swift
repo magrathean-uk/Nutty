@@ -121,6 +121,7 @@ enum Replay {
             air.append(run.crossing?.progress)
             quick.append(run.boostLeft > 0)
             around.append(Surroundings(ViewPose(from:last,to:run,blend:1)))
+            if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
             last = run
             let news = run.step(steer:run.tree >= trees ? 0 : AuditDriver.steer(run))
             let bark = try model(run.tree).bark

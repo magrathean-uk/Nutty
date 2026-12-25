@@ -136,15 +136,9 @@ extension ViewPose {
         cameFrom = run.cameFrom
         finds = run.climb.course.finds.filter {!run.taken.contains($0.id)}
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
-        if let course = run.next, let angle = run.crossingAngle, let last = course.limbs.isEmpty ? nil : run.climb.course.limbs.last {
-            // It takes shape behind the trunk while the squirrel passes the last limb.
-            let cleared = last.height+last.radius+Climb.Tuning.bodyHalfLength
-            next = (course,angle,min(1,max(0,(height-cleared)/1.4)))
-        }
-        if let air = run.crossing {
-            crossing = (air,max(0,Float(air.tick)-1+blend)/Float(Crossing.ticks))
-            next?.shown = 1
-        }
+        // It stands there from the start of the climb.
+        if let course = run.next, let angle = run.crossingAngle {next = (course,angle,1)}
+        if let air = run.crossing {crossing = (air,max(0,Float(air.tick)-1+blend)/Float(Crossing.ticks))}
         if let fall = run.slip {
             slip = min(1,max(0,(Float(fall.tick)-1+blend)/Float(Slip.ticks)))
             // Whatever was in the air clutches at the bark, and lets go again at the end.
@@ -342,6 +336,14 @@ struct ClipVolume {
     }
     private let origin: V
     private let a,b,c,d,e,g: Plane
+    /// Of a tree that is drawn in pieces, one on top of the other: the heights in the wood that this piece
+    /// has, the height from which its boughs begin, and which of its limbs are whole within that.
+    var low = -Float.infinity, high = Float.infinity, bare = -Float.infinity
+    var limbs: Set<Int>?
+    /// The trunk that is climbed hides what lies behind it, up to this height. Zero when there is none.
+    var hiding: Float = 0
+    /// Only the piece counts and not the view, for the check of what is left out.
+    var everywhere = false
     init(_ f: ForestFrame, shadow: Bool) {
         func xyz(_ p: F4) -> V { V(p.x,p.y,p.z) }
         if shadow {
@@ -360,8 +362,28 @@ struct ClipVolume {
             e = Plane(z); g = Plane(-z,40.1)
         }
     }
-    func touches(_ box: SectionBounds, at foot: SIMD3<Float>) -> Bool {touches(box.centre+foot,box.half)}
+    func touches(_ box: SectionBounds, at foot: SIMD3<Float>) -> Bool {
+        if let limbs {
+            let reach = SIMD2(abs(box.centre.x)+box.half.x,abs(box.centre.z)+box.half.z).max()
+            if box.limb >= 0 ? !limbs.contains(box.limb) : reach > 0.7 && box.centre.y+foot.y-box.half.y < bare {return false}
+        }
+        return touches(box.centre+foot,box.half)
+    }
+    /// Seen from above, everything lies in the shadow that the trunk throws from the eye. A trunk is never
+    /// thinner than this.
+    private func hidden(_ centre: V, _ h: V) -> Bool {
+        let to = SIMD2(centre.x-origin.x,centre.z-origin.z), eye = SIMD2(origin.x,origin.z)
+        let far = simd_length(to), own = simd_length(eye), wide = hypotf(h.x,h.z), core: Float = 0.23
+        guard own > core, far > own+wide+core else {return false}
+        // Where the lines of sight pass the trunk it must still stand.
+        guard origin.y+max(0,centre.y+h.y-origin.y)*(own+core)/(far-wide) < hiding else {return false}
+        let between = acos(min(1,max(-1,-simd_dot(to,eye)/(far*own))))
+        return between+asin(min(1,wide/far)) < asin(core/own)
+    }
     func touches(_ centre: SIMD3<Float>, _ h: SIMD3<Float>) -> Bool {
+        if centre.y+h.y < low || centre.y-h.y > high {return false}
+        if everywhere {return true}
+        if hiding > 0 && hidden(centre,h) {return false}
         let p = centre-origin
         return a.includes(p,h) && b.includes(p,h) && c.includes(p,h)
             && d.includes(p,h) && e.includes(p,h) && g.includes(p,h)
@@ -1032,10 +1054,14 @@ final class Renderer {
 
     func model(_ course: Course) -> OakModel? {trees.first {$0.course == course}}
     /// Takes in a tree that was built elsewhere, and lets go of all but the ones named.
-    func keep(_ courses: [Course], adding model: OakModel? = nil) {
+    /// They come back to the caller, who can throw them away where nobody waits for it.
+    @discardableResult func keep(_ courses: [Course], adding model: OakModel? = nil) -> [OakModel] {
         if let model, !trees.contains(where:{$0 === model}) {trees.append(model)}
         let kept = trees.filter {courses.contains($0.course)}
-        if !kept.isEmpty {trees = kept}
+        guard !kept.isEmpty else {return []}
+        let gone = trees.filter {tree in !kept.contains {$0 === tree}}
+        trees = kept
+        return gone
     }
     /// The tree the eye is measured from, and any other with the place of its foot.
     private func standing(_ pose: ViewPose) -> (own: OakModel, other: (model: OakModel, place: Placement)?) {
@@ -1046,6 +1072,46 @@ final class Renderer {
             return (there,(own,.tree(pose.course,-foot,autumn:pose.autumn(pose.tree))))
         }
         return (own,(there,.tree(next.course,foot,next.shown,autumn:pose.autumn(pose.tree+1))))
+    }
+
+    /// One piece of the next tree: whose wood it borrows, where that stands, and what of it is drawn.
+    private struct Part {
+        let model: OakModel
+        let place: Placement
+        let volume: ClipVolume?
+        /// Heights in the wood.
+        let low, high: Float
+    }
+    /// How far up the leaves of the lower trunk begin. As a leap ends one cannot see so far, so they are
+    /// first met far off, like those of any other tree.
+    private static let bare: Float = Crossing.landingHeight+42
+    /// The next tree down to the floor beside the one that is climbed. Its own wood, made for the climb, begins
+    /// far up. Below that it borrows the oak on which every run begins, which is always at hand, in its own
+    /// colours. Until its own wood is ready that one also stands in for the rest.
+    private func parts(_ pose: ViewPose, _ clip: ClipVolume?, _ frame: ForestFrame) -> [Part] {
+        // On the start screen it is behind the blur. It is there before the camera has swung in, behind the trunk.
+        guard pose.menu <= 0, let next = pose.next else {return []}
+        let own = pose.course, foot = Flight.offset(top:own.length,angle:next.angle)
+        let real = model(next.course), autumn = pose.autumn(pose.tree+1)
+        guard let stand = model(Forest.opening) ?? real, let upper = real ?? model(Forest.opening) else {return []}
+        let join = foot.y+upper.bark.grid.base+0.5, middle: Float = 90
+        func part(_ model: OakModel, _ up: Float, _ low: Float, _ high: Float) -> Part {
+            var volume = clip ?? {var all = ClipVolume(frame,shadow:false);all.everywhere = true;return all}()
+            (volume.low,volume.high,volume.bare) = (low,high,max(low,Self.bare))
+            if up != foot.y {
+                let whole = max(low,Self.bare)+0.3..<max(high,Self.bare+0.4)-0.1
+                volume.limbs = Set(model.course.boughs.indices.filter {whole.contains(model.course.boughs[$0].height+up)})
+            }
+            var place = Placement.tree(next.course,SIMD3(foot.x,up,foot.z),autumn:autumn)
+            place.origin.w = 1
+            return Part(model:model,place:place,volume:volume,low:low,high:high)
+        }
+        var list = [part(upper,foot.y,-.infinity,.infinity)]
+        // One piece rests on the floor and the other ends at its own wood. They meet half way.
+        let down = -own.ground-stand.bark.grid.base, above = foot.y-3-stand.course.length
+        list.append(part(stand,above,middle,join))
+        list.append(part(stand,down,-.infinity,middle+0.5))
+        return list
     }
     func flight(_ pose: ViewPose) -> Flight? {
         guard let air = pose.crossing else {return nil}
@@ -1347,7 +1413,40 @@ final class Renderer {
                              eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
         if !near && draws("life") {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
         drawFinds(encoder,pose:pose)
-        guard draws("next"), let (model,place) = other, !near || pose.crossing != nil else {return}
+        guard draws("next") else {return}
+        if !arrived {
+            var view: ClipVolume? = clip
+            // From the bark it hides most of its neighbour. Over the edge the eye looks past it.
+            if !near && pose.crossing == nil {view?.hiding = own.course.length}
+            for part in parts(pose,view,frame) {
+                let model = part.model, place = part.place, volume = part.volume
+                // Quick to tell for the whole piece: nothing of it reaches the view.
+                if let volume {
+                    let low = max(part.low,place.origin.y+model.bark.grid.base), high = min(part.high,place.origin.y+model.course.length+8)
+                    guard high > low, volume.touches(SIMD3(place.origin.x,(low+high)/2,place.origin.z),SIMD3(5,(high-low)/2+1,5)) else {continue}
+                }
+                func row(_ height: Float) -> Int {
+                    let row = ((height-place.origin.y-model.bark.grid.base)*TrunkGrid.perMetre).rounded(.down)
+                    return Int(min(Float(model.trunkTop),max(0,row)))
+                }
+                if draws("life") {
+                    if near {life.shade(encoder,model.life,place:place,volume:volume,without:[],eye:sight,solid:shade)}
+                    else {life.draw(encoder,model.life,place:place,volume:volume,without:[],eye:sight,colour:main)}
+                }
+                wooden(1)
+                model.strips.draw(encoder,from:max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),to:row(part.high),
+                                  eye:frame.eyeTime,shadow:near,place:place,volume:volume)
+                model.wood.draw(encoder,place:place,volume:volume)
+                if !near {encoder.pipeline(main)}
+                if draws("next leaves") {
+                    if near {foliage.shade(encoder,model.leaves,place:place,volume:volume,without:[],eye:sight,solid:shade)}
+                    else {foliage.draw(encoder,model.leaves,place:place,volume:volume,without:[],eye:sight,colour:main)}
+                }
+                if !near && draws("life") {life.skins(encoder,model.life,place:place,volume:volume,without:[],colour:main)}
+            }
+            return
+        }
+        guard let (model,place) = other else {return}
         if !near && draws("life") {life.draw(encoder,model.life,place:place,volume:clip,without:here ? gone : [],eye:sight,colour:main)}
         wooden(place.origin.w)
         model.strips.draw(encoder,from:near ? 0 : rooted(place.origin.y,model.bark.grid.base),to:model.trunkTop,eye:frame.eyeTime,shadow:near,place:place,volume:clip)

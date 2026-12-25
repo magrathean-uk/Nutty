@@ -139,9 +139,14 @@ struct ForestChecks {
         // The next tree is there from the first moment of the leap, and not only half way over.
         let there = leap(0.02,behind:true)
         let whole = try pixels(there,name:"next")
-        // Without its model the same moment is drawn without it.
+        // The same moment without it.
+        var alone = there
+        alone.next = nil
+        let near = change(whole,try pixels(alone))
+        // While its own wood is not ready, another oak stands in its place.
         renderer.keep([Course.practice,old])
-        let near = change(whole,try pixels(there))
+        let standIn = change(try pixels(alone),try pixels(there))
+        precondition(standIn > 0.5,"No tree stands in for the next one")
         print("What the next tree adds at the start of a leap",near)
         precondition(near > 0.5)
 

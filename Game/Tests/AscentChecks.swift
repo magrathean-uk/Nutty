@@ -278,7 +278,8 @@ struct AscentChecks {
 
     static func crossings() {
         var run = started(.endless, seed: 9)
-        var sum = 0.0, high: Float = 0, entry: Float = 0, promised: Course?, angle: Float?
+        var sum = 0.0, high: Float = 0, entry: Float = 0, promised: Course?, angle: Float?, arrived: Float?
+        var round: Float = 0
         var crossed = 0, ticks = 0, sound = true, drift = 0.0, airborne = 0, paused = false
         while crossed < 250 && run.phase == .climbing && ticks < 4_000_000 {
             let flying = run.crossing != nil, boosted = run.boostLeft
@@ -297,14 +298,21 @@ struct AscentChecks {
             } else {
                 high = max(high, run.climb.height)
             }
+            // The side is known from the first tick on a tree, never changes, and lies near the one before.
+            if angle == nil {
+                angle = run.crossingAngle
+                sound = sound && angle != nil && abs(angle!-(arrived ?? 0)) <= Ascent.bend+1e-4
+            }
+            sound = sound && (events.contains(.landed) || run.crossingAngle == angle)
             if promised == nil, let next = run.next {
                 promised = next
-                angle = run.crossingAngle
-                sound = sound && angle != nil && run.climb.passed == run.climb.course.limbs.count
+                sound = sound && run.climb.passed == run.climb.course.limbs.count
             }
             if events.contains(.leapt) {
                 sound = sound && !events.contains(.contact(.finish)) && run.crossing?.landing.angle == angle
                     && run.crossing?.launch.angle == run.climb.angle && run.next == promised
+                    && run.crossing?.turning == run.climb.angularVelocity
+                round = max(round, abs(Climb.wrap(run.climb.angle - angle!)))
                 airborne = 0
                 paused = false
             }
@@ -315,12 +323,16 @@ struct AscentChecks {
                 crossed += 1
                 sound = sound && airborne == Crossing.ticks && run.climb.course == promised && run.tree == crossed
                     && run.climb.height == entry && run.climb.angle == angle && run.climb.speed == 0.6
-                    && run.taken.isEmpty && run.next == nil && run.crossingAngle == nil
+                    && run.taken.isEmpty && run.next == nil && run.crossingAngle != nil
                 promised = nil
+                arrived = angle
+                angle = nil
             }
             drift = max(drift, abs(run.metres - (sum + Double(high) - Double(entry))))
         }
         print("crossings: \(crossed) in \(ticks) ticks, \(run.metres) m, drift \(drift) m, hearts \(run.hearts)")
+        print("most of a turn left for a leap: \(round) rad")
+        expect(round < 2.2, "the run-out leads round to the leap")
         expect(crossed == 250, "two hundred and fifty tall trees can be crossed")
         expect(sound, "every crossing promises a tree, lands on it and costs no boost or pause")
         expect(drift < 0.001, "no drift in the score")

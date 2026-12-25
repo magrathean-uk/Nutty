@@ -35,9 +35,17 @@ struct ChaseView {
         let swell = flight?.swell ?? 0
         let far = chest-body.forward*(Self.back+0.24*swell)+body.back*(Self.out+0.20*swell)
         self.chest = chest
+        // The animal goes over every hump of the bark, the camera over their mean. By a leap and after a
+        // landing it is back at the measure of the flight.
+        var ride: Float = 0
+        if flight == nil && pose.menu == 0 {
+            let h = pose.height, a = pose.angle
+            let mean = (bark.stance(a,h-0.16)+bark.stance(a,h-0.08)+bark.stance(a,h)+bark.stance(a,h+0.08)+bark.stance(a,h+0.16))/5
+            ride = (mean-bark.stance(a,h))*Self.ease((pose.course.length-h)/0.6)*Self.ease((h-Crossing.landingHeight)/0.6)
+        }
         // It never gives way to a limb: that would be a jolt for each one it passes. The wood in between
         // goes instead, see `shown(_:eye:chest:)`.
-        var place = far
+        var place = far+body.back*ride
         let shift = body.pose.reaction
         place += body.right*shift.x+body.forward*shift.y+body.back*shift.z
         let pitch = ViewPose.pitch+shift.w

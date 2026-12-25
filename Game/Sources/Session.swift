@@ -444,6 +444,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     }
                     #endif
                     self.loaded = true
+                    self.layOut(self.nextSeed,1)
                     self.readDisplay()
                     self.listen()
                     #if os(macOS) && !PRESENTATION_TEST
@@ -534,7 +535,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 countIn = 3
             }
         } else {
-            var seed = UInt32.random(in:1...UInt32.max)
+            var seed = nextSeed
             #if !PRESENTATION_TEST
             if let capture, capture.running {seed = capture.nextSeed}
             #endif
@@ -613,14 +614,38 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if boosting != (run.boostLeft > 0) {boosting = run.boostLeft > 0}
     }
 
-    /// Grows the tree after the one being climbed. There are ten seconds to spare, and it takes
-    /// a small part of one.
+    /// The wood of the next run is chosen while the last one goes on, or on the start screen, and its second
+    /// tree laid out, so that its place is known before anybody can look there.
+    private var nextSeed = UInt32.random(in:1...UInt32.max)
+    /// Trees that are laid out but not yet being climbed. Two kept for each wood are small.
+    private var laidOut: [UInt32:[Int:Course]] = [:]
+    private func layOut(_ seed: UInt32, _ number: Int) {
+        guard laidOut[seed]?[number] == nil else {return}
+        nursery.async { [weak self] in
+            let course = Forest(seed:seed).tree(number)
+            DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}
+        }
+    }
+    private func know(_ course: Course, seed: UInt32, number: Int) {
+        guard seed == run.seed || seed == nextSeed else {return}
+        laidOut[seed,default:[:]][number] = course
+        if seed == run.seed && number > run.tree {run.expect(course,number:number)}
+    }
+
+    /// Grows the tree after the one being climbed. It is needed when its foot comes in sight, half a minute
+    /// on, and takes about a second. The one after that is laid out, to be there on landing.
     private func grow() {
         guard kind == .endless, let render else {return}
         let seed = run.seed, number = run.tree+1, bark = render.bark, device = render.device
+        if seed == nextSeed {nextSeed = UInt32.random(in:1...UInt32.max)}
+        laidOut = laidOut.filter {$0.key == seed || $0.key == nextSeed}
+        laidOut[seed] = laidOut[seed]?.filter {$0.key > run.tree}
+        for (number,course) in laidOut[seed] ?? [:] {run.expect(course,number:number)}
+        let known = laidOut[seed]?[number]
         nursery.async { [weak self] in
             let start = CACurrentMediaTime()
-            let course = Forest(seed:seed).tree(number)
+            let course = known ?? Forest(seed:seed).tree(number)
+            if known == nil {DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}}
             let model = Result {try OakModel(device,bark:Bark(bark,course:course))}
             let end = CACurrentMediaTime()
             DispatchQueue.main.async {
@@ -636,10 +661,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 }
             }
         }
+        layOut(seed,number+1)
+        layOut(nextSeed,1)
     }
     private func take(_ model: OakModel, number: Int) {
-        if number > run.tree {run.expect(model.course,number:number)}
-        render?.keep([.practice,Forest.opening,run.climb.course,model.course],adding:model)
+        know(model.course,seed:run.seed,number:number)
+        // The tree that was left is out of sight long before the next is ready. A hundred megabytes are let
+        // go away from the main thread.
+        let gone = render?.keep([.practice,Forest.opening,run.climb.course,model.course],adding:model) ?? []
+        if !gone.isEmpty {nursery.asyncAfter(deadline:.now()+0.5) {withExtendedLifetime(gone) {}}}
     }
     private func fail(_ message: String) {
         pause()

@@ -35,16 +35,24 @@ struct Flight {
     init(_ crossing: Crossing, progress: Float, out: (old: Float, new: Float), reduced: Bool = false) {
         let u = min(1,max(0,progress)), t = u*Self.seconds
         let a = crossing.launch.angle, b = crossing.landing.angle, top = crossing.launch.height
-        let turn = Climb.wrap(a-b), axis = V(0,1,0), away = -Course.radial(b)
+        var turn = Climb.wrap(a-b)
+        let axis = V(0,1,0), away = -Course.radial(b)
         let foot = Self.offset(top:top,angle:b)
         // Neither speed nor push jumps at its ends. Where the camera starts to turn or stops with a jerk, one sees it.
         func ease(_ x: Float) -> Float {let v = min(1,max(0,x));return v*v*v*(v*(6*v-15)+10)}
 
         // Over the edge first, then a thrown stone, then the swing up to the bark. The pieces meet with
         // the same speed and the same push.
+        // From the far side it goes on round the way it was running, where that is the shorter turn in time.
+        if turn*crossing.turning > 0 && 2*(.pi-abs(turn)) < 0.7*abs(crossing.turning) {turn -= copysign(2 * .pi,turn)}
+        // A quarter of a turn takes 0.75 s. More takes longer, or the wood would whirl past.
+        let far = min(1,max(0,(abs(turn)-1.2)/(.pi-1.2))), against = max(0,turn < 0 ? -crossing.turning : crossing.turning)
+        let round = 0.75+(0.47+0.13*min(1,against/2.35))*far
         let start = Course.radial(a)*out.old+axis*top
         let end = foot+Course.radial(b)*out.new+axis*Crossing.landingHeight
-        let brow = away*0.70+axis*(top+0.62)
+        // From the side that already faces the next tree it leaps further out, or it would first swing back
+        // over the splinters of the rim.
+        let brow = away*(0.70+0.5*far)+axis*(top+0.62)
         let fall = -axis*Self.gravity, free = Self.seconds-Self.crest-Self.brake, brake = Self.brake
         let after = axis*Ascent.landingSpeed
         // So fast that the swing ends on the bark, no matter how fast it ran up.
@@ -55,7 +63,7 @@ struct Flight {
         let place: V
         if t < Self.crest {
             let s = t/Self.crest, s2 = s*s, s3 = s2*s
-            let way = brow-start, run = axis*(crossing.speed*Self.crest), push = thrown*Self.crest, pull = fall*(Self.crest*Self.crest)
+            let way = brow-start, run = (axis*crossing.speed+Course.tangent(a)*(crossing.turning*out.old))*Self.crest, push = thrown*Self.crest, pull = fall*(Self.crest*Self.crest)
             let a = way*10-run*6-push*4+pull*0.5, b = way * -15+run*8+push*7-pull, c = way*6-run*3-push*3+pull*0.5
             place = start+run*s+(a+(b+c*s)*s)*s3
         } else if t < Self.crest+free {
@@ -73,7 +81,9 @@ struct Flight {
         let level: Float = reduced ? 1.18 : 1.55
         let over = ease((t-0.02)/0.66), back = ease((t-0.68)/(Self.seconds-0.68))
         let pitch = ViewPose.pitch+(level-ViewPose.pitch)*over*(1-back)
-        let radial = Course.radial(b+turn*(1-ease(t/0.75)))
+        // It takes over the turn in which the squirrel left the bark.
+        let w = min(1,t/round), w3 = w*w*w
+        let radial = Course.radial(b+turn*(1-ease(w))+crossing.turning*round*(w-w3*(6-w*(8-3*w))))
         forward = axis*cos(pitch)-radial*sin(pitch)
         up = radial*cos(pitch)+axis*sin(pitch)
         right = simd_normalize(simd_cross(forward,up))

@@ -385,6 +385,8 @@ struct Inspect {
             numbers = []
             run.start()
             while run.tree < count && run.phase == .climbing {
+                // As in the app, the next tree is laid out before this one is reached.
+                if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
                 for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
                 let now = Double(frame)/60
                 if frame.isMultiple(of:step), now >= from, now < to {
