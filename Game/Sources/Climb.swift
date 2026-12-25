@@ -769,9 +769,9 @@ extension Drive {
     /// Seconds for the turn itself, when one comes in dead on the middle of a limb.
     static let turn: Float = 0.44
 
-    /// From 1.25 times the usual speed to 1.39 on the second tree, where the first fire lies, 1.7 on the third, and slowly on.
+    /// From 1.25 times the usual speed to 1.36 on the second tree, where the first fire lies, 1.7 on the third, and slowly on.
     static func hard(_ number: Int) -> Drive {
-        let t: Float = number < 2 ? Float(number)*0.32 : 1, late = min(1,max(0,Float(number)-2)/6)
+        let t: Float = number < 2 ? Float(number)/4 : 1, late = min(1,max(0,Float(number)-2)/6)
         return Drive(speed:1.25+0.45*t+0.15*late,warning:0.55-0.13*t,ask:0.55+0.30*t,wall:0.12+0.16*t,tight:0.5+0.5*t)
     }
     /// The usual woods after the first oak: hardly faster at first, but their rows come sooner one after the other.
