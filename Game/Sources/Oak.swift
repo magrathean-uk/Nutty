@@ -808,7 +808,7 @@ struct Grove {
         let count = 56, bands = 10
         // The living wood swells round the foot of a dead limb.
         tube(points:[root,root+n*(length*0.36),root+n*(length*0.48),root+n*(length*0.60)+up*0.006,root+n*(length*0.74)+up*0.010,rim],
-             widths:[r*1.2,r*1.62,r*1.46,r*1.20,r*1.05,r],sides:count,elevation:root.y,shade:0.86)
+             widths:[r*1.2,r*1.62,r*1.40,r*1.10,r*0.94,r*0.80],sides:count,elevation:root.y,shade:0.86)
         let base = wood.vertices.count-count-1
         let grain = simd_normalize(rim-middle)
         let wind = OakBreeze.weight(rim)
@@ -825,6 +825,12 @@ struct Grove {
             let fibre = sin(v*53+3*sin(v*31))+0.42*cos(v*97+seed)
             return 0.15*u+0.073*v+0.14*tanh(15*edge)+fibre*(0.017+lip)
         }
+        // The bark tears off in tongues, further out on the side that held longest.
+        func tongue(_ theta: Float) -> Float {
+            let held = 0.5+0.5*cos(theta-seed)
+            let teeth = abs(sin(theta*2.5+seed))*0.5+abs(sin(theta*5.5-seed*2))*0.3+abs(sin(theta*12+seed*3))*0.2
+            return held*held*1.5+teeth*0.85-0.75
+        }
         wood.vertices.append(OakVertex(rim+grain*(r*split(.zero)),grain,.zero,material:7,aux:[seed,0]))
         woodWind.append(wind)
         for j in 1...bands {
@@ -834,7 +840,7 @@ struct Grove {
                 let uv = SIMD2<Float>(cos(theta),sin(theta))*t
                 let scar = split(uv)
                 let point = wood.vertices[base+i].position
-                let p = rim+(V(point.x,point.y,point.z)-rim)*t + grain*(r*scar)
+                let p = rim+(V(point.x,point.y,point.z)-rim)*t + grain*(r*(scar+tongue(theta)*t*t*t))
                 if j==bands {wood.vertices[base+i].position = SIMD4(p,1)}
                 let id = UInt32(wood.vertices.count)
                 wood.vertices.append(OakVertex(p,grain,uv,material:7,occlusion:1-0.24*t*t,aux:[seed,scar]))
@@ -1045,6 +1051,22 @@ struct MossBeds {
     /// Rows of 1/128 m from the foot to the last grip.
     let rows: Int
 
+    /// How much moss a tree carries, 0 to 1. The pale dry oaks have almost none, the green ones
+    /// most. `mossy` in Bark.h has the same sum. Change both together.
+    private static func liking(_ tone: SIMD4<Float>) -> Float {
+        min(1,max(0,0.42+1.6*(tone.y-0.5*(tone.x+tone.z))-0.9*(tone.y-1)))
+    }
+    /// How closed the moss is there on a plate of bark, as the shader lays it: single shoots at
+    /// the rim, all of them in the middle.
+    private static func bed(_ growth: Float, _ liking: Float) -> Float {
+        func ease(_ a: Float, _ b: Float, _ x: Float) -> Float {
+            let t = min(1,max(0,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        }
+        let grown = ease(0.50,0.86,(128+127*growth)/255)
+        return ease(-0.55,0.15,1.75*grown-2.20+1.05*liking+0.35)
+    }
+
     init(bark: Bark, radii: [Float]) {
         var plants: [Shoot] = []
         var indices: [Int] = []
@@ -1066,6 +1088,7 @@ struct MossBeds {
             }
             return sine*(b+(d-b)*v)*c/(left*c+right*d)
         }
+        let liking = Self.liking(bark.course.tone)
         rows = Int(bark.course.length*128)
         plants.reserveCapacity(56*rows)
         for row in 0..<rows {
@@ -1074,7 +1097,8 @@ struct MossBeds {
                 let y = (Float(row)+rng.next())/128
                 let theta = ((Float(k)+rng.next())/256-0.5)*turn
                 let amount = bark.growth(theta,y)
-                guard amount > 0.20 && rng.next() < 0.19+amount*0.64 else {continue}
+                let chance = rng.next(), bed = Self.bed(amount,liking)
+                guard amount > 0.20 && chance < bed*(0.19+amount*0.64) else {continue}
                 let spin = turn*rng.next()
                 for j in 0..<(amount>0.68 ? 3 : 2) {
                     let angle = theta+(rng.next()-0.5)*0.014
