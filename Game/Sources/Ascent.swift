@@ -70,6 +70,9 @@ struct Dare: Equatable, Sendable {
     static let bonus = 3
     /// Their numbers and that of their trail begin here, apart from those of the tree.
     static let first = 1000
+    /// For the picture: they are the fat ones of the year, larger than those that lie along the way.
+    /// Those in the air come close to the camera and are seen against the sky.
+    static let size: Float = 1.9, hanging: Float = 1.55
 
     /// `course` is left at `from`, the side of the usual leap, for `next`.
     init?(_ course: Course, from angle: Float, to next: Course, tree: Int) {
@@ -88,6 +91,8 @@ struct Dare: Equatable, Sendable {
         var there = [(0.55,0.03),(1.05,0.10),(1.55,0.20)].enumerated().map {acorn(8+$0.offset,up+$0.element.0,round+way*$0.element.1)}
         if perch.heart {there.append(Find(id:start+11,kind:.heart,height:up+2.1,angle:Climb.wrap(round+way*0.30)))}
         beyond = there
+        // Maple keys before the first row would send it there at more than the pace for which the landing was proved.
+        guard let row = next.limbs.first, !next.finds.contains(where:{$0.kind == .speed && $0.height < row.height}) else {return nil}
         // Nothing of the tree's own may lie among them.
         for find in there {
             if next.finds.contains(where:{abs($0.height-find.height) < 0.3 && abs(Climb.wrap($0.angle-find.angle)) < 0.45}) {return nil}
@@ -99,6 +104,27 @@ struct Dare: Equatable, Sendable {
             let there = Season(metres:metres+$0,seed:seed)
             return there.gust < 0.35 && max(there.wet,there.snow,there.frost) < 0.8
         }
+    }
+    /// Whoever comes down higher up has less bark before the first slippery place. It has to be as much as `Patch` promises.
+    static func firm(_ next: Course, from height: Float, _ metres: Float, _ seed: UInt32) -> Bool {
+        Patch.all(on:next,seed:seed).allSatisfy {
+            $0.height-$0.halfLength >= height+Season.notice || $0.slick(Season(metres:metres+$0.height,seed:seed)) < 0.05
+        }
+    }
+    /// `Forest` proved the place from every degree round the trunk. By now it is known from which one it will be, so it is
+    /// tried from exactly there: whoever does not steer is stopped, and whoever steers late gets by.
+    static func sure(_ next: Course, _ perch: Perch, at angle: Float) -> Bool {
+        let end = next.limbs[min(3,next.limbs.count-1)].height+0.5
+        for steer: Float in [0,1,-1] {
+            var climb = Forest.Entry(next,angle:angle,perch:perch).climb
+            while climb.phase == .climbing && climb.height < end {_ = climb.step(steer:steer)}
+            if climb.phase == .climbing {return false}
+        }
+        var climb = Forest.Entry(next,angle:angle,perch:perch).climb, driver = Forest.Driver(reaction:next.tempo.patience)
+        while climb.phase == .climbing && climb.height < end {
+            if climb.step(steer:driver.steer(climb)).contains(.scrape) {return false}
+        }
+        return climb.phase == .climbing
     }
     /// The turn that takes it, for the checks. Nil while there is nothing to hold.
     static func steer(_ run: Ascent) -> Float? {
@@ -305,10 +331,12 @@ struct Ascent: Equatable, Sendable {
 
     /// Looks for a bolder leap as soon as the next tree is known. It depends on the wood alone, not on when that is.
     private mutating func look() {
-        guard dare == nil, kind == .endless, crossing == nil, let next, next.perch != nil, let side = crossingAngle else {return}
+        guard dare == nil, kind == .endless, crossing == nil, let next, let perch = next.perch, let side = crossingAngle else {return}
         // The metres at the edge, which are the same however one got there.
         let edge = Float(climbed)+climb.course.length-(tree == 0 ? 0 : Crossing.landingHeight)
-        if Dare.fair(edge,seed) {dare = Dare(climb.course,from:side,to:next,tree:tree)}
+        if Dare.fair(edge,seed) && Dare.firm(next,from:perch.height,edge,seed) && Dare.sure(next,perch,at:side+perch.side*perch.turn) {
+            dare = Dare(climb.course,from:side,to:next,tree:tree)
+        }
     }
 
     /// The trees stand nearly in a line. As a leap ends, the trunk ahead then hides the place of the one

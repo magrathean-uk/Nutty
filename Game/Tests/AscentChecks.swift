@@ -391,6 +391,13 @@ struct AscentChecks {
                     told.offered += 1
                     if dare.beyond.last?.kind == .heart {told.hearts += 1}
                     told.expect(run.tree >= Forest.boldest - 1, "\(name): a choice too early in the run")
+                    // Slippery bark is seen as long before as after a usual landing.
+                    if let next = run.next {
+                        let edge = Float(run.metres) + run.climb.course.length - run.climb.height
+                        for patch in Patch.all(on: next, seed: seed) where patch.height - patch.halfLength < dare.landing.height + Season.notice {
+                            told.expect(patch.slick(Season(metres: edge + patch.height, seed: seed)) < 0.06, "\(name): a slippery place too soon after the bolder landing")
+                        }
+                    }
                     leaps(run, dare, tempo, name, &told)
                 }
             }
@@ -440,10 +447,11 @@ struct AscentChecks {
             let end = run.climb.course.limbs[1].height + 0.4
             on.heed(false)
             while on.phase == .climbing && on.climb.height < end {
-                // A boost picked up on the way is no part of the landing, and a touch in it costs no heart.
+                // A boost picked up past the first row is no part of the landing, and a touch in it costs no heart.
+                told.expect(!bold || on.boostLeft == 0 || on.climb.height > run.climb.course.limbs[0].height, "\(name): a boost before the first row")
                 let steer = driver.steer(on.climb), touched = on.step(steer: steer).contains {$0 == .contact(.scrape) || $0 == .contact(.collision)}
                 if touched && on.climb.speed <= on.climb.fullPace * 1.001 && boosted == 0 {clean = false}
-                if on.boostLeft > 0 {boosted = 60} else {boosted = max(0, boosted - 1)}
+                if on.boostLeft > 0 && (!bold || on.climb.height > run.climb.course.limbs[0].height) {boosted = 60} else {boosted = max(0, boosted - 1)}
             }
             told.expect(clean && on.hearts == start.hearts, "\(name): the late driver touches a limb after the \(bold ? "bolder" : "usual") leap, at \(on.climb.height) from \(run.climb.angle)")
         }

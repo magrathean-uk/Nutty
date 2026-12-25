@@ -2147,7 +2147,7 @@ final class Renderer {
         let highest = 4.2+1.3*max(0,pose.speed-Climb.Tuning.climbSpeed)
         return pose.finds.filter {(lowest...highest).contains($0.height-pose.height)}.map { find in
             let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            return (find.kind,Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0],grow:Placement.on(1).grow))
+            return (find.kind,Placement(origin:F4(place,1),spin:F4(find.angle,find.kind != .acorn ? 1.8 : find.trail < Dare.first ? 1.5 : Dare.size,Float(find.id),0),part:[3,0,0,0],grow:Placement.on(1).grow))
         }
     }
     /// The light about them, over the finished scene.
@@ -2159,7 +2159,8 @@ final class Renderer {
         encoder.pipeline(showers.find)
         for (kind,place) in list {
             var place = place
-            place.part.y = UInt32(kind.rawValue)
+            // The string of a bolder leap shines as the maple keys do, to be seen from further off.
+            place.part.y = UInt32(kind == .acorn && place.spin.y > 1.5 ? Find.Kind.speed.rawValue : kind.rawValue)
             encoder.mesh(finds[kind.rawValue].vertices,offset:0,place:place,wind:nil)
             encoder.draw(.triangleStrip,count:4,instances:1)
         }
@@ -2201,18 +2202,18 @@ final class Renderer {
         for (find,p) in zip(dare.flown,Flight.string(dare,top:pose.course.length,landing:.init(height:Crossing.landingHeight,angle:next.angle))) where !pose.strung.contains(find.id) {
             // They turn a little on their threads.
             let turn = 0.5*sin(pose.time*0.7+Float(find.id)*2.1)
-            list.append((find.kind,true,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,1.5,Float(find.id),0),part:[3,0,0,0])))
+            list.append((find.kind,true,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,Dare.hanging,Float(find.id),0),part:[3,0,0,0])))
         }
         if pose.crossing != nil, let here = model(pose.course)?.bark {
             for find in dare.lead where !pose.strung.contains(find.id) {
                 let p = Course.radial(find.angle)*(here.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-                list.append((find.kind,false,Placement(origin:F4(p+own,1),spin:F4(find.angle,1.5,Float(find.id),0),part:[3,0,0,0],
+                list.append((find.kind,false,Placement(origin:F4(p+own,1),spin:F4(find.angle,Dare.size,Float(find.id),0),part:[3,0,0,0],
                                                        grow:Placement.on(arrived ? 2 : 1).grow)))
             }
         }
         for find in dare.beyond {
             let p = Course.radial(find.angle)*(there.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            list.append((find.kind,false,Placement(origin:F4(p+other,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0],
+            list.append((find.kind,false,Placement(origin:F4(p+other,1),spin:F4(find.angle,find.kind == .acorn ? Dare.size : 1.8,Float(find.id),0),part:[3,0,0,0],
                                                    grow:Placement.on(arrived ? 1 : 2).grow)))
         }
         return list

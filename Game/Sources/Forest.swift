@@ -77,7 +77,6 @@ struct Forest: Equatable, Sendable {
     func perch(_ number: Int, _ course: Course) -> Perch? {
         guard number >= Self.boldest else {return nil}
         var random = Random(seed:seed,number:-3_000_000-number)
-        guard random.unit() < 0.86 else {return nil}
         let side: Float = random.unit() < 0.5 ? -1 : 1, heart = random.unit() < 0.22
         // Another height moves the ways in against the limbs, so a few are tried.
         for _ in 0..<4 {

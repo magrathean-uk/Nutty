@@ -12,9 +12,9 @@ struct ChaseView {
 
     /// Seconds for a whole move between the two views.
     static let changeTime: Float = 0.6
-    /// From the chest: back down the trunk and out from the bark. From 45 degrees above its back the whole
+    /// From the chest: back down the trunk and out from the bark. From 42 degrees above its back the whole
     /// animal is seen, and not its brush alone. The chest lies about two thirds of the way down the screen.
-    static let back: Float = 0.42, out: Float = 0.42
+    static let back: Float = 0.43, out: Float = 0.39
     /// How far it looks down on the bark ahead. The more, the more of the back is seen and the less of the way.
     static let pitch: Float = 0.54
     /// The most that the back of the animal lies to the side, to a metre of depth. The rim is at 0.42.
@@ -71,10 +71,10 @@ struct ChaseView {
         if flight == nil && pose.menu == 0 {
             let height = place.y, angle = pose.angle+lag
             for limb in pose.boughs {
-                let along = (height-limb.height-0.06)/1.20
+                let along = (height-limb.height-0.16)/1.40
                 guard abs(along) < 1 else {continue}
                 // A limb grows a little to one side, see Grove.
-                let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = 0.75-abs(away), soft: Float = 0.12
+                let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = 0.78-abs(away), soft: Float = 0.12
                 guard need > -soft else {continue}
                 let more = need > soft ? need : (need+soft)*(need+soft)/(4*soft), near = (1-along*along)*(1-along*along)
                 aside += copysign(more*Self.ease(abs(away)/0.25)*near,away)
