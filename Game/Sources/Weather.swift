@@ -78,14 +78,16 @@ struct Showers {
     /// Rain.h repeats these numbers. Change both together.
     private static let motes = 1500+28+2
     private static let leaves = 56
-    let rain, fall: MTLRenderPipelineState
+    /// Dust in the air of a fast run.
+    private static let dust = 64
+    let rain, fall, air: MTLRenderPipelineState
     /// Rain is hidden by wood but hides nothing.
     private let glass: MTLDepthStencilState
 
     init(_ device: MTLDevice, _ library: MTLLibrary, samples: Int) throws {
-        func pipeline(_ name: String, blended: Bool) throws -> MTLRenderPipelineState {
+        func pipeline(_ name: String, _ look: String, blended: Bool) throws -> MTLRenderPipelineState {
             guard let vertex = library.makeFunction(name:name+"Vertex"),
-                  let pixel = library.makeFunction(name:name+"Pixel") else {throw Renderer.Failure.noShader}
+                  let pixel = library.makeFunction(name:look+"Pixel") else {throw Renderer.Failure.noShader}
             let desc = MTLRenderPipelineDescriptor()
             desc.label = name
             desc.vertexFunction = vertex
@@ -103,8 +105,10 @@ struct Showers {
             }
             return try device.makeRenderPipelineState(descriptor:desc)
         }
-        rain = try pipeline("rain",blended:true)
-        fall = try pipeline("fall",blended:false)
+        rain = try pipeline("rain","rain",blended:true)
+        fall = try pipeline("fall","fall",blended:false)
+        // Seen as the drops are, only smaller and slower.
+        air = try pipeline("air","rain",blended:true)
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = false
@@ -113,13 +117,17 @@ struct Showers {
     }
 
     /// Leaves first, while the depth of the wood is still being written.
-    func draw(_ e: some ForestDrawing, sky: F4) {
+    func draw(_ e: some ForestDrawing, sky: F4, rush: Float) {
         if sky.w > 0 {
             e.pipeline(fall)
             e.draw(.triangleStrip,count:4,instances:Self.leaves)
         }
+        if sky.x > 0 || rush > 0.15 {e.depth(glass)}
+        if rush > 0.15 {
+            e.pipeline(air)
+            e.draw(.triangleStrip,count:4,instances:Self.dust)
+        }
         if sky.x > 0 {
-            e.depth(glass)
             e.pipeline(rain)
             e.draw(.triangleStrip,count:4,instances:Self.motes)
         }

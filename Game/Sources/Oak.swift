@@ -1037,8 +1037,21 @@ struct Grove {
 /// Each frond has a fixed root and growth direction in tree space. The
 /// instance list is ordered by height so only the nearest bark is submitted.
 struct MossBeds {
+    /// 32 bytes, since a tall tree has over a million: the root in metres, then lengths under a
+    /// centimetre and shares in whole numbers, as `Sprig` in Moss.h reads them.
     struct Shoot {
-        let root, axis, across: SIMD4<Float>
+        let root: SIMD4<Float>
+        let axis, across: SIMD4<Int16>
+        init(root: SIMD4<Float>, axis: SIMD4<Float>, across: SIMD4<Float>) {
+            func packed(_ v: SIMD4<Float>) -> SIMD4<Int16> {
+                let most: Float = 32767, long = most/0.0125
+                return SIMD4<Int16>((v*SIMD4(long,long,long,most)).clamped(lowerBound:.init(repeating:-most),upperBound:.init(repeating:most)),
+                                    rounding:.toNearestOrEven)
+            }
+            self.root = root
+            self.axis = packed(axis)
+            self.across = packed(across)
+        }
     }
     let shoots: [Shoot]
     let starts: [Int]

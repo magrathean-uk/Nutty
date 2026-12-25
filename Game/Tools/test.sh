@@ -26,6 +26,8 @@ motion() {
     python3 -B Tests/ForestTimingChecks.py
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord}.swift Tests/OrbitChecks.swift -o "$p/orbit"
     "$p/orbit"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest}.swift Tests/SpeedChecks.swift -o "$p/speed"
+    "$p/speed"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
     "$p/test"
     xcrun swiftc -O -j 2 -swift-version 6 Sources/{World,Climb}.swift Tests/ContactChecks.swift -o "$p/contact"
@@ -44,6 +46,8 @@ trees() {
     "$p/forest"
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel}.swift Tests/FlightChecks.swift -o "$p/flight"
     "$p/flight" "$PWD/Assets"
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel}.swift Tests/GaitChecks.swift -o "$p/gait"
+    "$p/gait"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,Foliage,FarWood}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
     cp Assets/{Height,Growth}.bin "$p/"

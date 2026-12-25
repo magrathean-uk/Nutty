@@ -3,7 +3,9 @@
 #include "Common.h"
 
 // Measured crop origins and stem bases in the 2048-square moss atlas.
-struct Sprig { float4 root, axis, across; };
+// `axis` and `across` are packed by MossBeds.Shoot in Oak.swift.
+struct Sprig { float4 root; short4 axis, across; };
+inline float4 unpacked(short4 v) {return float4(v)*float4(float3(.0125f),1.f)/32767.f;}
 constant float4 patches[] = {
     {98,178,227,354}, {555,125,167,996}, {871,110,178,968},
     {1292,325,317,623}, {1694,349,227,354}, {112,1316,311,400},
@@ -46,20 +48,21 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
     float2 pixel=chart.xy+float2(q.x,1-q.y)*chart.zw;
     float u=(pixel.x-bases[id])/chart.w;
     float wind=.025f*sin(3.1f*f.eyeTime.w+s.root.x*8.f+s.root.y*5.f);
-    float3 stem=s.axis.xyz;
+    float4 axis=unpacked(s.axis), across=unpacked(s.across);
+    float3 stem=axis.xyz;
     float pressure=loadAt(s.root.xyz,f);
     // Leave the stem base pinned and fold the tip against the grain.
     stem-=R*dot(stem,R)*pressure*.91f;
-    stem.y-=pressure*length(s.axis.xyz)*.58f;
+    stem.y-=pressure*length(axis.xyz)*.58f;
     float fade=1-smoothstep(.21f,.69f,distance2);
-    float3 p=s.root.xyz+fade*(stem*q.y+s.across.xyz*(u+wind*q.y));
+    float3 p=s.root.xyz+fade*(stem*q.y+across.xyz*(u+wind*q.y));
     float3 d=p-f.eyeTime.xyz;
     float z=dot(d,f.look.xyz);
     out.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
     out.p=p;
-    out.normal=half3(normalize(R+.59f*normalize(cross(s.axis.xyz,s.across.xyz))));
+    out.normal=half3(normalize(R+.59f*normalize(cross(axis.xyz,across.xyz))));
     out.uv=pixel/2048.f;
-    out.tone=half3(q.y,s.across.w,pressure);
+    out.tone=half3(q.y,across.w,pressure);
     return out;
 }
 

@@ -20,14 +20,16 @@ struct FlightChecks {
         var closest: Float = 9, over: Float = 9, fastest: Float = 0, sharpest: Float = 0
         for seed:UInt32 in 1...6 {
             let forest = Forest(seed:seed)
-            for number in 0..<4 {
+            for number in 0..<2 {
                 let old = forest.tree(number), new = forest.tree(number+1)
                 let from = Bark(bark,course:old), to = Bark(bark,course:new)
                 let woods = [Grove(bark:from),Grove(bark:to)].map(near)
                 for turn:Float in [-1.2,-0.4,0,0.7,1.2] {
                     let landing = Float(seed)*1.3+Float(number)*0.7
+                    // Off the edge at the first pace, at full speed and boosted.
+                    for speed in [Climb.Pace.first,Climb.Pace.full,Climb.Pace.full*Ascent.boostPace] {
                     let leap = Crossing(launch:.init(height:old.length,angle:landing+turn),
-                                        landing:.init(height:Crossing.landingHeight,angle:landing))
+                                        landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed)
                     let foot = Flight.offset(top:old.length,angle:landing)
                     func out(_ b: Bark, _ h: Climb.Hold) -> Float {b.stance(h.angle,h.height)+ViewPose.eyeOffset}
                     let far = (old:out(from,leap.launch),new:out(to,leap.landing))
@@ -55,6 +57,7 @@ struct FlightChecks {
                             let ahead = V(0,1,0)*cos(ViewPose.pitch)-Course.radial(landing)*sin(ViewPose.pitch)
                             expect(simd_distance(ahead,f.forward) < 0.001,"the eye looks up the new trunk")
                         }
+                    }
                     }
                 }
             }

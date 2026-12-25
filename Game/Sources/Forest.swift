@@ -12,7 +12,7 @@ struct Forest: Equatable, Sendable {
 
     /// Every run starts on the same oak, so that a new player learns it and a retry never waits.
     static let opening = Forest(seed:2026).raise(0)
-    /// About sixty metres to a tree, and a leap every forty seconds.
+    /// About 175 to 195 metres to a tree, and a leap every 38 seconds.
     static let stretches = 4
 
     func tree(_ number: Int) -> Course {number == 0 ? Self.opening : raise(number)}
@@ -20,7 +20,13 @@ struct Forest: Equatable, Sendable {
     /// Puts the stretches of one tree on top of each other. Each was proved from the height at
     /// which a leap lands and from any angle, so the climb may as well come up from the one below.
     private func raise(_ number: Int) -> Course {
-        let parts = (0..<Self.stretches).map {grow(number*Self.stretches+$0).course}
+        // The first tree is where the squirrel picks up speed, so each part is made for the pace at
+        // which it is met. From the second on, all are made for full speed.
+        var parts: [Course] = [], below: Float = number == 0 ? 0 : Climb.Pace.ramp
+        for i in 0..<Self.stretches {
+            parts.append(grow(number*Self.stretches+i,warm:below).course)
+            below = min(Climb.Pace.ramp,below+parts[i].length-Crossing.landingHeight)
+        }
         var limbs: [Limb] = [], sides: [Limb] = [], finds: [Find] = []
         var foot: Float = 0, top: Float = 0, trails = 0
         for part in parts {
@@ -44,17 +50,29 @@ struct Forest: Equatable, Sendable {
         course.seed = parts[0].seed
         course.barkTurn = parts[0].barkTurn
         course.ground = number == 0 ? 0.5 : 6
+        course.warm = parts[0].warm
         return course
     }
 
     /// One stretch, counted through the whole wood, and how many drawings were thrown away.
     func grow(_ number: Int) -> (course: Course, redraws: Int) {
+        var below: Float = 0
+        for lower in 0..<number where below < Climb.Pace.ramp {
+            if lower >= Self.stretches {below = Climb.Pace.ramp;break}
+            below = min(Climb.Pace.ramp,below+grow(lower,warm:below).course.length-Crossing.landingHeight)
+        }
+        return grow(number,warm:number >= Self.stretches ? Climb.Pace.ramp : below)
+    }
+
+    /// `warm` is how far up its ramp the squirrel can be at the foot of the stretch.
+    private func grow(_ number: Int, warm: Float) -> (course: Course, redraws: Int) {
         var random = Random(seed:seed,number:number)
         var redraws = 0
+        let sweep = warm >= Climb.Pace.ramp ? Self.fullSweep : Sweep(warm:warm,ground:number == 0)
         while true {
             // A wood that will not come out is eased a little, so that growing always ends.
             let level = max(0,min(1,Float(number-1)/10)-Float(redraws/60)*0.1)
-            if let course = draw(number,level,&random) {return (course,redraws)}
+            if let course = draw(number,level,warm,sweep,&random) {return (course,redraws)}
             redraws += 1
         }
     }
@@ -100,14 +118,20 @@ struct Forest: Equatable, Sendable {
     // MARK: - Rules
 
     static let body = Climb.Tuning.bodyHalfWidth
-    /// How far below a row it comes into view.
+    /// Rows, sight and finds stand further apart where the squirrel is faster: once at the pace of the
+    /// old climb, 1.5 m/s, and a little over three times at 5 m/s. `warm` is how far up the ramp it is.
+    static func room(_ warm: Float) -> Float {1+0.9*(Climb.Pace.speed(warm)/Climb.Tuning.climbSpeed-1)}
+    /// How far below a row it comes into view, times `room`: 4.6 m at the first pace, 8.1 m at full speed.
     static let sight: Float = 2.6
     /// Ticks from a row coming into view to the latest turn that must still work, a little over 1.1 s.
     /// With limbs much wider than 0.44 rad, one met dead on could not be left that late.
     static let patience = 133
+    /// Bark above the last row of a stretch, times `room`. On top of a tree the next one can be seen there.
+    static let runOut: Float = 1.3
     /// The plain driver's reaction, 0.45 s.
     static let reaction = 54
-    /// A speed find lies at least this far below the next row, 1.1 s and the turn at the faster pace.
+    /// A speed find lies at least this far below the next row, times `room`: 1.1 s and the turn at the
+    /// faster pace.
     static let speedRoom: Float = 3.3
     /// Clear bark between a find and the outline of any limb, m.
     static let findRoom: Float = 0.25
@@ -140,8 +164,8 @@ struct Forest: Equatable, Sendable {
     /// Which entry angles each way of not steering is already stopped from, one bit per 64th of a turn.
     private struct Cover {
         var still: UInt64 = 0, left: UInt64 = 0, right: UInt64 = 0
-        mutating func add(_ row: Row) {
-            let swing = Forest.swing(row.limb.height)
+        mutating func add(_ row: Row, _ sweep: Sweep) {
+            let swing = sweep.at(row.limb.height)
             row.each {limb in
                 still |= Self.arc(limb.angle,limb.halfWidth+0.04)
                 right |= Self.arc(limb.angle-swing,limb.halfWidth+0.08)
@@ -160,12 +184,12 @@ struct Forest: Equatable, Sendable {
     }
 
     /// The sampled cover can step over a sliver, so the arcs are then joined exactly.
-    private func closed(_ rows: [Row]) -> Bool {
+    private func closed(_ rows: [Row], _ sweep: Sweep) -> Bool {
         for (steer,margin) in [(0 as Float,0.045 as Float),(1,0.06),(-1,0.06)] {
             var arcs: [(from: Float, to: Float)] = []
             for row in rows {
                 row.each {limb in
-                    var from = (limb.angle-steer*Self.swing(limb.height)-limb.halfWidth-margin)
+                    var from = (limb.angle-steer*sweep.at(limb.height)-limb.halfWidth-margin)
                         .truncatingRemainder(dividingBy:2 * .pi)
                     if from < 0 {from += 2 * .pi}
                     arcs.append((from,from+2*(limb.halfWidth+margin)))
@@ -182,43 +206,62 @@ struct Forest: Equatable, Sendable {
         return true
     }
 
-    /// How far round a full turn has carried the body by each height, sampled from the real climb.
-    private static let swings: [Float] = {
-        var climb = Climb(limbs:[])
-        climb.start()
-        var table: [Float] = [0]
-        while climb.phase == .climbing {
-            _ = climb.step(steer:1)
-            while climb.height >= Float(table.count)*0.1 {table.append(climb.angle)}
-        }
-        return table
-    }()
-    private static func swing(_ height: Float) -> Float {swings[min(swings.count-1,max(0,Int((height*10).rounded())))]}
+    /// Open bark without limbs.
+    private static let bare = Course(length:120,limbs:[],sideLimbs:[])
 
-    private func draw(_ number: Int, _ level: Float, _ random: inout Random) -> Course? {
+    /// How far round a full turn has carried the body by each height, sampled from the real climb at
+    /// the pace of the stretch.
+    private struct Sweep {
+        private var table: [Float] = [0]
+        private let start: Float
+        init(warm: Float, ground: Bool) {
+            let entry = Entry(Course(length:60,limbs:[],sideLimbs:[],warm:warm),angle:0,rate:0,ground:ground)
+            var climb = entry.climb
+            start = ground ? 0 : Crossing.landingHeight
+            while climb.phase == .climbing {
+                _ = climb.step(steer:1)
+                while climb.height-start >= Float(table.count)*0.1 {table.append(climb.angle)}
+            }
+        }
+        func at(_ height: Float) -> Float {table[min(table.count-1,max(0,Int(((height-start)*10).rounded())))]}
+    }
+    private static let fullSweep = Sweep(warm:Climb.Pace.ramp,ground:false)
+
+    private func draw(_ number: Int, _ level: Float, _ warm: Float, _ sweep: Sweep, _ random: inout Random) -> Course? {
         let teaching = number < 2
         let offer = special(number)
         let landing: Float = number == 0 ? 0 : Crossing.landingHeight
         func mix(_ easy: Float, _ hard: Float) -> Float {easy+(hard-easy)*level}
+        /// How far apart things stand at a height, for the pace the squirrel can have there.
+        func room(_ height: Float) -> Float {Self.room(warm+height)}
 
         // Heights. The first tree leaves room for its opening trail below the first row. Odd and even
         // trees start their rows at different heights, so that no tree repeats the one before.
         let low = number%2 == 1
         // Three rows of limbs this narrow cannot stop holding still and both full turns, so there are four.
         let count = 4
-        var heights: [Float] = [], wide = -1
+        var heights: [Float] = [], wide = -1, tall: Float = 0
         repeat {
-            heights = [number == 0 ? random.within(4.95,5.25) : landing+(low ? random.within(2.6,2.9) : random.within(3.25,3.6))]
-            // Speed needs a long clear run before a row: the first one, or a wide gap higher up.
-            wide = offer != .speed ? -1 : low ? 1+random.below(count-1) : random.below(count)
-            if wide == 0 {heights[0] = max(heights[0],landing+Self.speedRoom+random.within(0.25,0.5))}
+            // `tall` counts what the stretch would measure at the old pace, and stays within its old bounds.
+            let first = number == 0 ? random.within(4.95,5.25) : low ? random.within(2.6,2.9) : random.within(3.25,3.6)
+            tall = landing+first
+            heights = [landing+first*room(landing)]
+            // Speed needs a long clear run before a row: the first one, or a wide gap higher up. There is
+            // always a row after it in the same stretch, far enough on for the boost to have ended.
+            wide = offer != .speed ? -1 : low ? 1+random.below(count-2) : random.below(count-1)
+            if wide == 0 {
+                let need = Self.speedRoom+random.within(0.25,0.5)
+                heights[0] = max(heights[0],landing+need*room(landing))
+                tall = max(tall,landing+need)
+            }
             for i in 1..<count {
                 var gap = random.within(mix(3.5,3.4),mix(4.1,3.55))
                 if i == wide {gap = random.within(Self.speedRoom+0.5,4.3)}
-                heights.append(heights[i-1]+gap)
+                heights.append(heights[i-1]+gap*room(heights[i-1]))
+                tall += gap
             }
-        } while heights[count-1] < 13.2 || heights[count-1] > 16.1
-        let length = heights[count-1]+1.3
+        } while tall < 13.2 || tall > 16.1
+        let length = heights[count-1]+Self.runOut*room(heights[count-1])
 
         // Rows. Each is drawn many ways below each of the best few trees so far, and the best few of
         // those are carried on, so that together they stop as many ways of not steering as they can.
@@ -254,7 +297,7 @@ struct Forest: Equatable, Sendable {
                     let row = Row(limb:Limb(height:height,angle:Climb.wrap(centre),halfWidth:half,radius:radius),
                                   left:flank(-1),right:flank(1),line:base.line+turn*shift,turn:turn)
                     var cover = base.cover
-                    cover.add(row)
+                    cover.add(row,sweep)
                     // Holding still is the hardest to stop, so it counts for more.
                     let score = Float(cover.count+cover.still.nonzeroBitCount)+random.unit()*mix(6,3)
                     if grown.count == 6 && score <= grown[5].score {continue}
@@ -265,17 +308,19 @@ struct Forest: Equatable, Sendable {
             }
             beam = grown
         }
-        guard let grown = beam.first(where:{$0.cover.count == 192 && closed($0.rows)}) else {return nil}
+        guard let grown = beam.first(where:{$0.cover.count == 192 && closed($0.rows,sweep)}) else {return nil}
         let rows = grown.rows
 
         var course = Course(length:length,limbs:rows.map(\.limb),sideLimbs:rows.flatMap {[$0.left,$0.right]})
         course.top = .broken
         course.seed = UInt32(truncatingIfNeeded:random.next())
         course.barkTurn = random.within(0,2 * .pi)
+        course.warm = warm
 
         guard stops(course,ground:number == 0,random.within(0,2 * .pi)),
               passes(course,ground:number == 0,random.within(0,2 * .pi)),
-              let finds = scatter(course,number,offer,wide,rows,&random) else {return nil}
+              let finds = scatter(course,number,offer,wide,rows,&random),
+              grazed(course,rows,sweep) else {return nil}
         course.finds = finds
         return course
     }
@@ -289,6 +334,41 @@ struct Forest: Equatable, Sendable {
                 var climb = Entry(course,angle:phase+Float(i) * .pi/12,rate:0,ground:ground).climb
                 while climb.phase == .climbing {_ = climb.step(steer:steer)}
                 if climb.phase == .summit {return false}
+            }
+        }
+        return true
+    }
+
+    /// A graze costs over half the speed and any turn into the limb, and so moves the rest of a full
+    /// turn along the bark. Those narrow ways in are combed closely, along every edge of every limb.
+    /// Each try begins just below the limb, unless a lower row had stopped it before.
+    private func grazed(_ course: Course, _ rows: [Row], _ sweep: Sweep) -> Bool {
+        let below: Float = 0.7
+        for (j,row) in rows.enumerated() {
+            for limb in [row.limb,row.left,row.right] {
+                for steer: Float in [1,-1] {
+                    let here = sweep.at(limb.height), low = limb.height-below, early = here-sweep.at(low)
+                    for edge: Float in [-1,1] {
+                        for past in stride(from:-0.05 as Float,through:0.25,by:0.004) {
+                            let angle = limb.angle+edge*(limb.halfWidth+past)
+                            var open = true
+                            for lower in rows[..<j] where open {
+                                let was = angle-steer*(here-sweep.at(lower.limb.height))
+                                lower.each {if abs(Climb.wrap(was-$0.angle)) < $0.halfWidth+0.04 {open = false}}
+                            }
+                            if !open {continue}
+                            var climb = Climb(course:course,legs:.quick)
+                            climb.run(from:.init(height:low,angle:angle-steer*early),steer:steer)
+                            // Past the limb untouched, it is a full turn like any other, and those are stopped.
+                            let beyond = limb.height+limb.radius+Climb.Tuning.bodyHalfLength+0.05
+                            var touched = false
+                            while climb.phase == .climbing && (touched || climb.height < beyond) {
+                                if climb.step(steer:steer).contains(.scrape) {touched = true}
+                            }
+                            if climb.phase == .summit {return false}
+                        }
+                    }
+                }
             }
         }
         return true
@@ -310,27 +390,20 @@ struct Forest: Equatable, Sendable {
         return true
     }
 
-    /// A tree as the squirrel meets it: turned so that the climb comes in at `angle`, and, after a
-    /// leap, lowered so that a short run below the landing brings it up to speed. Turning and
-    /// lowering the tree leaves the physics alone and needs no way to place the body.
+    /// The squirrel as it comes into a stretch at `angle`: from a standstill on the ground, and higher up
+    /// at the full pace of that place, turning steadily by `rate`.
     struct Entry {
         var climb: Climb
-        /// Add `height` to a height on the climb for one on the tree, take `turn` from an angle.
-        let height, turn: Float
         init(_ course: Course, angle: Float, rate: Float, ground: Bool) {
-            var ruler = Climb(limbs:[])
-            ruler.start()
-            if !ground {for _ in 0..<120 {_ = ruler.step(steer:rate)}}
-            height = ground ? 0 : Crossing.landingHeight-ruler.height
-            turn = ruler.angle-angle
-            let lower = height, round = turn
-            func moved(_ limb: Limb) -> Limb {
-                Limb(height:limb.height-lower,angle:Climb.wrap(limb.angle+round),halfWidth:limb.halfWidth,radius:limb.radius)
+            climb = Climb(course:course,legs:.quick)
+            if ground {
+                climb.start()
+                climb.barefoot()
+                climb.stand(at:angle)
+                climb.warm = course.warm
+            } else {
+                climb.run(from:.init(height:Crossing.landingHeight,angle:angle),steer:rate)
             }
-            climb = Climb(course:Course(length:course.length-height,limbs:course.limbs.map(moved),
-                                        sideLimbs:course.sideLimbs.map(moved)))
-            climb.start()
-            if !ground {for _ in 0..<120 {_ = climb.step(steer:rate)}}
         }
     }
 
@@ -368,9 +441,10 @@ struct Forest: Equatable, Sendable {
             // Rows below the trail are driven as ever. After them it aims a little ahead up the curve.
             if let last = trail.last, climb.height < last.height,
                row == limbs.count || limbs[row].height > trail[0].height {
-                return min(max((Self.along(trail,climb.height+0.12)-climb.angle)*6,-1),1)
+                let ahead = 0.12*max(1,climb.speed/Climb.Tuning.climbSpeed/climb.legs.turn)
+                return min(max((Self.along(trail,climb.height+ahead)-climb.angle)*6,-1),1)
             }
-            guard row < limbs.count, climb.height >= limbs[row].height-Forest.sight, !settled else {return 0}
+            guard row < limbs.count, climb.height >= limbs[row].height-climb.course.sight(row), !settled else {return 0}
             seen += 1
             if seen <= reaction {return 0}
             if target == nil {target = climb.angle+opening(climb)}
@@ -420,8 +494,9 @@ struct Forest: Equatable, Sendable {
 
         /// How much further a turn goes once let go, read off the real climb.
         private static let coasts: [(rate: Float, angle: Float)] = (1...48).map {press in
-            var climb = Climb(limbs:[])
+            var climb = Climb(course:Forest.bare,legs:.quick)
             climb.start()
+            climb.barefoot()
             for _ in 0..<press {_ = climb.step(steer:1)}
             let rate = climb.angularVelocity, from = climb.angle
             while climb.angularVelocity > 0 {_ = climb.step(steer:0)}
@@ -448,6 +523,7 @@ struct Forest: Equatable, Sendable {
                          _ rows: [Row], _ random: inout Random) -> [Find]? {
         let landing: Float = number == 0 ? 0 : Crossing.landingHeight
         let boughs = course.boughs
+        func room(_ height: Float) -> Float {Self.room(course.warm+height)}
         func open(_ height: Float, _ angle: Float) -> Bool {
             boughs.allSatisfy {Self.distance(height,angle,$0) >= Self.findRoom+0.005}
         }
@@ -456,7 +532,7 @@ struct Forest: Equatable, Sendable {
         /// The lowest and highest acorn that leave room to see the row above and turn.
         func window(_ i: Int) -> (low: Float, high: Float) {
             let low = i > 0 ? rows[i-1].limb.height+0.55 : number == 0 ? 1.8 : landing+0.35
-            return (low,rows[i].limb.height-1.7)
+            return (low,rows[i].limb.height-1.7*room(rows[i].limb.height))
         }
 
         var finds: [Find] = []
@@ -467,15 +543,15 @@ struct Forest: Equatable, Sendable {
             switch offer {
             case .speed:
                 i = wide
-                height = rows[i].limb.height-Self.speedRoom-random.within(0.02,0.1)
-                guard height >= (i > 0 ? rows[i-1].limb.height+0.45 : landing+0.15) else {return nil}
+                height = rows[i].limb.height-Self.speedRoom*room(rows[i].limb.height)-random.within(0.02,0.1)
+                guard height >= (i > 0 ? rows[i-1].limb.height+0.45*room(rows[i-1].limb.height) : landing+0.15) else {return nil}
             case .heart:
                 // Early in the clear run, to leave room to dodge after taking it.
                 i = 1+random.below(rows.count-1)
-                height = rows[i-1].limb.height+random.within(0.6,0.9)
+                height = rows[i-1].limb.height+random.within(0.6,0.9)*room(rows[i-1].limb.height)
             default:
                 i = 1+random.below(rows.count-1)
-                height = rows[i].limb.height-random.within(1.2,1.8)
+                height = rows[i].limb.height-random.within(1.2,1.8)*room(rows[i].limb.height)
             }
             let angle = Climb.wrap(line(i)+random.within(-0.3,0.3))
             guard open(height,angle) else {return nil}
@@ -493,7 +569,9 @@ struct Forest: Equatable, Sendable {
             let (low,high) = window(i)
             for attempt in 0..<4 {
                 let opening = number == 0 && i == 0
-                let step = random.within(0.47,0.55)
+                // Spaced so that the paws can follow the curve at the pace of the place.
+                let pace = Climb.Pace.speed(course.warm+low)/Climb.Tuning.climbSpeed/Climb.Legs.quick.turn
+                let step = random.within(0.47,0.55)*max(1,pace)
                 // Away from the easy line: against the way the row above will turn the player.
                 let bend: Float = opening ? rows[0].turn : attempt < 2 ? -rows[i].turn : rows[i].turn
                 let curve = random.within(0.16,0.28)
@@ -530,8 +608,8 @@ struct Forest: Equatable, Sendable {
             // Unwrap the curve from where the climb starts, so it goes the short way round.
             var last = entry.climb.angle
             let moved = trail.map {find -> Find in
-                last += Climb.wrap(find.angle+entry.turn-last)
-                return Find(id:0,kind:.acorn,height:find.height-entry.height,angle:last)
+                last += Climb.wrap(find.angle-last)
+                return Find(id:0,kind:.acorn,height:find.height,angle:last)
             }
             var driver = Driver(reaction:Self.reaction,trail:moved)
             var climb = entry.climb, next = 0, taken = 0
@@ -547,4 +625,9 @@ struct Forest: Equatable, Sendable {
         }
         return whole
     }
+}
+
+extension Course {
+    /// How far below a row it comes into view.
+    func sight(_ row: Int) -> Float {Forest.sight*Forest.room(warm+limbs[row].height)}
 }

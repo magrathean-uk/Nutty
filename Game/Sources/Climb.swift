@@ -32,6 +32,32 @@ struct Climb: Equatable, Sendable {
         static let leanResponse: Float = 12           // 1/s, how soon a reaching paw follows the turn
     }
 
+    /// Two ways of running. The practice oak keeps the even walk and the steering that its tests and
+    /// measurements know. In the endless wood the squirrel picks up speed and bounds.
+    enum Legs: Equatable, Sendable {
+        case steady, quick
+        /// Turns half as strong again, so that a branch met at full speed can still be left as late
+        /// as before.
+        var turn: Float {self == .quick ? 1.5 : 1}
+    }
+
+    /// How the endless run picks up speed. It follows the metres of fresh bark, not the clock, so
+    /// that a tree can be proved at the very pace at which it will be met.
+    enum Pace {
+        static let first: Float = 2.75, full: Float = 5   // m/s
+        /// Full speed after this many metres, 14.8 s into a clean run.
+        static let ramp: Float = 56
+        /// A square hit sets the ramp back this far. It takes about four seconds to make good.
+        static let fall: Float = 20
+        /// Back up to the pace after a landing, a slip or a brush: at most this hard, and eased out.
+        static let gain: Float = 5, response: Float = 6, settling: Float = 0.5
+        /// `warm` is how far up the ramp the squirrel is.
+        static func speed(_ warm: Float) -> Float {
+            let t = min(1,max(0,warm/ramp))
+            return (first*first+(full*full-first*first)*t).squareRoot()
+        }
+    }
+
     /// Where a paw goes relative to the body as it lands, and how long it then bears weight.
     enum Gait {
         static let reach: Float = 0.128               // m above the body centre
@@ -49,6 +75,117 @@ struct Climb: Equatable, Sendable {
             let pace = hypotf(Tuning.climbSpeed, lean * Course.radius)
             return Hold(height: body.height + reach + distance * Tuning.climbSpeed / pace,
                         angle: body.angle + side * spread + (distance + loaded * Tuning.strideLength / 2) * lean / pace)
+        }
+
+        // MARK: The bound
+
+        /// 0 at a walk, with the hands in turn, and 1 when both hands and then both feet land together.
+        static func bounding(_ speed: Float) -> Float {
+            let t = min(1,max(0,(speed-1.7)/0.8))
+            return t*t*(3-2*t)
+        }
+        /// Metres to a stride: 0.42 at a walk, 0.90 at 5 m/s. Never more than six bounds a second.
+        static func length(_ speed: Float) -> Float {
+            Tuning.strideLength+max(0,speed-2)*0.16
+        }
+        static func mix(_ a: Float, _ b: Float, _ t: Float) -> Float {a+(b-a)*t}
+        /// The leading hand is this part of a stride ahead of the other.
+        static let lead: Float = 0.10
+        /// A paw's place in the stride moves by no more than this from one landing to the next.
+        static let shift: Float = 0.12
+        /// Which hand leads: 1 when the right one does. It changes after a few bounds, by chance.
+        static func leader(_ beat: Int, _ seed: UInt32) -> Float {
+            var x = seed &+ UInt32(truncatingIfNeeded:(beat+3)/6) &* 0x9E37_79B9
+            x = (x ^ x >> 16) &* 0x7feb_352d
+            return (x ^ x >> 15) & 1 == 0 ? 1 : -1
+        }
+    }
+
+    /// The paws in the order they are kept. The feet are the hind ones.
+    enum Paw: Int, CaseIterable, Sendable {
+        case leftHand, rightHand, leftFoot, rightFoot
+        var side: Float {self == .leftHand || self == .leftFoot ? -1 : 1}
+        var isHand: Bool {self == .leftHand || self == .rightHand}
+        /// Where in the stride it lands, at a walk and in a bound. The right hand sets the beat.
+        func offset(_ bounding: Float, leader: Float) -> Float {
+            switch self {
+            case .leftHand: Gait.mix(0.5,leader*Gait.lead,bounding)
+            case .rightHand: 0
+            case .leftFoot: Gait.mix(0,0.345+leader*0.045,bounding)
+            case .rightFoot: Gait.mix(0.5,0.345+leader*0.055,bounding)
+            }
+        }
+        /// Metres the body travels over it while it bears weight.
+        func load(_ bounding: Float) -> Float {
+            isHand ? Gait.mix(Gait.loaded*Tuning.strideLength,0.145,bounding) : Gait.mix(0.092,0.18,bounding)
+        }
+        /// Where it lands from the middle of the body. It reaches into a turn by half of what the
+        /// body then swings past it.
+        func landing(_ bounding: Float, lean: Float, speed: Float) -> Hold {
+            let ahead = isHand ? Gait.mix(Gait.reach,0.135,bounding) : Gait.mix(-0.016,0.010,bounding)
+            let wide = isHand ? Gait.spread : Gait.mix(0.040,0.048,bounding)/Course.radius
+            let into = load(bounding)/2*lean/hypotf(max(speed,Pace.first),lean*Course.radius)
+            return Hold(height:ahead,angle:side*wide+into)
+        }
+    }
+
+    /// One paw of a running squirrel: the bark it holds or held last, and when it comes down again.
+    /// Moments are counted in strides.
+    struct Step: Equatable, Sendable {
+        /// Fixed on the bark from the moment it lands.
+        var hold: Hold
+        var landed: Float
+        /// When it let go, and where it was from the middle of the body then.
+        var released = Float.infinity
+        var from = Hold(height:0,angle:0)
+        var next: Float
+        /// Metres to bear weight over, and metres gone since it landed.
+        var load: Float, gone: Float = 0
+        var beat: Int, offset: Float
+
+        /// Through the air in the body's own frame, 0...1 at `t`. It leaves with the bark and meets
+        /// it again on the way back, so that neither end is a jerk.
+        static func path(_ from: Float, _ to: Float, _ t: Float, bounding: Float) -> Float {
+            let back = Gait.mix(0.20,0.15,bounding), s = 1-t
+            return from*(1+2*t)*s*s+to*t*t*(3-2*t)-back*t*s*s+back*t*t*s
+        }
+        static func across(_ t: Float) -> Float {let u = pow(t,0.70); return u*u*(3-2*u)}
+    }
+    struct Steps: Equatable, Sendable {
+        var leftHand, rightHand, leftFoot, rightFoot: Step
+        subscript(_ paw: Paw) -> Step {
+            get {
+                switch paw {
+                case .leftHand: leftHand
+                case .rightHand: rightHand
+                case .leftFoot: leftFoot
+                case .rightFoot: rightFoot
+                }
+            }
+            set {
+                switch paw {
+                case .leftHand: leftHand = newValue
+                case .rightHand: rightHand = newValue
+                case .leftFoot: leftFoot = newValue
+                case .rightFoot: rightFoot = newValue
+                }
+            }
+        }
+        /// As a run or a landing begins: the right hand has hold, the left is half way back. It is the
+        /// same picture as a walk at rest.
+        init(at body: Hold) {
+            func up(_ height: Float, _ angle: Float) -> Hold {Hold(height:body.height+height,angle:body.angle+angle)}
+            rightHand = Step(hold:up(Gait.rightStart.height,Gait.rightStart.angle),landed:-0.03,next:1,
+                             load:Paw.rightHand.load(0),gone:0.0126,beat:0,offset:0)
+            leftHand = Step(hold:up(Gait.leftStart.height,Gait.leftStart.angle),landed:-0.5,released:-0.33,
+                            next:0.5,load:Paw.leftHand.load(0),beat:-1,offset:0.5)
+            // Solved for the place at which a still of a walk has it.
+            let t: Float = 0.33/0.83, s = 1-t, to = Gait.reach
+            leftHand.from.height = (0.0745-to*t*t*(3-2*t)+0.20*t*s*s-0.20*t*t*s)/((1+2*t)*s*s)
+            leftHand.from.angle = -Gait.spread
+            leftFoot = Step(hold:up(-0.016,-0.040/Course.radius),landed:0,next:1,load:Paw.leftFoot.load(0),beat:0,offset:0)
+            rightFoot = Step(hold:up(-0.226,0.040/Course.radius),landed:-0.5,released:-0.28,
+                             from:Hold(height:-0.108,angle:0.040/Course.radius),next:0.5,load:Paw.rightFoot.load(0),beat:-1,offset:0.5)
         }
     }
 
@@ -173,13 +310,27 @@ struct Climb: Equatable, Sendable {
     private(set) var hit: Int?
 
     private(set) var ticks = 0
+    let legs: Legs
+    /// Metres up the ramp of the endless run.
+    var warm: Float = 0
+    /// The paws of a bounding squirrel. Nil on the practice oak.
+    private(set) var steps: Steps?
+    /// 0 at a walk, 1 in a full bound, changing over a few strides.
+    private(set) var bounding: Float = 0
+    /// How fast it feels: 0 at the pace of the old climb, 1 at full speed, more in a boost. It
+    /// follows the speed softly, for the eye and the ear only.
+    var rush: Float = 0
+    /// Metres to a stride at this speed.
+    var strideLength: Float {legs == .quick ? Gait.length(speed) : Tuning.strideLength}
     /// Indices into `course.boughs`. Each limb scrapes at most once.
     private var scraped: Set<Int> = []
     let course: Course
     private var limbs: [Limb] {course.limbs}
 
-    init(course: Course = .practice) {
+    init(course: Course = .practice, legs: Legs = .steady) {
         self.course = course
+        self.legs = legs
+        if legs == .quick {steps = Steps(at:Hold(height:0,angle:0))}
         grown = course.boughs
         boughs = grown
     }
@@ -191,7 +342,7 @@ struct Climb: Equatable, Sendable {
     }
 
     mutating func start() {
-        self = Climb(course: course)
+        self = Climb(course: course, legs: legs)
         phase = .climbing
     }
 
@@ -204,13 +355,13 @@ struct Climb: Equatable, Sendable {
         ticks += 1
         let leaned = lean
         turn(steer.isFinite ? min(max(steer, -1), 1) : 0)
-        let target = Tuning.climbSpeed * pace, change = Tuning.climbAcceleration * Tuning.dt
-        speed = speed <= target ? min(target, speed + change) : max(target, speed - change)
+        pickUp()
         lean += (angularVelocity - lean) * Tuning.leanResponse * Tuning.dt
 
         let from = Hold(height: height, angle: angle)
         let obstacles = move()
-        var contacts = advanceStride(from: from, lean: leaned)
+        if legs == .quick {warm = min(Pace.ramp, warm + height - from.height)}
+        var contacts = legs == .quick ? bound(from: from, lean: leaned) : advanceStride(from: from, lean: leaned)
         contacts += obstacles
         if phase == .impact { return contacts }
 
@@ -234,7 +385,9 @@ struct Climb: Equatable, Sendable {
     /// Arrives on a trunk part way up, already climbing, with the paws placed as at a start.
     /// `ticks` carries the climbing clock over from the last tree.
     mutating func land(at place: Hold, speed arriving: Float, ticks carried: Int) {
+        let (warmed, felt) = (warm, rush)
         start()
+        (warm, rush) = (warmed, felt)
         height = place.height
         angle = place.angle
         speed = arriving
@@ -242,13 +395,34 @@ struct Climb: Equatable, Sendable {
         passed = limbs.prefix { $0.height + $0.radius < place.height - Tuning.bodyHalfLength }.count
         leftTarget = Hold(height: place.height + Gait.leftStart.height, angle: place.angle + Gait.leftStart.angle)
         rightTarget = Hold(height: place.height + Gait.rightStart.height, angle: place.angle + Gait.rightStart.angle)
+        if legs == .quick {steps = Steps(at: place)}
     }
 
     /// Takes back the end that a square hit brought, so that the squirrel can slide clear.
     mutating func catchHold() {
         guard phase == .impact else { return }
         phase = .climbing
+        warm = max(0, warm - Pace.fall)
         if let hit { scraped.remove(hit) }
+    }
+
+    /// Runs without its strides, for proving a tree. The path of the body is the same.
+    mutating func barefoot() {steps = nil}
+
+    /// About to start from the ground at this angle.
+    mutating func stand(at place: Float) {angle = place}
+
+    /// Already running at the pace of the place and turning steadily, for proving a tree from there.
+    mutating func run(from place: Hold, steer: Float) {
+        start()
+        barefoot()
+        height = place.height
+        angle = place.angle
+        warm = min(Pace.ramp, max(0, course.warm + place.height))
+        speed = Pace.speed(warm)
+        angularVelocity = steer * Tuning.turnSpeed * legs.turn
+        lean = angularVelocity
+        passed = limbs.prefix { $0.height + $0.radius < place.height - Tuning.bodyHalfLength }.count
     }
 
     /// One tick of a slip, moved by hand. The claws drag, so both paws travel with the body.
@@ -261,6 +435,11 @@ struct Climb: Equatable, Sendable {
         leftTarget.angle += across
         rightTarget.height += up
         rightTarget.angle += across
+        for paw in Paw.allCases where steps != nil {
+            steps![paw].hold.height += up
+            steps![paw].hold.angle += across
+        }
+        rush += (0 - rush) * 3 * Tuning.dt
         height = place.height
         angle = place.angle
     }
@@ -276,11 +455,25 @@ struct Climb: Equatable, Sendable {
 
     // MARK: - Movement
 
+    /// Towards the pace of the moment.
+    private mutating func pickUp() {
+        if legs == .steady {
+            let target = Tuning.climbSpeed * pace, change = Tuning.climbAcceleration * Tuning.dt
+            speed = speed <= target ? min(target, speed + change) : max(target, speed - change)
+            return
+        }
+        let change = Pace.speed(warm) * pace - speed
+        let eased = min(Pace.gain, max(Pace.settling, abs(change) * Pace.response)) * Tuning.dt
+        speed += copysign(min(abs(change), eased), change)
+        let felt = max(0, speed - Tuning.climbSpeed) / (Pace.full - Tuning.climbSpeed)
+        rush += (felt - rush) * 3 * Tuning.dt
+    }
+
     private mutating func turn(_ steer: Float) {
-        let target = steer * Tuning.turnSpeed
+        let target = steer * Tuning.turnSpeed * legs.turn
         let change = target - angularVelocity
         let braking = change * angularVelocity < 0
-        let grip = (braking ? Tuning.turnBraking : Tuning.turnAcceleration) * Tuning.dt
+        let grip = (braking ? Tuning.turnBraking : Tuning.turnAcceleration) * legs.turn * Tuning.dt
         let eased = max(abs(change) * Tuning.turnResponse, Tuning.turnSettling) * Tuning.dt
         angularVelocity += copysign(min(abs(change), eased, grip), change)
     }
@@ -345,6 +538,52 @@ struct Climb: Equatable, Sendable {
         let hold = Gait.landing(right ? 1 : -1, body: place, lean: leaned + (lean - leaned) * part, after: 0)
         if right { rightTarget = hold } else { leftTarget = hold }
         return [right ? .right : .left]
+    }
+
+    /// The strides of the endless run. Every paw has its own next landing, so that the change from a
+    /// walk to a bound, or from one leading hand to the other, only moves landings to come. A paw on
+    /// the bark never moves.
+    private mutating func bound(from body: Hold, lean leaned: Float) -> [Contact] {
+        let way = hypotf(height - body.height, (angle - body.angle) * Course.radius)
+        guard way > 0, var paws = steps else { return [] }
+        let start = stride, length = strideLength
+        stride += way / length
+        let most = 2.5 * Tuning.dt
+        bounding += min(most, max(-most, Gait.bounding(speed) - bounding))
+        func place(_ part: Float) -> Hold {
+            Hold(height: body.height + (height - body.height) * part, angle: body.angle + (angle - body.angle) * part)
+        }
+        var landings: [(Float, Contact)] = []
+        for paw in Paw.allCases {
+            var step = paws[paw]
+            step.gone += way
+            if step.released == .infinity && step.gone >= step.load {
+                let part = max(0, 1 - (step.gone - step.load) / way), at = place(part)
+                step.released = start + (stride - start) * part
+                step.from = Hold(height: step.hold.height - at.height, angle: step.hold.angle - at.angle)
+            }
+            if stride >= step.next {
+                let part = min(1, max(0, (step.next - start) / (stride - start))), at = place(part)
+                let reach = paw.landing(bounding, lean: leaned + (lean - leaned) * part, speed: speed)
+                let beat = step.beat + 1
+                let goal = paw.offset(bounding, leader: Gait.leader(beat + 1, course.seed))
+                let offset = step.offset + min(Gait.shift, max(-Gait.shift, goal - step.offset))
+                step = Step(hold: Hold(height: at.height + reach.height, angle: at.angle + reach.angle), landed: step.next,
+                            next: Float(beat + 1) + offset, load: paw.load(bounding), beat: beat, offset: offset)
+                step.gone = way * (1 - part)
+                switch paw {
+                case .leftHand: leftTarget = step.hold; landings.append((part, .left))
+                case .rightHand: rightTarget = step.hold; landings.append((part, .right))
+                // At a walk the feet follow the hands so closely that nobody hears them.
+                case .leftFoot: if bounding > 0.5 {landings.append((part, .hind))}
+                case .rightFoot: break
+                }
+            }
+            paws[paw] = step
+        }
+        steps = paws
+        if landings.count > 1 {landings.sort { $0.0 < $1.0 }}
+        return landings.map(\.1)
     }
 
     // MARK: - Limbs

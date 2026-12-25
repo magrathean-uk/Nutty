@@ -124,7 +124,8 @@ struct ContactSurface: Equatable, Sendable {
         case .right: self.init(moss: growth(run.rightHold.angle, run.rightHold.height))
         case .scrape, .collision:
             let speed = run.blow?.lostSpeed ?? 0
-            self.init(side:run.contactSide,strength:speed/Climb.Tuning.climbSpeed)
+            // In the endless run a brush at the first pace is half as loud as one at full speed.
+            self.init(side:run.contactSide,strength:speed/(run.legs == .quick ? 3.4 : Climb.Tuning.climbSpeed))
         case .clear:
             guard let height = run.lastPassedHeight else {self.init(strength:0);return}
             // The nearer edge makes the louder swish. The two flanking
@@ -139,6 +140,7 @@ struct ContactSurface: Equatable, Sendable {
                 nearest = max(nearest,weight)
             }
             self.init(side:direction/max(total,0.001),strength:sqrt(nearest)*MixLevels.pace(run.speed))
+        case .hind: self.init(moss:run.steps.map {growth($0.leftFoot.hold.angle,$0.leftFoot.hold.height)} ?? 0)
         case .finish: self.init()
         }
     }
@@ -180,6 +182,7 @@ struct ContactCues {
     private var random: Noise
     private var recent: [[Int]] = [[], []]
     private var lastGrip: TimeInterval = -1
+    private var hindRight = false
     private var lastScrape: TimeInterval = -1
     private var lastImpact: TimeInterval = -1
     private var lastClear: TimeInterval = -1
@@ -193,7 +196,8 @@ struct ContactCues {
         switch contact {
         case .left, .right:
             let gap = now - lastGrip
-            guard gap > 0.035 else { return nil }
+            // In a bound the second hand follows a tenth of a stride after the first.
+            guard gap > 0.007 else { return nil }
             lastGrip = now
             let right = contact == .right
             var buffer = bank.grip(right: right, take: take(right ? 1 : 0), growth: growth(surface.moss),
@@ -204,6 +208,14 @@ struct ContactCues {
             }
             let density = gap < 0.12 ? Float(0.6 + 0.4 * gap / 0.12) : 1
             return Cue(buffer: buffer, volume: (0.20 + 0.08 * speed) * density * jitter(0.18), voice: .grips)
+        case .hind:
+            // Both feet at once push off with the weight of the body, softer than claws that catch.
+            hindRight.toggle()
+            var buffer = bank.grip(right: hindRight, take: take(hindRight ? 1 : 0), growth: growth(max(0.35, surface.moss)))
+            if wet > 0 {
+                buffer = bank.damped(buffer, wet: wet, tick: random.index(SoundBank.wetTicks), right: hindRight)
+            }
+            return Cue(buffer: buffer, volume: (0.13 + 0.05 * speed) * jitter(0.18), voice: .grips)
         case .scrape:
             guard now - lastScrape > 0.12 else { return nil }
             lastScrape = now
@@ -315,6 +327,8 @@ extension Ascent {
 struct Passage: Sendable, Equatable {
     let pace, proximity, side: Float
     private(set) var rustle:Float = 0
+    /// How fast the endless run feels, 0 on the practice oak. See `Climb.rush`.
+    private(set) var rush:Float = 0
     static let still = Passage(pace:0, proximity:0, side:0)
 
     private init(pace:Float, proximity:Float, side:Float) {
@@ -326,6 +340,7 @@ struct Passage: Sendable, Equatable {
     init(_ run:Climb, forestTime:Float? = nil) {
         self.init(speed:run.speed, height:run.height, angle:run.angle, limbs:run.boughs)
         rustle = OakBreeze.rustle(time:forestTime ?? run.elapsed,height:run.height,angle:run.angle)
+        rush = run.rush
     }
 
     init(speed:Float, height:Float, angle:Float, limbs:[Limb]) {
@@ -377,6 +392,8 @@ struct MixLevels {
     private var direction: Float = 0
 
     private var rustle:Float = 0
+    /// The wind of the run itself, beyond the pace of the old climb.
+    private var rush:Float = 0
     /// Seconds to leave the wood behind in a leap, and for it to come back on landing.
     private static let takeOff: Float = 0.3, landing: Float = 0.4
     private var aloft: Float = 0
@@ -388,7 +405,7 @@ struct MixLevels {
     private(set) var around = Surroundings()
     /// Birds fall silent at night, and most of them in rain.
     private var hush: Float { max(around.night, 0.7 * around.rain) }
-    private var wood: Float { (0.50 - 0.12 * speed + 0.045 * rustle) * (1 - lift) }
+    private var wood: Float { (0.50 - 0.12 * speed - 0.07 * rush + 0.045 * rustle) * (1 - lift) }
     var forest: Float { wood * (1 - hush) }
     /// The same wood without its birds, taking the forest's place so that no hole opens.
     var dusk: Float { wood * hush * (1 - 0.3 * around.night) }
@@ -416,12 +433,12 @@ struct MixLevels {
     /// One for each of `SoundBank.beds`, then one for each of `WeatherLoops.beds`.
     var gains: [Float] { [forest, lowAir, highAir, dusk, nightBed, patter, downpour, wash, drips] }
     var lowAir: Float {
-        (0.05 + 0.30 * speed + 0.066 * rustle) * (1 - lift) + (0.22 + 0.12 * swell) * lift
+        (0.05 + 0.30 * speed + 0.17 * rush + 0.066 * rustle) * (1 - lift) + (0.22 + 0.12 * swell) * lift
     }
     // Move only the high part of the air. Leave the broad canopy bed
     // and the lower wind in place so the whole wood never swings about.
     var highAir: Float {
-        0.22 * speed * speed * (1+0.55*proximity) * (1+0.21*rustle) * (1+0.45*surge) * (1 - lift)
+        0.22 * speed * speed * (1+0.80*rush) * (1+0.55*proximity) * (1+0.21*rustle) * (1+0.45*surge) * (1 - lift)
             + (0.14 + 0.16 * swell) * lift
     }
     var balance: Float { 0.38 * direction * (1 - lift) }
@@ -457,6 +474,7 @@ struct MixLevels {
         approach(&proximity,air.proximity,dt,tau:0.045)
         approach(&direction,air.side,dt,tau:0.045)
         approach(&rustle,air.rustle,dt,tau:0.10)
+        approach(&rush,air.rush.isFinite ? min(max(air.rush,0),1.4) : 0,dt,tau:0.15)
     }
 
     private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {

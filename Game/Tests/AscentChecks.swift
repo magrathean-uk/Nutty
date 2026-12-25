@@ -40,10 +40,10 @@ struct AscentChecks {
     }
 
     static func started(_ kind: Ascent.Kind, seed: UInt32 = 0, limbs: [Limb]? = nil, finds: [Find] = [],
-                        sides: [Limb] = []) -> Ascent {
+                        sides: [Limb] = [], length: Float = 17.2) -> Ascent {
         var run: Ascent
         if let limbs {
-            var course = Course(length: 17.2, limbs: limbs, sideLimbs: sides)
+            var course = Course(length: length, limbs: limbs, sideLimbs: sides)
             course.finds = finds
             course.top = .broken
             run = Ascent(kind, seed: seed, first: course)
@@ -186,9 +186,11 @@ struct AscentChecks {
                 expect(smooth, "a slip eases in and out, crowd \(crowd) from \(target)")
                 expect(from - run.climb.height > 0.45 && run.metres == top, "slips down and adds nothing")
                 let gap = 6 - 0.15 - Climb.Tuning.bodyHalfLength - run.climb.height
-                expect(gap > 0.27, "0.6 s of clear bark after a slip")
                 var again = run
-                var touched = false
+                var touched = false, clear = 0
+                while again.climb.height < run.climb.height + gap {_ = again.step(steer: 0); clear += 1}
+                expect(clear >= 72, "0.6 s of clear bark after a slip, \(Float(clear) / 120)")
+                again = run
                 while again.climb.height < 6.4 && again.phase == .climbing {
                     let got = again.step(steer: 0)
                     touched = touched || got.contains(.contact(.collision)) || got.contains(.contact(.scrape))
@@ -210,20 +212,21 @@ struct AscentChecks {
     }
 
     static func boost() {
-        var run = started(.endless, limbs: [], finds: [find(0, .speed, 2), find(1, .speed, 4)])
+        // At full speed, after the ramp.
+        var run = started(.endless, limbs: [], finds: [find(0, .speed, 62), find(1, .speed, 68)], length: 120)
         var last = run.climb.speed, fastest: Float = 0, smooth = true, events: [RunEvent] = [], lasted = 0
-        while run.climb.height < 15 {
+        while run.climb.height < 100 {
             events += run.step(steer: 0)
-            smooth = smooth && abs(run.climb.speed - last) <= 1.5 / 120 + 1e-5
+            smooth = smooth && abs(run.climb.speed - last) <= Climb.Pace.gain / 120 + 1e-5
             last = run.climb.speed
             fastest = max(fastest, last)
             if run.boostLeft > 0 {lasted += 1}
         }
         expect(smooth, "speed never jumps")
-        expect(fastest <= 1.875 && fastest > 1.87, "boost reaches 1.25 times and no more: \(fastest)")
+        expect(fastest <= 6.25 && fastest > 6.24, "boost reaches 1.25 times and no more: \(fastest)")
         expect(events.filter {$0 == .boost(true)}.count == 1 && events.filter {$0 == .boost(false)}.count == 1,
                "a second pickup refreshes the one boost")
-        expect(lasted > Ascent.boostTicks && lasted < 2 * Ascent.boostTicks && run.climb.speed == 1.5, "and then it ends")
+        expect(lasted > Ascent.boostTicks && lasted < 2 * Ascent.boostTicks && run.climb.speed == 5, "and then it ends")
 
         var hit = started(.endless, limbs: [ahead], finds: [find(0, .speed, 4)])
         var got: [RunEvent] = []
@@ -235,11 +238,13 @@ struct AscentChecks {
         let second = Limb(height: 9, angle: 0, halfWidth: 0.5, radius: 0.15)
         var run = started(.endless, limbs: [ahead, second], finds: [find(0, .fireball, 2), find(1, .fireball, 3)])
         var events: [RunEvent] = []
-        while run.climb.height < 7 {events += run.step(steer: 0)}
+        var free = started(.endless, limbs: [])
+        while run.climb.height < 7 {events += run.step(steer: 0); _ = free.step(steer: 0)}
         expect(run.acorns == 1, "a spare charge is worth an acorn")
         expect(events.filter {$0 == .broke(0)}.count == 1 && !events.contains(.contact(.collision))
                && !events.contains(.contact(.scrape)), "a charge goes through the limb")
-        expect(!run.charged && run.hearts == 3 && run.climb.speed == 1.5 && run.climb.angle == 0, "speed and line are kept")
+        expect(!run.charged && run.hearts == 3 && abs(run.climb.speed - free.climb.speed) < 1e-4 && abs(run.climb.height - free.climb.height) < 1e-4
+               && run.climb.angle == 0, "speed and line are kept")
         expect(run.climb.boughs == [second], "the broken limb is gone for the paws too")
         while run.slip == nil {events += run.step(steer: 0)}
         expect(run.hearts == 2 && run.climb.boughs == [second], "a charge breaks exactly one limb")

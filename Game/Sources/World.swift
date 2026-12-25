@@ -44,6 +44,8 @@ struct Course: Equatable, Sendable {
     /// How far the forest floor lies below the foot. A run starts just above it, and a leap ends
     /// a few metres up the next trunk, so that the trees around can be seen to stand on something.
     var ground: Float = 0.5
+    /// How far up its ramp the squirrel is at the foot, at most. The tree is made for that pace.
+    var warm: Float = 0
     /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.
     var tone: SIMD4<Float> {
         let tones: [SIMD4<Float>] = [[1.16,0.99,0.80,0],[0.90,0.98,1.10,0],[1,1,1,0],[1.32,1.29,1.22,0],
@@ -102,4 +104,5 @@ struct OakMesh {
 }
 
 enum RunPhase: Equatable { case ready, climbing, paused, impact, summit }
-enum Contact: Equatable { case left, right, scrape, collision, clear, finish }
+/// `hind` is both hind feet landing in a bound.
+enum Contact: Equatable { case left, right, hind, scrape, collision, clear, finish }

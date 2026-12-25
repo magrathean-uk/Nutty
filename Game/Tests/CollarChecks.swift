@@ -104,7 +104,7 @@ struct CollarChecks {
     static func checkMoss(_ grove: Grove) {
         let radii = grove.trunk.vertices.map { hypotf($0.position.x,$0.position.z) }
         let bed = MossBeds(bark:grove.bark,radii:radii)
-        precondition(MemoryLayout<MossBeds.Shoot>.stride == 48)
+        precondition(MemoryLayout<MossBeds.Shoot>.stride == 32)
         precondition(bed.starts.first == 0 && bed.starts.last == bed.shoots.count)
         precondition(bed.starts.count == 2305)
         var error: Float = 0, tallest: Float = 0
@@ -113,7 +113,8 @@ struct CollarChecks {
             for i in bed.starts[row]..<bed.starts[row+1] {
                 let shoot = bed.shoots[i]
                 let p = SIMD3(shoot.root.x,shoot.root.y,shoot.root.z)
-                let axis = SIMD3(shoot.axis.x,shoot.axis.y,shoot.axis.z)
+                // As the shader unpacks it.
+                let axis = SIMD3(Float(shoot.axis.x),Float(shoot.axis.y),Float(shoot.axis.z))*(0.0125/32767)
                 let radial = simd_normalize(SIMD3(p.x,0,p.z))
                 precondition(simd_dot(axis,radial)>0)
                 precondition((0...18).contains(p.y) && (0...8).contains(Int(shoot.root.w)))

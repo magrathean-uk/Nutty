@@ -92,3 +92,40 @@ fragment half4 rainPixel(Mote i [[stage_in]]) {
     }
     return half4(half3(colour*alpha),half(alpha));
 }
+
+// The air of a fast run: dust, pollen and crumbs of bark that hang in the wood. They stay where they
+// are and the eye goes by, so each is drawn out as long as an eye would blur it. Few, faint and close,
+// at the rim of the view rather than in the way ahead. As Showers in Weather.swift counts them.
+constant uint airMotes=64;
+vertex Mote airVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint n [[instance_id]]) {
+    float2 q=float2(v&1,v>>1)*2.f-1.f;
+    float t=f.eyeTime.w, rush=f.focus.w;
+    float3 eye=f.eyeTime.xyz, L=f.light.xyz;
+    Mote o={};
+    o.clip=float4(0,0,-1,1);
+    o.uv=q;
+    float4 h=chance(n,8), k=chance(n,9);
+    float3 box=float3(1.5f,2.6f,1.5f), centre=eye+f.look.xyz*.8f;
+    float3 drift=bearing*(.18f+.2f*h.w)-float3(0,.05f+.08f*k.x,0);
+    float3 rel=(fract((h.xyz*box+drift*t-centre)/box)-.5f)*box;
+    float3 head=centre+rel;
+    head.xz+=.02f*float2(sin(t*(1.1f+k.y)+6.f*k.z),cos(t*(.9f+k.z)+6.f*k.y));
+    // An eightieth of a second of the way up the trunk.
+    float3 tail=head+float3(0,(1.5f+3.5f*rush)/80.f,0);
+    float za=dot(head-eye,f.look.xyz), zb=dot(tail-eye,f.look.xyz);
+    if(min(za,zb)<.16f)return o;
+    float2 a=onView(head-eye,f), b=onView(tail-eye,f), at=(a+b)*.5f/float2(f.rightX.w,f.upY.w);
+    float3 rim=1.f-smoothstep(.38f,.5f,abs(rel)/box);
+    float aside=mix(.25f,1.f,smoothstep(.3f,.85f,length(at)));
+    float back=pow(saturate(dot(normalize(head-eye),L)),4.f);
+    float alpha=(.10f+.10f*k.w+.22f*back)*smoothstep(.15f,1.f,rush)*rim.x*rim.y*rim.z*aside
+                *smoothstep(.16f,.34f,min(za,zb))*smoothstep(.32f,.36f,length(head.xz))*(1.f-.7f*f.weather.y);
+    if(alpha<=0.f)return o;
+    float2 along=normalize(b-a+float2(0,1e-6f));
+    float z=q.y>0.f ? zb : za, width=clamp(.0011f*(.6f+.8f*k.x)/z,.0010f,.0034f);
+    // Rounded: a mote seen end on is a dot, not a dash.
+    a-=along*width; b+=along*width;
+    o.clip=seen((q.y>0.f ? b : a)+float2(along.y,-along.x)*(q.x*width),z,f);
+    o.tone=float4(finishLight(f.skylight.rgb*.55f+f.sun.rgb*(.10f+.35f*back),f.ground.w),alpha);
+    return o;
+}
