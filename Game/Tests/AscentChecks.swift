@@ -331,10 +331,10 @@ struct AscentChecks {
         for _ in 0..<500 {_ = paused.step(steer: 0)}
         expect(paused.blaze().singe < burnt, "and it does heal")
         // One that was missed on the way up lies there no more in practice: the branch is to be dodged, not burnt.
-        var missed = started(.endless, limbs: [], finds: [find(0, .fireball, 4)], length: 200)
+        var missed = Self.started(.endless, limbs: [], finds: [find(0, .fireball, 4)], length: 200)
         missed.rehearse(from: .init(height: 1, angle: 0), speed: 2, warm: 0)
         for _ in 0..<500 {_ = missed.step(steer: 0)}
-        expect(missed.high > 5 && missed.burning == 0 && missed.blaze().heat == 0, "a fireball that was missed lights nobody in practice")
+        expect(missed.climb.height > 5 && missed.burning == 0 && missed.blaze().heat == 0, "a fireball that was missed lights nobody in practice")
         mercy()
     }
     static func started2(over limb: Limb) -> Ascent {

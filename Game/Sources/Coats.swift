@@ -38,15 +38,15 @@ enum Coat: String, CaseIterable, Sendable {
         case .winter: CoatPaint(body:[0.86,0.95,1.08,0],tail:[0.88,0.84,0.86,0],flank:[1.36,1.30,1.24,0.80])
         case .darkBrush: CoatPaint(body:[0.92,0.86,0.84,0],tail:[0.24,0.27,0.36,0])
         case .umber: CoatPaint(body:[0.44,0.52,0.66,0],tail:[0.36,0.42,0.54,0])
-        case .frost: CoatPaint(body:[0.74,0.98,1.36,0],tail:[0.46,0.55,0.74,0],flank:[1.55,1.53,1.52,0.95])
+        case .frost: CoatPaint(body:[0.74,0.98,1.36,0],tail:[0.46,0.55,0.74,0],flank:[1.45,1.36,1.26,0.88])
         case .sable: CoatPaint(body:[0.150,0.205,0.330,0],tail:[0.105,0.150,0.250,0])
         }
     }
 
     /// The same colours for the small picture beside its name: back, tail and flank.
     var swatch: (back: Color, tail: Color, flank: Color) {
-        // The middle of the chestnut fur, linear.
-        let russet = SIMD4<Float>(0.300,0.112,0.046,1), paint = paint
+        // The middle of the chestnut fur, linear: coatBack and coatSide in Fur.h as the light shows them.
+        let russet = SIMD4<Float>(0.240,0.074,0.032,1), paint = paint
         func colour(_ c: SIMD4<Float>) -> Color {
             Color(.sRGBLinear,red:Double(min(1,c.x)),green:Double(min(1,c.y)),blue:Double(min(1,c.z)))
         }

@@ -256,7 +256,9 @@ struct Bark {
             }
             return best
         }
-        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(max(0,lay.length-18)/15)
+        // A slow machine gives up on the types of this in one line.
+        let more: Float = max(0,lay.length-18)/15
+        let burls: Int = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(more)
         for i in 0..<burls {
             let low = 9+7*Float(i-1)
             let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,lay.length-1.5))

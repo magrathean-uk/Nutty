@@ -116,7 +116,8 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
             return
         }
         if now-began > 60+Double(goal)*50 {fail("Too slow")}
-        session.dragInput(letGo ? 0 : AuditDriver.steer(run))
+        // It steers into a limb now and then, but only with all its hearts: the run is to get to the goal.
+        session.dragInput(letGo ? 0 : AuditDriver.steer(run,lapses:run.hearts == run.full))
     }
 
     func snapshot(_ name: String) {

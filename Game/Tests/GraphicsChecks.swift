@@ -273,7 +273,8 @@ struct GraphicsChecks {
               MTLFXSpatialScalerDescriptor.supportsMetal4FX(gpu) else { throw Renderer.Failure.noDevice }
         let legacy = try Renderer(device: gpu, preferModernShaders: false)
         let current = try Renderer(device: gpu)
-        precondition(try current.sceneTextures(shadowMap: current.makeShadow()).allSatisfy { $0.slot < Renderer.textureSlots }, "A texture lies beyond what Metal 4 is told to expect")
+        let shadowMap = try current.makeShadow()
+        precondition(current.sceneTextures(shadowMap: shadowMap).allSatisfy { $0.slot < Renderer.textureSlots }, "A texture lies beyond what Metal 4 is told to expect")
         precondition(current.libraryName == "Forest41" && legacy.libraryName == "default")
         let names = ["classic", "metal4", "metalfx"]
         let presenters = try [

@@ -72,7 +72,7 @@ inline float3 squirrelEye(float3 d,float side) {
 // `umber` is 1 for what is brown and not russet: a marten, or a nut.
 inline float3 squirrelTint(float3 base,constant Frame& f,float umber=0) {
     float grey=dot(base,float3(.25f,.62f,.13f));
-    base=mix(float3(grey),base,mix(.72f,.98f,f.look.w))*mix(float3(.80f,.80f,.76f),float3(1.02f,.90f,.80f),f.look.w);
+    if(umber>0.f)base=mix(float3(grey),base,.72f)*float3(.80f,.80f,.76f);
     base=mix(base,grey*mix(float3(1.44f,.96f,.55f),float3(1.22f,.98f,.70f),umber),.75f*reddening(f));
     // The winter coat is thicker and greyer. It changes as slowly as the snow comes and goes.
     base=mix(base,grey*float3(1.16f,1.f,.86f),.34f*max(f.bark.y,.6f*f.bark.z));
@@ -87,11 +87,11 @@ inline float3 squirrelOwn(float3 base,float3 tone) {
 inline float3 squirrelFinish(float3 c,constant Frame& f) {
     c*=mix(1.f,.95f,f.look.w);
     float night=f.skylight.w;
-    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.09f,.98f,.82f),.34f*night)*(1.f-.10f*night*night);
+    if(night>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(1.12f,.98f,.80f),.66f*night)*(1.f-.10f*night*night);
     // Full sun must not bleach the coat: what is brightest is held back and keeps its colour.
-    constexpr float knee=.15f;
+    constexpr float knee=.24f;
     float grey=dot(c,float3(.21f,.72f,.07f)), over=max(0.f,grey-knee);
-    c*=(min(grey,knee)+over/(1.f+2.4f*over))/max(grey,1e-5f);
+    c*=(min(grey,knee)+over/(1.f+1.6f*over))/max(grey,1e-5f);
     return finishLight(c,f.ground.w);
 }
 
@@ -103,7 +103,7 @@ struct StrandRaster {
 };
 
 // All of a hair that is the same along its whole length. `there` is 0 for one that is not drawn.
-struct Hair { float3 root, N, tip, bend, dir, near, far; SquirrelLight l; float there, arch, own, wet, facing, open, long_, width, apart, tone, dust, flank; bool lone, brush; SingeHair singe; };
+struct Hair { float3 root, N, tip, bend, dir; SquirrelLight l; CoatDye dye; float tuft, there, arch, own, wet, facing, open, long_, width, apart, tone, dust, flank; bool lone, brush, drawn; SingeHair singe; };
 // Where a hair stands and how it lies, and then the light on it.
 inline Hair hairOf(Strand s,float there,float wider,bool mine,bool seen,constant Frame& f,device const float4* rig) {
     Hair h={};
@@ -155,12 +155,11 @@ inline Hair hairOf(Strand s,float there,float wider,bool mine,bool seen,constant
     if(h.singe.on){h.arch*=h.singe.share*(1.f-.5f*h.singe.lit);h.width*=h.singe.wide;}
     h.root=root;h.N=N;h.tip=tip;h.own=own;h.wet=wet;h.long_=long_;h.lone=lone;h.brush=brush;
     h.dir=normalize(tip);
-    h.flank=coatFlank(a,own_);
-    h.near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
-    h.far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
+    h.flank=coatFlank(a,b,float((s.bones>>10)&127)/127.f,own_);
     h.open=float(s.near>>24)/255.f;
     // No two hairs are quite the same, and the last third of most is paler. From afar one stands for a
     // few, so there they come closer to each other.
+    h.drawn=false;
     h.apart=lone ? 0.f : mix(1.f,.55f,saturate((wider-1.f)*.8f));h.tone=fract(own*7.31f);
     // Flakes that have caught in the ends of the coat, on whatever looks up.
     h.dust=max(f.falls.y,.35f*f.bark.y)*(1.f-f.bark.w)*smoothstep(.05f,.75f,N.y)*step(.80f-.22f*f.falls.y,fract(own*3.71f+root.y*137.f));
@@ -169,6 +168,24 @@ inline Hair hairOf(Strand s,float there,float wider,bool mine,bool seen,constant
 // Hair on the far side is behind the body. The brush is thin, so there one sees some of it. SquirrelModel.choose has
 // sorted out whole clumps; this is a little more careful, for each hair alone.
 inline bool hairFaces(Hair h) {return h.lone || h.facing>(h.brush ? -.80f : -.30f);}
+// Tufts lean together, and between them one looks down into the coat. 0 in a parting, 1 on a tuft.
+inline float coatParting(float wave) {return smoothstep(.02f,.20f,abs(wave-.5f));}
+// The colours of a hair and what stands round about it. Only for one that is drawn.
+inline void hairDye(thread Hair& h,Strand s,float umber,device const float4* rig) {
+    if(h.lone || umber>.5f) {
+        // Whiskers and the marten have their colours in the file.
+        h.dye={squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f),
+               squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f),0.f,0.f};
+        return;
+    }
+    float3 rest=strandSigned(s.root[0],s.root[1],s.root[2])*.32f, out=squirrelWay(float2(as_type<char2>(s.normal))/127.f);
+    uint a=s.bones&31;
+    float wave=coatWave(rest);
+    h.dye=coatPattern(rest,out,a,(s.bones>>5)&31,float((s.bones>>10)&127)/127.f,h.own,wave);
+    h.drawn=true;
+    h.open*=coatShade(rest,out,h.root,h.N,a,rig);
+    h.tuft=h.brush ? .55f+.45f*coatParting(wave) : coatParting(wave);
+}
 inline void hairLight(thread Hair& h,constant Frame& f,texture2d<float> sky,depth2d<float> shadows,texture3d<float> field,texture2d_array<float> under) {
     float3 lit=h.root+h.N*min(.006f,h.long_*.3f);
     h.l=squirrelLamps(squirrelSun(lit,h.N,f,sky,shadows,field),lit,f);
@@ -190,14 +207,16 @@ inline HairStep hairStep(Hair h,uint step_,uint steps,constant Frame& f,constant
     o.p=p;o.across=normalize(cross(T,view))*(.5f*h.width*taper);
     // Where hair points at the eye one looks down on its tips, not in at the roots.
     float high=lone ? t : max(t,(brush ? .55f : .80f)*smoothstep(brush ? .70f : .20f,.90f,dot(h.dir,view)));
-    float3 base=squirrelTint(squirrelOwn(coatDye(mix(h.near,h.far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),brush,h.flank,rig),at.tone.xyz),f,at.tone.w);
+    float3 base=squirrelTint(squirrelOwn(coatDye((h.drawn ? coatHair(h.dye,high,mix(.5f,h.tone,h.apart)) : mix(h.dye.root,h.dye.end,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high))),brush,h.flank,rig),at.tone.xyz),f,at.tone.w);
     base*=1.f+h.apart*(.46f*h.tone-.24f);
-    base*=1.f+h.apart*(.06f+.40f*h.tone*h.tone)*smoothstep(.45f,.95f,t);
+    if(!h.drawn)base*=1.f+h.apart*(.06f+.40f*h.tone*h.tone)*smoothstep(.45f,.95f,t);
     base=mix(base,float3(.74f,.78f,.83f),lone ? 0.f : h.dust*smoothstep(.55f,.80f,t));
+    // White hair swallows next to nothing, so light goes far down in it and comes back.
     if(h.singe.on)base=singeBase(h.singe,base,t,h.tone);
     // Seen from above, roots lie under other hair. At the outline one looks in between them.
     float laid=smoothstep(.15f,.80f,h.facing);
-    float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,h.open);
+    float deep=lone ? 1.f : h.drawn ? mix(brush ? .38f : mix(.26f,.48f,laid),1.f,smoothstep(0.f,.85f,high))*mix(mix(.34f,.80f,high),1.f,h.tuft) : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,h.open);
+    deep=mix(deep,1.f,.32f*h.dye.white);
     FurPlace place={T,N,view,t,deep,h.open*.95f,own,saturate(long_*60.f),lone || brush ? 0.f : smoothstep(.90f,.92f,own)*smoothstep(.2f,.6f,t)};
     float3 c=furLight(place,base,p,h.l,f);
     float edge=1.f-saturate(abs(h.facing)), edge_=edge*edge*edge;
@@ -234,6 +253,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     if(there<=0.f)return o;
     Hair h=hairOf(strands[uint(clump.x)*64+k],there,clump.z,at.grow.y>0,true,f,rig);
     if(h.there<=0.f || !hairFaces(h))return o;
+    hairDye(h,strands[uint(clump.x)*64+k],at.tone.w,rig);
     hairLight(h,f,sky,shadows,field,under);
     return hairCorner(hairStep(h,i%row/2,steps,f,at,rig),i%row,steps,f);
 }
@@ -282,6 +302,7 @@ using StrandMesh=metal::mesh<StrandRaster,void,250,256,topology::triangle>;
     float4 clump=rig[in.first];
     uint k=in.list[first+lane], base=lane*row;
     Hair h=hairOf(strands[uint(clump.x)*64+k],saturate(clump.y-float(k)),clump.z,at.grow.y>0,true,f,rig);
+    hairDye(h,strands[uint(clump.x)*64+k],at.tone.w,rig);
     hairLight(h,f,sky,shadows,field,under);
     for(uint k=0;k<=steps;k++) {
         HairStep s=hairStep(h,k,steps,f,at,rig);
@@ -374,19 +395,28 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     o.restNormal=v.n.xyz;
     o.colour=squirrelColour(v.uv.y);
     o.far=o.restWay=o.way=0;
+    o.open=v.n.w;
     if(o.kind<21.f) {
         float q=floor(v.uv.z/4096.f);
         o.restWay=squirrelWay(float2(v.uv.z-q*4096.f,q)/4095.f*2.f-1.f);
         o.way=squirrelTurn(m,o.restWay);
         uint bone=uint(fmod(floor(v.uv.x),32.f));
-        float flank=coatFlank(bone,v.n.xyz);
-        o.colour=squirrelTint(squirrelOwn(coatDye(o.colour,bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
-        o.far=squirrelTint(squirrelOwn(coatDye(squirrelColour(v.uv.w),bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
+        float whole=floor(v.uv.x), shared=saturate((v.uv.x-whole)/.9f), flank=coatFlank(bone,uint(whole/32.f),shared,v.n.xyz);
+        float3 near=o.colour, far=squirrelColour(v.uv.w);
+        // Lids, lips and nostrils are bare, and keep what lies in the file.
+        // What looks away is behind the body.
+        if(at.tone.w<=.5f && far.x>.046f && dot(n,f.eyeTime.xyz-p)>-.3f*distance(f.eyeTime.xyz,p)) {
+            CoatDye dye=coatPattern(rest,v.n.xyz,bone,uint(whole/32.f),shared,.5f,coatWave(rest));
+            // It lies below the hair that is drawn one by one, and is as deep and dark as that is there.
+            near=dye.root*.8f;far=dye.end*mix(.62f,.80f,dye.white);
+            o.open*=coatShade(rest,v.n.xyz,p,n,bone,rig);
+        }
+        o.colour=squirrelTint(squirrelOwn(coatDye(near,bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
+        o.far=squirrelTint(squirrelOwn(coatDye(far,bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
     }
     o.gaze=0;
     float bones=floor(v.uv.x), first=fmod(bones,32.f), second=floor(bones/32.f);
     o.ear=(first==5.f || first==6.f) ? 1.f : (second==5.f || second==6.f) ? saturate((v.uv.x-bones)/.9f) : 0.f;
-    o.open=v.n.w;
     if(o.kind==22.f) {
         float3 centre=p-n*(squirrelEyeRadius*.001f), g=normalize(f.eyeTime.xyz-centre);
         float3 d=m.x.xyz*g.x+m.y.xyz*g.y+m.z.xyz*g.z;

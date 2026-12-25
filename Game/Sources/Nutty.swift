@@ -319,53 +319,59 @@ extension Pane: NSViewRepresentable {
     func makeCoordinator() -> Waiting {Waiting()}
 }
 #else
+/// Holds the page, and takes it out of the window while it is away. Hiding it is not enough on an iPhone: with every
+/// flag set, the accessibility of SwiftUI still tells of its buttons.
+private final class Holder<Content: View>: UIViewController {
+    let page: UIHostingController<Content>
+    private var resting = false
+    init(_ content: Content) {
+        page = UIHostingController(rootView:content)
+        super.init(nibName:nil,bundle:nil)
+        page.view.backgroundColor = .clear
+        page.overrideUserInterfaceStyle = .dark
+        addChild(page)
+        page.didMove(toParent:self)
+    }
+    required init?(coder: NSCoder) {nil}
+    /// Words and controls are drawn once before anybody asks for them, unseen, and then the page is put away.
+    func rest() {
+        resting = true
+        page.view.alpha = unseen
+        put(true)
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {[weak self] in
+            guard let self, resting else {return}
+            resting = false
+            put(false)
+        }
+    }
+    func show(_ shown: Bool) {
+        if shown {
+            resting = false
+            if page.view.alpha != 1 {page.view.alpha = 1}
+        }
+        if !resting {put(shown)}
+        // Rows that came or went meanwhile are laid out now and not when somebody taps.
+        if !shown {page.view.layoutIfNeeded()}
+    }
+    private func put(_ there: Bool) {
+        guard there != (page.view.superview != nil) else {return}
+        guard there else {page.view.removeFromSuperview();return}
+        page.view.frame = view.bounds
+        page.view.autoresizingMask = [.flexibleWidth,.flexibleHeight]
+        view.addSubview(page.view)
+    }
+}
 extension Pane: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIHostingController<Dressed<Content>> {
-        let host = UIHostingController(rootView:Dressed(content:content))
-        host.view.backgroundColor = .clear
-        // While it is drawn unseen it is there for VoiceOver, unless it is told so itself.
-        host.view.accessibilityElementsHidden = !shown
-        host.overrideUserInterfaceStyle = .dark
-        // Words and controls are drawn once before anybody asks for them, unseen, and then it is put away.
-        if !shown {
-            host.view.alpha = unseen
-            context.coordinator.rest(host.view)
-        }
-        return host
+    func makeUIViewController(context: Context) -> Holder<Dressed<Content>> {
+        let holder = Holder(Dressed(content:content))
+        if !shown {holder.rest()}
+        return holder
     }
-    func updateUIViewController(_ host: UIHostingController<Dressed<Content>>, context: Context) {
-        let waiting = context.coordinator, view = host.view!
-        host.rootView = Dressed(content:content)
-        view.accessibilityElementsHidden = !shown
-        if shown {
-            (waiting.over,waiting.resting) = (true,false)
-            if view.alpha != 1 {view.alpha = 1}
-        }
-        if shown {
-            if view.isHidden {view.isHidden = false}
-        } else if waiting.over {
-            if view.isHidden {
-                // Rows came or went while it was away. A hidden view leaves the work until it is shown, so it is
-                // drawn unseen once more.
-                view.alpha = unseen
-                view.isHidden = false
-                waiting.rest(view)
-            } else {view.isHidden = true}
-        }
+    func updateUIViewController(_ holder: Holder<Dressed<Content>>, context: Context) {
+        holder.page.rootView = Dressed(content:content)
+        holder.show(shown)
     }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: UIHostingController<Dressed<Content>>, context: Context) -> CGSize? {proposal.replacingUnspecifiedDimensions()}
-    @MainActor final class Waiting {
-        var over = false, resting = false
-        func rest(_ view: UIView) {
-            (resting,over) = (true,false)
-            DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {[weak self,weak view] in
-                guard let self, let view, resting else {return}
-                (resting,over) = (false,true)
-                view.isHidden = true
-            }
-        }
-    }
-    func makeCoordinator() -> Waiting {Waiting()}
+    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: Holder<Dressed<Content>>, context: Context) -> CGSize? {proposal.replacingUnspecifiedDimensions()}
 }
 #endif
 #endif
@@ -736,7 +742,7 @@ struct ForestView: View {
         if flat {
             content.equatable().shelved(shown,keepsFocus:keepsFocus)
         } else {
-            Pane(shown:shown,content:content).equatable().ignoresSafeArea().accessibilityHidden(!shown)
+            Pane(shown:shown,content:content).equatable().ignoresSafeArea().accessibilityHidden(!shown).allowsHitTesting(shown)
         }
         #endif
     }
