@@ -51,7 +51,30 @@ struct SoundFilm {
         return take
     }
 
-    static func endless(_ bark: Bark, seed: UInt32, seconds: Int) -> Take {
+    /// The driver never touches a limb by itself. A player who sways brushes past one now and then.
+    static func swayed(_ run: Ascent, _ sway: Float) -> Float {
+        max(-1,min(1,AuditDriver.steer(run)+sway*sin(Float(run.ticks)*0.045)))
+    }
+
+    /// The first run that grazes a limb at speed and climbs on for a while.
+    static func grazing() -> (seed: UInt32, sway: Float, tick: Int)? {
+        for sway in [Float(0.15),0.25,0.35,0.5,0.7] { for seed in UInt32(1)...8 {
+            var run = Ascent(.endless,seed:seed), graze: Int?, tick = 0
+            run.start()
+            while tick < 45*120 && run.phase == .climbing && tick < (graze ?? tick)+7*120 {
+                let fast = run.climb.speed > 3
+                for event in run.step(steer:swayed(run,sway)) {
+                    if case .contact(.scrape) = event, tick > 960, fast, graze == nil {graze = tick}
+                    if case .contact(.collision) = event {graze = nil}
+                }
+                tick += 1
+            }
+            if let graze, tick >= graze+7*120 {return (seed,sway,graze)}
+        }}
+        return nil
+    }
+
+    static func endless(_ bark: Bark, seed: UInt32, seconds: Int, sway: Float = 0) -> Take {
         var run = Ascent(.endless,seed:seed), last = run, take = Take()
         var trees = [Int:Bark]()
         func tree(_ number: Int) -> Bark {
@@ -67,7 +90,7 @@ struct SoundFilm {
             take.quick.append(run.boostLeft > 0)
             take.around.append(Surroundings(ViewPose(from:last,to:run,blend:1)))
             last = run
-            let news = run.step(steer:AuditDriver.steer(run))
+            let news = run.step(steer:swayed(run,sway))
             for event in news {
                 if case .contact(let contact) = event {
                     take.hits.append(.init(tick:take.motion.count,contact:contact,surface:surface(contact,run.climb,tree(run.tree))))
@@ -141,6 +164,10 @@ struct SoundFilm {
             return take
         }}
         let clear = weather {_ in 0}
+        guard let way = grazing() else {fatalError("no run grazes a limb")}
+        let brushed = endless(bark,seed:way.seed,seconds:way.tick/120+8,sway:way.sway)
+        guard let touch = brushed.hits.first(where:{$0.contact == .scrape && $0.tick > 960}).map(\.tick) else {fatalError("the graze is lost")}
+        print("graze in run",way.seed,"sway",way.sway,"at",touch/120,"s")
         var gusty = 0, most: Float = -1
         for second in 0..<200 {
             let value = (0..<10).map {OakBreeze.rustle(time:Float(second)+Float($0)/2,height:6,angle:0)}.max()!
@@ -163,7 +190,7 @@ struct SoundFilm {
             ("walk",slow.part(from:0,seconds:12,before:0)),
             ("speed",clear(run.part(from:fast,seconds:10,before:3))),
             ("turn",clear(run.part(from:turn,seconds:10,before:3))),
-            ("graze",clear(run.part(from:(first(.scrape) ?? fast)-480,seconds:10,before:3))),
+            ("graze",clear(brushed.part(from:touch-480,seconds:10,before:3))),
             ("hit",clear(run.part(from:(first(.collision) ?? fast)-360,seconds:10,before:3))),
             ("leap",clear(run.part(from:(leaps.first ?? fast)-420,seconds:10,before:3))),
             ("rain",weather({$0 < 1 ? 0 : $0 < 6 ? min(1,($0-1)/4) : max(0,1-($0-6)/1.5)})(run.part(from:fast,seconds:10,before:3))),
@@ -193,7 +220,9 @@ struct SoundFilm {
             show(name,a)
             show("  background",b)
             show("  close",zip(a,b).map {$0-$1})
-            if name == "speed" {steps(whole.cues.filter {$0.cue.voice == .grips})}
+            if name == "speed" || name == "walk" {steps(whole.cues.filter {$0.cue.voice == .grips})}
+            standing(whole.track,whole.cues)
+            if name == "speed" {prominence(a,bank)}
         }
     }
 
@@ -201,9 +230,50 @@ struct SoundFilm {
         zip(run.motion[start..<start+1_200],run.motion[(start+1)..<start+1_201]).reduce(0) {$0+abs($1.0.side-$1.1.side)}
     }
 
+    /// From 300 Hz to 9 kHz.
+    static func middle(_ x: [Float]) -> Float {10*log10(bands(x)[2...5].reduce(Float(0)) {$0+powf(10,$1/10)})}
+
+    /// The loudest 85 ms of every sound that carries news, against the mix at full speed.
+    static func prominence(_ mix: [Float], _ bank: SoundBank) {
+        let under = middle(mix)
+        func tell(_ buffer: AVAudioPCMBuffer, _ volume: Float) -> Float {
+            let n = Int(buffer.frameLength), data = buffer.floatChannelData!
+            let x = (0..<max(n,4_096)).map {$0 < n ? (data[0][$0]+data[1][$0])/2*volume : 0}
+            return stride(from:0,through:x.count-4_096,by:1_024).map {middle(Array(x[$0..<$0+4_096]))}.max()!-under
+        }
+        var chooser = ContactCues(seed:77), now = 0.0
+        for (contact,strength) in [(Contact.scrape,Float(1)),(.scrape,0.4),(.collision,1),(.clear,1)] {
+            let all = (0..<9).map { _ -> Float in
+                now += 5
+                let cue = chooser.cue(contact,ContactSurface(strength:strength),at:now,speed:1,rush:1,from:bank)!
+                return tell(cue.buffer,cue.volume)
+            }
+            print("   news",contact,strength,String(format:"%.1f dB",all.reduce(0,+)/9))
+        }
+        for cue in RunCue.all {
+            let all = (0..<RunCue.takes).map {tell(bank.run(cue,take:$0),1)}
+            print("   news",cue,String(format:"%.1f dB",all.reduce(0,+)/Float(all.count)))
+        }
+    }
+
+    /// How far each contact that tells the player something stands above all that sounds with it,
+    /// from 300 Hz to 9 kHz over its loudest 85 ms.
+    static func standing(_ track: AVAudioPCMBuffer, _ cues: [(start:Int,cue:ContactCues.Cue)]) {
+        for item in cues where [.scrapes,.impacts,.finds,.moments].contains(item.cue.voice) {
+            let n = Int(item.cue.buffer.frameLength), data = item.cue.buffer.floatChannelData!, width = 4_096
+            let own = (0..<n).map {(data[0][$0]*AudioGraph.Voices.ear(0,item.cue.side)+data[1][$0]*AudioGraph.Voices.ear(1,item.cue.side))/2*item.cue.volume}
+            guard n >= width, item.start+n < Int(track.frameLength) else {continue}
+            let first = stride(from:0,through:n-width,by:1_024).max {middle(Array(own[$0..<$0+width])) < middle(Array(own[$1..<$1+width]))}!
+            let mine = Array(own[first..<first+width])
+            let rest = (0..<width).map {i in
+                (track.floatChannelData![0][item.start+first+i]+track.floatChannelData![1][item.start+first+i])/2-mine[i]}
+            print("   stands out",item.cue.voice,String(format:"at %5.2f s, %4.0f ms long: %5.1f dB over the rest",Double(item.start)/48_000,Double(n)/48,middle(mine)-middle(rest)))
+        }
+    }
+
     /// How the steps differ from one another: level, place, tone and shape.
     static func steps(_ cues: [(start:Int,cue:ContactCues.Cue)]) {
-        var levels = [Float](), leans = [Float](), tones = [Float](), lengths = [Float](), waves = [[Float]]()
+        var levels = [Float](), leans = [Float](), tones = [Float](), lengths = [Float](), attacks = [Float](), crests = [Float](), waves = [[Float]]()
         for item in cues.prefix(120) {
             let n = Int(item.cue.buffer.frameLength), data = item.cue.buffer.floatChannelData!
             let l = (0..<n).map {data[0][$0]*item.cue.volume}, r = (0..<n).map {data[1][$0]*item.cue.volume}
@@ -212,6 +282,9 @@ struct SoundFilm {
             levels.append(10*log10(max(1e-12,el+er)))
             leans.append(10*log10(max(1e-12,er)/max(1e-12,el)))
             tones.append(zip(x.dropFirst(),x).reduce(0) {$0+($1.0-$1.1)*($1.0-$1.1)}.squareRoot()/max(1e-9,x.reduce(0) {$0+$1*$1}.squareRoot())*48_000/(2 * .pi))
+            let top = x.reduce(0) {max($0,abs($1))}
+            attacks.append(Float(x.firstIndex {abs($0) > 0.9*top}!-x.firstIndex {abs($0) > 0.1*top}!)/48)
+            crests.append(20*log10(top/max(1e-9,(x.prefix(2_400).reduce(0) {$0+$1*$1}/2_400).squareRoot())))
             // Until nine tenths of the energy has gone.
             let total = x.reduce(0) {$0+$1*$1}
             var sum: Float = 0
@@ -224,6 +297,7 @@ struct SoundFilm {
         }
         spread("step level dB",levels);spread("step lean dB",leans)
         spread("step centre Hz",tones);spread("step 90% energy ms",lengths)
+        spread("step attack ms",attacks);spread("step peak over 50 ms dB",crests)
         var same = 0, pairs = 0
         for i in waves.indices {for j in max(0,i-24)..<i {
             let a = waves[i], b = waves[j]

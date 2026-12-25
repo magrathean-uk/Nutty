@@ -191,7 +191,7 @@ struct ContactCues {
         let voice: Voice
         /// Turns a sound rendered in the middle towards one ear, from -1 to 1.
         var side: Float = 0
-        /// A limb that breaks takes with it whatever was dragging on it.
+        /// A limb that breaks takes with it whatever was dragging on it, and the steps before it.
         var endsScrape = false
         /// The take in the bank that a step was made from. The step itself is never the same twice.
         var source: AVAudioPCMBuffer?
@@ -211,6 +211,16 @@ struct ContactCues {
 
     init(seed: UInt64) { random = Noise(seed: seed) }
 
+    /// The most that a hand and the hind feet are ever turned up to, at full speed.
+    static let loudestHand: Float = 0.41 * (1 + handSpread), loudestFeet: Float = 0.33 * (1 + feetSpread)
+    /// After a scrape, a blow or a break the steps give way for a moment, so that nothing covers it.
+    static let bracing: TimeInterval = 0.25, held: Float = 0.35
+    private var braced: TimeInterval = -1
+    mutating func brace(at now: TimeInterval) { braced = now }
+    private func give(_ now: TimeInterval) -> Float { now >= braced && now - braced < Self.bracing && braced >= 0 ? Self.held : 1 }
+
+    private static let handSpread: Float = 0.09, feetSpread: Float = 0.12
+
     /// `now` only needs to increase. `speed` is the smoothed `MixLevels.speed` and `rush` how fast
     /// the endless run feels. `boosted` picks the quicker, brighter take of a step, and `wet`
     /// softens it. Nil when the contact follows its own kind too closely.
@@ -227,7 +237,7 @@ struct ContactCues {
                                    growth: growth(surface.moss), boosted: boosted)
             // The second hand comes down on a weight that the first has already caught.
             let density = gap < 0.12 ? Float(0.6 + 0.4 * gap / 0.12) : 1
-            let volume = (0.20 + 0.08 * speed + 0.13 * min(rush, 1)) * density * jitter(0.18)
+            let volume = (0.22 + 0.085 * speed + 0.105 * min(rush, 1)) * density * jitter(Self.handSpread) * give(now)
             var touch = varied(surface, rush: rush, wet: wet)
             touch.under = under(bank.grip(right: right, take: random.index(SoundBank.gripTakes),
                                           growth: growth(surface.moss), boosted: boosted))
@@ -243,10 +253,11 @@ struct ContactCues {
             // Either foot may be the first.
             touch.mirrored = random.unit() < 0.5
             return Cue(buffer: bank.touched(source, touch, right: touch.mirrored),
-                       volume: (0.17 + 0.06 * speed + 0.10 * min(rush, 1)) * jitter(0.22), voice: .grips, source: source)
+                       volume: (0.20 + 0.06 * speed + 0.07 * min(rush, 1)) * jitter(Self.feetSpread) * give(now), voice: .grips, source: source)
         case .scrape:
             guard now - lastScrape > 0.12 else { return nil }
             lastScrape = now
+            brace(at: now)
             let options = surface.side < -0.33 ? bank.scrapesLeft
                 : surface.side > 0.33 ? bank.scrapesRight : bank.scrapesCentre
             var buffer = pick(options)
@@ -255,13 +266,14 @@ struct ContactCues {
         case .collision:
             guard now - lastImpact > 0.3 else { return nil }
             lastImpact = now
+            brace(at: now)
             return Cue(buffer:directional(bank.collisions,side:surface.side),
                        volume:0.72*(0.25+0.75*surface.strength),voice:.impacts)
         case .clear:
             guard now - lastClear > 0.2 else { return nil }
             lastClear = now
             return Cue(buffer:directional(bank.clears,side:surface.side),
-                       volume:0.24*surface.strength*jitter(0.15),voice:.impacts)
+                       volume:0.29*surface.strength*jitter(0.15),voice:.impacts)
         case .finish:
             return Cue(buffer: bank.finish, volume: 0.42, voice: .impacts)
         }
@@ -271,8 +283,10 @@ struct ContactCues {
     private mutating func varied(_ surface: ContactSurface, rush: Float, wet: Float) -> Touch {
         var touch = Touch()
         touch.pitch = 1 + 0.09 * random.next() + 0.03 * min(rush, 1)
-        touch.tilt = 0.55 * random.next() + 0.15 * min(rush, 1) - 0.5 * surface.moss
+        // At a walk the soft pad carries the step, and the claws come out with the pace.
+        touch.tilt = 0.50 * random.next() + 0.50 * min(rush, 1) - 0.35 - 0.5 * surface.moss
         touch.lean = random.next()
+        touch.press += 0.9 * (1 - min(rush, 1))
         let dry = (1 - surface.moss) * (1 - 0.8 * wet)
         // A thin plate answers, more often where the paw is on the edge of one.
         if random.unit() < dry * (0.06 + 0.6 * surface.loose) {
@@ -330,6 +344,8 @@ struct Touch {
     /// From -1 to 1, up to 1.5 dB towards the left or the right.
     var lean: Float = 0
     var mirrored = false
+    /// How hard the step leans on its own peaks, which makes it fuller. See `Clip.soft`.
+    var press: Float = 2.6
     /// Another gesture of the same paw under this one, a moment later and weaker.
     var under: (source: AVAudioPCMBuffer, level: Float, late: Int)?
     var wet: Float = 0
@@ -552,28 +568,28 @@ struct MixLevels {
     private(set) var around = Surroundings()
     // The claws carry the run, so the wood and the air stay under them at every pace.
     /// Birds fall silent at night, and most of them in rain.
-    private var hush: Float { max(around.night, 0.76 * around.rain) }
-    private var wood: Float { (0.34 - 0.10 * speed - 0.05 * rush + 0.045 * rustle) * (1 - 0.35 * cover) * (1 - lift) }
+    private var hush: Float { max(around.night, 0.80 * around.rain) }
+    private var wood: Float { (0.47 - 0.21 * speed - 0.11 * rush + 0.045 * rustle) * (1 - 0.35 * cover) * (1 - lift) }
     var forest: Float { wood * (1 - hush) }
     /// The same wood without its birds, taking the forest's place so that no hole opens.
     var dusk: Float { wood * hush * (1 - 0.3 * around.night) }
     /// Rain drowns most of the small sounds of the night.
     var nightBed: Float { 0.24 * around.night * (1 - 0.6 * around.rain) * (1 - lift) }
     /// Drops close to the ears. They follow the rain on the crown, and a few linger on after it.
-    var patter: Float { max(0.32 * Self.ease(through / 0.3), 0.07 * dripping * around.wet) * (1 - lift) }
+    var patter: Float { max(0.35 * Self.ease(through / 0.3), 0.07 * dripping * around.wet) * (1 - lift) }
     /// Heavier rain is many more drops before it is louder ones.
-    var downpour: Float { 0.52 * Self.ease((around.rain - 0.1) / 0.8) * (1 - lift) }
+    var downpour: Float { 0.57 * Self.ease((around.rain - 0.1) / 0.8) * (1 - lift) }
     /// The crown overhead. It is heard as soon as the rain begins, before a drop comes through.
     var wash: Float {
         let first = max(0, Self.ease(around.rain / 0.25) - Self.ease(through / 0.25))
-        return (0.45 * around.rain * around.rain + 0.16 * first) * (1 - lift)
+        return (0.48 * around.rain * around.rain + 0.17 * first) * (1 - lift)
     }
     /// Leaves within reach, with the gust that is here.
-    var leaves: Float { (0.05 + 0.36 * rustle * rustle) * rustleShare * (1 - 0.35 * rush) * (1 - lift) }
+    var leaves: Float { (0.13 + 0.86 * rustle * rustle) * rustleShare * (1 - 0.72 * min(rush, 1)) * (1 - lift) }
     /// The crowns of the wood around, with the gust that is still coming. In a leap they are all
     /// that is left of the wood, far below.
     var crowns: Float {
-        (0.07 + 0.24 * max(coming, 0.6 * rustle)) * rustleShare * (1 - 0.35 * rush) * (1 - 0.4 * cover) * (1 + 0.5 * open) * (1 - lift) + 0.09 * lift
+        (0.125 + 0.42 * max(coming, 0.6 * rustle)) * rustleShare * (1 - 0.64 * min(rush, 1)) * (1 - 0.4 * cover) * (1 + 0.5 * open) * (1 - lift) + 0.09 * lift
     }
     /// Silent until something of the wind is known.
     private var rustleShare: Float { min(1, 6 * max(rustle, coming)) * (1 - 0.35 * around.rain) }
@@ -803,7 +819,10 @@ private final class Conductor: @unchecked Sendable {
               let bank, let graph, graph.engine.isRunning else { return }
 
         let made = runCues.cue(cue, side:side, from: bank)
-        if cue == .breakLimb { duckUntil = now + MixLevels.duck }
+        if cue == .breakLimb {
+            duckUntil = now + MixLevels.duck
+            cues.brace(at: now)
+        }
         if ending { tailUntil = max(tailUntil, now + made.seconds) }
         graph.play(made)
     }
@@ -1238,7 +1257,10 @@ final class AudioGraph: @unchecked Sendable {
     }
 
     func play(_ cue: ContactCues.Cue, after wait: TimeInterval = 0) {
-        if cue.endsScrape {scrapes.hush(format)}
+        if cue.endsScrape {
+            scrapes.hush(format)
+            grips.hush(format)
+        }
         switch cue.voice {
         case .grips: grips.play(cue.buffer, volume: cue.volume, after: wait)
         case .calls: calls.play(cue.buffer, volume: cue.volume, side: cue.side)
@@ -1273,6 +1295,10 @@ final class SoundBank: @unchecked Sendable {
     static let sampleRate: Double = 48_000
     /// Different gestures for each paw, none of them shared or mirrored.
     static let gripTakes = 12
+    /// Level of the wood itself, which has the start screen and a walk almost to itself.
+    static let woodLevel: Float = 0.24
+    /// Level of every steady loop, before the mix. Loud enough for a phone in a train.
+    static let bedLevel: Float = 0.19
     /// Gestures of the two hind feet together.
     static let footTakes = 8
     /// Answers of a thin plate, and small falls of bark.
@@ -1356,10 +1382,10 @@ final class SoundBank: @unchecked Sendable {
             for i in 0 ..< 96 { y[step - 1 - i] *= Float(i) / 96 }
             for i in step ..< length { y[i] = 0 }
         }
-        let gain = before / max(after, 1e-6)
         for ch in 0 ..< 2 {
             let y = dest[ch], lean = powf(10, 0.075 * touch.lean * (ch == 0 ? -1 : 1) - 0.075 * abs(touch.lean))
-            for i in 0 ..< step { y[i] *= gain * lean }
+            // The tallest claws are rounded off, so that the step is fuller at the same peak.
+            for i in 0 ..< step { y[i] = before * lean * Clip.soft(y[i] * touch.press / max(after, 1e-6)) }
             let near: Float = ch == (right ? 1 : 0) ? 1 : 0.6
             if let plate, let level = touch.rattle?.level {
                 for i in plate.indices { y[first + i] += plate[i] * level * before * near }
@@ -1415,7 +1441,7 @@ final class SoundBank: @unchecked Sendable {
         let wood = (1 ... 4).map { number in
             (Clip.bundled("grip\(number)", in: bundle, limit: 0.35) ?? Synth.grip(number)).levelled(peak: 0.9).strongest
         }
-        let friction = Clip.bundled("friction", in: bundle, limit: 1.2) ?? Synth.scrape()
+        let scraped = Clip.bundled("friction", in: bundle, limit: 1.2), friction = scraped ?? Synth.scrape()
         let claws = Synth.ticks(Clip.bundled("claws", in: bundle, limit: 4))
         let rustling = Clip.bundled("leaves", in: bundle, limit: 12)?.levelled(peak: 0.9).strongest
         let bough = Clip.bundled("creak", in: bundle, limit: 3)?.levelled(peak: 0.9).strongest
@@ -1437,16 +1463,16 @@ final class SoundBank: @unchecked Sendable {
         let blow = Synth.collision(wood, friction: drag, claws: claws)
         // Choose pitch independently of direction. Bake the far ear once,
         // so the real-time graph and offline film play identical samples.
-        func spatial(_ sounds:[Clip],far:Float) -> [Clip] {
+        func spatial(_ sounds:[Clip],far:Float,press:Float) -> [Clip] {
             let centre = sounds.map { value -> Clip in
                 let mono = zip(value.left,value.right).map {($0+$1)*0.5}
-                return Clip(left:mono,right:mono).levelled(peak:0.90)
+                return Clip(left:mono,right:mono).firm(press).levelled(peak:0.69)
             }
             return centre.map {$0.heard(right:false,far:far)} + centre
                  + centre.map {$0.heard(right:true,far:far)}
         }
-        let blows = spatial([0.973,1.039].map {blow.resampled($0)},far:0.68)
-        let swishes = spatial((1...Self.swishes).map {Synth.brush($0,rustling)},far:0.59)
+        let blows = spatial([0.973,1.039].map {blow.resampled($0)},far:0.68,press:2.8)
+        let swishes = spatial((1...Self.swishes).map {Synth.brush($0,rustling)},far:0.59,press:2.8)
 
         /// One gain for all growth levels of a take, so moss softens it, and one strength for
         /// each take, so that a light step is also a different sound. A take and its boosted
@@ -1457,10 +1483,10 @@ final class SoundBank: @unchecked Sendable {
             DispatchQueue.concurrentPerform(iterations: Self.gripTakes) { take in
                 let seed = UInt64(3_000 + take * 2 + (right ? 1 : 0))
                 let place = Float(take) * 0.618 + (right ? 0.31 : 0)
-                let strength = 0.52 + 0.38 * (place - place.rounded(.down))
-                let clips = Self.growthLevels.map { Synth.paw(seed, moss: $0, wood: wood, claws: claws) }
+                let strength = 0.52 + 0.25 * (place - place.rounded(.down))
+                let clips = Self.growthLevels.map { Synth.paw(seed, moss: $0, wood: wood, claws: claws).firm(2.6) }
                 let gain = strength / max(clips[0].peak, 1e-6)
-                let plain = clips.map { $0.scaled(gain).heard(right: right) }
+                let plain = clips.map { $0.scaled(gain).heard(right: right, far: 0.86) }
                 let quick = plain.map { $0.quickened() }
                 made.withLock { $0[take] = (plain, quick) }
             }
@@ -1470,14 +1496,16 @@ final class SoundBank: @unchecked Sendable {
         let stepsLeft = paws(right: false), stepsRight = paws(right: true)
         let hind = OSAllocatedUnfairLock(initialState: [[Clip]](repeating: [], count: Self.footTakes))
         DispatchQueue.concurrentPerform(iterations: Self.footTakes) { take in
-            let place = Float(take) * 0.618, strength = 0.50 + 0.36 * (place - place.rounded(.down))
-            let clips = Self.growthLevels.map { Synth.feet(UInt64(5_000 + take), moss: $0, wood: wood, claws: claws) }
+            let place = Float(take) * 0.618, strength = 0.50 + 0.24 * (place - place.rounded(.down))
+            let clips = Self.growthLevels.map { Synth.feet(UInt64(5_000 + take), moss: $0, wood: wood, claws: claws).firm(2.6) }
             let gain = strength / max(clips[0].peak, 1e-6)
             hind.withLock { $0[take] = clips.map { $0.scaled(gain) } }
         }
         // The recording is nearly all rumble, which would otherwise set the level.
         let drags = [0.9, 1.0, 1.12].enumerated().map { number, rate in
-            Synth.drag(number, over: friction.resampled(rate).highPassed(350).levelled(peak: 0.7)).levelled(peak: 0.9)
+            Synth.drag(number, over: friction.resampled(rate).highPassed(350).levelled(peak: 0.7)).firm(3)
+                // The one that is made up has less grain and more note, and needs less.
+                .levelled(peak: scraped == nil ? 0.60 : 0.72)
         }
 
         rendering.wait()
@@ -1485,9 +1513,9 @@ final class SoundBank: @unchecked Sendable {
         guard let quickLeft = buffers(stepsLeft.quick), let quickRight = buffers(stepsRight.quick),
               let runTakes = buffers(rendered.withLock { $0 }.compactMap { $0 }),
               runTakes.count == RunCue.all.count * RunCue.takes,
-              let forest = buffer(bed.levelled(rms: 0.1)),
-              let lowAir = buffer(Synth.air(low: true).levelled(rms: 0.1)),
-              let highAir = buffer(Synth.air(low: false).levelled(rms: 0.1)),
+              let forest = buffer(bed.levelled(rms: Self.woodLevel)),
+              let lowAir = buffer(Synth.air(low: true).levelled(rms: Self.bedLevel)),
+              let highAir = buffer(Synth.air(low: false).levelled(rms: Self.bedLevel)),
               let feet = buffers(hind.withLock { $0 }.flatMap { $0 }),
               let gripsLeft = buffers(stepsLeft.plain),
               let gripsRight = buffers(stepsRight.plain),
@@ -1615,6 +1643,19 @@ private struct Clip {
         max(left.reduce(0) { max($0, abs($1)) }, right.reduce(0) { max($0, abs($1)) })
     }
 
+    /// Straight for small values, and bending gently to 1 at 3 and beyond. Nothing is cut flat.
+    static func soft(_ x: Float) -> Float {
+        let t = min(max(x, -3), 3), square = t * t
+        return t * (27 + square) / (27 + 9 * square)
+    }
+
+    /// Fuller at the same peak: the tall tips give way and the body under them comes up.
+    func firm(_ press: Float) -> Clip {
+        let top = max(peak, 1e-6), whole = Clip.soft(press)
+        func bend(_ x: [Float]) -> [Float] { x.map { top / whole * Clip.soft($0 / top * press) } }
+        return Clip(left: bend(left), right: bend(right))
+    }
+
     func scaled(_ gain: Float) -> Clip { Clip(left: left.map { $0 * gain }, right: right.map { $0 * gain }) }
 
     func levelled(peak target: Float) -> Clip { scaled(target / max(peak, 1e-6)) }
@@ -1726,7 +1767,7 @@ private struct Clip {
             return x.map { $0 + 5 * ($0 - body.process($0)) }
         }
         var quick = resampled(1.1)
-        let top = quick.peak
+        let top = peak
         quick = Clip(left: edged(quick.left), right: edged(quick.right))
         quick = quick.levelled(peak: top)
         quick.fadeEdges()
@@ -1813,14 +1854,14 @@ private enum Synth {
 
     /// A short burst of filtered noise: a claw tick, fibre snap or falling crumb.
     private static func burst(_ clip: inout Clip, _ noise: inout Noise, at start: Float, decay: Float,
-                              low: Float, high: Float, level: Float, pan: Float = 0) {
+                              low: Float, high: Float, level: Float, pan: Float = 0, rise: Float = 0.0002) {
         let first = Int(start * rate)
         let length = min(Int(decay * 7 * rate), clip.count - first)
         guard first >= 0, length > 0 else { return }
         var band = Band(low, high)
         for i in 0 ..< length {
             let t = Float(i) / rate
-            let value = band.process(noise.next()) * level * min(t / 0.0002, 1) * exp(-t / decay)
+            let value = band.process(noise.next()) * level * min(t / rise, 1) * exp(-t / decay)
             clip.left[first + i] += value * (1 - max(pan, 0))
             clip.right[first + i] += value * (1 + min(pan, 0))
         }
@@ -1828,7 +1869,7 @@ private enum Synth {
 
     /// The first few milliseconds of a recorded wood contact, played faster for a smaller body.
     private static func grain(_ clip: inout Clip, _ wood: [Float], at start: Float, pitch: Float, decay: Float,
-                              low: Float, high: Float, level: Float, pan: Float) {
+                              low: Float, high: Float, level: Float, pan: Float, rise: Float = 0.0002) {
         let first = Int(start * rate)
         let length = min(Int(decay * 7 * rate), clip.count - first, Int(Float(wood.count - 2) / pitch))
         guard first >= 0, length > 0 else { return }
@@ -1838,7 +1879,7 @@ private enum Synth {
             let j = Int(place)
             let sample = wood[j] + (wood[j + 1] - wood[j]) * (place - Float(j))
             let t = Float(i) / rate
-            let value = band.process(sample) * level * min(t / 0.0002, 1) * exp(-t / decay)
+            let value = band.process(sample) * level * min(t / rise, 1) * exp(-t / decay)
             clip.left[first + i] += value * (1 - max(pan, 0))
             clip.right[first + i] += value * (1 + min(pan, 0))
         }
@@ -1880,14 +1921,15 @@ private enum Synth {
         }
     }
 
-    /// The tip of one claw: a recorded tick cut short and thinned out, with the grit it breaks.
+    /// The tip of one claw: a recorded tick cut short and thinned out, with the grit it breaks. It
+    /// takes most of a millisecond to bite, which costs a tall spike and no sharpness that is heard.
     private static func claw(_ clip: inout Clip, _ gesture: inout Noise, _ noise: inout Noise, _ claws: [[Float]],
                              at: Float, level: Float, moss: Float, pan: Float) {
         grain(&clip, claws[gesture.index(claws.count)], at: at, pitch: gesture.range(0.85, 1.45),
-              decay: gesture.range(0.0009, 0.0028), low: gesture.range(1_700, 3_000), high: 12_000 - 9_300 * moss,
-              level: level * 1.25, pan: pan)
-        burst(&clip, &noise, at: at, decay: gesture.range(0.0003, 0.0010), low: gesture.range(2_600, 4_200),
-              high: 10_500 - 7_800 * moss, level: level * 0.7, pan: pan)
+              decay: gesture.range(0.0014, 0.0034), low: gesture.range(1_700, 3_000), high: 12_000 - 9_300 * moss,
+              level: level * 1.25, pan: pan, rise: 0.0007)
+        burst(&clip, &noise, at: at, decay: gesture.range(0.0008, 0.0018), low: gesture.range(2_600, 4_200),
+              high: 10_500 - 7_800 * moss, level: level * 0.8, pan: pan, rise: 0.0008)
     }
 
     /// The soft weight of one paw on bark and the short, dull answer of the wood under it.
@@ -1930,9 +1972,9 @@ private enum Synth {
         }
 
         var off = gesture.range(0.044, 0.060)
-        burst(&clip, &noise, at: off, decay: 0.004, low: 900, high: 3_500, level: 0.05 + 0.03 * moss, pan: -0.4)
+        burst(&clip, &noise, at: off, decay: 0.004, low: 900, high: 3_500, level: 0.03 + 0.03 * moss, pan: -0.4)
         for _ in 0 ..< 2 + gesture.index(3) {
-            claw(&clip, &gesture, &noise, claws, at: off, level: gesture.range(0.07, 0.20) * edge, moss: moss,
+            claw(&clip, &gesture, &noise, claws, at: off, level: gesture.range(0.045, 0.125) * edge, moss: moss,
                  pan: gesture.range(-0.58, -0.34))
             off += gesture.range(0.002, 0.0075)
         }
@@ -2107,7 +2149,7 @@ private enum Synth {
                       high: noise.range(2_600, 6_000), level: noise.range(0.1, 0.6), pan: noise.range(-0.9, 0.9))
             }
         }
-        return rounded(muffled(clip, 6_000), rms: 0.1)
+        return rounded(muffled(clip, 6_000), rms: SoundBank.bedLevel)
     }
 
     /// The crowns of the wood around: a broad, soft roar with no single leaf in it.
@@ -2115,7 +2157,7 @@ private enum Synth {
         var clip = muffled(bed(seconds: 25.3, seed: 1_907, low: 240, high: 1_150, shimmer: 0.10,
                                gusts: [(2, 0.10), (5, 0.08)]), 2_100)
         swell(&clip, [(3, 0.08), (11, 0.05)])
-        return rounded(clip, rms: 0.1)
+        return rounded(clip, rms: SoundBank.bedLevel)
     }
 
     /// A shoulder dragging past a limb: friction that sticks and slips, with a few fibres catching.
@@ -2189,12 +2231,12 @@ private enum Synth {
     static func collision(_ wood: [[Float]], friction: [Float], claws: [[Float]]) -> Clip {
         var noise = Noise(seed: 4_057), gesture = Noise(seed: 4_058)
         var clip = Clip(seconds: 0.58)
-        ring(&clip, at: 0.001, hertz: 78, decay: 0.050, level: 0.55, drop: 0.7)
+        ring(&clip, at: 0.001, hertz: 78, decay: 0.050, level: 0.26, drop: 0.7)
         // Low enough to be a body, and high enough to be heard from a phone.
-        burst(&clip, &noise, at: 0.0008, decay: 0.020, low: 150, high: 900, level: 3.4)
+        burst(&clip, &noise, at: 0.0008, decay: 0.020, low: 170, high: 1_100, level: 4.2)
         burst(&clip, &noise, at: 0.0005, decay: 0.004, low: 600, high: 4_500, level: 0.8)
         knock(&clip, wood[1 % wood.count], at: 0.001, pitch: 0.42,
-              body: [(172, 0.040, 0.8), (318, 0.030, 1), (547, 0.019, 0.7), (905, 0.010, 0.35)], edge: 0.4, level: 0.95)
+              body: [(172, 0.036, 0.6), (318, 0.032, 1), (547, 0.024, 0.9), (905, 0.013, 0.5)], edge: 0.4, level: 0.95)
         for _ in 0 ..< 7 {
             claw(&clip, &gesture, &noise, claws, at: gesture.range(0.002, 0.03), level: gesture.range(0.15, 0.5),
                  moss: 0.1, pan: gesture.range(-0.4, 0.4))
@@ -2345,7 +2387,7 @@ private enum Synth {
         switch cue {
         case .acorn:
             clip = Clip(seconds: 0.14)
-            top = 0.24
+            top = 0.225
             shell(&clip, &noise, wood, at: 0.001, step: cue.slot, level: 1, pan: noise.range(-0.15, 0.15))
             // The cup rocks once on the bark.
             shell(&clip, &noise, wood, at: noise.range(0.026, 0.038), step: cue.slot, level: 0.2,
@@ -2353,7 +2395,7 @@ private enum Synth {
 
         case .trail:
             clip = Clip(seconds: 0.55)
-            top = 0.30
+            top = 0.31
             var at: Float = 0.001
             for n in 0 ..< 4 {
                 shell(&clip, &noise, wood, at: at, step: [2, 3, 4, 4][n], level: n == 3 ? 1 : 0.65,
@@ -2369,7 +2411,7 @@ private enum Synth {
 
         case .heart:
             clip = Clip(seconds: 0.62)
-            top = 0.36
+            top = 0.38
             for (at, level) in [(0.004, 1.0), (noise.range(0.235, 0.27), 0.72)] as [(Float, Float)] {
                 knock(&clip, wood[noise.index(wood.count)], at: at, pitch: noise.range(0.32, 0.4),
                       body: [(noise.range(165, 185), 0.042, 1), (noise.range(390, 430), 0.028, 0.65),
@@ -2443,7 +2485,7 @@ private enum Synth {
 
         case .breakLimb:
             clip = Clip(seconds: 0.9)
-            top = 0.71
+            top = 0.57
             burst(&clip, &noise, at: 0.0005, decay: 0.004, low: 900, high: 12_000, level: 1.5)
             if let crack {
                 lay(&clip, crack, at: 0.001, level: 1)
@@ -2487,15 +2529,16 @@ private enum Synth {
         case .slip:
             // As long as `Slip`.
             clip = Clip(seconds: 0.9)
-            top = 0.44
+            top = 0.47
             var slide = drawn(&noise, friction, seconds: 0.9, from: 7_500, to: 2_600)
             for i in slide.indices {
                 let t = Float(i) / rate
-                slide[i] *= min(t / 0.025, 1) * min((0.9 - t) / 0.14, 1) * (1 - 0.35 * t)
+                slide[i] *= min(0.12 + t / 0.11, 1) * min((0.9 - t) / 0.14, 1) * (1 - 0.35 * t)
             }
+            // It swells in behind the thud of the blow that caused it, and does not cover it.
             lay(&clip, slide, at: 0, level: 0.8)
             // Claws catch a ridge and tear free.
-            var at: Float = 0.004
+            var at: Float = 0.07
             while at < 0.8 {
                 let pan = noise.range(-0.45, 0.45), level = noise.range(0.25, 0.75) * (1 - 0.5 * at)
                 grain(&clip, wood[noise.index(wood.count)], at: at, pitch: noise.range(1.1, 1.9),
@@ -2507,7 +2550,7 @@ private enum Synth {
 
         case .recovered:
             clip = Clip(seconds: 0.2)
-            top = 0.40
+            top = 0.52
             set(&clip, paw(UInt64(12_001 + take), moss: 0.1, wood: wood, claws: claws), at: 0.001, level: 1, pan: -1)
             set(&clip, paw(UInt64(12_011 + take), moss: 0.1, wood: wood, claws: claws), at: noise.range(0.012, 0.022), level: 0.8, pan: 1)
             // The claws take the weight and bite a little further.
@@ -2552,7 +2595,7 @@ private enum Synth {
 
         case .ended:
             clip = Clip(seconds: 2.0)
-            top = 0.26
+            top = 0.34
             // The wood settles: one low creak, then a few last crumbs and a leaf.
             var creak = drawn(&noise, friction, seconds: 0.7, from: 1_100, to: 450)
             for i in creak.indices { creak[i] *= sin(.pi * Float(i) / Float(creak.count)) }
@@ -2578,12 +2621,9 @@ private enum Synth {
                       high: noise.range(4_000, 7_500), level: 0.16 * swell, pan: noise.range(-0.7, 0.7))
             }
         }
-        if cue == .breakLimb {
-            // Rounds off the tallest splinters, so the body of the break is loud at the same peak.
-            let tall = max(clip.peak, 1e-6)
-            clip = Clip(left: clip.left.map { tanh(2.2 * $0 / tall) }, right: clip.right.map { tanh(2.2 * $0 / tall) })
-        }
-        clip = clip.levelled(peak: top)
+        // Rounds off the tallest splinters, so the body of a sound is loud at the same peak. A break
+        // most of all.
+        clip = clip.firm(cue == .breakLimb ? 3.6 : 3).levelled(peak: top)
         clip.fadeEdges()
         return clip
     }
@@ -2695,7 +2735,7 @@ private enum Synth {
     /// Takes the tall tips off dense grains, so the whole can be loud enough under full scale.
     private static func rounded(_ clip: Clip, rms: Float) -> Clip {
         let level = clip.levelled(rms: rms)
-        func soft(_ x: [Float]) -> [Float] { x.map { 3.5 * rms * tanh($0 / (3.5 * rms)) } }
+        func soft(_ x: [Float]) -> [Float] { x.map { 2.8 * rms * tanh($0 / (2.8 * rms)) } }
         return Clip(left: soft(level.left), right: soft(level.right))
     }
 
@@ -2736,7 +2776,7 @@ private enum Synth {
                 side = noise.unit() < 0.7 ? -side : side
             }
         }
-        return muffled(drops, 6_500).levelled(peak: 0.8)
+        return muffled(drops, 6_500).firm(2.6).levelled(peak: 0.74)
     }
 
     /// The crowd of drops that a heavier shower adds, swelling and easing as the gusts shake it.
@@ -2747,7 +2787,7 @@ private enum Synth {
             leafDrops(&clip, &noise, seconds: seconds, perSecond: 190)
         }
         swell(&clip, [(2, 0.16), (5, 0.1)])
-        return rounded(muffled(clip, 5_500), rms: 0.1)
+        return rounded(muffled(clip, 5_500), rms: SoundBank.bedLevel)
     }
 
     /// The rest of the crown, further off: too many drops to tell apart, muffled by the leaves.
@@ -2763,7 +2803,7 @@ private enum Synth {
         }
         clip = muffled(clip, 2_600)
         swell(&clip, [(1, 0.14), (3, 0.09)])
-        return rounded(clip, rms: 0.1)
+        return rounded(clip, rms: SoundBank.bedLevel)
     }
 
     /// Slow whole cycles of loudness, which meet themselves at the seam.
@@ -2806,7 +2846,7 @@ private enum Synth {
                 }
                 at += noise.range(0.2, 1.3)
             }
-        }.levelled(peak: 0.8)
+        }.firm(2.0).levelled(peak: 0.85)
     }
 
     /// The wood after dark: a slow wind in the leaves and a twig far off now and then. The
@@ -2832,7 +2872,7 @@ private enum Synth {
             wind.left[i] += far.left[i]
             wind.right[i] += far.right[i]
         }
-        return rounded(wind, rms: 0.1)
+        return rounded(wind, rms: SoundBank.bedLevel)
     }
 
     /// The forest recording with the birds taken out. Filtered both ways, so that nothing moves
@@ -2847,7 +2887,7 @@ private enum Synth {
             for i in out.indices.reversed() { out[i] = d.process(c.process(out[i])) }
             return out
         }
-        return Clip(left: dull(forest.left), right: dull(forest.right)).levelled(rms: 0.07)
+        return Clip(left: dull(forest.left), right: dull(forest.right)).levelled(rms: 0.7 * SoundBank.woodLevel)
     }
 
     /// A bead of water squeezed out under a claw.

@@ -13,8 +13,9 @@ The [engine comparison](Captures/Measurements/Audio/README.md) caught a loud fir
 - **Air.** It grows with the pace up to 5 m/s, leans to the ear that a turn puts into the wind, thickens under a limb and opens near a broken top.
 - **Wind.** The far crowns follow the gust about two seconds ahead. The leaves near by follow the gust that is here.
 - **Rain** is on the crown first. Drops come through a moment later, and drips stay after it.
-- **Birds.** The forest bed is another half minute of the same recording with the chorus pushed back. A pigeon or dove and two phrases of song, cut from that recording, call far away every 14 to 38 seconds by day. The species are read from spectrograms and nobody has confirmed them. The recordings hold no robin we could name, no jay, no woodpecker's drum and no owl, so none is heard. A robin, a jay, a drum and an owl still have to be recorded or licensed.
-- **Start screen.** The wood is heard there too.
+- **Birds.** The forest bed is 42 seconds of the same recording. Its birds are held level, so that no single call stands out and gives the loop away. A pigeon or dove and two phrases of song, cut from that recording, call far away every 14 to 38 seconds by day. The species are read from spectrograms and nobody has confirmed them. The recordings hold no robin we could name, no jay, no woodpecker's drum and no owl, so none is heard. A robin, a jay, a drum and an owl still have to be recorded or licensed.
+- **Start screen.** The wood is heard there too, with the wind and the leaves in front of the birds.
+- **Loudness.** The whole aims at −18 LUFS at full speed, for a phone in a room or a train. Steps, scrapes and blows are rounded off at their peaks and not limited together, so nothing pumps. After a graze, a hit or a break the steps give way for a quarter of a second, so that they cannot cover it.
 
 `Game/Tools/sound-film.sh <folder>` renders ten situations with their spectrograms and loudness. Nobody has yet listened to this version on a phone.
 

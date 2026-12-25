@@ -390,7 +390,8 @@ extension SoundChecks {
             }
             let observed = (0..<(width+1024)).map { k -> Float in
                 let j = entry.start+mark+k
-                return live[channel][j]-bed[channel][j]
+                // Without the sounds already placed, or a scrape under a soft step counts towards it.
+                return live[channel][j]-predicted[channel][j]
             }
             let (gain,lag) = observed.withUnsafeBufferPointer {
                 place(source[channel]+mark,volume:entry.cue.volume,energy:energy,width:width,in:$0.baseAddress!)
