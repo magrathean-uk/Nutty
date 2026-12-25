@@ -646,7 +646,7 @@ struct SceneKit {
             guard let f = library.makeFunction(name: name) else { throw Renderer.Failure.noShader }
             desc.fragmentFunction = f
             desc.rasterSampleCount = samples
-            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel"].contains(name)
+            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel"].contains(name)
             desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
             desc.colorAttachments[0].pixelFormat = Renderer.colourFormat
             if blended {
