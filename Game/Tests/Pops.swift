@@ -80,6 +80,8 @@ struct Pops {
                 last = run
                 let steer = AuditDriver.steer(run)
                 if case .some = run.crossing, leap == 0 {leap = Double(frame)/60}
+                // As in the app, the next tree is laid out before this one is reached.
+                if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
                 let news = run.step(steer:steer)
                 // Everything is measured from the foot of the tree the eye is on. That foot moves on.
                 if news.contains(.landed), let angle = last.crossingAngle {
