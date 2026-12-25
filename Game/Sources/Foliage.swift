@@ -10,8 +10,9 @@ private let turn = Float.pi * 2
 struct LeafRecord {
     /// 48 cells of the atlas: 24 green ones, then 24 dry ones. A shoot has a number of its own.
     static let green = 24, cells = 48, shoot = 48
-    /// Added to the cell of what is left out far away. See LeafMesh.
-    static let passing = 64
+    /// Added to the cell once for each slot. What has none stays as far as one sees, and the others go one
+    /// slot after the other. See LeafMesh.
+    static let slot = 64, slots = 8
     /// Where it holds on. For a leaf that is the end of the stalk.
     var anchor = SIMD3<Float>.zero
     var cell = 0

@@ -6,39 +6,62 @@ struct LeafMesh {
     /// Records in one piece of the crown.
     static let batch = 64
     struct Piece {
-        let first, count: Int
-        /// The half of its leaves that stand for all of them far away, once more at the end of the list.
-        let sparse, few: Int
+        /// Its records in each class: first those that are there as far as one sees, last those that go first.
+        /// Each class lies in the list by itself, so pieces side by side are one draw at any distance.
+        var parts: [(first: Int, count: Int)]
         let bounds: SectionBounds
     }
     let pieces: [Piece]
+    /// Where the trunk ends, which hides what stands behind it.
+    let top: Float
     let records, wind: MTLBuffer
     var buffers: [MTLBuffer] {[records,wind]}
 
     init(_ device: MTLDevice, _ grove: Grove) throws {
-        var list = Self.lit(grove.leaves.vertices), sway = grove.leafWind
-        let total = list.count
-        // The longest blade, grown as it is far away, then branch and blade in the strongest gust.
+        var grown = Self.lit(grove.leaves.vertices)
+        let total = grown.count
+        top = grove.bark.course.length-0.3
+        // The longest blade, grown as it is far away (leafGain in Leaves.h), then branch and blade in the strongest gust.
         let allowance = OakBreeze.extent+0.27
-        var pieces = [Piece](), first = 0
+        var pieces = [Piece](), first = 0, stays = false, turn = 0
         for (limb,end) in (grove.limbRanges.map(\.leaves)+[total]).enumerated() {
             while first < end {
                 let next = min(end,first+Self.batch)
-                let points = OakMesh(vertices:Array(list[first..<next]),indices:(0..<UInt32(next-first)).map {$0})
-                // Every other leaf stays. The rest, and the shoots, are marked and die away on the way.
-                let from = list.count
-                var stays = false
+                let points = OakMesh(vertices:Array(grown[first..<next]),indices:(0..<UInt32(next-first)).map {$0})
+                // Every other leaf stays. The rest, and the shoots, get one slot after the other, so that
+                // neighbours go at different distances.
                 for i in first..<next {
-                    if Int(list[i].position.w) < LeafRecord.shoot {stays.toggle()}
-                    if stays && Int(list[i].position.w) < LeafRecord.shoot {
-                        list.append(list[i])
-                        sway.append(sway[i])
-                    } else {list[i].position.w += Float(LeafRecord.passing)}
+                    let isLeaf = Int(grown[i].position.w) < LeafRecord.shoot
+                    if isLeaf {stays.toggle()}
+                    if isLeaf && stays {continue}
+                    turn = (turn+3)%LeafRecord.slots
+                    // A shoot is thinner than half a pixel at 16 m, so it takes one of the first slots.
+                    grown[i].position.w += Float(LeafRecord.slot*(isLeaf ? turn+1 : turn/2+1))
                 }
-                pieces.append(Piece(first:first,count:next-first,sparse:from,few:list.count-from,
+                pieces.append(Piece(parts:[(first,next-first)],
                                     bounds:SectionBounds(points,0..<(next-first),allowance:allowance,
                                                          limb:limb<grove.limbRanges.count ? limb : -1)))
                 first = next
+            }
+        }
+        var list = [OakVertex](), sway = [OakBreeze.Weight]()
+        list.reserveCapacity(total)
+        sway.reserveCapacity(total)
+        let spans = pieces.map {$0.parts[0]}
+        for k in pieces.indices {pieces[k].parts = []}
+        for part in 0...LeafLevels.thinned.count {
+            for (k,span) in spans.enumerated() {
+                let from = list.count
+                for i in span.first..<(span.first+span.count) {
+                    let slot = Int(grown[i].position.w)/LeafRecord.slot
+                    // The number of distances that it does not live to see, counted from the last.
+                    let own = slot == 0 ? 0 : LeafLevels.thinned.filter {$0.slot >= slot}.count
+                    if own == part {
+                        list.append(grown[i])
+                        sway.append(grove.leafWind[i])
+                    }
+                }
+                pieces[k].parts.append((from,list.count-from))
             }
         }
         self.pieces = pieces
@@ -105,8 +128,8 @@ struct LeafMesh {
 
 /// Draws the leaves of a tree.
 final class FoliageModel: ScenePart {
-    /// Three ways to unfold a record: folded and curled along its outline, folded only, and flat.
-    /// Each lets go of what can no longer be seen before the next takes over.
+    /// Ways to unfold a record: bent along its outline, folded only with the light of a near leaf, the same
+    /// with less light, and flat. Each lets go of what can no longer be seen before the next takes over.
     private struct Level {
         let pipeline: MTLRenderPipelineState
         let corners: Int
@@ -118,10 +141,10 @@ final class FoliageModel: ScenePart {
     /// Cut to the outline with triangles alone: 18 lines of two corners.
     private let shadow: Level
     /// The same with every other line left out, for leaves whose shadow is only a few points of the map.
-    private let shadowFar: Level
+    private let shadowFar, shadowLast: Level
     let textures: [Int:MTLTexture]
     var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)}
-    var buffers: [MTLBuffer] {(levels+[shadow,shadowFar]).map(\.order)}
+    var buffers: [MTLBuffer] {(levels+[shadow,shadowFar,shadowLast]).map(\.order)}
 
     init(_ kit: SceneKit) throws {
         func order(_ corners: Int, _ triangles: [UInt16]) throws -> MTLBuffer {
@@ -133,6 +156,7 @@ final class FoliageModel: ScenePart {
         }
         let near = try order(16,strip), middle = try order(6,Array(strip[0..<12])), far = try order(4,[0,1,2,2,1,3])
         levels = [Level(pipeline:try kit.pipeline("leafNearVertex","leafNearPixel"),corners:16,order:near,each:48),
+                  Level(pipeline:try kit.pipeline("leafMiddleVertex","leafNearPixel"),corners:6,order:middle,each:12),
                   Level(pipeline:try kit.pipeline("leafMiddleVertex","leafFarPixel"),corners:6,order:middle,each:12),
                   Level(pipeline:try kit.pipeline("leafFarVertex","leafFarPixel"),corners:4,order:far,each:6)]
         let outline = (0..<17).flatMap {row -> [UInt16] in [0,1,2,2,1,3].map {UInt16(row*2)+$0}}
@@ -140,6 +164,8 @@ final class FoliageModel: ScenePart {
         let rows = [0,2,4,6,8,10,12,14,16,17]
         let rough = zip(rows,rows.dropFirst()).flatMap {a,b -> [UInt16] in [a*2,a*2+1,b*2,b*2,a*2+1,b*2+1].map {UInt16($0)}}
         shadowFar = Level(pipeline:shadow.pipeline,corners:36,order:try order(36,rough),each:rough.count)
+        let kite = [0,5,11,17], last = zip(kite,kite.dropFirst()).flatMap {a,b -> [UInt16] in [a*2,a*2+1,b*2,b*2,a*2+1,b*2+1].map {UInt16($0)}}
+        shadowLast = Level(pipeline:shadow.pipeline,corners:36,order:try order(36,last),each:last.count)
         textures = [10:try kit.texture("LeafColour"),11:try kit.texture("LeafRelief")]
     }
 
@@ -147,20 +173,38 @@ final class FoliageModel: ScenePart {
     func draw(_ e: some ForestDrawing, _ leaves: LeafMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
               eye: SIMD3<Float>, colour: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
-        var groups: [[(first: Int, count: Int, far: Float)]] = [[],[],[]]
+        let classes = LeafLevels.thinned.count+1
+        // For each level the runs of each class, in the order of the list.
+        var groups = Array(repeating:Array(repeating:[(first: Int, count: Int, far: Float)](),count:classes),count:levels.count)
         for piece in leaves.pieces {
             let box = piece.bounds
-            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb)) {continue}
+            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb))
+                || (place.origin.w>=1 && Self.hidden(box,from:eye-foot,top:leaves.top)) {continue}
             // From the nearest that a leaf of this piece can be.
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
-            let level = gap<LeafLevels.near ? 0 : gap<LeafLevels.middle ? 1 : 2
-            if gap<LeafLevels.far {groups[level].append((piece.first,piece.count,gap))}
-            else if piece.few>0 {groups[level].append((piece.sparse,piece.few,gap))}
+            let level = gap<LeafLevels.near ? 0 : gap<LeafLevels.close ? 1 : gap<LeafLevels.middle ? 2 : 3
+            let left = classes-LeafLevels.thinned.filter {gap >= $0.from}.count
+            for part in 0..<left where piece.parts[part].count>0 {
+                groups[level][part].append((piece.parts[part].first,piece.parts[part].count,gap))
+            }
         }
-        // Near leaves hide the most, so the nearest go first.
-        groups[0].sort {$0.far<$1.far}
-        for (level,list) in zip(levels,groups) {send(e,leaves,level,list,place)}
+        for (level,parts) in zip(levels,groups) {send(e,leaves,level,parts.flatMap {$0},place)}
         e.pipeline(colour)
+    }
+
+    /// Whether the trunk stands before all of it. Seen from above, each corner lies beyond the axis and between
+    /// the two lines that touch the trunk, which is never thinner than this. The way there keeps below its top.
+    private static func hidden(_ box: SectionBounds, from eye: SIMD3<Float>, top: Float) -> Bool {
+        let r = hypotf(eye.x,eye.z), thin: Float = 0.23
+        guard r > thin+0.02, eye.y > 0, box.centre.y-box.half.y > eye.y, box.centre.y+box.half.y < top else {return false}
+        let ahead = SIMD2(-eye.x,-eye.z)/r, slope = thin/sqrt(r*r-thin*thin)
+        let to = SIMD2(box.centre.x-eye.x,box.centre.z-eye.z), half = SIMD2(box.half.x,box.half.z)
+        // The nearest that a corner can come, and the furthest that it can stand to the side of the line.
+        let near = simd_dot(to,ahead)-simd_dot(half,abs(ahead))
+        guard near > r else {return false}
+        let side = SIMD2(-ahead.y,ahead.x)
+        return simd_dot(to,side-ahead*slope)+simd_dot(half,abs(side-ahead*slope)) < 0
+            && simd_dot(to,-side-ahead*slope)+simd_dot(half,abs(-side-ahead*slope)) < 0
     }
 
     private func send(_ e: some ForestDrawing, _ leaves: LeafMesh, _ level: Level,
@@ -186,23 +230,27 @@ final class FoliageModel: ScenePart {
     func shade(_ e: some ForestDrawing, _ leaves: LeafMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
                eye: SIMD3<Float>, solid: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
-        let list = leaves.pieces.compactMap { piece -> (first: Int, count: Int, far: Float)? in
+        var list = [(first: Int, count: Int, far: Float)]()
+        for piece in leaves.pieces {
             let box = piece.bounds
-            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb)) {return nil}
+            if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb)) {continue}
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
-            return gap<LeafLevels.shadow ? (piece.first,piece.count,gap) : nil
+            if gap<LeafLevels.shadow {list += piece.parts.filter {$0.count>0}.map {($0.first,$0.count,gap)}}
         }
+        list.sort {$0.first<$1.first}
         send(e,leaves,shadow,list.filter {$0.far < 0.7},place)
-        send(e,leaves,shadowFar,list.filter {$0.far >= 0.7},place)
+        send(e,leaves,shadowFar,list.filter {$0.far >= 0.7 && $0.far < 1.8},place)
+        send(e,leaves,shadowLast,list.filter {$0.far >= 1.8},place)
         e.pipeline(solid)
     }
 }
 
 /// Where one level of detail gives way to the next, in metres. Leaves.h fades by the same numbers.
 enum LeafLevels {
-    static let near: Float = 2.2, middle: Float = 5
-    /// From here on half of the leaves stand for all.
-    static let far: Float = 7.2
+    /// The bent strip, then the light of a near leaf, then the fold.
+    static let near: Float = 2.9, close: Float = 5, middle: Float = 10
+    /// From each distance on the leaves up to that slot have gone. leaves0 in Leaves.h says when.
+    static let thinned: [(from: Float, slot: Int)] = [(18,2),(22.5,5),(27,8)]
     /// The furthest leaf that throws a shadow of its own.
-    static let shadow: Float = 2.3
+    static let shadow: Float = 3.6
 }

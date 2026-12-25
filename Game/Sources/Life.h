@@ -36,8 +36,17 @@ inline bool lifeGone(float4 clip,float3 p,constant Frame& f,constant Place& at) 
 
 // The rows of a leaf from stalk to tip and how wide it is there, as Life.swift has them.
 constant float2 ivyRows[6]={{-.45f,.09f},{-.30f,.50f},{.02f,.75f},{.42f,.75f},{.74f,.44f},{1.05f,.07f}};
-// Half of the leaves have gone by the far number, and the rest have grown to fill their room.
-constant float ivyNear=1.5f, ivyFar=30.f;
+// The leaves go one after the other, each over twelve metres, from the first number to the second. Those that
+// stay as far as the trunk is seen grow to fill their room. A leaf is a few pixels long by then.
+constant float ivyFirst=7.f, ivyLast=30.f, ivyStays=.38f;
+inline float ivyShown(float rank,float far) {
+    if(rank<=ivyStays)return 1.f-smoothstep(26.f,40.f-4.f*rank,far);
+    float from=mix(ivyLast-12.f,ivyFirst,(rank-ivyStays)/(1.f-ivyStays));
+    return 1.f-smoothstep(from,from+12.f,far);
+}
+inline float ivyGain(float far) {return 1.f/sqrt(1.f-.55f*smoothstep(8.f,28.f,far));}
+// Fold and bend come in from the flat card on this way, and the finer light with them.
+inline float ivyForm(float far) {return 1.f-smoothstep(2.f,6.f,far);}
 
 // The air in front of a pixel of ivy, worked out where it lies.
 inline float3 lifeAir(float3 c,float3 p,constant Frame& f) {return leafAir(c,half4(airAt(p,f)),f);}
@@ -53,7 +62,8 @@ struct Frond {
 };
 struct Unfolded { float3 p, n, side; float2 uv, chart; float4 kind; bool fern, gone; };
 
-inline Unfolded unfoldLife(uint id,float x01,float row,bool card,device const Vertex* list,constant Frame& f,constant Place& at,
+// `rows` is the number of the last crosspiece: 5 close by, 2 further off, 1 for a flat card.
+inline Unfolded unfoldLife(uint id,float x01,float row,uint rows,device const Vertex* list,constant Frame& f,constant Place& at,
                            device const float4* weights) {
     Vertex v=list[id];
     Unfolded o;
@@ -66,10 +76,10 @@ inline Unfolded unfoldLife(uint id,float x01,float row,bool card,device const Ve
     float3 anchor=v.p.xyz+at.origin.xyz;
     if(o.fern)anchor+=bendOak(weight,f.breeze);
     float far=length(f.eyeTime.xyz-anchor);
-    // The rank decides who goes first. Those that stay grow a little.
-    float keep=1.f-.62f*smoothstep(2.6f,10.f,far);
-    float shown=smoothstep(0.f,.10f,keep+.10f-b.w)*(1.f-smoothstep(24.f,ivyFar,far));
-    size*=shown*mix(1.32f,1.f,saturate((keep-.38f)/.62f));
+    // A frond is as long as a hand and stands alone, so it stays until it is as small as a leaf of ivy.
+    float shown=o.fern ? 1.f-smoothstep(28.f,40.f,far) : ivyShown(b.w,far);
+    size*=shown*(o.fern ? 1.f : ivyGain(far));
+    float form=rows==1 ? 0.f : ivyForm(far);
     // Young leaves of ivy are small.
     if(!o.fern)size*=mix(.70f,1.f,smoothstep(.10f,.45f,b.y));
     float3 radial=normalize(float3(v.p.x,0,v.p.z)+1e-5f);
@@ -77,7 +87,7 @@ inline Unfolded unfoldLife(uint id,float x01,float row,bool card,device const Ve
     float t=f.breeze.x/1.13f, own=6.2831853f*fract(b.z*7.3f+b.w*3.1f), g=gustAt(t-.3f*b.z,v.p.xyz);
     float3 at0, slope;
     if(o.fern) {
-        float y=row*.2f, x=(x01*2.f-1.f)*.25f;
+        float y=row/float(rows), x=(x01*2.f-1.f)*.25f;
         // Water weighs the frond down, and the wind lifts it.
         bend+=.10f*f.weather.y-(.10f*g+.05f*(.3f+g)*sin(2.1f*t+own));
         float sway=.10f*(.2f+g)*sin(1.7f*t+own*2.f);
@@ -86,12 +96,12 @@ inline Unfolded unfoldLife(uint id,float x01,float row,bool card,device const Ve
         o.chart=float2(x*4.f,y);
         o.uv=(float2(float(cell-8u)+x*2.f+.5f,2.f+2.f*(1.f-y)))/4.f;
     } else {
-        float2 line=card ? float2(row<.5f ? -.32f : 1.05f,.74f) : ivyRows[uint(row)];
+        float2 line=rows==5 ? ivyRows[uint(row)] : float2(rows==1 ? (row<.5f ? -.32f : 1.05f) : row<.5f ? -.45f : row<1.5f ? .30f : 1.05f,.75f);
         float y=line.x, x=(x01*2.f-1.f)*line.y, up=max(0.f,y);
         // Only outwards: a leaf cannot flutter into the bark.
         float lift=.0019f/max(.012f,v.uv.x)*g*(.5f+.5f*sin(5.3f*t+own));
-        at0=float3(x,y,card ? 0.f : abs(x)*fold-bend*(x*x+up*up)+lift*up);
-        slope=float3(card ? 0.f : 2.f*bend*x-sign(x)*fold,2.f*bend*up-lift,1.f);
+        at0=float3(x,y,(abs(x)*fold-bend*(x*x+up*up)+lift*up)*form);
+        slope=float3((2.f*bend*x-sign(x)*fold)*form,(2.f*bend*up-lift)*form,1.f);
         o.chart=float2(x,y);
         o.uv=float2(float(cell%4u)+(x+.75f)/1.5f,float(cell/4u)+(1.05f-y)/1.5f)/4.f;
     }
@@ -129,18 +139,23 @@ inline Frond lifeCorner(Unfolded u,float3 foot,constant Frame& f) {
 vertex Frond lifeNearVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                             device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%18;
-    return lifeCorner(unfoldLife(i/18,float(c%3)*.5f,float(c/3),false,v,f,at,weights),at.origin.xyz,f);
+    return lifeCorner(unfoldLife(i/18,float(c%3)*.5f,float(c/3),5,v,f,at,weights),at.origin.xyz,f);
+}
+vertex Frond lifeMiddleVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+                              device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
+    uint c=i%9;
+    return lifeCorner(unfoldLife(i/9,float(c%3)*.5f,float(c/3),2,v,f,at,weights),at.origin.xyz,f);
 }
 vertex Frond lifeFarVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                            device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%4;
-    return lifeCorner(unfoldLife(i/4,float(c&1),float(c>>1),true,v,f,at,weights),at.origin.xyz,f);
+    return lifeCorner(unfoldLife(i/4,float(c&1),float(c>>1),1,v,f,at,weights),at.origin.xyz,f);
 }
 // In the shadow a leaf is a kite of its rows: close enough for a shade of a few centimetres.
 vertex float4 lifeShadowVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                                device const float4* weights [[buffer(4)]],uint i [[vertex_id]]) {
     uint c=i%18;
-    Unfolded u=unfoldLife(i/18,mix(.5f,float(c%3)*.5f,.86f),float(c/3),false,v,f,at,weights);
+    Unfolded u=unfoldLife(i/18,mix(.5f,float(c%3)*.5f,.86f),float(c/3),5,v,f,at,weights);
     if(u.gone)return float4(0,0,-1,1);
     return float4(shadowNdc(u.p,f),1);
 }
@@ -158,7 +173,7 @@ inline half4 frondPixel(bool close,Frond i,constant Frame& f,constant Place& at,
     float3 p=i.world, V=normalize(f.eyeTime.xyz-p), N=normalize(float3(i.normal)), T=normalize(float3(i.across));
     float4 r=relief.sample(leafSampler,i.uv);
     float2 bump=r.xy*2.f-1.f;
-    N=normalize(N+(T*bump.x+cross(N,T)*bump.y)*(close ? .68f : .45f));
+    N=normalize(N+(T*bump.x+cross(N,T)*bump.y)*mix(.45f,.68f,close ? ivyForm(length(f.eyeTime.xyz-p)) : 0.f));
     float sky0=i.kind.x, age=i.kind.y, own=i.kind.z;
     bool fern=i.chart.z>.5h;
     Tissue t;
@@ -315,7 +330,7 @@ fragment half4 lifeSkinPixel(Growth i [[stage_in]],constant Frame& f [[buffer(1)
     float3 p=i.world, d=f.eyeTime.xyz-p, V=normalize(d), N=normalize(i.normal.xyz);
     float far=length(d);
     if(i.kind>5.5f) {
-        float a=.80f*i.uv.x*(1.f-smoothstep(7.f,12.f,far));
+        float a=.80f*i.uv.x*(1.f-smoothstep(12.f,38.f,far));
         // It covers much bark, so it is a plain stain and not worked out like a surface.
         return half4(half3(.0055h,.0068h,.0042h)*half(1.f-.7f*f.skylight.w),half(a));
     }

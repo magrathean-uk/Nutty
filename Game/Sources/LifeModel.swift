@@ -47,9 +47,9 @@ struct LifeMesh {
                 angle = middle+(low+high)*0.5
                 spread = (high-low)*0.5+0.2
             }
-            // Far away the leaves are a third larger.
+            // Far away the leaves are up to a half larger. See ivyGain in Life.h.
             pieces.append(Piece(first:first,count:next-first,
-                                bounds:SectionBounds(points,0..<points.indices.count,allowance:limb < 0 ? 0.03 : OakBreeze.extent+0.06,limb:limb),
+                                bounds:SectionBounds(points,0..<points.indices.count,allowance:limb < 0 ? 0.045 : OakBreeze.extent+0.08,limb:limb),
                                 angle:angle,spread:spread))
             first = next
         }
@@ -78,17 +78,18 @@ final class LifeModel: ScenePart {
         let order: MTLBuffer
         let each: Int
     }
-    /// From here on a leaf is a flat card. Further than the second number nothing is drawn. Life.h
-    /// has the same numbers.
-    private static let near: Float = 1.5, far: Float = 30
+    /// From here on a leaf has fewer corners, and then it is a flat card. Further than the last number nothing
+    /// is drawn. Life.h has the same numbers.
+    private static let near: Float = 1.6, middle: Float = 6, far: Float = 40
+    private static let frondNear: Float = 12, frondMiddle: Float = 26
     /// Leaves further off throw no shadow of their own.
     private static let shade: Float = 1.9
     private static let most = 1024
-    private let near, far, shadow: Level
+    private let near, middle, far, shadow: Level
     private let growth, growthShadow, skin: MTLRenderPipelineState
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[near,far,shadow].map(\.pipeline)+[growth,growthShadow,skin]}
-    var buffers: [MTLBuffer] {[near.order,far.order,shadow.order]}
+    var pipelines: [MTLRenderPipelineState] {[near,middle,far,shadow].map(\.pipeline)+[growth,growthShadow,skin]}
+    var buffers: [MTLBuffer] {[near.order,middle.order,far.order,shadow.order]}
 
     init(_ kit: SceneKit) throws {
         func order(_ corners: Int, _ triangles: [UInt16]) throws -> MTLBuffer {
@@ -100,6 +101,7 @@ final class LifeModel: ScenePart {
         }
         let full = try order(18,sheet)
         near = Level(pipeline:try kit.pipeline("lifeNearVertex","lifeNearPixel"),corners:18,order:full,each:60)
+        middle = Level(pipeline:try kit.pipeline("lifeMiddleVertex","lifeNearPixel"),corners:9,order:try order(9,Array(sheet[0..<24])),each:24)
         far = Level(pipeline:try kit.pipeline("lifeFarVertex","lifeFarPixel"),corners:4,order:try order(4,[0,1,2,2,1,3]),each:6)
         shadow = Level(pipeline:try kit.pipeline("lifeShadowVertex"),corners:18,order:full,each:60)
         growth = try kit.pipeline("lifeGrowthVertex","lifeGrowthPixel")
@@ -115,11 +117,16 @@ final class LifeModel: ScenePart {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z), from = eye-foot
         if let records = life.records {
             // Those in front hide the rest, so the nearest go first.
-            let seen = life.pieces.filter {visible($0,volume,foot,gone) && faces($0,from)}
-                .map {(first:$0.first,count:$0.count,gap:distance($0,from))}.filter {$0.gap < Self.far}.sorted {$0.gap < $1.gap}
-            let close = seen.prefix {$0.gap < Self.near}
-            send(e,near,close.map {(first:$0.first,count:$0.count)},records,life.wind,place)
-            send(e,far,seen.dropFirst(close.count).map {(first:$0.first,count:$0.count)},records,life.wind,place)
+            var levels: [[(first: Int, count: Int, gap: Float)]] = [[],[],[]]
+            for piece in life.pieces where visible(piece,volume,foot,gone) && faces(piece,from) {
+                let gap = distance(piece,from)
+                // On the limbs are ferns: few of them, but a frond is long and hangs in a bow.
+                let (first,second) = piece.bounds.limb >= 0 ? (Self.frondNear,Self.frondMiddle) : (Self.near,Self.middle)
+                if gap < Self.far {levels[gap < first ? 0 : gap < second ? 1 : 2].append((piece.first,piece.count,gap))}
+            }
+            for (level,list) in zip([near,middle,far],levels) {
+                send(e,level,list.sorted {$0.gap < $1.gap}.map {(first:$0.first,count:$0.count)},records,life.wind,place)
+            }
         }
         if let mesh = life.solid {
             e.pipeline(growth)
