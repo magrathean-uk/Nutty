@@ -10,7 +10,7 @@ motion() {
     "$p/tilt"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/TiltRouteChecks.swift -o "$p/route"
     "$p/route"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Forest,RunRecord,HandSteering}.swift Tests/HandChecks.swift -o "$p/hand"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,RunRecord,HandSteering}.swift Tests/HandChecks.swift -o "$p/hand"
     "$p/hand"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/PoseTiming.swift Tests/PoseTimingChecks.swift -o "$p/pose"
     "$p/pose"
@@ -20,17 +20,17 @@ motion() {
     "$p/delivery"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/LineChecks.swift -o "$p/lines"
     "$p/lines"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord,SampleRun,AuditDriver}.swift Tests/RecordChecks.swift -o "$p/record"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Season,Forest,RunRecord,SampleRun,AuditDriver}.swift Tests/RecordChecks.swift -o "$p/record"
     "$p/record"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord,AuditDriver,Rehearsal,Records,Goals}.swift Tests/PlayChecks.swift -o "$p/play"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Season,Forest,RunRecord,AuditDriver,Rehearsal,Records,Goals}.swift Tests/PlayChecks.swift -o "$p/play"
     "$p/play"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/FrameAudit.swift Tests/FrameAuditChecks.swift -o "$p/scoring"
     "$p/scoring"
     python3 -B Tests/TargetChecks.py
     python3 -B Tests/ForestTimingChecks.py
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord}.swift Tests/OrbitChecks.swift -o "$p/orbit"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Season,Forest,RunRecord}.swift Tests/OrbitChecks.swift -o "$p/orbit"
     "$p/orbit"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,SampleRun,AuditDriver,FrameAudit,FrameCapture}.swift Tests/CaptureChecks.swift -o "$p/test"
     "$p/test"
     xcrun swiftc -O -j 2 -swift-version 6 Sources/{World,Climb}.swift Tests/ContactChecks.swift -o "$p/contact"
     "$p/contact"
@@ -40,12 +40,19 @@ motion() {
 
 # How the endless wood grows, how fast it is climbed, and whether every stretch is fair. The longest.
 growth() {
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun}.swift Tests/AscentChecks.swift -o "$p/ascent"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,SampleRun}.swift Tests/AscentChecks.swift -o "$p/ascent"
     "$p/ascent"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest}.swift Tests/ForestTreeChecks.swift -o "$p/forest"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/ForestTreeChecks.swift -o "$p/forest"
     "$p/forest"
-    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest}.swift Tests/SpeedChecks.swift -o "$p/speed"
-    "$p/speed"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/WeatherChecks.swift -o "$p/weather"
+    "$p/weather"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/SpeedChecks.swift -o "$p/speed"
+    # The two do not need each other.
+    "$p/speed" > "$p/firm.log" & firm=$!
+    "$p/speed" 200 weather > "$p/weathered.log" & weathered=$!
+    good=0; wait $firm || good=1; wait $weathered || good=1
+    cat "$p/firm.log" "$p/weathered.log"
+    test $good = 0
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library $(Tools/scene.sh) Tests/GaitChecks.swift -o "$p/gait"
     "$p/gait"
 }
@@ -58,9 +65,9 @@ trees() {
     "$p/flight" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,TrunkLine,Pine,Birch,Foliage,FarWood}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood}.swift Tests/PineChecks.swift -o "$p/pine"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood}.swift Tests/PineChecks.swift -o "$p/pine"
     "$p/pine" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Life}.swift Tests/LifeChecks.swift -o "$p/life"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Life}.swift Tests/LifeChecks.swift -o "$p/life"
     "$p/life" "$PWD/Assets"
     cp Assets/{Height,Growth}.bin "$p/"
     xcrun swiftc -swift-version 6 -O -D CHECK_COLLARS Sources/{World,Climb,Oak,TrunkLine,Pine,Birch,Foliage,FarWood}.swift Tests/{TrunkSlice,CollarChecks,LeafChecks}.swift -o "$p/collars"

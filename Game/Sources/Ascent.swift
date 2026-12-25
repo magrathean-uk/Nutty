@@ -77,6 +77,14 @@ struct Slip: Equatable, Sendable {
     var tick = 0
 }
 
+/// The claws tore loose for a moment on this patch.
+struct Skid: Equatable, Sendable {
+    let patch: Patch
+    /// The tick of the run at which it happened, and the side to which the squirrel was turning.
+    let tick: Int
+    let side: Float
+}
+
 /// What one tick brought, in order.
 enum RunEvent: Equatable, Sendable {
     case contact(Contact)
@@ -96,7 +104,7 @@ enum RunEvent: Equatable, Sendable {
 }
 
 /// A whole run: one practice oak, or tree after tree until the hearts are gone. Every tick
-/// depends only on the seed and the steering so far, so a run can be replayed.
+/// depends only on the seed, the choice of weather and the steering so far, so a run can be replayed.
 struct Ascent: Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {case practice, endless}
     static let fullHearts = 3
@@ -106,6 +114,13 @@ struct Ascent: Equatable, Sendable {
 
     let kind: Kind
     let seed: UInt32
+    /// Whether wet bark, ice and gusts change the climb. Without it they are only seen and heard.
+    private(set) var weather: Bool
+    /// The slippery places of this tree. They are there to be drawn whether they count or not.
+    private(set) var patches: [Patch] = []
+    /// The latest slip of the claws. It is also reported as a `.scrape`.
+    private(set) var skid: Skid?
+    private var skidded: Set<Int> = []
     /// The climb on the tree under the paws, or the one just left while in the air.
     private(set) var climb: Climb
     /// Trees left behind. The first one is number 0.
@@ -159,13 +174,16 @@ struct Ascent: Equatable, Sendable {
         return ticks
     }
 
-    init(_ kind: Kind = .practice, seed: UInt32 = 0, tempo: Tempo = .standard) {
-        self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed,tempo:tempo).tree(0))
+    init(_ kind: Kind = .practice, seed: UInt32 = 0, tempo: Tempo = .standard, weather: Bool = false) {
+        self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed,tempo:tempo).tree(0),weather:weather)
     }
     /// Starts on a given tree, so that the checks can place limbs and finds.
-    init(_ kind: Kind, seed: UInt32, first: Course) {
+    init(_ kind: Kind, seed: UInt32, first: Course, weather: Bool = false) {
         self.kind = kind
         self.seed = seed
+        // The practice oak is dry for ever.
+        self.weather = weather && kind == .endless
+        patches = kind == .endless ? Patch.all(on:first,seed:seed) : []
         self.first = first
         climb = Climb(course:first,legs:Self.legs(kind))
         crossingAngle = kind == .endless ? Self.way(on:first,from:0) : nil
@@ -196,7 +214,7 @@ struct Ascent: Equatable, Sendable {
         let sweets = climb.course.finds.last.map {$0.height+Self.findSize} ?? 0
         guard climb.height-Climb.Tuning.bodyHalfLength > max(clear+0.02,sweets) else {return steer}
         let way = Climb.wrap(side-climb.angle), v = climb.angularVelocity
-        let coming = v*abs(v)/(2*Climb.Tuning.turnBraking*climb.legs.turn)+v*0.09
+        let coming = v*abs(v)/(2*Climb.Tuning.turnBraking*climb.legs.turn*(1-Climb.Tuning.slide*climb.footing.slick))+v*0.09
         let round = min(1,max(-1,(way-coming)*4)), share = min(1,abs(way)/0.6)
         return steer+(round-steer)*share
     }
@@ -207,7 +225,7 @@ struct Ascent: Equatable, Sendable {
     var tempo: Tempo {first.tempo}
 
     mutating func start() {
-        self = Ascent(kind,seed:seed,first:first)
+        self = Ascent(kind,seed:seed,first:first,weather:weather)
         climb.start()
         climb.goesOn = kind == .endless
     }
@@ -217,7 +235,7 @@ struct Ascent: Equatable, Sendable {
         a.kind == b.kind && a.seed == b.seed && a.ticks == b.ticks && a.tree == b.tree && a.hearts == b.hearts
             && a.acorns == b.acorns && a.charged == b.charged && a.boostLeft == b.boostLeft && a.taken == b.taken
             && a.crossing == b.crossing && a.slip == b.slip && a.climbed == b.climbed && a.high == b.high
-            && a.climb == b.climb && a.upcoming == b.upcoming
+            && a.climb == b.climb && a.upcoming == b.upcoming && a.weather == b.weather && a.skid == b.skid
     }
     /// Back below a branch of the same tree, to try it once more. The first hit ends it, and nothing in
     /// it counts. The clock runs on, so that what broke stays broken for as long as it was.
@@ -248,8 +266,14 @@ struct Ascent: Equatable, Sendable {
         } else {
             climb.pace = boostLeft > Self.boostEase[tempo]! ? Self.boostPace : 1
             climb.charged = charged
-            let broken = climb.broken.count
+            let broken = climb.broken.count, under = tread()
             contacts = climb.step(steer:led(steer))
+            if let under, abs(climb.angularVelocity) > Self.hard, climb.footing.slick >= Footing.loose,
+               phase == .climbing, !contacts.contains(.scrape), skidded.insert(under).inserted {
+                climb.skid()
+                skid = Skid(patch:patches[under],tick:ticks,side:climb.contactSide)
+                contacts.append(.scrape)
+            }
             high = max(high,climb.height)
             for contact in contacts {
                 events.append(contact == .finish && kind == .endless ? .leapt : .contact(contact))
@@ -300,6 +324,25 @@ struct Ascent: Equatable, Sendable {
         return events
     }
 
+    // MARK: - Weather
+
+    /// A turn as fast as this tears the claws loose on a slippery patch, rad/s. Full tilt gives 2.36.
+    static let hard: Float = 1.0
+
+    /// Feels the bark and the wind of this tick. Returns the patch under the body, if it is on one.
+    private mutating func tread() -> Int? {
+        guard weather else {return nil}
+        let season = Season.counting(metres:Float(metres),seed:seed)
+        let (slick,patch) = Footing.slick(climb.height,climb.angle,patches,season,furrows:climb.course.furrows)
+        climb.footing = Footing(slick:slick,push:Footing.push(climb.angle,season)*Footing.open(climb))
+        return patch
+    }
+    /// The player may turn this off and on in the middle of a run.
+    mutating func heed(_ weather: Bool) {
+        self.weather = weather && kind == .endless
+        climb.footing = .firm
+    }
+
     // MARK: - Between the trees
 
     private mutating func fly() -> [RunEvent] {
@@ -311,6 +354,9 @@ struct Ascent: Equatable, Sendable {
         tree += 1
         taken = []
         breaks = []
+        patches = Patch.all(on:course,seed:seed)
+        skidded = []
+        skid = nil
         landedAt = ticks
         cameFrom = flight.landing.angle
         crossing = nil

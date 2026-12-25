@@ -2432,6 +2432,14 @@ Every tree is 175 to 195 metres tall, so a leap comes every 38 seconds or so. Th
 
 **The start screen.** A red squirrel waits beside the trunk, in the pose of the app icon, and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
 
+**The year and the weather.** A run begins in one of the four seasons and climbs on through the year, 450 metres to a season. The very first run begins in late summer. Weather belongs to the season: showers, gusts, wet leaves, snow, frost and thaw.
+
+- **Dry bark holds as ever.** On wet bark a turn runs on a little after you let go. On wet moss, wet leaves, snow and most of all ice it runs on further. Let go earlier. A turn starts as fast as always.
+- **Look for the patch.** It shines, or it is icy, white or covered in leaves, long before you reach it. Go round it, or cross it gently: a hard turn on it tears the claws loose for a moment. That costs speed and never a heart.
+- **The side away from the weather is drier**, so there is always a better line.
+- **A gust comes through the crowns first.** Then it pushes the squirrel a little round the trunk, away from where it blows. Steer against it, or go behind the trunk. It lets go before the next branches.
+- **Weather changes grip** in Options turns the effect off. The weather can still be seen and heard. The practice oak is always dry.
+
 **Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in Options or with V on a Mac. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](https://github.com/magrathean-uk/Nutty/blob/main/Builds/README.md) · [Open the Xcode project](https://github.com/magrathean-uk/Nutty/tree/main/Game/Nutty.xcodeproj) · [Test results](#development-checkpoint)

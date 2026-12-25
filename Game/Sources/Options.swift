@@ -4,7 +4,7 @@ import Foundation
 /// controller, which have no pointer. A finger, VoiceOver and the Apple TV remote reach the same views.
 enum Control: Hashable {
     case start, practise, options
-    case pace, view, bright, steering, rate, counter, coats, records, back
+    case pace, view, grip, bright, steering, rate, counter, coats, records, back
     case coat(Coat)
     case erase, keep, eraseNow
 }
@@ -52,6 +52,8 @@ extension Session {
         return true
         #endif
     }
+    /// The practice oak is dry for ever.
+    var gripChoice: Bool {kind == .endless}
     /// The pace belongs to a whole run, so it is not offered in the middle of one.
     var paceChoice: Bool {kind == .endless && phase != .paused}
 
@@ -61,7 +63,7 @@ extension Session {
         switch page {
         case nil: return [.start]+(canPractise ? [.practise] : [])+[.options]
         case .all:
-            return (paceChoice ? [.pace] : [])+[.view]+(brightDisplay ? [.bright] : [])+(steeringChoice ? [.steering] : [])+(fastDisplay ? [.rate] : [])
+            return (paceChoice ? [.pace] : [])+[.view]+(gripChoice ? [.grip] : [])+(brightDisplay ? [.bright] : [])+(steeringChoice ? [.steering] : [])+(fastDisplay ? [.rate] : [])
                 + (counterChoice ? [.counter] : [])+[.coats,.records,.back]
         case .coats: return Coat.allCases.map(Control.coat)+[.back]
         case .records: return (asking ? [.keep,.eraseNow] : records.isEmpty ? [] : [.erase])+[.back]
@@ -100,6 +102,7 @@ extension Session {
             let all = Tempo.allCases
             tempo = all[min(all.count-1,max(0,all.firstIndex(of:tempo)!+way))]
         case .view: behind = way > 0
+        case .grip: weatherGrip = way > 0
         case .bright: brightHighlights = way > 0
         case .steering: dragOnly = way > 0
         case .rate: highRate = way > 0
@@ -117,6 +120,7 @@ extension Session {
             let all = Tempo.allCases
             tempo = all[(all.firstIndex(of:tempo)!+1)%all.count]
         case .view: behind.toggle()
+        case .grip: weatherGrip.toggle()
         case .bright: brightHighlights.toggle()
         case .steering: dragOnly.toggle()
         case .rate: highRate.toggle()

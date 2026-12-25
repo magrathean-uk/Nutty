@@ -63,7 +63,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             recording?.finish()
             recording = nil
             warning = nil
-            run = Ascent(kind,tempo:tempo)
+            run = Ascent(kind,seed:nextSeed,tempo:tempo)
             reset()
         }
     }
@@ -166,6 +166,16 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     /// See the climb from behind the squirrel instead of through its eyes.
     @Published var behind = Choice.behind.saved { didSet { keep(.behind,behind) } }
+    /// Wet bark, ice and gusts change the climb. Without it they are only seen and heard.
+    @Published var weatherGrip = !Choice.firmBark.saved {
+        didSet {
+            keep(.firmBark,!weatherGrip)
+            guard weatherGrip != oldValue, phase == .climbing || phase == .paused, !audited else {return}
+            run.heed(weatherGrip)
+            // A recording knows one choice for the whole run.
+            recording = nil
+        }
+    }
     /// Where the camera is on its way between the two, and where it is going.
     private var chase: Float = Choice.behind.saved ? 1 : 0
     private var chaseGoal: Float = Choice.behind.saved ? 1 : 0
@@ -184,7 +194,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// The choices on the start screen survive a relaunch. A frame audit
     /// sets its own and must neither read nor change what the player picked.
     private enum Choice: String {
-        case highRate, telemetry, dragOnly, behind, brightHighlights
+        case highRate, telemetry, dragOnly, behind, brightHighlights, firmBark
         @MainActor var saved: Bool {
             guard ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil else {return false}
             #if os(iOS)
@@ -247,7 +257,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// help out only while the sensor says nothing at all.
     var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly || sensorSilent) }
     @Published private(set) var sensorSilent = false
-    private lazy var run = Ascent(Session.firstKind,tempo:tempo)
+    /// The start screen already shows the season in which the run will begin.
+    private lazy var run = Ascent(Session.firstKind,seed:Session.firstSeed,tempo:tempo)
     private var recording: RunRecord?
     private var render: Renderer?
     private var presentation: Presentation?
@@ -385,6 +396,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         let u = pose.crossing?.progress ?? 0, over = u*u*(3-2*u)
         func share(_ kind: TreeKind) -> Float {(here == kind ? 1-over : 0)+(there == kind ? over : 0)}
         (all.pine,all.birch) = (share(.pine),share(.birch))
+        // Frost makes a crust on snow, and ice where there is none. A bare crown has nothing that could rustle.
+        let now = pose.season
+        (all.snow,all.crust,all.ice,all.thaw) = (now.snow,now.frost,now.frost*(1-now.snow),now.thaw)
+        all.winter = 1-now.leaf
         return all
     }
     /// Since when the graphics chip has not taken a frame.
@@ -756,7 +771,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 glideFrom = CACurrentMediaTime()
                 goesOnAt = glideFrom!+pauseBeforeClimb
             }
-            run = Ascent(kind,seed:seed,tempo:tempo)
+            run = Ascent(kind,seed:seed,tempo:tempo,weather:weatherGrip && !audited)
             run.start()
             forest.beginRun()
             record = false
@@ -769,7 +784,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             log?.begin(at:CACurrentMediaTime(),driver:presentation?.driver ?? "",display:fastDisplay ? 120 : 60,
                        thermal:ProcessInfo.processInfo.thermalState.word)
             #endif
-            recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime(),seed:kind == .endless ? seed : nil,tempo:run.tempo)
+            recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime(),seed:kind == .endless ? seed : nil,
+                                                                  tempo:run.tempo,weather:run.weather)
             grow()
         }
         enter()
@@ -873,7 +889,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     func toStart() {
         guard phase == .impact || phase == .summit else {return}
         warning = nil
-        run = Ascent(kind,tempo:tempo)
+        run = Ascent(kind,seed:nextSeed,tempo:tempo)
         reset()
         setCadence()
         drawWhenReady()
@@ -891,7 +907,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
 
     /// The wood of the next run is chosen while the last one goes on, or on the start screen, and its second
     /// tree laid out, so that its place is known before anybody can look there.
-    private var nextSeed = UInt32.random(in:1...UInt32.max)
+    private var nextSeed = Session.firstSeed
+    /// The first run of all begins in late summer, on dry bark. Later ones begin at any time of the year.
+    private static let firstSeed: UInt32 = {
+        let any = UInt32.random(in:1...UInt32.max)
+        let played = UserDefaults.standard.double(forKey:"bestEndlessMetres") > 0
+        return played ? any : Season.gentle(from:any)
+    }()
     /// Trees that are laid out but not yet being climbed. Two kept for each wood are small.
     private var laidOut: [UInt32:[Int:Course]] = [:]
     private func layOut(_ seed: UInt32, _ number: Int) {

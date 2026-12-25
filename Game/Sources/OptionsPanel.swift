@@ -113,6 +113,10 @@ struct OptionsPanel: View {
                     line
                 }
                 choice(.view,"View",$session.behind,[("Its eyes",false),("Behind",true)])
+                if session.gripChoice {
+                    line
+                    row(.grip) {Toggle("Weather changes grip",isOn:$session.weatherGrip).tint(accent)}
+                }
                 if session.brightDisplay {
                     line
                     row(.bright) {Toggle("HDR",isOn:$session.brightHighlights).tint(accent)}

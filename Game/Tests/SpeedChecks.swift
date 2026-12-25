@@ -1,7 +1,8 @@
 import Foundation
 
 /// The endless run at its new speed, climbed by model players and measured:
-///   swiftc -O -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest}.swift Tests/SpeedChecks.swift -o <out> && <out> [woods]
+///   swiftc -O -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Season,Forest}.swift Tests/SpeedChecks.swift -o <out> && <out> [woods] [weather]
+/// With `weather` at the end the bark is wet and icy and the gusts push, and the same bounds hold.
 ///
 /// The players are models, not people. Their reactions, errors and lapses are guesses taken over from
 /// the study of 24 December, so the numbers compare one set of rules with another. They do not say how
@@ -146,6 +147,7 @@ struct SpeedChecks {
     static let turning = Climb.Tuning.turnSpeed*Climb.Legs.quick.turn
     #endif
     static let limit: Float = 180
+    static let weather = CommandLine.arguments.contains("weather")
     nonisolated(unsafe) static var failures = 0, checks = 0
     static func expect(_ passed: Bool, _ what: String) {
         checks += 1
@@ -154,7 +156,11 @@ struct SpeedChecks {
 
     static func play(_ trees: inout [Course], _ seed: UInt32, limit: Float, _ steer: (Ascent) -> Float,
                      _ news: (RunEvent) -> Void = {_ in}) -> Outcome {
+        #if OLD
         var run = Ascent(.endless,seed:seed,first:trees[0]), out = Outcome(), given = 0
+        #else
+        var run = Ascent(.endless,seed:seed,first:trees[0],weather:weather), out = Outcome(), given = 0
+        #endif
         run.start()
         var landed: Int?, clean = true
         while run.phase == .climbing && Float(run.ticks) < limit*120 {
@@ -216,7 +222,7 @@ struct SpeedChecks {
             for _ in 0..<ProcessInfo.processInfo.activeProcessorCount {add()}
             for await wood in group {woods.append(wood); add()}
         }
-        print("\(count) woods, runs of at most \(Int(limit)) s")
+        print("\(count) woods, runs of at most \(Int(limit)) s, \(weather ? "in all weathers" : "on firm bark")")
         print("player     alive 1 min  2 min  3 min  hits a minute  median metres")
         var alive: [[Double]] = [], hits: [Double] = []
         for (i,player) in Player.all.enumerated() {

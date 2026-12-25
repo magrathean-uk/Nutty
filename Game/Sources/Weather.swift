@@ -1,15 +1,12 @@
 import MetalKit
 import simd
 
-/// What the sky does to the endless wood: a passing shower, the wet it leaves and autumn trees.
-/// It changes what is seen and never how anything collides or grips.
+/// What the shaders and the far wood take from `Season`: rain, wet and the colour of the leaves. Metres
+/// here are a third of those of the run, as in `ViewPose.climbed`.
 struct Weather: Equatable, Sendable {
     /// How hard it rains, and how wet the bark and coat are.
     var rain, wet: Float
     static let dry = Weather(rain:0,wet:0)
-
-    /// The first metres of a run are always dry. After that one shower comes in every so many.
-    private static let first: Float = 40, block: Float = 90, unit: Float = 18
 
     private static func draw(_ number: Int, _ salt: UInt32, _ seed: UInt32) -> Float {
         var x = seed &+ UInt32(truncatingIfNeeded:number) &* 0x9e3779b9 &+ salt &* 0x85ebca6b
@@ -18,15 +15,9 @@ struct Weather: Equatable, Sendable {
         return Float((x ^ (x >> 16)) >> 8) / 16777216
     }
 
-    /// How far the year has gone in the wood, 0 in summer and 1 in full autumn, by the same `metres` as the
-    /// hour. It drifts over a few hundred real metres each way, so nobody sees a leaf change its colour.
-    static func season(metres: Float, seed: UInt32) -> Float {
-        let year: Float = 300, turn: Float = 100
-        func ease(_ x: Float) -> Float {let t = min(1,max(0,x));return t*t*(3-2*t)}
-        // A run begins in summer. When the leaves begin to turn differs from wood to wood.
-        let at = max(0,metres-35-25*draw(0,4,seed)).truncatingRemainder(dividingBy:year)
-        return ease(at/turn)*(1-ease((at-year+turn+40)/turn))
-    }
+    /// How far the leaves of the wood have turned, 0 green and 1 in full autumn. It drifts over some three
+    /// hundred metres of the run, so nobody sees a leaf change its colour.
+    static func season(metres: Float, seed: UInt32) -> Float {Season(metres:metres*3,seed:seed).colour}
     /// The same for one tree, which goes early or late by its own number, 0...1.
     static func turned(_ season: Float, own: Float) -> Float {
         min(1,max(0,season*1.45-0.45*own))*(1-0.3*own)
@@ -36,36 +27,10 @@ struct Weather: Equatable, Sendable {
         turned(season(metres:metres,seed:seed),own:tree > 0 ? draw(tree,4,seed) : 0.9)
     }
 
-    /// `metres` climbed in the run, so that a shower carries on over a leap. `seed` is the wood's.
+    /// Nothing is climbed in a leap, so that a shower carries on over it. `seed` is the wood's.
     static func at(metres: Float, seed: UInt32) -> Weather {
-        guard metres > first else {return .dry}
-        func ease(_ low: Float, _ high: Float, _ x: Float) -> Float {
-            let t = min(1,max(0,(x-low)/(high-low)))
-            return t*t*(3-2*t)
-        }
-        // The shower of this block. It has dried off before the next block begins.
-        let number = Int((metres-first)/block), u = (metres-first-Float(number)*block)/unit
-        let start = 2.3*draw(number,1,seed), length = 0.9+0.8*draw(number,2,seed), end = start+length
-        let peak = 0.7+0.3*draw(number,3,seed)
-        let rain = peak*ease(start,start+0.35*length,u)*(1-ease(end-0.4*length,end,u))
-        // A few seconds of climbing soak the bark. It dries over the next tree.
-        let wet = ease(start,start+0.35,u)*(1-ease(end-0.15,end+0.95,u))
-        return Weather(rain:rain,wet:wet)
-    }
-
-    /// How far the grey of a shower has covered the sky. It comes up well before the first drop and goes
-    /// slowly after the last, for a sky does not change in the time of a few steps.
-    static func overcast(metres: Float, seed: UInt32) -> Float {
-        func ease(_ low: Float, _ high: Float, _ x: Float) -> Float {
-            let t = min(1,max(0,(x-low)/(high-low)))
-            return t*t*(3-2*t)
-        }
-        let here = Int(((metres-first)/block).rounded(.down))
-        return (max(0,here-1)...max(0,here+1)).map { number in
-            let u = (metres-first-Float(number)*block)/unit
-            let start = 2.3*draw(number,1,seed), length = 0.9+0.8*draw(number,2,seed), end = start+length
-            return ease(start-1.4,start+0.25*length,u)*(1-ease(end-0.35*length,end+1.5,u))
-        }.max()!
+        let now = Season(metres:metres*3,seed:seed)
+        return Weather(rain:now.rain,wet:now.wet)
     }
 }
 
@@ -83,11 +48,17 @@ extension Daylight {
 
 extension ViewPose {
     /// How overcast the sky is over this place.
-    var overcast: Float {course.top == .broken ? Weather.overcast(metres:climbed,seed:wood) : 0}
+    var overcast: Float {course.top == .broken ? Season.overcast(metres:climbed*3,seed:wood) : 0}
     /// The height of the sun, the clouds and the mist, as Common.h takes them. After a shower the floor steams.
     var air: F4 {F4(light.high,overcast,min(1.2,light.mist+0.45*max(0,sky.y-sky.x)),0)}
     /// The sun is behind the clouds before the rain comes, and still for a while after it.
     var shaded: Float {max(sky.x,0.75*overcast)}
+    /// The year and the weather where the squirrel is. The practice oak stays in late summer.
+    var season: Season {
+        course.top == .broken ? Season(metres:climbed*3,seed:wood) : .still
+    }
+    /// The slippery places on the tree that is climbed. Ask once for each tree and keep the answer.
+    var patches: [Patch] {Patch.all(on:course,seed:wood)}
     /// How far the leaves of a tree in this wood have turned. The practice oak's never do.
     func autumn(_ number: Int) -> Float {
         course.top == .broken ? Weather.autumn(tree:number,metres:climbed,seed:wood) : 0
@@ -97,8 +68,8 @@ extension ViewPose {
     /// zero on the practice oak, and on any other tree with a crown.
     var sky: F4 {
         guard course.top == .broken else {return .zero}
-        let now = Weather.at(metres:climbed,seed:wood)
-        return F4(now.rain,now.wet,Weather.season(metres:climbed,seed:wood),1)
+        let now = season
+        return F4(now.rain,now.wet,now.colour,1)
     }
 }
 

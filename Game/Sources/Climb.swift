@@ -1,5 +1,22 @@
 import Foundation
 
+/// What bark and air do to the turn of the squirrel in one tick. Nothing by default, and then the climb is
+/// to the last bit what it was before there was weather.
+struct Footing: Equatable, Sendable {
+    /// How far the claws slide, 0...1.
+    var slick: Float = 0
+    /// How fast the wind would carry a squirrel that does not steer round the trunk, rad/s.
+    var push: Float = 0
+    static let firm = Footing()
+
+    /// The wind at its worst, rad/s: 7 cm a second over the bark.
+    static let gale: Float = 0.24
+    /// From this much on a hard turn tears the claws loose for a moment.
+    static let loose: Float = 0.4
+    /// What a slip leaves of the speed. A graze at a limb leaves 0.45.
+    static let kept: Float = 0.72
+}
+
 /// Fixed-step climb simulation. Every `step` consumes exactly 1/120 s, so a run is
 /// fully determined by its steer sequence.
 ///
@@ -8,8 +25,9 @@ import Foundation
 /// `Limb.radius` metres along. `angle` is continuous and is never wrapped, so a renderer
 /// can interpolate it; only the limb tests wrap.
 ///
-/// Only the steer turns the body. Neutral brakes it to rest at whatever angle it has reached,
-/// and the climb is equally fast all the way round the trunk.
+/// On firm bark only the steer turns the body. Neutral brakes it to rest at whatever angle it has
+/// reached, and the climb is equally fast all the way round the trunk. `footing` is where wet bark, ice
+/// and wind come in. Only the endless run ever sets it.
 struct Climb: Equatable, Sendable {
     enum Tuning {
         static let dt: Float = 1 / 120
@@ -21,6 +39,7 @@ struct Climb: Equatable, Sendable {
         static let turnAcceleration: Float = 5.5      // rad/s², paws driving sideways
         static let turnBraking: Float = 9             // rad/s², claws set against the slide
         static let turnResponse: Float = 12           // 1/s, eases the last part of a change
+        static let slide: Float = 0.42                // part of the braking that the worst ice takes away
         static let turnSettling: Float = 0.5          // rad/s², slowest easing, so a turn ends at rest
 
         static let bodyHalfWidth: Float = 0.045 / Course.radius   // radians
@@ -303,6 +322,8 @@ struct Climb: Equatable, Sendable {
     var pace: Float = 1
     /// The next square hit breaks the limb instead of ending the climb.
     var charged = false
+    /// The bark under the claws and the wind at this tick.
+    var footing = Footing.firm
     /// The trunk goes on in the next tree, so reaching the top reports `.finish` without halting.
     var goesOn = false
     /// Limbs broken away, and the limb of the latest square hit, as indices into `course.boughs`.
@@ -417,6 +438,14 @@ struct Climb: Equatable, Sendable {
         if let hit { scraped.remove(hit) }
     }
 
+    /// The claws tear loose on a slippery place in a hard turn. It costs speed and nothing else.
+    mutating func skid() {
+        guard phase == .climbing else { return }
+        contactSide = angularVelocity < 0 ? -1 : 1
+        blow = Blow(time: elapsed, side: contactSide, lostSpeed: speed * (1 - Footing.kept), fatal: false)
+        speed *= Footing.kept
+    }
+
     /// Runs without its strides, for proving a tree. The path of the body is the same.
     mutating func barefoot() {steps = nil}
 
@@ -481,11 +510,15 @@ struct Climb: Equatable, Sendable {
     }
 
     private mutating func turn(_ steer: Float) {
-        let target = steer * Tuning.turnSpeed * legs.turn
+        // A squirrel that drives round the trunk with all its strength holds against the wind.
+        let target = steer * Tuning.turnSpeed * legs.turn + footing.push * (1 - abs(steer))
         let change = target - angularVelocity
         let braking = change * angularVelocity < 0
-        let grip = (braking ? Tuning.turnBraking : Tuning.turnAcceleration) * legs.turn * Tuning.dt
-        let eased = max(abs(change) * Tuning.turnResponse, Tuning.turnSettling) * Tuning.dt
+        // The claws can still push off on a slippery place, so a turn begins as fast as ever. What it
+        // takes longer to do is to stop.
+        let hold = braking || abs(target) < abs(angularVelocity) ? 1 - Tuning.slide * footing.slick : 1
+        let grip = (braking ? Tuning.turnBraking : Tuning.turnAcceleration) * legs.turn * hold * Tuning.dt
+        let eased = max(abs(change) * Tuning.turnResponse * hold, Tuning.turnSettling) * Tuning.dt
         angularVelocity += copysign(min(abs(change), eased, grip), change)
     }
 

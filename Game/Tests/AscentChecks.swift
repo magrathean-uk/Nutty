@@ -40,7 +40,7 @@ struct AscentChecks {
     }
 
     static func started(_ kind: Ascent.Kind, seed: UInt32 = 0, limbs: [Limb]? = nil, finds: [Find] = [],
-                        sides: [Limb] = [], length: Float = 17.2) -> Ascent {
+                        sides: [Limb] = [], length: Float = 17.2, weather: Bool = false) -> Ascent {
         var run: Ascent
         if let limbs {
             var course = Course(length: length, limbs: limbs, sideLimbs: sides)
@@ -48,7 +48,7 @@ struct AscentChecks {
             course.top = .broken
             run = Ascent(kind, seed: seed, first: course)
         } else {
-            run = Ascent(kind, seed: seed)
+            run = Ascent(kind, seed: seed, weather: weather)
         }
         run.start()
         return run
@@ -110,7 +110,8 @@ struct AscentChecks {
         var slips = 0, crossed = 0
         for seed: UInt32 in 0..<40 {
             let plan = random.plan()
-            var first = started(.endless, seed: seed), second = first
+            // In every weather too: half of the runs feel it.
+            var first = started(.endless, seed: seed, weather: seed % 4 > 1), second = first
             var tick = 0, same = true, score = 0.0, sum = 0.0, high: Float = 0, entry: Float = 0, rising = true
             while first.phase == .climbing && tick < 12000 {
                 // The pilot, upset by chance, so that runs both cross and fall.
@@ -339,7 +340,7 @@ struct AscentChecks {
     }
 
     static func cost() {
-        var run = started(.endless, seed: 3)
+        var run = started(.endless, seed: 3, weather: true)
         let clock = ContinuousClock()
         var spent = Duration.zero
         let count = 200_000
