@@ -17,7 +17,7 @@ PLIST
 xcrun -sdk macosx metal -c Sources/Forest.metal -o .build-cache/look/forest.air
 xcrun -sdk macosx metallib .build-cache/look/forest.air -o "$root/Resources/default.metallib"
 files=($(Tools/scene.sh) Sources/WoodlandAudio.swift
-  Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect}.swift)
+  Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect,VisitorViews}.swift)
 now=$(cat "${files[@]}" Tools/look.sh | shasum -a 256)
 if [[ ! -x $root/MacOS/Inspect || $now != "$(cat .build-cache/look/built 2>/dev/null)" ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library "${files[@]}" -o "$root/MacOS/Inspect"

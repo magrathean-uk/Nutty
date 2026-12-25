@@ -165,7 +165,7 @@ struct Life {
             Float((0..<Self.sides).max {simd_dot(normal(j,Float($0)),wish) < simd_dot(normal(j,Float($1)),wish)}!)
         }
     }
-    private static func limbs(_ grove: Grove) -> [Stem] {
+    static func limbs(_ grove: Grove) -> [Stem] {
         let row = Stem.sides+1
         return grove.limbRanges.indices.map { i in
             let first = Int(grove.wood.indices[i == 0 ? 0 : grove.limbRanges[i-1].wood])

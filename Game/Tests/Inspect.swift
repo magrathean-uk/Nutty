@@ -397,7 +397,17 @@ struct Inspect {
                 }
                 frame += 1
             }
+            if ProcessInfo.processInfo.environment["NEAR_VISITOR"] != nil {
+                let near = visitorNear(views,renderer)
+                (views,numbers) = (near.map {views[$0]},near.map {numbers![$0]})
+            }
             print("Run of",frame,"frames,",run.metres,"m, hearts left",run.hearts)
+        }
+        // Another squirrel or the marten, close to. See VisitorViews.swift.
+        let staged = ProcessInfo.processInfo.environment["VISITOR"] == nil ? [] : try visitorViews(gpu,renderer)
+        if !staged.isEmpty {views = staged.map(\.pose)}
+        if let goes = Int(ProcessInfo.processInfo.environment["VISITOR_COST"] ?? "") {
+            return try visitorCost(staged,goes:goes,renderer,pass,aspect:Float(width)/Float(height))
         }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
@@ -426,6 +436,7 @@ struct Inspect {
                         renderer.keep([pose.course]+(pose.next.map {[$0.course]} ?? []),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
                     }
                 }
+                if !staged.isEmpty {(renderer.closeUp,renderer.visitor.staged) = (staged[i % staged.count].camera,(staged[i % staged.count].place,staged[i % staged.count].moment))}
                 if !cameras.isEmpty {renderer.closeUp = cameras[i % cameras.count]}
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(width)/Float(height))
                 cmd.commit()

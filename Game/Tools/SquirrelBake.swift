@@ -1087,6 +1087,7 @@ func build() -> Model {
     return model
 }
 
+#if !MARTEN
 @main
 struct SquirrelBake {
     static func main() throws {
@@ -1096,3 +1097,4 @@ struct SquirrelBake {
         print("Sculpted in",-began.timeIntervalSinceNow,"s")
     }
 }
+#endif

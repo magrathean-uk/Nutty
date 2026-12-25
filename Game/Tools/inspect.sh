@@ -55,7 +55,7 @@ elif [[ ${2:-} == --grips ]]; then
     Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
   xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/WoodlandAudio.swift \
-    Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect}.swift -o "$root/MacOS/Inspect"
+    Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect,VisitorViews}.swift -o "$root/MacOS/Inspect"
 fi
 if [[ ${2:-} == --study ]]; then
   Tools/study.sh "$root" "$1"

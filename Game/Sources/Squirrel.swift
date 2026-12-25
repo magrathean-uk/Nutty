@@ -331,16 +331,20 @@ enum Tail {
     /// was so many seconds ago, and `clear` moves a place out of the wood. `stream` is air that comes
     /// on top of the wood's own wind. With `glide` it skims the ridges of the bark, which would
     /// otherwise throw it up at speed.
+    /// `long` is the length of a piece. `moving` gives the rest as it was so many seconds ago, for a tail that is flicked.
     static func hang(from start: V, rest: [V], at time: Float, still: Bool, weight: Float, stream: V, stiff: Float, glide: Float = 0,
+                     long: Float = SquirrelRig.tailStep, moving: ((Float) -> [V])? = nil,
                      root: (Float) -> V, clear: (V) -> V) -> [V] {
-        let long = SquirrelRig.tailStep, count = rest.count
-        func laid(_ from: V) -> [V] {rest.reduce(into:[from]) {$0.append($0.last!+$1*long)}}
+        let count = rest.count
+        var goal = moving?(Float(steps)*tick) ?? rest
+        func laid(_ from: V) -> [V] {goal.reduce(into:[from]) {$0.append($0.last!+$1*long)}}
         var now = laid(root(Float(steps)*tick)), before = now
         let first = root(Float(steps+1)*tick)-now[0]
         for i in before.indices {before[i] += first}
         for step in stride(from:steps-1,through:0,by:-1) {
             let back = Float(step)*tick, moment = time-back
             let base = step == 0 ? start : root(back)
+            if let moving {goal = step == 0 ? rest : moving(back)}
             var old = now
             now[0] = base
             for i in 1...count {
@@ -356,9 +360,9 @@ enum Tail {
                 var next = p+(p-before[i])*0.985+push*(tick*tick)
                 // It springs back towards its rest, seen from the piece before: firm at the rump, loose
                 // at the end.
-                var want = now[i-1]+rest[i-1]*long
+                var want = now[i-1]+goal[i-1]*long
                 if i > 1 {
-                    let bent: V = now[i-1]-now[i-2]-rest[i-2]*long
+                    let bent: V = now[i-1]-now[i-2]-goal[i-2]*long
                     want += bent*0.72
                 }
                 let loose = 1-t, spring = min(0.9,(0.34*loose*loose+0.045)*stiff)
@@ -379,7 +383,7 @@ enum Tail {
 /// The squirrel's buffers. The mesh and the hairs never change. Each new pose writes its bones
 /// into the next of a few copies of the rig, so that a frame still being drawn keeps its own.
 final class SquirrelModel {
-    private typealias Rig = SquirrelRig
+    typealias Rig = SquirrelRig
     private static let copies = 16, batch = Rig.clump, bones = Rig.bones*3
     private let vertices, indices, strands: MTLBuffer
     /// Triangles along 64 hairs of so many steps, the same for every batch.
@@ -394,13 +398,33 @@ final class SquirrelModel {
     private let skin, hair: MTLRenderPipelineState
     /// The share of the coat that an older chip draws.
     private let thin: Float
+    private let small: Float
     private var turn = 0
     private var written: [SIMD4<Float>] = []
 
-    init(_ device: MTLDevice, bundle: Bundle = .main, pipelines: (skin: MTLRenderPipelineState, hair: MTLRenderPipelineState)) throws {
-        guard let url = bundle.url(forResource:"Squirrel",withExtension:"bin"),
+    /// Another animal in the same coat, with bones of its own.
+    init(like one: SquirrelModel, _ device: MTLDevice) throws {
+        (vertices,indices,strands,ribbons) = (one.vertices,one.indices,one.strands,one.ribbons)
+        (rest,parts,clumps,skin,hair,thin,small) = (one.rest,one.parts,one.clumps,one.skin,one.hair,one.thin,one.small)
+        rigs = try Self.rigs(device,one.clumps.count)
+    }
+    private static func rigs(_ device: MTLDevice, _ clumps: Int) throws -> [MTLBuffer] {
+        try (0..<copies).map { _ in
+            guard let rig = device.makeBuffer(length:(bones+clumps)*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
+            else {throw Renderer.Failure.noBuffer}
+            rig.label = "Squirrel bones"
+            return rig
+        }
+    }
+
+    /// `asset` holds an animal with these bones, which rest as `resting` says. `small` is how large a unit
+    /// of its file is, for the width of its hairs.
+    init(_ device: MTLDevice, bundle: Bundle = .main, asset: String = "Squirrel", resting: [Rig.Segment] = Rig.rest, small: Float = 1,
+         pipelines: (skin: MTLRenderPipelineState, hair: MTLRenderPipelineState)) throws {
+        self.small = small
+        guard let url = bundle.url(forResource:asset,withExtension:"bin"),
               let data = try? Data(contentsOf:url,options:.mappedIfSafe), data.count > 64
-        else {throw Renderer.Failure.missingAsset("Squirrel")}
+        else {throw Renderer.Failure.missingAsset(asset)}
         let head = 2+Rig.Part.allCases.count+Rig.Tuft.allCases.count
         let header = data.withUnsafeBytes {bytes in (0..<head).map {bytes.loadUnaligned(fromByteOffset:$0*4,as:UInt32.self)}}
         func lay(_ counts: ArraySlice<UInt32>, _ size: Int) -> ([(offset: Int, count: Int)],Int) {
@@ -415,7 +439,7 @@ final class SquirrelModel {
         let count = header[split...].reduce(0) {$0+Int($1)}
         let hairBytes = count*Self.batch*MemoryLayout<Rig.Strand>.stride, clumpBytes = count*MemoryLayout<Rig.Clump>.stride
         guard header[0] == 0x33_52_51_53, data.count == head*4+vertexBytes+indexBytes+hairBytes+clumpBytes
-        else {throw Renderer.Failure.missingAsset("Squirrel")}
+        else {throw Renderer.Failure.missingAsset(asset)}
         self.parts = parts
         clumps = data.withUnsafeBytes {bytes in
             (0..<count).map {bytes.loadUnaligned(fromByteOffset:data.count-clumpBytes+$0*MemoryLayout<Rig.Clump>.stride,as:Rig.Clump.self)}
@@ -444,14 +468,8 @@ final class SquirrelModel {
         self.ribbons = ribbons
         (skin,hair) = pipelines
         thin = device.supportsFamily(.apple8) ? 1 : 0.55
-        let room = Self.bones+count
-        rigs = try (0..<Self.copies).map { _ in
-            guard let rig = device.makeBuffer(length:room*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
-            else {throw Renderer.Failure.noBuffer}
-            rig.label = "Squirrel bones"
-            return rig
-        }
-        rest = Rig.rest.map {$0.matrix.inverse}
+        rigs = try Self.rigs(device,count)
+        rest = resting.map {$0.matrix.inverse}
     }
 
     var buffers: [MTLBuffer] {[vertices,indices,strands]+ribbons.values+rigs}
@@ -488,7 +506,16 @@ final class SquirrelModel {
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         if without == "squirrel" {return}
         #endif
-        let body = Squirrel.Body(pose,flight:flight,bark:bark), skeleton = Squirrel.skeleton(body,bark:bark)
+        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,colour:colour)
+    }
+
+    /// The same for any set of bones. `tone` is this animal's own colour, as a share of the one in the file,
+    /// and `size` how large it is.
+    func draw(_ e: some ForestDrawing, bones skeleton: [Rig.Segment], shown: Float, eye: SIMD3<Float>, fov: Float, height: Int,
+              tone: F4 = F4(1,1,1,0), size: Float = 1, colour: MTLRenderPipelineState? = nil) {
+        #if PROFILE_SCENE
+        let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
+        #endif
         var rows: [SIMD4<Float>] = []
         rows.reserveCapacity(Self.bones+(colour == nil ? 0 : 6000))
         for (bone,inverse) in zip(skeleton,rest) {
@@ -497,7 +524,7 @@ final class SquirrelModel {
         }
         let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
         var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []
-        if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown)}
+        if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown,size:size*small)}
         // The sun's pass writes the bones, the eye's the same with the hair it sees.
         if rows != written {
             turn = (turn+1)%Self.copies
@@ -506,7 +533,7 @@ final class SquirrelModel {
         }
         func send(_ part: Rig.Part) {
             let range = parts[part.rawValue]
-            e.mesh(vertices,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:.zero,part:[5,0,0,0]),wind:rigs[turn])
+            e.mesh(vertices,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:.zero,part:[5,0,0,0],tone:tone),wind:rigs[turn])
             e.indexed(indices,count:range.count,type:.uint32,offset:range.offset,base:0)
         }
         guard let colour else {
@@ -519,7 +546,7 @@ final class SquirrelModel {
         #endif
         for d in draws {
             e.mesh(strands,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:F4(Float(d.steps),0,0,0),
-                   part:[5,UInt32(d.first),0,0]),wind:rigs[turn])
+                   part:[5,UInt32(d.first),0,0],tone:tone),wind:rigs[turn])
             e.indexed(ribbons[d.steps]!,count:d.hairs*(d.steps*6-3),type:.uint16,offset:0,base:0,instances:d.count)
         }
         e.pipeline(skin)
@@ -531,7 +558,7 @@ final class SquirrelModel {
     /// Adds to `rows` a line for each clump of hair that can be seen, as strandVertex reads it. A hair is
     /// to be about a pixel wide: where it would be finer, fewer and wider ones cover the same. As that
     /// goes by the distance alone, the coat thins out evenly on the camera's way back.
-    private func choose(_ rows: inout [SIMD4<Float>], eye: SIMD3<Float>, pixels: Float, near: Bool, shown: Float)
+    private func choose(_ rows: inout [SIMD4<Float>], eye: SIMD3<Float>, pixels: Float, near: Bool, shown: Float, size: Float)
         -> [(steps: Int, hairs: Int, first: Int, count: Int)] {
         for key in drawn.indices {drawn[key].removeAll(keepingCapacity:true)}
         let kinds = Rig.Tuft.allCases
@@ -545,7 +572,7 @@ final class SquirrelModel {
                 let to = eye-place, far = max(0.05,simd_length(to))
                 let facing = simd_dot(simd_normalize(SIMD3((x*way).sum(),(y*way).sum(),(z*way).sum())),to)/far
                 var share: Float = 1, wider: Float = 1
-                let wide = c.size.x*pixels/far
+                let wide = c.size.x*size*pixels/far
                 if kind == .whiskers {
                     // From afar they are too fine to show.
                     share = min(1,max(0,scaleOf(pixels/far)))
@@ -568,7 +595,7 @@ final class SquirrelModel {
                 let hairs = share*shown*c.size.w
                 if hairs < 0.05 {continue}
                 let steps = near ? kind.steps.near : kind.steps.far, eighth = min(8,Int(hairs/8)+1)
-                drawn[steps*16+eighth].append(SIMD4(Float(i),hairs,wider,shown))
+                drawn[steps*16+eighth].append(SIMD4(Float(i),hairs,wider*size,shown))
             }
         }
         var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []

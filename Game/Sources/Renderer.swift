@@ -864,6 +864,7 @@ final class OakModel: @unchecked Sendable {
     fileprivate let life: LifeMesh
     let robins: RobinPerches
     let bramble: Bramble
+    let visitors: [Visitor.Place]
     fileprivate let strips: TrunkStrips
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
@@ -916,6 +917,7 @@ final class OakModel: @unchecked Sendable {
         life = try LifeMesh(device, grove)
         robins = try RobinPerches(device, grove)
         bramble = try Bramble(device, grove)
+        visitors = Visitor.places(grove)
         residency = Residency.ready(device,buffers)
     }
 
@@ -1006,8 +1008,9 @@ final class Renderer {
     let bee: BeeModel
     private let kinds: KindModel
     private let birch: BirchModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch]}
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor]}
     private let squirrel: SquirrelModel
+    let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
     /// The height of the picture being drawn, in pixels: hairs are finer than one.
@@ -1133,6 +1136,7 @@ final class Renderer {
         birch = try BirchModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
+        visitor = try VisitorModel(kit,like:squirrel)
     }
 
     // MARK: Trees
@@ -1556,6 +1560,21 @@ final class Renderer {
             if let other {trees.append((other.model,arrived ? pose.tree : pose.tree+1,SIMD3(other.place.origin.x,other.place.origin.y,other.place.origin.z)))}
             robin.draw(encoder,trees:trees.map {(perches:$0.0.robins,number:$0.1,foot:$0.2)},pose:pose,frame:frame,volume:clip,height:pixels,shadow:near,after:near ? shade : main)
             bee.draw(encoder,trees:trees.map {(bramble:$0.0.bramble,number:$0.1,foot:$0.2)},pose:pose,frame:frame,volume:clip,height:pixels,robin:robin,shadow:near,after:near ? shade : main)
+        }
+        if draws("visitor") {
+            // Where the robin sits, nobody else comes.
+            let number = pose.tree+(arrived ? 1 : 0), next = other?.model
+            visitor.taken = {tree in
+                guard let model = tree == number ? own : next else {return []}
+                let here = tree == pose.tree
+                let perch = Robin.resident(model.robins.list,tree:tree,wood:pose.wood) {
+                    pose.climbed+($0.height-pose.height+(here ? 0 : pose.course.length))/3
+                }
+                return perch.map {[model.robins.list[$0].height]} ?? []
+            }
+            var trees = [(places:own.visitors,number:pose.tree+(arrived ? 1 : 0),foot:SIMD3<Float>.zero)]
+            if let other, other.place.origin.w >= 1 {trees.append((other.model.visitors,arrived ? pose.tree : pose.tree+1,SIMD3(other.place.origin.x,other.place.origin.y,other.place.origin.z)))}
+            visitor.draw(encoder,trees:trees,pose:pose,frame:frame,volume:clip,height:pixels,shadow:near,after:near ? shade : main,soft:softState,solid:depthState)
         }
         drawFinds(encoder,pose:pose)
         guard draws("next") else {return}
