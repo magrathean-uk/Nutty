@@ -130,6 +130,7 @@ final class Metal4Drawing: ModernDrawing {
             if let effects { resident.addAllocation(effects.copy) }
         }
         resident.commit()
+        resident.requestResidency()
         queue.addResidencySet(resident)
     }
 
@@ -141,9 +142,14 @@ final class Metal4Drawing: ModernDrawing {
 
     private func attend(to models: [OakModel]) throws {
         for model in models where !trees.contains(where: { $0.model === model }) {
-            let set = try scene.device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
-            for buffer in model.buffers { set.addAllocation(buffer) }
-            set.commit()
+            // The tree brings its set along, at hand since it was built. Making one here takes the main thread
+            // as long as several frames.
+            let set: MTLResidencySet
+            if let ready = model.residency as? MTLResidencySet { set = ready } else {
+                set = try scene.device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
+                for buffer in model.buffers { set.addAllocation(buffer) }
+                set.commit()
+            }
             queue.addResidencySet(set)
             trees.append((model, set, 0))
         }

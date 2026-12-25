@@ -23,6 +23,50 @@ struct PoseTimingChecks {
         }
     }
 
+    /// The frame clock of the phone. Work begins 0.3 to 4 ms after a slot opens, and now and then so late
+    /// that one or two slots are lost.
+    static func slots() {
+        for hz in [30,60,80,120] {
+            var clock = FrameSlots(), last = 0.0, lastBegan = 0.0, worst = 0.0, rough = 0.0
+            let period = 1/Double(hz)
+            var slot = 0
+            for i in 1...20000 {
+                slot += i%997 == 0 ? 3 : i%331 == 0 ? 2 : 1
+                let opened = 50+Double(slot)*period, luck = 0.5+0.5*sin(Double(i)*1.731)*sin(Double(i)*0.37)
+                let began = opened+0.0003+0.0037*luck
+                let moment = clock.moment(opened:opened,closes:opened+period,now:began)
+                precondition(moment <= began && moment > last)
+                if i > 1 {
+                    // As many slots pass in the picture as on the display.
+                    let gap = i%997 == 0 ? 3.0 : i%331 == 0 ? 2.0 : 1.0
+                    worst = max(worst,abs(moment-last-gap*period))
+                    rough = max(rough,abs(began-lastBegan-gap*period))
+                }
+                (last,lastBegan) = (moment,began)
+            }
+            print(String(format:"Frame clock %d Hz: worst step off by %.4f ms, %.2f ms without it",hz,worst*1000,rough*1000))
+            precondition(worst < 1e-6 && rough > 0.002)
+        }
+        // The callback itself comes too late for its slot, and the next one right behind it.
+        var clock = FrameSlots()
+        let p = 1/60.0
+        _ = clock.moment(opened:10,closes:10+p,now:10.001)
+        let late = clock.moment(opened:10+p,closes:10+2*p,now:10+2*p+0.004)
+        precondition(abs(late-(10+2*p)) < 1e-9)
+        var last = late
+        for i in 0..<60 {
+            let opened = 10+Double(2+i)*p, next = clock.moment(opened:opened,closes:opened+p,now:opened+0.005)
+            precondition(next-last > 0.89*p && next-last < 1.01*p)
+            last = next
+        }
+        precondition(abs(last-(10+61*p)) < 0.01*p,"It does not find back to its slot")
+        // Nonsense from the system, and a rest of a minute.
+        for (opened,closes) in [(Double.nan,1.0),(5,5),(5,4),(0,100)] {
+            precondition(clock.moment(opened:opened,closes:closes,now:70) == 70)
+        }
+        precondition(clock.moment(opened:130,closes:130+p,now:130.002) == 130)
+    }
+
     static func synthetic() {
         // Perfect delivery of frames but noisy start times. A callback can
         // be early or late. The pose can never borrow from a future step.
@@ -153,6 +197,7 @@ struct PoseTimingChecks {
     }
 
     static func main() throws {
+        slots()
         if CommandLine.arguments.count == 2 {try examine(CommandLine.arguments[1])}
         else {synthetic()}
     }

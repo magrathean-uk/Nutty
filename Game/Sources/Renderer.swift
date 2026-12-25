@@ -138,7 +138,11 @@ extension ViewPose {
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
         // It stands there from the start of the climb.
         if let course = run.next, let angle = run.crossingAngle {next = (course,angle,1)}
-        if let air = run.crossing {crossing = (air,max(0,Float(air.tick)-1+blend)/Float(Crossing.ticks))}
+        // The tick that leaves the bark is still a piece of the climb until all of it is drawn. Cut short, it
+        // threw the eye ahead by up to four centimetres.
+        if let air = run.crossing, air.tick > 0 || blend >= 1 {
+            crossing = (air,max(0,Float(air.tick)-1+blend)/Float(Crossing.ticks))
+        }
         if let fall = run.slip {
             slip = min(1,max(0,(Float(fall.tick)-1+blend)/Float(Slip.ticks)))
             // Whatever was in the air clutches at the bark, and lets go again at the end.
@@ -813,6 +817,23 @@ extension ScenePart {
     var textures: [Int:MTLTexture] {[:]}
 }
 
+/// Buffers that the graphics chip must have at hand.
+enum Residency {
+    /// Takes a while, so ask away from the main thread. They stay at hand until the answer is let go.
+    static func ready(_ device: MTLDevice, _ list: [MTLBuffer]) -> AnyObject? {
+        #if !targetEnvironment(simulator)
+        if #available(iOS 18, macOS 15, tvOS 18, *), device.supportsFamily(.apple6),
+           let set = try? device.makeResidencySet(descriptor:MTLResidencySetDescriptor()) {
+            for buffer in list {set.addAllocation(buffer)}
+            set.commit()
+            set.requestResidency()
+            return set
+        }
+        #endif
+        return nil
+    }
+}
+
 /// Everything the GPU needs of one tree. Built away from the main thread and never changed.
 final class OakModel: @unchecked Sendable {
     let bark: Bark
@@ -828,6 +849,9 @@ final class OakModel: @unchecked Sendable {
     fileprivate let trunk: GpuMesh
     #endif
     var course: Course {bark.course}
+    /// Holds the buffers ready for the graphics chip for as long as the tree is kept. Asked for where the
+    /// tree is built, because the first frame that draws it must not wait for a hundred megabytes.
+    var residency: AnyObject?
 
     init(_ device: MTLDevice, bark: Bark) throws {
         self.bark = bark
@@ -854,6 +878,7 @@ final class OakModel: @unchecked Sendable {
                            limbs:grove.limbRanges.map(\.wood))
         leaves = try LeafMesh(device, grove)
         life = try LifeMesh(device, grove)
+        residency = Residency.ready(device,buffers)
     }
 
     var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers}
@@ -1543,7 +1568,7 @@ final class Renderer {
         drawFindLight(encoder,pose:pose)
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
-        showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward)
+        if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward)}
     }
 
     /// Offscreen captures and the interactive view share the same two passes.

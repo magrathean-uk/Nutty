@@ -88,15 +88,115 @@ struct SamplePolicy {
     mutating func startAgain() {(bad,good) = (0,0)}
 }
 
+/// How often a second a phone with a fast display shows a new picture. At 5 m/s a squirrel's length goes by
+/// in three sixtieths, so more pictures are a real gain, but only when every one of them comes in time. An
+/// uneven 120 looks worse than an even 60. So it begins at 60, goes to 80 or 120 once the graphics chip
+/// has shown that it has the time, and comes down for good at the first lasting trouble.
+struct RatePolicy {
+    static let steps = [60,80,120]
+    /// Seconds in a row that have to look easy before it goes up, and hard before it comes down.
+    static let calm = 3, trouble = 2
+    /// The start screen costs a fifth less than the climb. On top of that a quarter of the time stays free
+    /// for whatever else the phone does.
+    private static let dearer = 1.25, share = 0.75
+    private(set) var rate = 60
+    /// A rate that failed is not tried again before the next launch, so that it can never swing.
+    private(set) var ceiling = 120
+    private var bad = 0, wanted = 60, easy = 0
+
+    /// One second at `rate`. `time` is what nine out of ten frames stayed under, in seconds.
+    mutating func second(frames: Int, late: Int, time: Double, samples: Int, tired: Bool) {
+        if tired {
+            ceiling = 60
+            fall()
+            return
+        }
+        guard frames >= 20 else {return}
+        bad = late*20 > frames || time*Double(rate) > 0.92 ? bad+1 : 0
+        if bad >= Self.trouble {
+            // Trouble at 60, as while the game still comes up, says nothing about a calm phone later on.
+            if let lower = Self.steps.last(where:{$0 < rate}) {ceiling = lower}
+            fall()
+            return
+        }
+        // Four samples count for more than the higher rate.
+        let goal = samples < SamplePolicy.full ? rate : Self.steps.last {
+            $0 <= ceiling && time*Self.dearer <= Self.share/Double($0)
+        } ?? 60
+        easy = goal > rate ? easy+1 : 0
+        wanted = goal
+    }
+    private mutating func fall() {
+        rate = min(rate,ceiling)
+        (bad,easy,wanted) = (0,0,rate)
+    }
+    /// Asked before each frame, as for the samples: up only where nobody sees the step.
+    mutating func rise(covered: Bool) {
+        guard covered, easy >= Self.calm, wanted > rate else {return}
+        rate = wanted
+        (bad,easy) = (0,0)
+    }
+}
+
+extension Renderer {
+    /// Draws one small picture of every kind that a run has, on the loading thread. The driver finishes
+    /// pipelines and fetches textures at their first use, and that must not fall into the climb. The
+    /// start screen, for one, never draws the wood round about.
+    func rehearse() throws {
+        let size = (width:120,height:260)
+        func surface(_ format: MTLPixelFormat) throws -> MTLTexture {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:size.width,height:size.height,mipmapped:false)
+            d.usage = .renderTarget
+            d.storageMode = .private
+            guard let made = device.makeTexture(descriptor:d) else {throw Failure.noBuffer}
+            return made
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = try surface(Self.colourFormat)
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.depthAttachment.texture = try surface(.depth32Float)
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .dontCare
+        pass.depthAttachment.clearDepth = 1
+        let course = trees.last!.course
+        /// The first metres of this wood in which it pours.
+        let wet = (40...400).first {Weather.at(metres:Float($0),seed:7).rain > 0.4} ?? 60
+        for (height,chase,climbed,menu) in [(Float(0),Float(1),0,Float(1)),(4,1,4,0),(12,0,12,0),(20,1,wet,0)] {
+            var p = ViewPose(height:height,angle:0.4,stride:height/0.42,time:3)
+            (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,chase)
+            (p.wood,p.climbed,p.menu,p.perch,p.rush) = (7,Float(climbed),menu,menu,1-menu)
+            p.broken = course.boughs.isEmpty ? [] : [(0,0.2)]
+            p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.sky.x)
+            let command = try encode(p,into:pass,aspect:Float(size.width)/Float(size.height))
+            command.commit()
+            command.waitUntilCompleted()
+            if let error = command.error {throw error}
+        }
+    }
+}
+
 /// What the frames of the running second were like, gathered wherever the graphics chip reports them.
 private struct Tally: Sendable {
     var frames = 0, late = 0, busy = 0.0, last = 0.0
+    /// Frames by the time they took, in quarters of a millisecond.
+    var times = [Int](repeating:0,count:161)
+    /// The time that nine out of ten stayed under.
+    var usual: Double {
+        var left = frames/10
+        for i in times.indices.reversed() {
+            left -= times[i]
+            if left < 0 {return Double(i+1)/4000}
+        }
+        return 0
+    }
     mutating func add(_ result: GPUResult, period: Double) {
         guard result.error == nil, result.end > result.start, result.start > 0 else {return}
         let long = result.end-result.start, gap = result.end-last
         // A gap that the chip had no part in would not close with fewer samples.
         if long > 0.92*period || (gap > 1.5*period && gap < 0.25 && long > 0.5*period) {late += 1}
         frames += 1
+        times[min(160,Int(long*4000))] += 1
         busy += long/period
         last = result.end
     }
@@ -130,9 +230,20 @@ final class Presentation {
     /// Only a phone or a Mac at play steps down. Whoever names a number of samples gets that number.
     private let mayStep: Bool
     private var sampling = SamplePolicy()
+    /// Only where the display follows the game and nobody has asked for one rate.
+    private let mayHurry: Bool
+    private var pace = RatePolicy()
+    /// The most pictures a second that hold for now.
+    var holds: Int {mayHurry ? pace.rate : 120}
+    /// Told what happens here that may cost a frame.
+    var note: ((String) -> Void)?
+    /// Trees on their way out. A hundred megabytes take too long to give back in the middle of a frame.
+    private var shelf: [(model: OakModel, unusedFor: Int)] = []
+    private let cellar = DispatchQueue(label:"dev.nutty.cellar",qos:.utility)
     private let tally = OSAllocatedUnfairLock(initialState:Tally())
     private var secondBegan = 0.0, stepRate = 0
     private var building = false
+    private var waiting: [@MainActor () -> Void] = []
     private(set) var failure: String?
     private(set) var usedScaling = false
 
@@ -149,6 +260,11 @@ final class Presentation {
         // Keep both scaled modes opt-in until a given device shows a gain.
         scaling = Scaling(rawValue: environment["NUTTY_METALFX"] ?? "") ?? .off
         mayStep = scene.samples == SamplePolicy.full && environment["NUTTY_SAMPLES"] == nil
+        #if os(iOS)
+        mayHurry = mayStep && environment["AUDIT_SECONDS"] == nil
+        #else
+        mayHurry = false
+        #endif
         #if !targetEnvironment(simulator)
         if #available(macOS 26, iOS 26, tvOS 27.2, *), scene.device.supportsFamily(.metal4),
            environment["NUTTY_METAL"] != "legacy" {
@@ -160,10 +276,29 @@ final class Presentation {
         }
         #endif
         if requireModern && modern == nil { throw Renderer.Failure.noDevice }
+        // A hot phone must not wait for them when it needs them.
+        if mayStep {prepare(samples:SamplePolicy.fewer)}
+    }
+
+    /// Keeps a hand on every tree until no frame can use it any more, so that the last one to let go is
+    /// never the main thread.
+    private func mind(_ models: [OakModel]) {
+        for model in models where !shelf.contains(where:{$0.model === model}) {
+            shelf.append((model,0))
+            note?("tree taken in")
+        }
+        for i in shelf.indices {shelf[i].unusedFor = models.contains {$0 === shelf[i].model} ? 0 : shelf[i].unusedFor+1}
+        guard shelf.contains(where:{$0.unusedFor > 8}) else {return}
+        let gone = shelf.filter {$0.unusedFor > 8}.map(\.model)
+        shelf.removeAll {$0.unusedFor > 8}
+        note?("tree let go")
+        cellar.async {withExtendedLifetime(gone) {}}
     }
 
     /// Makes the pipelines for another number of samples in the background and takes them in when they are ready.
     func prepare(samples: Int, then: (@MainActor () -> Void)? = nil) {
+        // Whoever asks while they are being made is told with the first.
+        if let then {waiting.append(then)}
         guard !building else {return}
         building = true
         let book = scene.book
@@ -179,7 +314,9 @@ final class Presentation {
                 // Then it stays with what it has, and does not ask again.
                 case .failure(let problem): print("No second set of pipelines",problem)
                 }
-                then?()
+                let told = self.waiting
+                self.waiting = []
+                for then in told {then()}
             }
         }
     }
@@ -206,12 +343,18 @@ final class Presentation {
             }
             // The first look, and one after a pause, only set the clock.
             if past < 1.5 {
-                sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),
-                                hot:ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue)
+                let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
+                if mayHurry && rate >= 60 {
+                    pace.second(frames:seen.frames,late:seen.late,time:seen.usual,samples:scene.sampling,
+                                tired:hot || ProcessInfo.processInfo.isLowPowerModeEnabled)
+                }
             }
             secondBegan = now
         }
-        sampling.rise(covered:pose.crossing.map {$0.progress > 0.2 && $0.progress < 0.7} ?? (pose.menu >= 1))
+        let covered = pose.crossing.map {$0.progress > 0.2 && $0.progress < 0.7} ?? (pose.menu >= 1)
+        sampling.rise(covered:covered)
+        pace.rise(covered:covered)
         if sampling.samples != scene.sampling && !scene.sample(sampling.samples) {prepare(samples:sampling.samples)}
     }
 
@@ -220,6 +363,7 @@ final class Presentation {
                 completion: GPUCompletion?) throws -> Double {
         guard let output = pass.colorAttachments[0].texture else { throw Renderer.Failure.encoding }
         guard failure == nil else { throw Renderer.Failure.encoding }
+        mind(scene.trees)
         let told: GPUCompletion?
         // Tests draw without a drawable, and keep the samples they ask for.
         if mayStep && drawable != nil {
@@ -230,7 +374,8 @@ final class Presentation {
                 completion?(result)
             }
         } else {told = completion}
-        let minimum: Double? = !displayLink && limitDuration ? 0.016 : nil
+        // A panel that can do more must not show a quick frame early.
+        let minimum: Double? = !displayLink && limitDuration ? 0.96/Double(max(1,rate)) : nil
         if let modern {
             if scaling == .adaptive { resolution.setRate(rate) }
             let useFX = scaling == .on || resolution.scaled

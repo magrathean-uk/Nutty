@@ -192,11 +192,56 @@ struct GraphicsChecks {
         print("The rule for samples passed")
     }
 
+    /// The rule for 60, 80 and 120 Hz: up only on proof and out of sight, down at lasting trouble and never back.
+    static func testRate() {
+        func run(_ p: inout RatePolicy, _ seconds: Int, ms: Double, late: Int = 0, samples: Int = 4, tired: Bool = false, covered: Bool = true) {
+            for _ in 0..<seconds {
+                p.second(frames:p.rate,late:late,time:ms/1000,samples:samples,tired:tired)
+                p.rise(covered:covered)
+            }
+        }
+        var p = RatePolicy()
+        run(&p,2,ms:4)
+        precondition(p.rate == 60)
+        run(&p,60,ms:4,covered:false)
+        precondition(p.rate == 60,"It changes in the open")
+        run(&p,1,ms:4)
+        precondition(p.rate == 120)
+        // One bad second is nothing, two are.
+        run(&p,1,ms:4,late:20);run(&p,1,ms:4)
+        precondition(p.rate == 120)
+        run(&p,2,ms:8.2,covered:false)
+        precondition(p.rate == 80 && p.ceiling == 80)
+        run(&p,900,ms:4)
+        precondition(p.rate == 80,"It tries again what failed")
+        run(&p,1,ms:4,tired:true)
+        precondition(p.rate == 60)
+        run(&p,900,ms:4)
+        precondition(p.rate == 60)
+        p = RatePolicy()
+        run(&p,60,ms:7)
+        precondition(p.rate == 80)
+        p = RatePolicy()
+        run(&p,60,ms:9)
+        precondition(p.rate == 60)
+        // A rough start at 60 does not spoil the rest.
+        p = RatePolicy()
+        run(&p,5,ms:4,late:20)
+        run(&p,4,ms:4)
+        precondition(p.rate == 120)
+        // Smooth edges first.
+        p = RatePolicy()
+        run(&p,60,ms:3,samples:2)
+        precondition(p.rate == 60)
+        print("The rule for the rate passed")
+    }
+
     static func main() throws {
         // A check that traps must still show what it had measured.
         setbuf(stdout,nil)
         testPolicy()
         testSamples()
+        testRate()
         let env = ProcessInfo.processInfo.environment
         let width = Int(env["FRAME_WIDTH"] ?? "") ?? 1206
         let height = Int(env["FRAME_HEIGHT"] ?? "") ?? 2622

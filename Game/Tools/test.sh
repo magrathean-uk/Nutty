@@ -14,6 +14,8 @@ motion() {
     "$p/hand"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/PoseTiming.swift Tests/PoseTimingChecks.swift -o "$p/pose"
     "$p/pose"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/RunLog.swift Tests/RunLogChecks.swift -o "$p/runlog"
+    "$p/runlog"
     xcrun swiftc -O -whole-module-optimization -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,SampleRun}.swift Tests/DeliveryChecks.swift -o "$p/delivery"
     "$p/delivery"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt}.swift Tests/LineChecks.swift -o "$p/lines"

@@ -17,6 +17,14 @@ final class HeightCounter: ObservableObject {
         let next = Int((metres*10).rounded())
         if next != tenths {tenths = next}
     }
+    private var shown = 0.0
+    /// At full speed the tenths go by fifty times a second. Nobody can read that, and every change lays out
+    /// the label again in the middle of a frame. Ten a second look the same.
+    func show(_ metres:Float, speed:Float, at now:Double) {
+        guard speed < 2 || now-shown >= 0.1 || now < shown else {return}
+        shown = now
+        show(metres)
+    }
 }
 
 #if os(macOS)
@@ -128,7 +136,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private enum Choice: String {
         case highRate, telemetry, dragOnly, behind
         @MainActor var saved: Bool {
-            ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil && UserDefaults.standard.bool(forKey:rawValue)
+            guard ProcessInfo.processInfo.environment["AUDIT_SECONDS"] == nil else {return false}
+            #if os(iOS)
+            // As fast as the phone holds, until the player switches it off.
+            if self == .highRate && UserDefaults.standard.object(forKey:rawValue) == nil {return true}
+            #endif
+            return UserDefaults.standard.bool(forKey:rawValue)
         }
     }
     private func keep(_ choice: Choice, _ value: Bool) {
@@ -191,12 +204,61 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     // Let the layer supply one drawable per display-link tick. Don't also ask
     // MetalKit for a drawable while a link owns this layer.
     private var displayLink: CAMetalDisplayLink?
+    #if !os(macOS)
+    /// Says when each slot of the display opens, which MetalKit keeps to itself. The view still has its own
+    /// queue of drawables.
+    private var ticker: CADisplayLink?
+    private var slots = FrameSlots()
+    /// A link holds on to its target, and must not keep a session alive.
+    private final class Beat: NSObject {
+        weak var session: Session?
+        init(_ session: Session) {self.session = session}
+        @MainActor @objc func tick(_ link: CADisplayLink) {session?.view?.draw()}
+    }
+    #endif
+    #if !PRESENTATION_TEST
+    /// Always on, but not beside a measurement. See RunLog.swift.
+    private lazy var log: RunLog? = {
+        #if PANEL_CHECK
+        return nil
+        #else
+        return audited ? nil : RunLog.usual.map(RunLog.init)
+        #endif
+    }()
+    private var looked = 0.0
+    /// The account of the run just played, once it is written.
+    private func endLog(_ how: String, ends: Bool) {
+        #if os(iOS)
+        // Leaving the screen, the game may be put to sleep before the file is there.
+        let app = UIApplication.shared
+        nonisolated(unsafe) var task = UIBackgroundTaskIdentifier.invalid
+        task = app.beginBackgroundTask {app.endBackgroundTask(task);task = .invalid}
+        log?.save(how,ends:ends) {
+            DispatchQueue.main.async {app.endBackgroundTask(task);task = .invalid}
+        }
+        #else
+        log?.save(how,ends:ends)
+        #endif
+    }
+    #endif
+    private func remark(_ what: String) {
+        #if !PRESENTATION_TEST
+        log?.note(what,at:CACurrentMediaTime())
+        #endif
+    }
     private(set) var requestedRate: Int?
     private var depthTarget: MTLTexture?
 
     private func installLink(_ canvas: MTKView) {
         displayLink?.invalidate()
         displayLink = nil
+        #if !os(macOS)
+        ticker?.invalidate()
+        let beat = CADisplayLink(target:Beat(self),selector:#selector(Beat.tick(_:)))
+        beat.isPaused = true
+        beat.add(to:.main,forMode:.common)
+        ticker = beat
+        #endif
         requestedRate = nil
         depthTarget = nil
         #if !targetEnvironment(simulator)
@@ -217,6 +279,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             }
             return
         }
+        #if !os(macOS)
+        ticker?.invalidate()
+        ticker = nil
+        #endif
         let link = CAMetalDisplayLink(metalLayer:layer)
         link.isPaused = true
         link.preferredFrameLatency = latency
@@ -233,7 +299,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var busySince: Double?
     private func drawWhenReady() {
         let stopped = !loaded || !isActive || failure != nil
+        #if os(macOS)
         view?.isPaused = displayLink != nil || stopped
+        #else
+        view?.isPaused = true
+        ticker?.isPaused = stopped
+        #endif
         displayLink?.isPaused = stopped
     }
 
@@ -418,6 +489,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 let r = try Renderer(device:gpu)
                 // Both first trees stay, so that a retry never waits.
                 r.keep([.practice,Forest.opening],adding:try OakModel(gpu,bark:Bark(r.bark,course:Forest.opening)))
+                try r.rehearse()
                 return r
             }
             DispatchQueue.main.async {
@@ -435,6 +507,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     }
                     self.render = r
                     self.presentation = presentation
+                    presentation.note = { [weak self] in self?.remark($0) }
                     #if !PRESENTATION_TEST
                     self.capture?.driver += ", \(presentation.driver), colour samples \(r.samples)"
                     if let canvas, let layer = canvas.layer as? CAMetalLayer {
@@ -499,7 +572,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     #endif
 
     func setCadence() {
-        let rate = paced ? (highRate && fastDisplay ? 120 : 60) : 30
+        // What the phone holds, not what its display could do. See RatePolicy.
+        let rate = paced ? (highRate && fastDisplay ? presentation?.holds ?? 60 : 60) : 30
         // A transition can change the HUD without changing the requested
         // rate. Do not restart an unchanged display clock on every retry.
         guard let view, rate != requestedRate else {return}
@@ -508,7 +582,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             let requested = Float(rate)
             displayLink.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
         } else {
+            #if os(macOS)
             view.preferredFramesPerSecond = rate
+            #else
+            let requested = Float(rate)
+            ticker?.preferredFrameRateRange = CAFrameRateRange(minimum:requested,maximum:requested,preferred:requested)
+            #endif
         }
     }
 
@@ -527,6 +606,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb)
         }
         goesOnAt = nil
+        #if !PRESENTATION_TEST
+        log?.gap()
+        #endif
         if phase == .paused {
             run.resume()
             recording?.resume()
@@ -549,6 +631,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             forest.beginRun()
             record = false
             mark = bestShown
+            #if !PRESENTATION_TEST
+            log?.begin(at:CACurrentMediaTime(),driver:presentation?.driver ?? "",display:fastDisplay ? 120 : 60,
+                       thermal:ProcessInfo.processInfo.thermalState.word)
+            #endif
             recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime(),seed:kind == .endless ? seed : nil)
             grow()
         }
@@ -696,7 +782,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
         var held = false
         if let from = glideFrom {
-            let along = Float(now-from)/MenuView.glide
+            let along = max(0,Float(now-from)/MenuView.glide)
             (pose.menu,pose.perch) = MenuView.moving(along)
             // Over the shoulder first. Then into its head, unless the player stays behind it.
             held = along < 0.62
@@ -732,6 +818,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         run.pause()
         rateEpoch += 1
         phase = run.phase
+        counter.show(metres)
+        #if !PRESENTATION_TEST
+        log?.note("paused",at:CACurrentMediaTime())
+        log?.gap()
+        #endif
         keepBest()
         audio.pause()
         setCadence()
@@ -747,7 +838,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             listen()
         } else {
             if phase == .ready {audio.pause()}
+            #if !PRESENTATION_TEST
+            let running = phase == .climbing || phase == .paused
+            #endif
             pause()
+            #if !PRESENTATION_TEST
+            if running {endLog("left the screen",ends:false)}
+            #endif
             // The release of a held key goes to another app.
             hand.stop()
         }
@@ -763,12 +860,18 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         for event in news {
             switch event {
             case .boost(let on): audio.boost(on)
-            case .leapt: wakeTap()
+            case .hurt: remark("hit")
+            case .leapt:
+                remark("leap")
+                wakeTap()
             case .landed:
+                remark("landing")
                 grow()
                 keepBest()
                 tap(0.45)
-            case .broke: tap(0.9)
+            case .broke:
+                remark("branch broken")
+                tap(0.9)
             default: break
             }
         }
@@ -864,7 +967,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
 
     private func drawFrame(in view: MTKView, update: CAMetalDisplayLink.Update?) {
         guard let render, let presentation, view.drawableSize.height > 0 else {return}
-        let now = CACurrentMediaTime()
+        // When this frame's work began, and the moment it is drawn for.
+        let began = CACurrentMediaTime()
+        #if os(macOS)
+        let now = began
+        #else
+        let now = ticker.map {slots.moment(opened:$0.timestamp,closes:$0.targetTimestamp,now:began)} ?? began
+        #endif
         #if !PRESENTATION_TEST
         if let capture {direct(capture,in:view,at:now)}
         #endif
@@ -876,7 +985,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         lastTime = now
         let frame = Float(delta)
         if let start = goesOnAt {
-            let left = max(0,Int(((start-now)/Self.countStep).rounded(.up)))
+            let left = min(3,max(0,Int(((start-now)/Self.countStep).rounded(.up))))
             if left != countIn && glideFrom == nil {countIn = left}
             if left == 0 {
                 // The ticks of this frame take their own readings, some from before now.
@@ -931,7 +1040,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     if event == .collision {tap(0.66)}
                 }
             }
-            counter.show(metres)
+            counter.show(metres,speed:run.phase == .climbing ? run.climb.speed : 0,at:now)
             showState()
             #if os(iOS)
             primeImpact()
@@ -946,6 +1055,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 steering.stop()
                 phase = run.phase
                 endingAt = now
+                #if !PRESENTATION_TEST
+                log?.note("run ended",at:began)
+                endLog("ended",ends:true)
+                #endif
                 keepBest()
                 setCadence()
                 let lastEpoch = rateEpoch
@@ -1053,11 +1166,28 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 }
             }
             #endif
+            #if !PRESENTATION_TEST && !targetEnvironment(simulator)
+            var ticket: RunLog.Ticket?
+            if phase == .climbing, let log {
+                let main = CACurrentMediaTime()-began, size = drawable.texture
+                ticket = log.submitted(at:began,main:main,rate:requestedRate ?? 60,samples:render.sampling,width:size.width,height:size.height)
+                if let ticket {
+                    drawable.addPresentedHandler {log.shown(ticket,at:$0.presentedTime)}
+                    completion = {log.drawn(ticket,seconds:$0.end-$0.start)}
+                }
+                if began-looked >= 1 {
+                    looked = began
+                    log.condition(thermal:ProcessInfo.processInfo.thermalState.word,at:began)
+                }
+            }
+            #endif
             // CAMetalDisplayLink supplies its own presentation target.
             let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
                 displayLink: update != nil, rate: requestedRate ?? 60,
-                limitDuration: paced && fastDisplay && !highRate, completion: completion)
+                limitDuration: paced && fastDisplay && requestedRate != 120, completion: completion)
             busySince = nil
+            // It may have found that another rate holds.
+            setCadence()
             #if PRESENTATION_TEST
             _ = submitted
             #else
@@ -1065,7 +1195,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 let start = Double(previous.ticks), step = Double(run.ticks-previous.ticks)
                 audit.record(number,clock:start+step*Double(blend),step:run.ticks,
                              unadjusted:start+step*Double(rawBlend),height:pose.height,
-                             start:now,submitted:submitted,waited:waited,update:update)
+                             start:began,submitted:submitted,waited:waited,update:update)
             }
             #endif
         } catch Renderer.Failure.busy where now-(busySince ?? now) < 10 {
@@ -1097,6 +1227,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
 
     isolated deinit {
         displayLink?.invalidate()
+        #if !os(macOS)
+        ticker?.invalidate()
+        #endif
         #if os(macOS)
         if let monitor {NSEvent.removeMonitor(monitor)}
         #elseif os(iOS)
