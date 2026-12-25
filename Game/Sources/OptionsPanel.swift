@@ -77,13 +77,17 @@ struct OptionsPanel: View {
         }.pickerStyle(.segmented).labelsHidden()
         return row(control) {
             // With large text the choice goes below its name.
-            ViewThatFits(in:.horizontal) {
-                HStack(spacing:readable(14)) {
-                    Text(name).lineLimit(1).fixedSize()
-                    Spacer(minLength:0)
-                    picker.frame(minWidth:readable(200),maxWidth:readable(250))
+            // Told by the size of the text: to try both would make every choice twice while the picture waits.
+            Group {
+                if textScale < 1.2 {
+                    HStack(spacing:readable(14)) {
+                        Text(name).lineLimit(1).fixedSize()
+                        Spacer(minLength:0)
+                        picker.frame(minWidth:readable(200),maxWidth:readable(250))
+                    }
+                } else {
+                    VStack(alignment:.leading,spacing:readable(6)) {Text(name);picker}
                 }
-                VStack(alignment:.leading,spacing:readable(6)) {Text(name);picker}
             }
             .accessibilityElement(children:.contain).accessibilityLabel(name)
         }

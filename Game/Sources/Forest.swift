@@ -21,8 +21,15 @@ struct Forest: Equatable, Sendable {
         case .hard: hardOpening
         }
     }
-    private static let easyOpening = Forest(seed:2026,tempo:.easy).raise(0)
-    private static let hardOpening = Forest(seed:2026,tempo:.hard).raise(0)
+    private static let easyOpening = alike(Forest(seed:2026,tempo:.easy).raise(0))
+    private static let hardOpening = alike(Forest(seed:2026,tempo:.hard).raise(0))
+    /// They differ in their rows and in nothing that one sees from the ground, so that a tap on the pace never
+    /// changes the tree of the start screen.
+    private static func alike(_ course: Course) -> Course {
+        var course = course
+        (course.seed,course.barkTurn,course.stand) = (opening.seed,opening.barkTurn,opening.stand)
+        return course
+    }
     /// About 175 to 195 metres to a tree, and a leap every 38 seconds.
     static let stretches = 4
 
@@ -713,6 +720,8 @@ struct Forest: Equatable, Sendable {
 }
 
 extension Course {
+    /// Whose limbs and length the figure of the trunk is laid out by. For all first trees that is the same oak.
+    var figured: Course {top == .broken && ground < 1 ? Forest.opening : self}
     /// How far below a row it comes into view.
     func sight(_ row: Int) -> Float {tempo.sight*Forest.room(warm+limbs[row].height,tempo)}
 }

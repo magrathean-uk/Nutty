@@ -203,7 +203,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     bool arm=!PLAIN && i.kind>1.5f && i.kind<5.5f, find=!PLAIN && i.kind>7.5f;
     if(find){
         float3 axis=surfaceU(dx,dy,tx,ty,normalize(float3(p.z,0,-p.x)));
-        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail);
+        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail,f,at);
         s.base=look.base;
         s.normal=look.normal;
         s.rough=look.rough;

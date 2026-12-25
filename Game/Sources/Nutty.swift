@@ -84,28 +84,51 @@ extension View {
         #endif
         #endif
     }
-    /// The system's own prominent button, in glass where the system has it.
-    @ViewBuilder func mainStyle() -> some View {
-        if #available(iOS 26, macOS 26, tvOS 26, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
+    /// The button that begins a climb. The remote of a television needs the system's own, which shows its focus.
+    /// Elsewhere it is a plain shape: glass makes the system blur what lies behind it, and behind it the picture
+    /// changes with every frame. It also turns light and dark by itself as leaves go by.
+    @ViewBuilder func mainStyle(_ fill: Color) -> some View {
+        #if os(tvOS)
+        if #available(tvOS 26, *) {buttonStyle(.glassProminent).tint(fill)} else {buttonStyle(.borderedProminent).tint(fill)}
+        #else
+        buttonStyle(PlateButton(fill:fill,rim:.white.opacity(0.35),shade:0.10))
+        #endif
     }
 
-    /// The plainer one, for everything else. Before glass it would be blue, so there it takes `tint`.
-    @ViewBuilder func quietStyle(tint: Color) -> some View {
-        if #available(iOS 26, macOS 26, tvOS 26, *) {
-            buttonStyle(.glass)
-        } else {
-            #if os(tvOS)
-            buttonStyle(.bordered)
-            #else
-            buttonStyle(.bordered).tint(tint)
-            #endif
-        }
+    /// The plainer one, for everything else. `round` is for a single sign.
+    @ViewBuilder func quietStyle(tint: Color, round: Bool = false) -> some View {
+        #if os(tvOS)
+        if #available(tvOS 26, *) {buttonStyle(.glass)} else {buttonStyle(.bordered)}
+        #else
+        buttonStyle(PlateButton(fill:.black.opacity(0.50),rim:.white.opacity(0.20),shade:-0.14,round:round)).tint(tint)
+        #endif
     }
 }
+
+#if !os(tvOS)
+/// A flat button for use over the living wood. Nothing behind it is read, so it costs one blend.
+struct PlateButton: ButtonStyle {
+    let fill, rim: Color
+    /// How much darker it gets under a finger. Below zero it gets lighter.
+    let shade: Double
+    var round = false
+    @Environment(\.controlSize) private var size
+
+    func makeBody(configuration: Configuration) -> some View {
+        let wide: CGFloat = round ? 14 : size == .extraLarge ? 26 : size == .large ? 20 : 15
+        let high: CGFloat = round ? 14 : size == .extraLarge ? 12 : size == .large ? 13 : 9
+        configuration.label
+            .foregroundStyle(.tint)
+            .padding(.horizontal,wide).padding(.vertical,high)
+            .background {
+                Capsule().fill(fill)
+                    .overlay {Capsule().fill(shade > 0 ? Color.black : .white).opacity(configuration.isPressed ? abs(shade) : 0)}
+                    .overlay {Capsule().strokeBorder(rim,lineWidth:1)}
+            }
+            .contentShape(Capsule())
+    }
+}
+#endif
 
 /// Apple TV lays out in 1,920 x 1,080 points and is read from across the room.
 /// Apple's smallest size there is 23 points, which is where this puts 13.
@@ -258,6 +281,13 @@ struct ForestView: View {
     @FocusState private var focus: Control?
     #endif
     private var playing: Bool { session.phase == .climbing }
+    private var hidden: Bool {
+        #if PANEL_CHECK
+        return session.testHidden
+        #else
+        return false
+        #endif
+    }
     private var inRun: Bool { session.failure == nil && (playing || session.phase == .paused) }
     private var cover: RunPhase { playing ? lastCover : session.phase }
     private var coverHeight: Float { playing ? lastHeight : session.metres }
@@ -368,7 +398,7 @@ struct ForestView: View {
                         .foregroundStyle(pine)
                         .frame(maxWidth:readable(280),minHeight:readable(30))
                 }
-                .mainStyle().controlSize(.extraLarge).tint(accent).padding(.top,readable(13))
+                .mainStyle(accent).controlSize(.extraLarge).padding(.top,readable(13))
                 #if os(macOS) || os(tvOS)
                 .focused($focus,equals:.start)
                 #endif
@@ -429,14 +459,14 @@ struct ForestView: View {
                             Button { session.pause() } label: {
                                 Image(systemName:session.rehearsing ? "xmark" : "pause.fill").font(.headline).frame(width:22,height:22)
                             }
-                            .quietStyle(tint:ivory).buttonBorderShape(.circle).controlSize(.large)
+                            .quietStyle(tint:ivory,round:true).buttonBorderShape(.circle).controlSize(.large)
                             .accessibilityLabel(session.rehearsing ? "Back to the result" : "Pause")
                             #if !os(tvOS)
                             Button { session.behind.toggle() } label: {
                                 Image(systemName:session.behind ? "eye" : "pawprint.fill").font(.headline).frame(width:22,height:22)
                                     .symbolEffect(.pulse,isActive:session.viewWaits)
                             }
-                            .quietStyle(tint:ivory).buttonBorderShape(.circle).controlSize(.large)
+                            .quietStyle(tint:ivory,round:true).buttonBorderShape(.circle).controlSize(.large)
                             .accessibilityLabel(session.behind ? "Through its eyes" : "From behind")
                             #endif
                         }
@@ -473,7 +503,7 @@ struct ForestView: View {
                     }
                 }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
             }
-            .climbOverlay(visible: !playing)
+            .climbOverlay(visible: !playing && !hidden)
         }
         .onChange(of: session.cuts) { _, _ in
             veil = 1

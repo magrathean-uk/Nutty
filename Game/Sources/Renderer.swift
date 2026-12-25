@@ -1305,7 +1305,7 @@ final class Renderer {
     /// 14 m of light way in steps of a quarter of a millimetre.
     static let shadowFormat: MTLPixelFormat = .depth16Unorm
     let device: MTLDevice
-    private let queue: MTLCommandQueue
+    let queue: MTLCommandQueue
     #if PROFILE_SCENE
     var stageCounters: MTLCounterSampleBuffer?
     /// Parts of the picture that Tests/CostChecks.swift leaves out, to see what each one costs.
@@ -1387,7 +1387,7 @@ final class Renderer {
     private let snow: SnowModel
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow]}
+    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1395,6 +1395,7 @@ final class Renderer {
     /// The height of the picture being drawn, in pixels: hairs are finer than one.
     var pixels = 2622
     private let finds: [GpuMesh]
+    private let findLight: FindLight
     /// An acorn on a thread of gossamer.
     private let hung: GpuMesh
     private let showers: Showers
@@ -1482,6 +1483,7 @@ final class Renderer {
         trees = [try OakModel(device,bark:Bark(bark,course:course))]
         hung = try GpuMesh(device,FindModels.hung(),label:"Acorn on a thread")
         finds = try Find.Kind.allCases.map {try GpuMesh(device,FindModels.mesh($0),label:"Find \($0)")}
+        findLight = try FindLight(kit)
         chips = try GpuMesh(device,FindModels.chips(),label:"Torn wood")
         arms = try ArmsModel(kit)
         bough = try WoodModel(kit)
@@ -2063,7 +2065,7 @@ final class Renderer {
             if let other, other.place.origin.w >= 1 {trees.append((other.model.visitors,arrived ? pose.tree : pose.tree+1,SIMD3(other.place.origin.x,other.place.origin.y,other.place.origin.z)))}
             visitor.draw(encoder,trees:trees,pose:pose,frame:frame,volume:clip,height:pixels,shadow:near,after:near ? shade : main,soft:softState,solid:depthState)
         }
-        drawFinds(encoder,pose:pose)
+        drawFinds(encoder,pose:pose,near:near)
         guard draws("next") else {return}
         if !arrived {
             var view: ClipVolume? = clip
@@ -2140,32 +2142,23 @@ final class Renderer {
                       eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:colour)
     }
 
-    /// The finds in sight, each on its place on the bark.
-    private func finds(_ pose: ViewPose, _ bark: Bark) -> [(kind: Find.Kind, place: Placement)] {
+    /// The finds in sight, each on its place on the bark, on this tree and on the next.
+    private func lying(_ pose: ViewPose) -> [FindLight.Lying] {
+        guard pose.menu < 1, let own = model(pose.course) else {return []}
+        let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true, scale = Float(pixels)/(2*ViewPose.projectionScale(aspect:0.46))
+        var woods = [FindLight.Wood](), eye = pose.height
+        if let next = pose.next, let there = model(next.course) {
+            let foot = Flight.offset(top:pose.course.length,angle:next.angle)
+            woods.append(.init(finds:next.course.finds+(pose.dare?.beyond ?? []),bark:there.bark,foot:arrived ? .zero : foot,line:arrived ? 1 : 2))
+            if arrived {eye -= foot.y}
+            woods.append(.init(finds:pose.finds,bark:own.bark,foot:arrived ? -foot : .zero,line:arrived ? 2 : 1))
+        } else {woods.append(.init(finds:pose.finds,bark:own.bark,foot:.zero,line:1))}
         // From behind, the bark below the squirrel is in view too.
-        let lowest: Float = pose.chase > 0 ? -0.8 : -0.25
-        // Far enough ahead to go for them: 8.7 m at full speed, as far as the next row.
-        let highest = 4.2+1.3*max(0,pose.speed-Climb.Tuning.climbSpeed)
-        return pose.finds.filter {(lowest...highest).contains($0.height-pose.height)}.map { find in
-            let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            return (find.kind,Placement(origin:F4(place,1),spin:F4(find.angle,find.kind != .acorn ? 1.8 : find.trail < Dare.first ? 1.5 : Dare.size,Float(find.id),0),part:[3,0,0,0],grow:Placement.on(1).grow))
+        var list = findLight.lying(woods,eye:eye,below:pose.crossing != nil ? 6 : pose.chase > 0 ? 0.8 : 0.25,scale:scale)
+        for (kind,place) in string(pose) {
+            list.append(.init(id:Int(place.spin.z),kind:kind,hangs:true,place:place,away:max(0,place.origin.y-eye)))
         }
-    }
-    /// The light about them, over the finished scene.
-    private func drawFindLight(_ encoder: some ForestDrawing, pose: ViewPose) {
-        guard draws("finds"), let own = model(pose.course) else {return}
-        let list = (pose.crossing == nil ? finds(pose,own.bark) : [])+string(pose).map {($0.kind,$0.place)}
-        if list.isEmpty {return}
-        encoder.depth(softState)
-        encoder.pipeline(showers.find)
-        for (kind,place) in list {
-            var place = place
-            // The string of a bolder leap shines as the maple keys do, to be seen from further off.
-            place.part.y = UInt32(kind == .acorn && place.spin.y > 1.5 ? Find.Kind.speed.rawValue : kind.rawValue)
-            encoder.mesh(finds[kind.rawValue].vertices,offset:0,place:place,wind:nil)
-            encoder.draw(.triangleStrip,count:4,instances:1)
-        }
-        encoder.depth(depthState)
+        return list
     }
 
     /// Dust.h counts them.
@@ -2193,37 +2186,32 @@ final class Renderer {
     }
 
     /// What is still there of the string that leads to a bolder landing: in the air, and on the bark of the next tree.
-    private func string(_ pose: ViewPose) -> [(kind: Find.Kind, hangs: Bool, place: Placement)] {
+    private func string(_ pose: ViewPose) -> [(kind: Find.Kind, place: Placement)] {
         // Further below the edge they are smaller than a pixel or two.
         guard let dare = pose.dare, let next = pose.next, pose.height > pose.course.length-32, pose.menu <= 0,
-              let there = model(next.course)?.bark else {return []}
+              model(next.course) != nil else {return []}
         let foot = Flight.offset(top:pose.course.length,angle:next.angle), arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
-        let own = arrived ? -foot : .zero, other = arrived ? .zero : foot
-        var list: [(Find.Kind,Bool,Placement)] = []
+        let own = arrived ? -foot : .zero
+        var list: [(Find.Kind,Placement)] = []
         for (find,p) in zip(dare.flown,Flight.string(dare,top:pose.course.length,landing:.init(height:Crossing.landingHeight,angle:next.angle))) where !pose.strung.contains(find.id) {
             // They turn a little on their threads.
             let turn = 0.5*sin(pose.time*0.7+Float(find.id)*2.1)
-            list.append((find.kind,true,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,Dare.hanging,Float(find.id),0),part:[3,0,0,0])))
-        }
-        if pose.crossing != nil, let here = model(pose.course)?.bark {
-            for find in dare.lead where !pose.strung.contains(find.id) {
-                let p = Course.radial(find.angle)*(here.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-                list.append((find.kind,false,Placement(origin:F4(p+own,1),spin:F4(find.angle,Dare.size,Float(find.id),0),part:[3,0,0,0],
-                                                       grow:Placement.on(arrived ? 2 : 1).grow)))
-            }
-        }
-        for find in dare.beyond {
-            let p = Course.radial(find.angle)*(there.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            list.append((find.kind,false,Placement(origin:F4(p+other,1),spin:F4(find.angle,find.kind == .acorn ? Dare.size : 1.8,Float(find.id),0),part:[3,0,0,0],
-                                                   grow:Placement.on(arrived ? 1 : 2).grow)))
+            list.append((find.kind,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,find.kind == .acorn ? Dare.hanging : FindModels.size(find.kind),Float(find.id),0),part:[3,0,0,0])))
         }
         return list
     }
-    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
-        for (kind,hangs,place) in string(pose) {(hangs ? hung : finds[kind.rawValue]).draw(encoder,place:place)}
+    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose, near: Bool) {
+        // The sun's map reaches no further than this.
+        let list = draws("finds") ? lying(pose) : []
+        if !near && pose.crossing == nil {
+            let up = pose.cameFrom == nil ? 1 : max(0,min(1,(pose.height-Crossing.landingHeight)/2))
+            findLight.lightBark(encoder,list,share:up*up*(3-2*up),then:main,soft:softState,solid:depthState)
+        }
+        for one in list where !near || one.away < ClipVolume.sunReach {
+            (one.hangs ? hung : one.away > FindLight.plain ? findLight.far[one.kind.rawValue] : finds[one.kind.rawValue]).draw(encoder,place:one.place)
+        }
         guard pose.crossing == nil, let own = model(pose.course) else {return}
         let bark = own.bark
-        for (kind,place) in finds(pose,bark) {finds[kind.rawValue].draw(encoder,place:place)}
         // A paw that lands hard now and then kicks a few crumbs of bark loose.
         if let steps = pose.steps, pose.bounding > 0.5, pose.slip == 0, !pose.reduced {
             for paw in [Climb.Paw.rightHand,.leftFoot] {
@@ -2295,7 +2283,7 @@ final class Renderer {
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame.near, colour: main)
         bee.wings(encoder)
-        drawFindLight(encoder,pose:pose)
+        if draws("finds") {findLight.draw(encoder,lying(pose),pose:pose,air:showers.find,soft:softState,solid:depthState)}
         drawPuffs(encoder,pose:pose)
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0

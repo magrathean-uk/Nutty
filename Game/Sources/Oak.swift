@@ -240,21 +240,22 @@ struct Bark {
                   between(0.070,0.088),figure.ribs.z*0.25+between(-0.07,0.07))
         }
         // Burls and the wound sit on open bark, most of them where the climb can see them.
+        let lay = course.figured
         func open(_ low: Float, _ high: Float) -> SIMD2<Float> {
             var best = SIMD2<Float>(0,low), room: Float = -1
             for _ in 0..<24 where room < 0.45 {
                 let a = between(-1.5,1.5), y = between(low,high)
                 var clear: Float = 1
-                for limb in boughs {clear = min(clear,gap(limb,a,y))}
+                for limb in lay.boughs {clear = min(clear,gap(limb,a,y))}
                 for other in figure.burls {clear = min(clear,hypot((a-other.x)*Course.radius,y-other.y)-0.3)}
                 if clear > room {room = clear;best = SIMD2(a,y)}
             }
             return best
         }
-        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(max(0,course.length-18)/15)
+        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(max(0,lay.length-18)/15)
         for i in 0..<burls {
             let low = 9+7*Float(i-1)
-            let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,course.length-1.5))
+            let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,lay.length-1.5))
             figure.burls.append(SIMD4(at.x,at.y,share*between(0.030,0.038),either()))
         }
         let at = open(1.2,2.8)
@@ -275,6 +276,11 @@ struct Bark {
                 if random.next() < 0.6 {figure.burrs.append(SIMD3(a+between(0.35,0.6),y+between(-0.2,0.25),size*0.7))}
             }
             figure.burrs.sort {$0.y < $1.y}
+        }
+        // Laid out by the limbs of another oak, one may have come under a limb of this one.
+        if lay != course {
+            let clear = figure.burls.filter {burl in boughs.allSatisfy {gap($0,burl.x,burl.y) >= 0.25}}
+            figure.burls = clear
         }
 
         if habit.hollows > 0 {

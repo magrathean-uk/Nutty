@@ -367,6 +367,8 @@ inline half3 lensColour(half3 c,constant LensFrame& l,half fire=0) {
     half red=saturate((c.r-1.9h*c.g)/max(c.r,.0002h));
     // Fire is red of itself. It has next to no blue, which no lit bark is without.
     if(fire>0.h)red*=1.h-fire*smoothstep(.13h,.06h,c.b/max(c.r,.0002h));
+    // Only a ripe berry is redder than any light on bark or fur. It keeps its red.
+    red*=1.h-smoothstep(.76h,.92h,red);
     c=mix(c,y*half3(1.45h,.93h,.50h),.68h*red);
     // Where that light does not fall, the bark is seen by the sky.
     c=mix(c,y*half3(1.06h,.98h,.93h),.45h*red*(1.h-smoothstep(.30h,.75h,t)));

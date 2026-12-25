@@ -98,7 +98,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// Metres of the run on the screen, and the best of the chosen kind.
     var bestAcorns: Int {records.mostAcorns}
     var bestEndless: Float {Float(records.best(tempo))}
-    /// The pace of the next run. Its first tree is grown at once, away from the main thread.
+    /// The pace of the next run. Its first tree is grown at once, away from the main thread. The start screen does
+    /// not change with it: all first trees look the same from there, and the new one comes in with the press on Start.
     @Published var tempo = Session.fresh ? .standard : UserDefaults.standard.string(forKey:"pace").flatMap(Tempo.init) ?? .standard {
         didSet {
             guard tempo != oldValue else {return}
@@ -157,10 +158,24 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         }
     }
     @Published private(set) var brightDisplay = false
+    /// How far the light above white is let out, from 0 to 1. It comes and goes within half a second, and the view only
+    /// changes its kind of picture while there is none of it, when both kinds look the same.
+    private var widened: Float?
+    private var plainFrames = 0
+    private func widen(_ view: MTKView, _ seconds: Float) -> Float {
+        let goal: Float = brightHighlights ? 1 : 0, now = widened ?? goal, step = min(0.05,max(0,seconds))/0.5
+        let next = now < goal ? min(goal,now+step) : max(goal,now-step)
+        widened = next
+        guard view.colorPixelFormat == WideLight.format else {return 1}
+        // A few pictures without any go ahead, so that none of the others is still on its way to the screen.
+        plainFrames = next == 0 ? plainFrames+1 : 0
+        if plainFrames > 6 {dressView()}
+        return 1+(WideLight.room(view)-1)*(next*next*(3-2*next))
+    }
     /// Gives the view the pictures it can show. It holds from the next frame.
     private func dressView() {
         guard let view else {return}
-        let possible = WideLight.possible(view), wide = possible && brightHighlights
+        let possible = WideLight.possible(view), wide = possible && (brightHighlights || ((widened ?? 0) > 0 || plainFrames < 6) && view.colorPixelFormat == WideLight.format)
         if brightDisplay != possible {brightDisplay = possible}
         if (view.colorPixelFormat == WideLight.format) != wide {WideLight.dress(view,wide)}
     }
@@ -270,6 +285,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     var testRenderer: Renderer? {render}
     private(set) var testPose: ViewPose?
     private(set) var testDrawn: Double?
+    /// Given every picture once it is on its way.
+    var testTaken: ((CAMetalDrawable) -> Void)?
+    /// Leaves the picture without anything over it.
+    @Published var testHidden = false
     var testRun: Ascent {run}
     #endif
     private let audio = WoodlandAudio()
@@ -739,7 +758,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
         if page != nil {open(nil)}
-        if phase != .paused && preparing {wanted = true;return}
+        if phase != .paused && preparing {
+            wanted = true
+            // Now somebody waits for it.
+            nursery.async(qos:.userInitiated,flags:.enforceQoS) {}
+            return
+        }
         if tiltAvailable && !dragOnly && !controllerReady {
             steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb)
         }
@@ -920,7 +944,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private func know(_ course: Course, seed: UInt32, number: Int) {
         guard seed == run.seed || seed == nextSeed, course.tempo == tempo else {return}
         laidOut[seed,default:[:]][number] = course
-        if seed == run.seed && number > run.tree {run.expect(course,number:number)}
+        if seed == run.seed && number > run.tree && course.tempo == run.tempo {run.expect(course,number:number)}
     }
 
     /// Grows the tree after the one being climbed. It is needed when its foot comes in sight, half a minute
@@ -967,18 +991,19 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         if !gone.isEmpty {nursery.asyncAfter(deadline:.now()+0.5) {withExtendedLifetime(gone) {}}}
     }
     /// Grows the first tree of a pace that has just been chosen, so that Start and every retry find it.
-    /// The start screen then stands before it. The tree of a result stays, for practice.
+    /// The one on the screen stays until then, and so does the tree of a result, for practice. Until somebody presses
+    /// Start there is no hurry, and the picture goes first.
     private func prepare() {
         laidOut = [:]
         guard kind == .endless, let render else {return}
-        preparing = true
+        if !preparing {preparing = true}
         let tempo = tempo, bark = render.bark, device = render.device
-        nursery.async { [weak self] in
+        nursery.async(qos:.utility,flags:.enforceQoS) { [weak self] in
             let home = Forest.opening(tempo)
             DispatchQueue.main.async {
                 guard let self, self.tempo == tempo else {return}
                 if self.render?.model(home) != nil {self.prepared(nil);return}
-                self.nursery.async { [weak self] in
+                self.nursery.async(qos:self.wanted ? .userInitiated : .utility,flags:.enforceQoS) { [weak self] in
                     let model = Result {try OakModel(device,bark:Bark(bark,course:home))}
                     DispatchQueue.main.async {
                         guard let self, self.tempo == tempo else {return}
@@ -993,11 +1018,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     private func prepared(_ model: OakModel?) {
         preparing = false
-        if phase == .ready {
-            run = Ascent(kind,tempo:tempo)
-            previous = run
-            cuts += 1
-        }
         if let model {
             let kept = [.practice,model.course,run.climb.course]+(ended?.next.map {[$0]} ?? [])
             let gone = render?.keep(kept,adding:model) ?? []
@@ -1498,13 +1518,17 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #endif
             // CAMetalDisplayLink supplies its own presentation target.
             // The room above white changes with the light in the room, so it is asked for each time.
-            render.lens?.room = drawable.texture.pixelFormat == WideLight.format ? WideLight.room(view) : 1
+            let room = widen(view,frame)
+            render.lens?.room = drawable.texture.pixelFormat == WideLight.format ? room : 1
             recorder?.place(pose,run,render,drawable,rate:requestedRate ?? 60)
             let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
                 displayLink: update != nil, rate: requestedRate ?? 60,
                 limitDuration: paced && fastDisplay && requestedRate != 120, completion: completion)
             busySince = nil
             recorder?.handed(at:submitted)
+            #if PANEL_CHECK
+            testTaken?(drawable)
+            #endif
             // It may have found that another rate holds.
             setCadence()
             #if PRESENTATION_TEST

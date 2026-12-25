@@ -72,7 +72,7 @@ struct Dare: Equatable, Sendable {
     static let first = 1000
     /// For the picture: they are the fat ones of the year, larger than those that lie along the way.
     /// Those in the air come close to the camera and are seen against the sky.
-    static let size: Float = 1.9, hanging: Float = 1.55
+    static let hanging: Float = 2
 
     /// `course` is left at `from`, the side of the usual leap, for `next`.
     init?(_ course: Course, from angle: Float, to next: Course, tree: Int) {

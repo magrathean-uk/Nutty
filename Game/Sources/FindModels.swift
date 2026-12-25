@@ -1,4 +1,4 @@
-import Foundation
+import MetalKit
 import simd
 
 /// The four things to pick up, and the wood a Fireball tears off, as small closed meshes.
@@ -8,18 +8,33 @@ import simd
 /// the bark, so each outline is shaped to read in the X-Z plane.
 ///
 /// `position.w` is the material: 8 shell, 9 cup and stalks, 10 berry, 11 wing, 12 spider's silk,
-/// 13 resin, 14 torn wood, 15 leaf, 16 moss. Every triangle carries one material and winds
+/// 13 resin, 14 torn wood, 15 leaf. Every triangle carries one material and winds
 /// anticlockwise seen from outside. The charts in `uvAux`:
-/// shell x round, y cup end to tip; cup x round, y scale root to tip, z shade of one scale;
+/// shell x round, y cup end to tip; cup x round, y stalk to rim, z = 2 where Finds.h draws the scales;
 /// berry x round, y point to crown; wing x root to tip, y thick edge to thin, and y = -1
 /// on the nutlet; resin is worked out from its place; leaf x across, y stalk to tip, z = 1 below;
-/// moss y root to tip, z random; torn wood x along in metres, y = 1 on the bark face, z number / 24,
+/// torn wood x along in metres, y = 1 on the bark face, z number / 24,
 /// w random.
 enum FindModels {
     static let chipCount = 24
+    /// How many times the size of its mesh a find is drawn. They are larger than in nature, so that one sees them at
+    /// 7 m/s. The fireball has its own light and keeps its size.
+    static func size(_ kind: Find.Kind) -> Float {kind == .acorn ? 2.55 : kind == .fireball ? 1.8 : 3.06}
+    /// Half its width and half its height as it lies there, in metres.
+    static func extent(_ kind: Find.Kind) -> SIMD2<Float> {
+        switch kind {
+        case .acorn: SIMD2(0.050,0.042)
+        case .heart: SIMD2(0.052,0.050)
+        case .speed: SIMD2(0.080,0.040)
+        case .fireball: SIMD2(0.024,0.040)
+        }
+    }
 
-    static func mesh(_ kind: Find.Kind) -> OakMesh {
+    /// `far` leaves out the teeth of the leaves, which are finer than a pixel from some metres off. The outline stays, so
+    /// that nothing moves where one follows the other.
+    static func mesh(_ kind: Find.Kind, far: Bool = false) -> OakMesh {
         var maker = Maker()
+        maker.far = far
         switch kind {
         case .acorn: maker.acorn()
         case .heart: maker.strawberry()
@@ -29,7 +44,7 @@ enum FindModels {
             return maker.mesh
         case .fireball: maker.resin()
         }
-        return maker.settled(kind == .acorn ? 2.6 : 0.4)
+        return maker.settled(kind == .fireball ? 0.4 : 0.2)
     }
 
     /// Splinters and flakes, each centred on the origin with its long side on X, so that the
@@ -45,7 +60,7 @@ enum FindModels {
     static func hung() -> OakMesh {
         var maker = Maker()
         maker.acorn()
-        let turned = simd_quatf(from: simd_normalize(V3(-0.83, -0.22, -0.47)), to: simd_normalize(V3(0.22, -0.96, 0.17)))
+        let turned = simd_quatf(from: acornWay, to: simd_normalize(V3(0.22, -0.96, 0.17)))
         for i in maker.mesh.vertices.indices {
             let v = maker.mesh.vertices[i], p = turned.act(V3(v.position.x, v.position.y, v.position.z)), n = turned.act(V3(v.normal.x, v.normal.y, v.normal.z))
             maker.mesh.vertices[i].position = SIMD4(p, v.position.w)
@@ -67,10 +82,11 @@ enum FindModels {
         static let resin: Float = 13
         static let wood: Float = 14
         static let leaf: Float = 15
-        static let moss: Float = 16
     }
 
     private static let mm: Float = 0.001
+    /// Where the point of the nut looks: down the trunk to the one who comes up, a little to the side and off the bark.
+    private static let acornWay = simd_normalize(SIMD3<Float>(-0.83, -0.52, 0.19))
     private static let turn = Float.pi * 2
 
     /// A right-handed frame: turning from `u` to `w` is anticlockwise seen from `axis`.
@@ -94,6 +110,7 @@ enum FindModels {
 
     private struct Maker {
         var mesh = OakMesh()
+        var far = false
 
         // MARK: - Surfaces
 
@@ -233,59 +250,34 @@ enum FindModels {
 
         // MARK: - Acorn
 
-        /// Tilted on its belly with the point low on the left and the cup raised on the right,
-        /// so that the whole length shows from below.
+        /// It rests on its cup and shows the smooth nut to the eye below, the cup behind it.
         mutating func acorn() {
-            let basis = Basis(.zero, V3(-0.83, -0.22, -0.47))
+            let basis = Basis(.zero, FindModels.acornWay)
             let nut: [V2] = [V2(0, 0), V2(0.7, 4.6), V2(2.6, 7.2), V2(5.8, 8.6), V2(9.8, 9.0), V2(14.2, 8.7),
                              V2(18.0, 7.7), V2(21.2, 6.0), V2(23.4, 4.1), V2(24.6, 2.4), V2(25.1, 1.2),
                              V2(25.7, 0.85), V2(26.2, 0)]
             lathe(basis, nut, sides: 22, Material.shell)
             let outer: [V2] = [V2(-2.8, 0), V2(-2.4, 3.6), V2(-1.2, 6.5), V2(0.8, 8.6), V2(3.3, 9.8),
                                V2(6.1, 10.3), V2(8.8, 10.4), V2(10.9, 10.1)]
-            lathe(basis, outer + [V2(11.5, 9.4), V2(10.8, 8.2), V2(4.5, 0)], sides: 22, Material.cup, shade: 0.72)
-
-            // Overlapping scales, root towards the stalk and tip towards the rim.
+            let first = mesh.vertices.count, whole = outer + [V2(11.5, 9.4), V2(10.8, 8.2), V2(4.5, 0)]
+            lathe(basis, whole, sides: 30, Material.cup, shade: 0.9)
+            // Finds.h draws the scales: along runs from the stalk to the rim in equal steps, and 2 says that there are some.
             var lengths: [Float] = [0]
-            for i in 1..<outer.count { lengths.append(lengths[i-1] + simd_distance(outer[i-1], outer[i])) }
-            func skin(_ q: Float, _ a: Float, _ lift: Float) -> V3 {
-                var i = 0
-                while i < outer.count - 2 && lengths[i+1] < q { i += 1 }
-                let t = (q - lengths[i]) / (lengths[i+1] - lengths[i])
-                let p = outer[i] + (outer[i+1] - outer[i]) * t
-                let slope = simd_normalize(outer[i+1] - outer[i])
-                let h = p.x - slope.y * lift, r = p.y + slope.x * lift
-                return basis.origin + basis.axis * (h * mm) + basis.radial(a) * (r * mm)
+            for i in 1..<whole.count { lengths.append(lengths[i-1] + simd_distance(whole[i-1], whole[i])) }
+            let end = lengths[outer.count - 1]
+            for i in first..<mesh.vertices.count {
+                let ring = Int((mesh.vertices[i].uvAux.y * Float(whole.count - 1)).rounded())
+                mesh.vertices[i].uvAux.y = min(1.05, lengths[ring] / end)
+                mesh.vertices[i].uvAux.z = 2
             }
-            let end = lengths[lengths.count - 1]
-            let rows: [(Float, Int)] = [(0.22, 8), (0.36, 11), (0.50, 13), (0.64, 14), (0.78, 15), (0.91, 15)]
-            for (row, (place, count)) in rows.enumerated() {
-                for k in 0..<count {
-                    let a = turn * (Float(k) + 0.5 * Float(row & 1) + 0.12 * (noise(row, k) - 0.5)) / Float(count)
-                    let q = place * end, half = .pi / Float(count) * 1.12
-                    let size = 0.9 + 0.22 * noise(k, row + 7)
-                    let root = skin(q - 2.3, a, -0.1), left = skin(q, a - half, 0.15), right = skin(q, a + half, 0.15)
-                    let ridge = skin(q + 0.3, a, 0.82 * size), tip = skin(q + 2.3 * size, a, 0.62 * size)
-                    let u = a / turn
-                    let r = V2(u, 0.05), l = V2(u, 0.35), m = V2(u, 0.55), t = V2(u, 1)
-                    let tone = V2(noise(k + 31, row), 0)
-                    facet(root, ridge, left, (r, m, l), Material.cup, aux: tone)
-                    facet(root, right, ridge, (r, l, m), Material.cup, aux: tone)
-                    facet(ridge, tip, left, (m, t, l), Material.cup, aux: tone)
-                    facet(ridge, right, tip, (m, l, t), Material.cup, aux: tone)
-                    facet(root, left, right, (r, l, l), Material.cup, shade: 0.6, aux: tone)
-                    facet(left, tip, right, (l, t, l), Material.cup, shade: 0.6, aux: tone)
-                }
-            }
+
             let apex = basis.origin - basis.axis * (2.4 * mm)
-            let lean = simd_normalize(-basis.axis + V3(0, 0, 0.55))
+            let lean = simd_normalize(-basis.axis + V3(0.35, 0, 0.75))
             stalk([apex - basis.axis * (-0.6 * mm), apex - basis.axis * (2.2 * mm), apex + lean * (4.6 * mm),
                    apex + lean * (6.6 * mm)], [2.3, 1.45, 1.5, 1.95], sides: 8, Material.cup)
-            // Moss holds it in its furrow.
-            tuft(V3(-9, -2, -13) * mm, V2(16, 10), 54, 5)
         }
 
-        // MARK: - Leaf and moss
+        // MARK: - Leaf
 
         /// A leaf from its stalk at `foot`, `size` millimetres long and half as wide as `size.y`. `teeth` are
         /// counted along each side.
@@ -309,35 +301,12 @@ enum FindModels {
             }
         }
 
-        /// A cushion of moss: bent shoots that lean outwards from the middle.
-        mutating func tuft(_ foot: V3, _ size: V2, _ count: Int, _ salt: Int) {
-            for k in 0..<count {
-                let a = Float(k) * 2.3999632, r = ((Float(k) + 0.5) / Float(count)).squareRoot()
-                let root = foot + V3(cos(a) * r * size.x, sin(a) * r * size.y, 0) * mm
-                let lean = V3(cos(a) * r * 0.9 + noise(k, salt) - 0.5, sin(a) * r * 0.9 + noise(k, salt + 1) - 0.5, 1.15 - 0.45 * r)
-                let up = simd_normalize(lean), tall = (4.5 + 4.5 * noise(k, salt + 2)) * (1.15 - 0.35 * r) * mm
-                let side = simd_normalize(simd_cross(up, V3(sin(a * 3), cos(a * 3), 0.2))), other = simd_cross(up, side)
-                let middle = root + up * (tall * 0.5), tip = root + up * tall + V3(up.x, up.y, -0.3) * (tall * 0.25)
-                let tone = V2(noise(k, salt + 3), 0)
-                func ring(_ at: V3, _ wide: Float) -> [V3] {
-                    (0..<3).map {let b = turn * Float($0) / 3; return at + (side * cos(b) + other * sin(b)) * (wide * mm)}
-                }
-                let low = ring(root, 0.75), high = ring(middle, 0.95)
-                for i in 0..<3 {
-                    let j = (i + 1) % 3
-                    facet(low[i], low[j], high[j], (V2(0, 0), V2(0, 0), V2(0, 0.5)), Material.moss, aux: tone)
-                    facet(low[i], high[j], high[i], (V2(0, 0), V2(0, 0.5), V2(0, 0.5)), Material.moss, aux: tone)
-                    facet(high[i], high[j], tip, (V2(0, 0.5), V2(0, 0.5), V2(0, 1)), Material.moss, aux: tone)
-                }
-            }
-        }
-
         // MARK: - Strawberry
 
-        /// A ripe wild strawberry with the two full shoulders of a heart. Its point stands in a tuft of moss
-        /// and it leans back a little towards the eye above the bark.
+        /// A ripe wild strawberry with the two full shoulders of a heart. It hangs down the bark on its
+        /// stalk, with its point to the eye below, and leans on the wood.
         mutating func strawberry() {
-            let axis = simd_normalize(V3(0, 0.42, 0.9)), basis = Basis(V3(0, 0, 17.5) * mm, axis)
+            let axis = simd_normalize(V3(0, 0.66, 0.75)), basis = Basis(V3(0, 0, 14) * mm, axis)
             let rows = 26, sides = 32, unit: Float = 1.06 * mm
             /// The old heart curve, its notch half filled. `half` runs from the point to the notch.
             func outline(_ half: Float) -> V2 {
@@ -365,9 +334,9 @@ enum FindModels {
             loft(rings, along, Material.berry)
             // The calyx lies over the notch, its points turned up at the ends.
             let crown = basis.origin + axis * ((notch + 0.5) * unit)
-            for k in 0..<7 {
-                let a = turn * (Float(k) + 0.25) / 7, out = basis.radial(a)
-                leaf(crown, out + axis * 0.42, facing: axis, V2(11.5 + 2.5 * noise(k, 3), 2.6), droop: 0.10, teeth: 0, rows: 5, columns: 2)
+            for k in 0..<11 {
+                let a = turn * (Float(k) + 0.25) / 11, out = basis.radial(a)
+                leaf(crown, out + axis * (0.45 + 0.3 * noise(k, 4)), facing: axis, V2(9.5 + 4.5 * noise(k, 3), 1.55), droop: -0.32, teeth: 0, rows: 6, columns: 2)
             }
             stalk([crown - axis * mm, crown + axis * (4 * mm), crown + V3(0.5, 7, 6) * mm, crown + V3(1.5, 13, 2) * mm, V3(2.5, 27, -1) * mm],
                   [1.1, 0.9, 0.8, 0.8, 0.9], sides: 7, Material.leaf)
@@ -375,9 +344,8 @@ enum FindModels {
             for side: Float in [-1, 1] {
                 let foot = V3(side * 3, 9, 3) * mm
                 leaf(foot, V3(side * 0.88, 0.10 + 0.12 * side, 0.52), facing: V3(-side * 0.35, -0.72, 0.62), V2(30, 10.5), droop: 0.22,
-                     teeth: 8, rows: 24, columns: 6)
+                     teeth: far ? 0 : 8, rows: far ? 8 : 24, columns: far ? 2 : 6)
             }
-            tuft(V3(0, 3, 0) * mm, V2(17, 13), 120, 11)
         }
 
         // MARK: - Winged seeds
@@ -500,5 +468,165 @@ enum FindModels {
                       Material.wood, aux: aux)
             }
         }
+    }
+}
+
+/// Where finds lie, how far off they are drawn, and the light about them: a soft ray from the crown on the bark round
+/// each, a breath of glow and a few motes in the air. See Finds.h.
+final class FindLight: ScenePart {
+    /// One find in the picture.
+    struct Lying {
+        let id: Int, kind: Find.Kind, hangs: Bool
+        var place: Placement
+        /// Metres along the trunk from the eye.
+        let away: Float
+        /// Half the size of the lit patch, and the radius of the bark there.
+        var patch = SIMD2<Float>.zero
+        /// 1 near by, 0 where it is too small to be seen.
+        var seen: Float = 1
+    }
+    /// One tree with what lies on it.
+    struct Wood {
+        let finds: [Find], bark: Bark, foot: SIMD3<Float>, line: UInt32
+    }
+    private let shine: MTLRenderPipelineState
+    private let quad: MTLBuffer
+    let far: [GpuMesh]
+    var pipelines: [MTLRenderPipelineState] {[shine]}
+    var buffers: [MTLBuffer] {[quad]+far.flatMap(\.buffers)}
+    /// Finds.h has the same numbers: slices of the lit patch, the glow with its motes, and the motes of one that was taken.
+    private static let slices = 7, air = 2+6, burst = 1+16
+    /// From here on the simple meshes do, in metres.
+    static let plain: Float = 5
+    static let flight: Float = 0.34
+
+    init(_ kit: SceneKit) throws {
+        shine = try kit.shine("findShineVertex","findShinePixel")
+        quad = try kit.buffer([F4](repeating:.zero,count:4),"Light of the finds")
+        far = try Find.Kind.allCases.map {try GpuMesh(kit.device,FindModels.mesh($0,far:true),label:"Find far off \($0)")}
+    }
+
+    // MARK: Where they lie
+
+    private var rests: [SIMD4<UInt32>:SIMD2<Float>] = [:]
+    /// The distance from the middle of the trunk at which its lowest point touches the bark, and that of the bark
+    /// itself. The belly of each is round, so a ridge beside it may stand a little higher than what it lies on.
+    private func rest(_ find: Find, _ bark: Bark) -> SIMD2<Float> {
+        let key = SIMD4(bark.course.seed,find.height.bitPattern,find.angle.bitPattern,UInt32(find.kind.rawValue))
+        if let known = rests[key] {return known}
+        let size = FindModels.extent(find.kind), middle = bark.radius(find.angle,find.height)
+        var high = middle
+        for i in -4...4 {
+            for j in -3...3 {
+                let across = Float(i)/4*size.x, along = Float(j)/3*size.y, turn = across/Course.radius
+                let off = across*across+along*along, under = off/(2*0.026)
+                high = max(high,bark.radius(find.angle+turn,find.height+along)*cos(turn)-under)
+            }
+        }
+        if rests.count > 600 {rests = [:]}
+        // On a coarse ridge it would seem to float, so it never stands further off than this.
+        let made = SIMD2(min(high,middle+0.014),middle)
+        rests[key] = made
+        return made
+    }
+    /// Everything that is large enough to be seen, the nearest last. `scale` is the pixels to a metre at one metre.
+    func lying(_ woods: [Wood], eye: Float, below: Float, scale: Float) -> [Lying] {
+        var list = [Lying]()
+        for wood in woods {
+            for find in wood.finds {
+                let away = wood.foot.y+find.height-eye, size = FindModels.extent(find.kind), reach = Self.reach(size,scale)
+                guard away > -below, away < reach else {continue}
+                let rest = rest(find,wood.bark), stands = find.kind == .fireball ? rest.y-0.001 : rest.x
+                let place = Course.radial(find.angle)*stands+SIMD3(0,find.height,0)+wood.foot
+                var one = Lying(id:find.id,kind:find.kind,hangs:false,
+                                place:Placement(origin:F4(place,1),spin:F4(find.angle,FindModels.size(find.kind),Float(find.id),0),
+                                                part:[3,UInt32(find.kind.rawValue),0,0],grow:Placement.on(wood.line).grow),away:away)
+                one.patch = SIMD2(Self.patch(find.kind),rest.y-stands)
+                one.seen = Self.seen(away,reach)
+                list.append(one)
+            }
+        }
+        return list.sorted {$0.away > $1.away}
+    }
+    static func patch(_ kind: Find.Kind) -> Float {kind == .acorn ? 0.20 : 0.24}
+    /// Three pixels are the least of it.
+    private static func reach(_ size: SIMD2<Float>, _ scale: Float) -> Float {2*min(size.x,size.y)*scale/3}
+    private static func seen(_ away: Float, _ reach: Float) -> Float {
+        let t = max(0,min(1,(1-away/reach)/0.35))
+        return t*t*(3-2*t)
+    }
+
+    // MARK: One that was taken
+
+    private var before: (wood: UInt32, tree: Int, strung: Set<Int>, time: Float, list: [Lying])?
+    private var bursts: [(kind: Find.Kind, place: Placement, began: Float)] = []
+    /// Looks what has gone since the picture before.
+    private func follow(_ pose: ViewPose, _ list: [Lying]) {
+        let same = before.map {$0.wood == pose.wood && $0.tree == pose.tree && pose.time >= $0.time && pose.time-$0.time < 0.5} == true
+        if same, let before {
+            for id in pose.strung.subtracting(before.strung) {
+                guard let one = before.list.first(where:{$0.id == id && $0.kind != .fireball}) else {continue}
+                bursts.append((one.kind,one.place,pose.time))
+            }
+        }
+        if before.map({$0.wood != pose.wood || pose.time < $0.time || $0.tree != pose.tree}) == true {bursts = []}
+        bursts.removeAll {pose.time-$0.began > Self.flight}
+        before = (pose.wood,pose.tree,pose.strung,pose.time,list)
+    }
+
+    // MARK: Their light
+
+    /// The light on the bark of the tree that is climbed. It goes after the bark and before the finds, which cover it.
+    /// `share` lets it come up after a landing.
+    func lightBark(_ e: some ForestDrawing, _ list: [Lying], share: Float, then main: MTLRenderPipelineState, soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
+        let lit = list.filter {$0.kind != .fireball && !$0.hangs && $0.away < 16 && $0.place.grow.x != 2}
+        guard !lit.isEmpty, share > 0 else {return}
+        e.depth(soft)
+        e.pipeline(shine)
+        for one in lit {
+            var place = one.place
+            place.tone = F4(one.patch.x,one.patch.y,share*one.seen*max(0,min(1,(16-one.away)/5)),0)
+            e.mesh(quad,offset:0,place:place,wind:nil)
+            e.draw(.triangleStrip,count:4,instances:Self.slices)
+        }
+        e.depth(solid)
+        e.pipeline(main)
+    }
+    /// `air` is the pipeline of what floats, which adds its light.
+    func draw(_ e: some ForestDrawing, _ list: [Lying], pose: ViewPose, air: MTLRenderPipelineState, soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
+        follow(pose,list)
+        let lit = list.filter {$0.kind != .fireball}
+        guard !lit.isEmpty || !bursts.isEmpty else {return}
+        e.depth(soft)
+        e.pipeline(air)
+        for one in lit {
+            var place = one.place
+            (place.part.y,place.tone) = (UInt32(one.kind.rawValue),F4(one.patch.x,one.patch.y,one.seen,0))
+            e.mesh(quad,offset:0,place:place,wind:nil)
+            // Its motes are finer than a pixel from further off.
+            e.draw(.triangleStrip,count:4,instances:one.away < 7 && !pose.reduced ? Self.air : 2)
+        }
+        for one in bursts where !pose.reduced {
+            var place = one.place
+            (place.part.y,place.part.z,place.tone) = (UInt32(one.kind.rawValue),1,F4(0.2,0,1,(pose.time-one.began)/Self.flight))
+            e.mesh(quad,offset:0,place:place,wind:nil)
+            e.draw(.triangleStrip,count:4,instances:Self.burst)
+        }
+        e.depth(solid)
+    }
+}
+extension SceneKit {
+    /// A pipeline that multiplies what is there, as more light on it would: by the colour, and by the alpha for shade.
+    func shine(_ vertex: String, _ pixel: String) throws -> MTLRenderPipelineState {
+        let desc = MTLRenderPipelineDescriptor()
+        desc.label = pixel
+        guard let v = library.makeFunction(name:vertex), let f = library.makeFunction(name:pixel) else {throw Renderer.Failure.noShader}
+        (desc.vertexFunction,desc.fragmentFunction,desc.rasterSampleCount) = (v,f,samples)
+        desc.depthAttachmentPixelFormat = .depth32Float
+        let a = desc.colorAttachments[0]!
+        (a.pixelFormat,a.isBlendingEnabled) = (Lens.sceneFormat,true)
+        (a.sourceRGBBlendFactor,a.destinationRGBBlendFactor) = (.destinationColor,.sourceAlpha)
+        (a.sourceAlphaBlendFactor,a.destinationAlphaBlendFactor) = (.zero,.one)
+        return try book.make(device,desc)
     }
 }
