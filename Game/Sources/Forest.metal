@@ -7,6 +7,7 @@
 #include "Squirrel.h"
 #include "Finds.h"
 #include "Moss.h"
+#include "Birch.h"
 #include "Rain.h"
 #include "Shade.h"
 #include "Life.h"
@@ -105,6 +106,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,texture2d<float> bare,
     texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,bool solid) {
+    constexpr bool birch=KIND==2;
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         return half4(0,0,0,half(i.collar/255.f));
@@ -150,14 +152,16 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood) barkSurface<KIND>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
+    } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,detail,bare},PaperBark{bare,cushion,bark});
+    else if(wood) barkSurface<KIND==2 ? 0 : KIND>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
     if(f.weather.y>0.f) {
         float wet=f.weather.y;
         Wetness w;
-        if(wood) barkWet(s,w,i,spot,f,grain,detail);
+        if(wood && birch) birchWet(w,s);
+        else if(wood) barkWet(s,w,i,spot,f,grain,detail);
         else if(i.kind==2.f || i.kind==5.f) armWet(s,w,i,f,coat);
         else if(find) w=Wetness{.12f,.1f,1.4f};
         s.base=max(mix(float3(dot(s.base,float3(.24f,.65f,.11f))),s.base,1.f+.3f*wet),0.f)*(1.f-w.dim*wet);

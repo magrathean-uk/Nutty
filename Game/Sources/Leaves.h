@@ -83,6 +83,10 @@ struct Blade {
 // What a leaf is made of at one point: the light it throws back on its two sides and the light
 // it lets through.
 struct Tissue { float3 top, under, through; float rough; };
+// The leaves and twigs of the birch, in Birch.h.
+inline float3 birchHang(float4 weight,float low,constant Frame& f);
+inline Tissue birchTissue(float3 scan,float vein,float rim,float own,float turn,float2 spot);
+inline float3 birchTwig(float own,float2 at,float cone);
 
 // `scan` is the atlas, `relief` its veins and the distance from the rim. `turn` is how far the
 // leaf has gone into autumn, 0 to 1.
@@ -263,6 +267,8 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     if(l.slot>0 && length(f.eyeTime.xyz-still)>leaves0(l.slot)+1.f)return o;
     float4 weight=weights[id];
     float3 foot=still+bendOak(weight,f.breeze);
+    const bool birch=at.part.y==2;
+    if(birch)foot+=birchHang(weight,l.age,f);
     float3 toEye=f.eyeTime.xyz-foot;
     float far=length(toEye);
     // From behind the squirrel no leaf may hang between it and the eye. Those that would draw in.
@@ -288,7 +294,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float3 p,n,side;
     float stays=leafStays(l.slot,far);
     if(stays<=0.f)return o;
-    if(l.cell<48)l.length*=stays*leafGain(far);
+    if(l.cell<48)l.length*=stays*leafGain(far)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
     if(l.cell>=48) {
         // The shoot: a bent ribbon that faces the eye, thick where it starts from a node. The last
         // one ends in a bud.
@@ -319,11 +325,13 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
         // Finer than a pixel of a phone, it covers only its share of one.
         float least=.00024f*far, drawn=max(half0,least);
         p=foot+turned(l.turn,float3(0,line*l.length,bow*line*line*l.length))+along*((t-line)*l.length)+side*(x*drawn);
+        // The lower end of a hanging twig swings further than its upper one.
+        if(birch)p+=birchHang(weight,mix(l.age,l.twist*.5f+.5f,line),f)-birchHang(weight,l.age,f);
         // It is thinner than a pixel long before its leaves have gone, and fades within that.
         float going=l.slot==0 ? 1.f : 1.f-smoothstep(leaves0(l.slot)-7.f,leaves0(l.slot),far);
         o.kind=half4(2,l.age,l.own,half(half0/drawn*going));
         o.crease=half2(half(x),half(bud && t>.96f ? 1 : 0));
-        o.uv=float2(0);
+        o.uv=float2(line,l.ripple>.9f ? 1.f : 0.f);
     } else {
         device const float4* shape=reinterpret_cast<device const float4*>(list)+l.cell*6;
         float4 head=shape[0];
@@ -358,7 +366,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     // Further off the leaves draw together: the eye sees the crown and no longer each blade.
     float calm=smoothstep(3.f,20.f,far);
     float lit=mix(saturate(l.sun*(.6f+.8f*fract(l.chance*5.3f+l.own*2.9f))),.22f+.6f*l.sun,.5f*calm);
-    o.kind.y=half(mix(l.age,.62f,.5f*calm));
+    if(l.cell<48)o.kind.y=half(mix(birch ? .35f+.3f*l.own : l.age,.62f,.5f*calm));
     o.light=half4(half(lit*farShade(l.anchor,f,sky)),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
     float3 delta=p-f.eyeTime.xyz;
     o.clip=seen(onView(delta,f),dot(delta,f.look.xyz),f);
@@ -382,6 +390,7 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
     Leaf l=openLeaf(v,id);
     float4 weight=weights[id];
     float3 foot=l.anchor+at.origin.xyz+bendOak(weight,f.breeze);
+    if(at.part.y==2)foot+=birchHang(weight,l.age,f);
     float far=length(f.eyeTime.xyz-foot), shown=throws(far);
     float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
     float3 middle=l.anchor+turned(l.turn,float3(0,l.length*.5f,0));
@@ -451,6 +460,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         float x=i.crease.x;
         N=normalize(N*sqrt(max(.02f,1.f-x*x))+T*x);
         float3 base=mix(mix(float3(.105f,.105f,.045f),float3(.12f,.088f,.058f),float(i.kind.z)),float3(.17f,.085f,.040f),float(i.crease.y));
+        if(at.part.y==2)base=birchTwig(i.kind.z,float2(i.uv.x,x),i.uv.y);
         lit*=visibility(p+N*.002f,f,shadows);
         c=base*(mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*N.y))*open+f.sun.rgb*(lit*saturate(dot(N,f.light.xyz))));
         return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),f.feedback.w<0 ? half(there)*i.kind.w : 1.h);
@@ -480,7 +490,8 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         open*=1.f-.3f*near*r.z*(dot(N,V)>0 ? 1.f : .3f);
         lit=mix(plain,lit,near);
     }
-    Tissue t=tissue(colour.rgb,r.z,r.w,i.kind.x>.5h,i.kind.y,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)),worn);
+    Tissue t=at.part.y==2 && i.kind.x<.5h ? birchTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)))
+        : tissue(colour.rgb,r.z,r.w,i.kind.x>.5h,i.kind.y,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)),worn);
     // Each tree has a green of its own, out of the number that its bark colour is.
     if(i.kind.x<.5h) {
         float tree=fract(dot(at.tone.xyz,float3(37.1f,91.7f,53.3f)))-.5f, still=1.f-smoothstep(.1f,.4f,float(i.kind.w));

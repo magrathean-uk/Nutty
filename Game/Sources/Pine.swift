@@ -21,9 +21,10 @@ enum TreeKind: UInt32, CaseIterable, Sendable {
         var x = course.seed ^ 0x3c6ef372
         x = (x ^ (x >> 16)) &* 0x7feb352d
         x = (x ^ (x >> 15)) &* 0x846ca68b
-        return Float((x ^ (x >> 16)) >> 8)/16777216 < pines ? .pine : .oak
+        let drawn = Float((x ^ (x >> 16)) >> 8)/16777216
+        return drawn < pines ? .pine : drawn < pines+birches ? .birch : .oak
     }
-    static let pines: Float = 0.4
+    static let pines: Float = 0.28, birches: Float = 0.22
     /// NUTTY_KIND=pine dresses every tree after the first as one kind, to compare two in one place.
     private static let forced: TreeKind? = {
         guard let name = ProcessInfo.processInfo.environment["NUTTY_KIND"] else {return nil}
@@ -32,6 +33,7 @@ enum TreeKind: UInt32, CaseIterable, Sendable {
 }
 extension Course {
     var kind: TreeKind {TreeKind.of(self)}
+    var birch: Bool {kind == .birch}
 }
 
 extension Habit {

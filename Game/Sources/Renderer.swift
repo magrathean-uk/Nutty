@@ -790,7 +790,7 @@ struct SceneKit {
             guard let f = library.makeFunction(name: name) else { throw Renderer.Failure.noShader }
             desc.fragmentFunction = f
             desc.rasterSampleCount = samples
-            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel"].contains(name)
+            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel","birchSolidPixel","curlPixel"].contains(name)
             desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
             desc.colorAttachments[0].pixelFormat = Renderer.colourFormat
             if blended {
@@ -867,6 +867,9 @@ final class OakModel: @unchecked Sendable {
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
     private let bedStarts: [Int]
+    /// Curls of paper on a birch, by height.
+    let curls: MTLBuffer?
+    let curlStarts: [Int]
     #if CHECK_CULLING
     fileprivate let trunk: GpuMesh
     #endif
@@ -891,6 +894,10 @@ final class OakModel: @unchecked Sendable {
         fronds.label = "Moss by height"
         mossBuffer = fronds
         bedStarts = bed.starts
+        let paper = bark.course.birch ? BirchCurls(bark) : nil
+        curls = paper.flatMap {device.makeBuffer(bytes:$0.list,length:$0.list.count*MemoryLayout<BirchCurl>.stride)}
+        curls?.label = "Curls of birch bark"
+        curlStarts = paper?.starts ?? []
         trunkTop = grove.trunkTop
         strips = try TrunkStrips(device,samples,vertices:grove.trunk.vertices,bark:bark,top:grove.trunkTop)
         #if CHECK_CULLING
@@ -912,7 +919,7 @@ final class OakModel: @unchecked Sendable {
     }
 
     var buffers: [MTLBuffer] {
-        let crown: [MTLBuffer] = (leaves?.buffers ?? [])+(needles?.buffers ?? [])
+        let crown: [MTLBuffer] = (leaves?.buffers ?? [])+(needles?.buffers ?? [])+(curls.map {[$0]} ?? [])
         return strips.buffers+[mossBuffer,radialSamples]+wood.buffers+crown+life.buffers+robins.buffers+bramble.buffers
     }
 
@@ -997,7 +1004,8 @@ final class Renderer {
     let robin: RobinModel
     let bee: BeeModel
     private let kinds: KindModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds]}
+    private let birch: BirchModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -1121,6 +1129,7 @@ final class Renderer {
         guard let blank = device.makeTexture(descriptor:none) else {throw Failure.noBuffer}
         self.blank = blank
         kinds = try KindModel(kit)
+        birch = try BirchModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1532,6 +1541,13 @@ final class Renderer {
         }
         if near {drawSquirrel(encoder,pose:pose,frame:frame,colour:nil)}
         if !draws("leaves") {} else {drawCrown(encoder,own,place:ground,volume:clip,without:here ? [] : gone,eye:sight,near:near)}
+        if near && draws("moss") {
+            birch.draw(encoder,own,near:here ? Crossing.landingHeight : pose.height,shade:true)
+            if let (model,place) = other, pose.crossing != nil {
+                birch.draw(encoder,model,near:here ? pose.course.length : Crossing.landingHeight,place:place,shade:true)
+            }
+            encoder.pipeline(shade)
+        }
         if !near && draws("life") {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
         if draws("robin") {
             let number = pose.tree+(arrived ? 1 : 0)
@@ -1669,6 +1685,13 @@ final class Renderer {
             encoder.pipeline(plants)
             encoder.mesh(moss.buffer, offset: moss.offset, place: Placement(), wind: nil)
             encoder.draw(.triangleStrip, count: 4, instances: moss.count)
+        }
+        if draws("moss") {
+            let (own,other) = standing(pose)
+            birch.draw(encoder,own,near:arrived ? Crossing.landingHeight : pose.height,shade:false)
+            if let (model,place) = other, pose.crossing != nil {
+                birch.draw(encoder,model,near:arrived ? pose.course.length : Crossing.landingHeight,place:place,shade:false)
+            }
         }
         // The sky comes after all that is solid, so that it is only worked out where it shows, and before
         // the soft things that lie over it.

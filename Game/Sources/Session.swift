@@ -500,7 +500,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 let r = try Renderer(device:gpu)
                 // Both first trees stay, so that a retry never waits.
                 r.keep([.practice,Forest.opening],adding:try OakModel(gpu,bark:Bark(r.bark,course:Forest.opening)))
+                #if !targetEnvironment(simulator)
                 try r.rehearse()
+                #endif
                 return r
             }
             DispatchQueue.main.async {

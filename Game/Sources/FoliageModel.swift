@@ -66,7 +66,7 @@ struct LeafMesh {
         }
         self.pieces = pieces
         // The outlines go in front, as one draw takes one buffer. Leaves.h skips them.
-        let table = LeafShape.table+LeafShape.outlines
+        let table = grove.bark.course.birch ? BirchLeaf.table+BirchLeaf.outlines : LeafShape.table+LeafShape.outlines
         let shapes = stride(from:0,to:table.count,by:3).map { i -> OakVertex in
             var v = OakVertex(.zero,.zero,.zero)
             (v.position,v.normal,v.uvAux) = (table[i],table[i+1],table[i+2])
@@ -143,7 +143,9 @@ final class FoliageModel: ScenePart {
     /// The same with every other line left out, for leaves whose shadow is only a few points of the map.
     private let shadowFar, shadowLast: Level
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)}
+    /// The same four ways with the maps of the birch.
+    private let birch: [MTLRenderPipelineState]
+    var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)+birch}
     var buffers: [MTLBuffer] {(levels+[shadow,shadowFar,shadowLast]).map(\.order)}
 
     init(_ kit: SceneKit) throws {
@@ -159,6 +161,9 @@ final class FoliageModel: ScenePart {
                   Level(pipeline:try kit.pipeline("leafMiddleVertex","leafNearPixel"),corners:6,order:middle,each:12),
                   Level(pipeline:try kit.pipeline("leafMiddleVertex","leafFarPixel"),corners:6,order:middle,each:12),
                   Level(pipeline:try kit.pipeline("leafFarVertex","leafFarPixel"),corners:4,order:far,each:6)]
+        birch = try [kit.pipeline("leafNearVertex","birchNearPixel"),kit.pipeline("leafMiddleVertex","birchNearPixel"),
+                     kit.pipeline("leafMiddleVertex","birchFarPixel"),
+                     kit.pipeline("leafFarVertex","birchFarPixel")]
         let outline = (0..<17).flatMap {row -> [UInt16] in [0,1,2,2,1,3].map {UInt16(row*2)+$0}}
         shadow = Level(pipeline:try kit.pipeline("leafShadowVertex"),corners:36,order:try order(36,outline),each:102)
         let rows = [0,2,4,6,8,10,12,14,16,17]
@@ -188,7 +193,9 @@ final class FoliageModel: ScenePart {
                 groups[level][part].append((piece.parts[part].first,piece.parts[part].count,gap))
             }
         }
-        for (level,parts) in zip(levels,groups) {send(e,leaves,level,parts.flatMap {$0},place)}
+        for (i,(level,parts)) in zip(levels,groups).enumerated() {
+            send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y == TreeKind.birch.rawValue ? birch[i] : level.pipeline)
+        }
         e.pipeline(colour)
     }
 
@@ -208,9 +215,10 @@ final class FoliageModel: ScenePart {
     }
 
     private func send(_ e: some ForestDrawing, _ leaves: LeafMesh, _ level: Level,
-                      _ list: [(first: Int, count: Int, far: Float)], _ place: Placement) {
+                      _ list: [(first: Int, count: Int, far: Float)], _ place: Placement,
+                      pipeline: MTLRenderPipelineState? = nil) {
         guard !list.isEmpty else {return}
-        e.pipeline(level.pipeline)
+        e.pipeline(pipeline ?? level.pipeline)
         e.mesh(leaves.records,offset:0,place:place,wind:leaves.wind)
         var i = 0
         while i<list.count {

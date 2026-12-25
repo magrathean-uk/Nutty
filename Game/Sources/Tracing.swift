@@ -1,6 +1,17 @@
 import MetalKit
 import simd
 
+/// Whether light is followed by rays here. A simulator says that it can, and then takes minutes for one tree.
+private enum Rays {
+    static func wanted(_ device: MTLDevice) -> Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return device.supportsRaytracing && ProcessInfo.processInfo.environment["NUTTY_RAYS"] != "0"
+        #endif
+    }
+}
+
 /// Follows light through one tree while it is made, on the chip's own ray hardware where it has any. The
 /// sun stands still and only its colour changes with the hour, so this holds for every hour, costs a
 /// frame nothing and cannot flicker. Without it every corner is given the open sky, as before.
@@ -32,7 +43,7 @@ final class LightTracer: @unchecked Sendable {
 
     private init?(_ library: MTLLibrary) {
         device = library.device
-        guard device.supportsRaytracing, ProcessInfo.processInfo.environment["NUTTY_RAYS"] != "0",
+        guard Rays.wanted(device),
               let queue = device.makeCommandQueue(),
               let a = library.makeFunction(name:"traceLimbs"), let b = library.makeFunction(name:"traceTrunk"),
               let c = library.makeFunction(name:"spreadTrunk"),
@@ -212,7 +223,7 @@ final class ContactTracer {
     }
     init?(_ library: MTLLibrary) {
         device = library.device
-        guard device.supportsRaytracing, ProcessInfo.processInfo.environment["NUTTY_RAYS"] != "0",
+        guard Rays.wanted(device),
               let a = library.makeFunction(name:"poseSkin"), let b = library.makeFunction(name:"traceUnder"),
               let pose = try? device.makeComputePipelineState(function:a),
               let trace = try? device.makeComputePipelineState(function:b) else {return nil}

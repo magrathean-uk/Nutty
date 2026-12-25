@@ -2,6 +2,7 @@
 // wood send to each place on a tree is worked out once, when the tree is made. See Tracing.swift.
 #pragma once
 #include "Common.h"
+#include "Bark.h"
 
 // What one corner of the wood gets, in four bytes: open sky, light thrown back by lit bark, light from lit
 // leaves. The last byte is free.
@@ -86,14 +87,12 @@ kernel void traceLimbs(constant TraceJob& job [[buffer(0)]],primitive_accelerati
 // so the rays set out from above them.
 kernel void traceTrunk(constant TraceJob& job [[buffer(0)]],primitive_acceleration_structure wood [[buffer(1)]],
                        device const Vertex* limbs [[buffer(2)]],device const uint* order [[buffer(3)]],
-                       device float4* some [[buffer(4)]],device const float* places [[buffer(5)]],
+                       device float4* some [[buffer(4)]],device const TrunkPoint* places [[buffer(5)]],
                        uint k [[thread_position_in_grid]]) {
     uint i=job.count.z+k;
     if(i>=job.count.x)return;
     uint wide=job.grid.y/job.grid.w, row=min(i/wide*job.grid.z,job.grid.x), column=i%wide*job.grid.w;
-    // A corner of the packed trunk takes eight words.
-    device const float* at=places+(row*(job.grid.y+1)+column)*8;
-    float3 p=float3(at[0],at[1],at[2]), N=normalize(float3(p.x,0,p.z)+1e-9f);
+    float3 p=float3(places[row*(job.grid.y+1)+column].place), N=normalize(float3(p.x,0,p.z)+1e-9f);
     some[i]=traceAt(p+N*.030f,N,job,wood,limbs,order);
 }
 kernel void spreadTrunk(constant TraceJob& job [[buffer(0)]],device const float4* some [[buffer(1)]],

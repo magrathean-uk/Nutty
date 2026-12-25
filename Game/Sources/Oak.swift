@@ -92,6 +92,7 @@ struct Habit {
 extension Course {
     var habit: Habit {
         if kind == .pine {return Habit(pine:self)}
+        if kind == .birch {return BirchTree.habit(seed)}
         var own = Habit(seed)
         // The practice oak and the first tree of a run keep the crowns they have. One oak in five after them
         // has been through a storm, and one in five stands at an edge with its crown to one side.
@@ -255,6 +256,8 @@ struct Bark {
             figure.burrs.sort {$0.y < $1.y}
         }
 
+        // A birch has an outline of its own. See Birch.swift.
+        if course.birch {figure = Figure();figure.wound.y = -1000}
         let columns = Grove.trunkColumns, rows = grid.rows+1
         let bare = self
         sheet = [SIMD2<Float>](unsafeUninitializedCapacity:columns*rows) { buffer, filled in
@@ -344,7 +347,7 @@ struct Bark {
 
     /// The scan stores lichen below 128 and moss above. Only moss cushions a grip.
     func growth(_ theta: Float, _ height: Float) -> Float {
-        max(0,(sample(organisms,theta,height) - 128) / 127)
+        course.birch ? 0 : max(0,(sample(organisms,theta,height) - 128) / 127)
     }
 
     private func drawn(_ theta: Float, _ height: Float) -> SIMD2<Float> {
@@ -377,8 +380,8 @@ struct Bark {
 
     /// The radius worked out from the scan and the form of the tree.
     private func carved(_ theta: Float, _ height: Float) -> Float {
-        let detail = (sample(heightField,theta,height) / 255 - 0.5) * (0.036*habit.relief)
-        let rib = sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
+        let detail = (sample(heightField,theta,height) / 255 - 0.5) * (course.birch ? BirchTree.relief(course,height) : 0.036*habit.relief)
+        let rib = course.birch ? 0 : sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
         return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height)
     }
 
@@ -461,6 +464,7 @@ struct Bark {
 
     /// How far the outline of this tree stands out from, or in from, a round trunk.
     private func figured(_ theta: Float, _ height: Float) -> Float {
+        if course.birch {return BirchTree.figured(course,theta,height)}
         let oval = figure.oval
         var out = oval.x * cos(2*(theta - oval.y - oval.z*height - 0.5*sin(0.9*height + oval.y)))
         for wave in figure.waves {
@@ -757,7 +761,8 @@ struct Grove {
             #endif
             switch course.kind {
             case .pine: pineLimb(limb,i,first:i < course.limbs.count)
-            default: bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
+            case .birch: birchLimb(limb,long:i < course.limbs.count)
+            case .oak: bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
             }
             tuftEnds.append(tufts.count)
             limbRanges.append((wood:wood.indices.count,leaves:leaves.indices.count))
@@ -794,13 +799,16 @@ struct Grove {
                 // trunk it is the same everywhere, so no seam can cut it.
                 let wept = course.kind == .pine
                 let scar = bark.scar(y), struck = scar.y*SIMD2(sin(scar.x),cos(scar.x)), burrs = bark.burrs(near:y)
+                let limbs = bark.course.birch ? bark.course.boughs.filter {abs($0.height-y) < 0.8} : []
                 for k in 0...cols {
                     // Keep two UV values at the join but give them identical
                     // geometry. Evaluating sin at opposite ends of Float.pi
                     // can separate the projected edges by a fraction of a pixel.
                     let u = Float(k)/Float(cols), a = k==cols ? -Float.pi : (u-0.5)*turn
                     // Like the blend of a limb, a burr has the first quarter above the whole number to itself.
-                    let burr = burrs.isEmpty ? 0 : 0.25*bark.burr(burrs,a,y)
+                    var burr = burrs.isEmpty ? 0 : 0.25*bark.burr(burrs,a,y), struck = struck
+                    // A birch has neither burrs nor scars. There the same places say how black it is and where a brow lies.
+                    if bark.course.birch {(burr,struck) = (0.25*BirchTree.black(bark.course,a,y),SIMD2(0.1*BirchTree.brow(limbs,a,y),0))}
                     out.initializeElement(at:j*(cols+1)+k,to:OakVertex(bark.point(a,y),bark.normal(a,y),
                         [u+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],material:burr,occlusion:bark.shade(a,y),
                                                                           aux:wept ? SIMD2(0.1*bark.resin(a,y),0) : struck))
@@ -1463,7 +1471,8 @@ struct MossBeds {
             return pine ? 1-t*t*(3-2*t) : 1
         }
         plants.reserveCapacity(56*rows)
-        for row in 0..<rows {
+        // Paper that peels carries no moss.
+        for row in 0..<(bark.course.birch ? 0 : rows) {
             indices.append(plants.count)
             let scar = bark.scar((Float(row)+0.5)/128), burrs = bark.burrs(near:(Float(row)+0.5)/128)
             for k in 0..<256 {
