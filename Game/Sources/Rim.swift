@@ -90,8 +90,8 @@ struct RimLimbs {
 }
 
 final class RimModel: ScenePart {
-    /// `dry` is for a day without rain, snow, frost and moon, as in KindModel.
-    private struct Look {let open, whole, limb, dry, dryLimb: MTLRenderPipelineState}
+    /// `dry` is for a day without rain, snow, frost and moon, and `damp` for the trunk in any other, as in KindModel.
+    private struct Look {let open, whole, limb, dry, dryLimb: MTLRenderPipelineState, damp: MTLRenderPipelineState?}
     private let looks: [TreeKind:Look]
     /// Two triangles for each step across and up, for 32 and 16 steps across.
     private let grids: [(indices: MTLBuffer, count: Int)]
@@ -99,7 +99,7 @@ final class RimModel: ScenePart {
     private let growth: MTLRenderPipelineState
     /// They reach so many metres from the eye.
     private static let growthEnd: Float = 2.6
-    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole,$0.limb,$0.dry,$0.dryLimb]}+[growth]}
+    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole,$0.limb,$0.dry,$0.dryLimb]+($0.damp.map {[$0]} ?? [])}+[growth]}
     /// 64 sides and 16 or 8 rows to a piece of limb.
     private let skins: [(indices: MTLBuffer, count: Int)]
     var buffers: [MTLBuffer] {(grids+skins).map(\.indices)}
@@ -107,7 +107,8 @@ final class RimModel: ScenePart {
     init(_ kit: SceneKit) throws {
         func look(_ open: String, _ whole: String, _ kind: String) throws -> Look {
             Look(open:try kit.pipeline("rimVertex",open),whole:try kit.pipeline("rimVertex",whole),limb:try kit.pipeline("rimLimbVertex",whole),
-                 dry:try kit.pipeline("rimVertex",kind+"DryTrunkSolidPixel"),dryLimb:try kit.pipeline("rimLimbVertex",kind+"DrySolidPixel"))
+                 dry:try kit.pipeline("rimVertex",kind+"DryTrunkSolidPixel"),dryLimb:try kit.pipeline("rimLimbVertex",kind+"DrySolidPixel"),
+                 damp:["oak","pine"].contains(kind) ? try kit.pipeline("rimVertex",kind+"DampTrunkSolidPixel") : nil)
         }
         let smooth = try look("cherryPixel","cherrySolidPixel","cherry")
         looks = try [.oak:look("scenePixel","solidPixel","oak"),.pine:look("pinePixel","pineSolidPixel","pine"),
@@ -175,7 +176,7 @@ final class RimModel: ScenePart {
                 var first = -1
                 func flush(_ end: Int) {
                     guard first >= 0 else {return}
-                    if !ready {e.pipeline(whole ? dry ? look.dry : look.whole : look.open);ready = true}
+                    if !ready {e.pipeline(whole ? dry ? look.dry : look.damp ?? look.whole : look.open);ready = true}
                     put(step,side,first)
                     let grid = grids[min(step,1)]
                     e.indexed(grid.indices,count:grid.count,type:.uint16,offset:0,base:0,instances:(end-first+band-1)/band)

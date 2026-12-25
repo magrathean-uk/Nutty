@@ -291,7 +291,7 @@ struct WeatherChecks {
     static func whole(_ seed: UInt32, careful: Bool, _ f: inout Findings) {
         var run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), late = Learner(reaction:tempo.drive(0).patience), plain = Forest.Driver(reaction:tempo.drive(0).patience), tree = 0
         run.start()
-        var checked = -1
+        var checked = -1, calm = 0
         while run.tree < 5 && run.phase == .climbing {
             if checked != run.tree {
                 checked = run.tree
@@ -299,7 +299,9 @@ struct WeatherChecks {
             }
             if run.tree != tree {tree = run.tree; late = Learner(reaction:tempo.drive(tree).patience); plain = Forest.Driver(reaction:tempo.drive(tree).patience)}
             let flying = run.crossing != nil
-            let before = run.skid, fast = run.climb.speed > Climb.Pace.full*tempo.drive(run.tree).speed+0.05
+            // A row that came into sight in a boost was met at the pace of the boost, even if that ran out a moment before.
+            calm = run.climb.speed > Climb.Pace.full*tempo.drive(run.tree).speed+0.05 ? 0 : calm+1
+            let before = run.skid, fast = calm < 120
             let steer = flying || run.slip != nil ? 0 : careful ? late.steer(run.climb) : plain.steer(run.climb)
             for event in run.step(steer:steer) {
                 // At the pace of a boost the latest reaction that the rules allow is too late on dry bark as

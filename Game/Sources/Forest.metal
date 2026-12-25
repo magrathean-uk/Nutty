@@ -143,12 +143,13 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
 // A PLAIN day has neither rain nor snow nor a moon, and TRUNK is for the climbed grid, that never has a limb in it. Such
 // a pixel need not ask, and nobody pays for what is not there. The pictures are the same, so one may follow the other at
 // any moment. LESS is for wood far off, see sampleWood. See KindModel.
-template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
+// DAY says what the weather may bring at all: 1 is wet, 2 snow and frost, 4 the moon.
+template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true,int DAY=7> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<half> plates,texture2d<half> form,texture2d<half> cushion,texture2d<half> bare,
     texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,
     texture2d_array<half> rinds,texture2d_array<half> rindForms,texture2d<half> growths,bool solid) {
-    constexpr bool birch=KIND==2;
+    constexpr bool birch=KIND==2, WET=!PLAIN && (DAY&1)!=0, SNOWY=!PLAIN && (DAY&2)!=0, MOON=!PLAIN && (DAY&4)!=0;
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         return half4(0,0,0,half(i.collar/255.f));
@@ -198,7 +199,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     float2 veils=float2(0,1);
     float direct=0.f;
     // Bark that looks away from the sun gets none, whatever hangs before it. The moon's light is spread wider.
-    if(!wood || (!PLAIN && f.skylight.w>0.f) || dot(face,L)>-.10f) {
+    if(!wood || (MOON && f.skylight.w>0.f) || dot(face,L)>-.10f) {
         direct=under.y*float(i.broad)*woodSpots(crowned,f,field);
         if(direct>.035f) {
             // The height of the other tree lies 512 m further up, see inCrown.
@@ -209,7 +210,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     }
     s.furrow=direct>0.f ? 1.f : 0.f;
     // Whole wood is bark or torn, never an arm or a find.
-    bool arm=!PLAIN && i.kind>1.5f && i.kind<5.5f, find=!PLAIN && i.kind>7.5f;
+    bool arm=!PLAIN && !solid && i.kind>1.5f && i.kind<5.5f, find=!PLAIN && !solid && i.kind>7.5f;
     if(find){
         float3 axis=surfaceU(dx,dy,tx,ty,normalize(float3(p.z,0,-p.x)));
         FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail,f,at);
@@ -227,7 +228,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     else tornSurface(s,i,spot,detail);
     if(wood)s.normal=leant(lean,s.normal);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
-    if(!PLAIN && f.weather.y>0.f) {
+    if(WET && f.weather.y>0.f) {
         float wet=f.weather.y;
         Wetness w;
         if(wood && (birch || KIND==3)) birchWet(w,s);
@@ -245,7 +246,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         float clear=wood ? float(i.light.x)*under.x : 1.f;
         s.glow+=f.skylight.rgb*(fresnel*w.shine*wet*s.ao*mirrored*clear);
     }
-    if(wood && !PLAIN)snowOnBark(s,i,spot,f,detail,direct,at.grow.x);
+    if(wood && SNOWY)snowOnBark(s,i,spot,f,detail,direct,at.grow.x);
     N=s.normal;
     float3 lift=N*.0013f;
     if(direct>0.f) {
@@ -319,7 +320,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     float3 c=float3(sum)+s.base*s.fuzz*pow(1-NoV,2.f)*(1-.5f*f.skylight.w+float3(sunlight));
     c+=s.glow;
     // Everything that only the night does, behind one branch: by day it costs a test.
-    if(!PLAIN && f.skylight.w>0.f) {
+    if(MOON && f.skylight.w>0.f) {
         float3 night=c;
         if(find) {
             // Finds catch the moon: a hard point on the shell and a pale rim, over a little of

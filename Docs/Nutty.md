@@ -1394,7 +1394,7 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 ## 12 Development plan
 
-**25 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
+**25 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins. [progress.md](https://github.com/magrathean-uk/Nutty/blob/main/progress.md) ticks off every plan of every chapter.
 
 **Next.** The owner played the build of 25 December, 14:20, on hard and from behind. What was wrong with it sets the order now, ahead of the steps further down.
 
@@ -1425,7 +1425,7 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 | --- | --- | --- | --- |
 | The squirrel | Smooth orange tubes for arms, bald places, no light in the coat. | Arms with elbow, wrist, jointed fingers and hooked claws. Single hairs on the start screen, fine tufts in play. A tail that hangs like a spring. A leap in one long line. | A smooth band under the jaw close up. |
 | Other trees and sky | One soft photograph and 14 grey poles. | A ring of trees grown from trunk to twig, paler with distance, over a floor with ferns and fallen wood. A sky worked out from the air, with clouds that drift. The crown opens to the sky at a leap. | |
-| Bark and branches | Blurred near the paws, branches like hoses. | Five kinds of tree with nine sorts of bark. Plates and furrows with depth that also shape the outline, moss that grows from the furrows, torn wood that splinters. No trunk is straight. | Limbs enter the trunk like pipes. New joints are in hand. |
+| Bark and branches | Blurred near the paws, branches like hoses. | Five kinds of tree with nine sorts of bark. Plates and furrows with depth that also shape the outline, moss that grows from the furrows, torn wood that splinters. No trunk is straight. | Smooth between the furrows, like clay, from an arm's length on. |
 | Leaves | Flat cards in one green. | 48 scanned leaves with fold and veins, lit from behind, that turn one by one in autumn. | |
 | Life | None. | Ivy on one oak in three, bracket fungi, old holes, ferns. A robin, a bumblebee, a second squirrel, a pine marten at dusk. | |
 | What is slippery | Two flat sheets. | Hanging moss, cushions and stars with drops on their tips. Clear ice with cracks and bubbles that shows the bark below. Single wet leaves over a film of water. | Ice costs more than it should. |
@@ -1434,7 +1434,7 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 On an M3 Pro at 1.55 million points, about what a phone draws, a frame with four samples takes 4.7 ms through its eyes, 5.4 ms from behind and 4.2 to 4.5 ms in a leap, at the median. Burning takes 6.5 ms from behind. The phone takes 2.5 to 3 times as long. When it gets hot or late it gives up rays, fine relief, sun rays in the air and at last two of the four samples.
 
-**What comes next.** The dearest places of the whole climb are being found and made cheaper, moss and ice first. New joints of limb and trunk. Then the owner plays the build with all of it and its recorder: the pace of hard, the fire, the sound by ear, and Options.
+**What comes next.** The work stopped on the evening of 25 December on the owner's word. [progress.md](https://github.com/magrathean-uk/Nutty/blob/main/progress.md) lists what was begun and put aside, and what is worth doing next.
 
 ### What you can play today
 

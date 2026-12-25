@@ -7,6 +7,7 @@
 #include "Leaves.h"
 #include "Birch.h"
 #include "Snow.h"
+#include "Clusters.h"
 
 struct TwigCard { packed_float3 root; float size; packed_float3 axis; uint look; };
 struct TwigPoint {
@@ -32,23 +33,27 @@ inline float3 anyAside(float3 a,float turn) {
     float3 x=normalize(cross(a,abs(a.y)<.8f ? float3(0,1,0) : float3(1,0,0))), y=cross(a,x);
     return x*cos(turn)+y*sin(turn);
 }
-vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                            device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],uint i [[vertex_id]]) {
-    TwigPoint o={};
-    o.clip=float4(0,0,-1,1);
-    uint n=i/(twigShoots*twigRows*2), k=i/(twigRows*2)%twigShoots, row=i/2%twigRows;
-    float hand=i&1 ? 1.f : -1.f;
+// Beyond some six metres a bud in its winter sleep is smaller than two pixels. It shrinks to nothing on the way there, and
+// then its two rows of corners can go. Winter.swift and the object stage ask the same.
+inline float budSeen(float far,constant Place& at) {return max(1.f-smoothstep(5.f,6.8f,far),smoothstep(0.f,.25f,at.dress.y));}
+// How bare the crown is before this spray.
+inline float twigBare(float own,constant Place& at) {return smoothstep(.55f*own,.55f*own+.45f,at.dress.w);}
+// The corners of one row: which spray, which of its shoots and which row. `hand` is the side of the first, and with SIDES 2
+// the other one follows, for all but the last few lines are the same for both.
+template<uint SIDES> inline void twigCorners(thread TwigPoint* out,uint n,uint k,uint row,float hand,device const TwigCard* cards,constant Frame& f,constant Place& at,
+                            device const float4* weights,texture2d<float> sky) {
+    for(uint c=0;c<SIDES;c++){out[c]=TwigPoint{};out[c].clip=float4(0,0,-1,1);}
     TwigCard card=cards[n];
     float4 look=unpack_unorm4x8_to_float(card.look);
     const bool birch=(card.look&255u)>=8u;
     float own=look.y;
     // They have been there all summer behind the leaves. A spray is only drawn as the crown opens before it.
-    float bare=smoothstep(.55f*own,.55f*own+.45f,at.dress.w);
-    if(bare<=0.f)return o;
+    float bare=twigBare(own,at);
+    if(bare<=0.f)return;
     float4 weight=weights[n];
     float2 lean;
     float3 still=float3(card.root)+at.origin.xyz, on=grown(still,at.grow.x,f,lean), root=on+bendOak(weight,f.breeze), d=root-f.eyeTime.xyz;
-    if(root.y<f.eyeTime.y-f.floor.x)return o;
+    if(root.y<f.eyeTime.y-f.floor.x)return;
     float far=length(d);
     float there=bare;
     // The finest go first. Twigs.sight has the distances at which a whole lot of them has gone.
@@ -57,7 +62,7 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     // Nothing on the lens.
     there*=smoothstep(.45f,1.3f,far);
     if(f.look.w>0.f)there*=stageThere(f);
-    if(there<=.004f)return o;
+    if(there<=.004f)return;
     float3 A=leant(lean,card.axis);
     float4 h=chance(n*31u+k,51), g=chance(n*31u+k,52);
     float size=card.size, lift=birch ? -.30f : .16f;
@@ -111,6 +116,7 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     // The bud at its end: a cone with a waist. Catkins are longer, and hang out full in spring.
     float budLong=(birch ? .0065f : .0072f)*(1.f+.9f*swell), budWide=(birch ? .0013f : .0021f)*(1.f+.7f*swell);
     if(catkin){budLong=.026f+.034f*swell;budWide=.0024f+.0012f*swell;}
+    if(!catkin){float close=budSeen(far,at);budLong*=close;budWide=mix(min(r,budWide),budWide,close);}
     if(row==4){p+=way*(budLong*.42f);r=budWide;}
     if(row==5){p+=way*budLong;r=.0002f;}
     if(bud && row<3)r=.0008f;
@@ -140,17 +146,8 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     float upper=side.y>=0.f ? 1.f : -1.f;
     float3 raise=float3(0,load,0)+side*(upper*load*.18f);
     float least=.00027f*range, wide=max(r,least);
-    float3 edge=side*(hand*wide);
-    if(hand==upper)edge+=raise;
     // How much of the ribbon the snow takes, as one sees it from here.
     float shownSnow=length(raise-V*dot(raise,V));
-    o.at=float2(hand*upper,1.f-2.f*shownSnow/max(1e-6f,shownSnow+2.f*wide));
-    if(shownSnow<1e-5f)o.at.y=2.f;
-    p+=edge;
-    o.there=half(there*saturate((r+.5f*shownSnow)/max(1e-6f,wide+.5f*shownSnow)));
-    o.air=half4(airAt(p,f));
-    float3 where=inCrown(p-(on-still),at);
-    float sun=crownBroad(where,f,sky)*mix(.35f,1.f,look.z);
     // Grey-brown bark, purple-brown on a birch, paler where it is young, and buds of their own colour.
     float3 base=mix(birch ? float3(.066f,.042f,.036f) : float3(.090f,.074f,.058f),birch ? float3(.105f,.062f,.050f) : float3(.140f,.110f,.080f),along*(.4f+.6f*mine));
     if(row>=4 && !catkin)base=mix(birch ? float3(.10f,.060f,.030f) : float3(.165f,.088f,.046f),float3(.19f,.21f,.060f),smoothstep(.35f,1.f,swell));
@@ -158,17 +155,88 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     base*=1.f-.30f*f.weather.y;
     // Rime lines every twig.
     base=mix(base,float3(.62f,.67f,.71f),saturate(frost*(.10f+.16f*h.x)));
-    float3 L=f.light.xyz, N=normalize(V+side*(hand*.8f));
-    float3 ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.52f+.48f*N.y))*.86f+lowSun(N,f);
-    o.bark=half3(base*(ambient+f.sun.xyz*(sun*saturate(dot(N,L))*.92f)));
     // Snow is lit from above, and against the sun its rim glows.
-    float back=pow(saturate(-dot(V,L)),3.f);
+    float back=pow(saturate(-dot(V,f.light.xyz)),3.f);
     float3 over=mix(f.ground.xyz,f.skylight.xyz,.80f)*.95f+lowSun(float3(0,1,0),f);
-    o.snow=half3(snowWhite*(over+f.sun.xyz*(sun*(.62f*saturate(L.y+.25f)+.40f*back))));
-    o.bark+=half3(f.sun.xyz*(back*sun*.20f*frost));
-    float3 e=p-f.eyeTime.xyz;
-    o.clip=seen(onView(e,f),dot(e,f.look.xyz),f);
+    // Less than a millimetre from side to side: one haze and one shade of the crown for both.
+    const half4 air=half4(airAt(p,f));
+    float3 where=inCrown(p-(on-still),at);
+    float sun=crownBroad(where,f,sky)*mix(.35f,1.f,look.z);
+    for(uint c=0;c<SIDES;c++,hand=-hand) {
+        thread TwigPoint& o=out[c];
+        float3 edge=side*(hand*wide);
+        if(hand==upper)edge+=raise;
+        o.at=float2(hand*upper,1.f-2.f*shownSnow/max(1e-6f,shownSnow+2.f*wide));
+        if(shownSnow<1e-5f)o.at.y=2.f;
+        const float3 at0=p+edge;
+        o.there=half(there*saturate((r+.5f*shownSnow)/max(1e-6f,wide+.5f*shownSnow)));
+        o.air=air;
+        float3 L=f.light.xyz, N=normalize(V+side*(hand*.8f));
+        float3 ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.52f+.48f*N.y))*.86f+lowSun(N,f);
+        o.bark=half3(base*(ambient+f.sun.xyz*(sun*saturate(dot(N,L))*.92f)));
+        o.snow=half3(snowWhite*(over+f.sun.xyz*(sun*(.62f*saturate(L.y+.25f)+.40f*back))));
+        o.bark+=half3(f.sun.xyz*(back*sun*.20f*frost));
+        float3 e=at0-f.eyeTime.xyz;
+        o.clip=seen(onView(e,f),dot(e,f.look.xyz),f);
+    }
+}
+vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+                            device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],uint i [[vertex_id]]) {
+    TwigPoint o;
+    twigCorners<1>(&o,i/(twigShoots*twigRows*2),i/(twigRows*2)%twigShoots,i/2%twigRows,i&1 ? 1.f : -1.f,cards,f,at,weights,sky);
     return o;
+}
+// The same in clusters. Each spray is asked for by itself, and sends its stout shoots, the forks and the finest ones as
+// three lots, as far as they are there. They stay in the order of the list, for they are laid one over the other.
+struct TwigLots { uint first; ushort place; uchar card[192], lot[192]; };
+constant uint twigLot[4]={0,twigFew,twigForks,twigShoots};
+[[object,max_total_threadgroups_per_mesh_grid(192)]]
+void twigObject(object_data TwigLots& out [[payload]],mesh_grid_properties grid,device const TwigCard* cards [[buffer(0)]],
+                constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup uchar lots[64];
+    uint mine=0;
+    if(lane<task.many) {
+        TwigCard card=cards[task.first+lane];
+        float2 lean;
+        float3 root=grown(float3(card.root)+at.origin.xyz,at.grow.x,f,lean)+bendOak(weights[task.first+lane],f.breeze);
+        // With the bow, the snow and the sway of its longest shoot.
+        float far=length(root-f.eyeTime.xyz), reach=1.35f*card.size+.12f;
+        if(twigBare(unpack_unorm4x8_to_float(card.look).y,at)>0.f && far>.45f && root.y>=f.eyeTime.y-f.floor.x
+           && inPicture(root,reach,f) && !behindPost(root,reach,postOf(at),f))mine=far<6.5f ? 3 : far<14.5f ? 2 : 1;
+        if(mine>0)count_triangles(twigLot[mine]*(budSeen(far,at)>0.f ? 10 : 6));
+    }
+    lots[lane]=uchar(mine);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint before=0, all=0;
+    for(uint k=0;k<64;k++){if(k<lane)before+=lots[k];all+=lots[k];}
+    for(uint k=0;k<mine;k++){out.card[before+k]=uchar(lane);out.lot[before+k]=uchar(k);}
+    if(lane==0){out.first=task.first;out.place=ushort(task.place);grid.set_threadgroups_per_grid(uint3(all,1,1));}
+}
+using TwigMesh=metal::mesh<TwigPoint,void,144,120,topology::triangle>;
+// One thread to a row of a shoot.
+[[mesh]] void twigMesh(TwigMesh out,object_data const TwigLots& in [[payload]],device const TwigCard* cards [[buffer(0)]],
+                       constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                       texture2d<float> sky [[texture(3)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint n=in.first+in.card[group], lot=in.lot[group], from=twigLot[lot], shoots=twigLot[lot+1]-from;
+    float2 lean;
+    float3 root=grown(float3(cards[n].root)+at.origin.xyz,at.grow.x,f,lean)+bendOak(weights[n],f.breeze);
+    uint rows=budSeen(length(root-f.eyeTime.xyz),at)>0.f ? twigRows : twigRows-2;
+    if(lane==0)out.set_primitive_count(shoots*(rows-1)*2);
+    if(lane>=shoots*rows)return;
+    uint one=lane/rows, row=lane%rows, a=lane*2;
+    TwigPoint two[2];
+    twigCorners<2>(two,n,from+one,row,-1.f,cards,f,at,weights,sky);
+    out.set_vertex(a,two[0]);
+    out.set_vertex(a+1,two[1]);
+    if(row+1<rows) {
+        uint i=(one*(rows-1)+row)*6;
+        uchar c[6]={uchar(a),uchar(a+1),uchar(a+2),uchar(a+2),uchar(a+1),uchar(a+3)};
+        for(uint k=0;k<6;k++)out.set_index(i+k,c[k]);
+    }
 }
 fragment half4 twigPixel(TwigPoint i [[stage_in]],constant Frame& f [[buffer(1)]]) {
     #if defined(CHECK_CULLING)

@@ -154,12 +154,15 @@ final class SnowModel: ScenePart {
     private let blade: Sheet
     /// A slippery place is drawn in bands of a quarter of a metre, each as fine as its way from the eye asks for.
     private let bands: [Sheet]
-    /// The shoots of a spray, fewer of them with the distance.
-    private let twigOrder: [MTLBuffer]
+    /// The shoots of a spray, fewer of them with the distance, and the same without the buds.
+    private let twigOrder, budless: [MTLBuffer]
+    /// The same sprays out of the object and mesh stages, where each is asked for by itself.
+    private let sprays: MTLRenderPipelineState?
+    private let tasks: ClusterTasks?
     private let trail = SnowTrail()
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[ice,flake,twig,puff,bloom,flower,tuft,water,film,drip,glued]+core+mat+glaze}
-    var buffers: [MTLBuffer] {([blade]+bands).map(\.order)+twigOrder}
+    var pipelines: [MTLRenderPipelineState] {[ice,flake,twig,puff,bloom,flower,tuft,water,film,drip,glued]+core+mat+glaze+(sprays.map {[$0]} ?? [])}
+    var buffers: [MTLBuffer] {([blade]+bands).map(\.order)+twigOrder+budless}
     private var beds: [PatchBed] = []
 
     init(_ kit: SceneKit) throws {
@@ -175,6 +178,8 @@ final class SnowModel: ScenePart {
         drip = try kit.pipeline("dripVertex","dripPixel",blended:true)
         glued = try kit.pipeline("gluedVertex","gluedPixel")
         twig = try kit.pipeline("twigVertex","twigPixel",blended:true)
+        sprays = try kit.clusters("twigs","twigObject","twigMesh","twigPixel",blended:true)
+        tasks = kit.tasks
         flake = try kit.pipeline("flakeVertex","flakePixel",blended:true)
         func grid(_ wide: Int, _ high: Int) throws -> Sheet {
             var list = [UInt16]()
@@ -188,16 +193,18 @@ final class SnowModel: ScenePart {
         }
         blade = try grid(5,7)
         bands = try [(29,17),(21,11),(13,6),(7,3)].map {try grid($0.0,$0.1)}
-        twigOrder = try Twigs.shoots.map { shoots in
+        func order(_ shoots: Int, _ rows: Int) throws -> MTLBuffer {
             try kit.buffer((0..<Twigs.most).flatMap { card in
                 (0..<shoots).flatMap { shoot in
-                    (0..<Twigs.rows-1).flatMap { row -> [UInt32] in
+                    (0..<rows-1).flatMap { row -> [UInt32] in
                         let a = UInt32((card*Twigs.shoots[0]+shoot)*Twigs.rows*2+row*2)
                         return [a,a+1,a+2,a+2,a+1,a+3]
                     }
                 }
             },"Twig corners")
         }
+        twigOrder = try Twigs.shoots.map {try order($0,Twigs.rows)}
+        budless = try Twigs.shoots.map {try order($0,Twigs.rows-2)}
         bloom = try kit.pipeline("bloomVertex","bloomPixel",blended:true)
         flower = try kit.pipeline("flowerVertex","flowerPixel")
         puff = try kit.pipeline("powderVertex","flakePixel",blended:true)
@@ -347,7 +354,7 @@ final class SnowModel: ScenePart {
     }
 
     /// The fine twigs of a crown and the ice under its limbs, over the finished sky.
-    func crown(_ e: some ForestDrawing, _ twigs: Twigs, place: Placement, frame: ForestFrame, volume: ClipVolume?, without gone: [Int]) {
+    func crown(_ e: some ForestDrawing, _ twigs: Twigs, place: Placement, frame: ForestFrame, volume: ClipVolume?, without gone: [Int], post: TrunkPost) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z), eye = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z)
         func far(_ piece: Twigs.Piece) -> Float {
             simd_distance(piece.centre+foot,volume?.home(eye,place.grow.x,at:piece.centre.y+foot.y) ?? eye)
@@ -357,12 +364,21 @@ final class SnowModel: ScenePart {
         }
         if place.dress.w > 0, let cards = twigs.cards, let wind = twigs.cardWind {
             let list = twigs.pieces.filter(seen).map {($0,far($0))}.sorted {$0.1 > $1.1}
-            if !list.isEmpty {
+            if !list.isEmpty, let sprays, let tasks {
+                tasks.add(post.within(place))
+                for (piece,_) in list {tasks.add(first:piece.first,count:piece.count)}
+                if let batch = tasks.batch() {
+                    e.pipeline(sprays)
+                    e.clusters(cards,batch,wind:wind,threads:72)
+                }
+            } else if !list.isEmpty {
                 e.pipeline(twig)
                 e.mesh(cards,offset:0,place:place,wind:wind)
                 for (piece,away) in list {
                     let near = away-simd_length(piece.half), stage = near < Twigs.sight[0] ? 0 : near < Twigs.sight[1] ? 1 : 2
-                    e.indexed(twigOrder[stage],count:piece.count*Twigs.shoots[stage]*(Twigs.rows-1)*6,type:.uint32,offset:0,
+                    // From the second lot on every bud has gone, but for those that swell. budSeen in Crown.h.
+                    let rows = stage > 0 && place.dress.y <= 0 ? Twigs.rows-2 : Twigs.rows
+                    e.indexed(rows < Twigs.rows ? budless[stage] : twigOrder[stage],count:piece.count*Twigs.shoots[stage]*(rows-1)*6,type:.uint32,offset:0,
                               base:piece.first*Twigs.shoots[0]*Twigs.rows*2)
                 }
             }

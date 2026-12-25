@@ -588,16 +588,18 @@ struct Forest: Equatable, Sendable {
                 if !Driver(reaction:Self.reaction).run(Entry(course,angle:angle,rate:rate,ground:ground)).finished {return false}
             }
         }
-        return course.drive.rows <= 4 || stands(course,ground)
+        return course.drive.rows <= 4 || stands(course,ground,round)
     }
     /// The same in a gale from either side, on firm bark and on ice. Where rows are close, a gust can carry the squirrel
     /// across the middle of a limb just before it comes into sight, and the way round is then the longer one. About one
     /// stretch in seventy is drawn again for it.
-    private func stands(_ course: Course, _ ground: Bool) -> Bool {
-        let ways = course.boughs.map(\.angle)+(0..<8).map {Float($0) * .pi/4+0.1}, gale = Footing.gale*tempo.bite
+    private func stands(_ course: Course, _ ground: Bool, _ round: [Float]) -> Bool {
+        // A blink later than the rules allow, so that who lets go early on the ice has room as well.
+        let late = Driver(reaction:course.drive.patience+3), gale = Footing.gale*tempo.bite
+        let ways = course.boughs.map(\.angle)+(0..<8).map {Float($0) * .pi/4+0.1}+round
         for footing in [Footing(slick:0,push:-gale),Footing(slick:0,push:gale),Footing(slick:1,push:-gale),Footing(slick:1,push:gale)] {
             for angle in ways {
-                if !Driver(reaction:course.drive.patience).run(Entry(course,angle:angle,rate:0,ground:ground),on:footing).clean {return false}
+                if !late.run(Entry(course,angle:angle,rate:0,ground:ground),on:footing).clean {return false}
             }
         }
         return true

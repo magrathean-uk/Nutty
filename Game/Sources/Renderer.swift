@@ -2039,7 +2039,7 @@ final class Renderer {
         #endif
         // The outline of a trunk, behind its rough mesh, whose pixels it takes away. See Rim.swift.
         // Exactly nothing of rain, snow, frost and moon, so that nobody sees one pixel function follow the other.
-        let plain = frame.weather.y == 0 && frame.skylight.w == 0 && frame.bark.y == 0 && frame.bark.z == 0
+        let day = KindModel.Day(frame), plain = day == .dry
         func rims(_ tree: OakModel, _ place: Placement, _ from: Int, _ to: Int, _ volume: ClipVolume?, without gone: [Int] = []) {
             guard !near, draws("rim") else {return}
             rim.draw(encoder,tree.strips.rim,vertices:tree.strips.vertices,light:tree.strips.light,kind:tree.course.kind,whole:place.origin.w >= 1 && frame.look.w <= 0,
@@ -2055,15 +2055,15 @@ final class Renderer {
         func wooden(_ shown: Float, _ kind: TreeKind, trunk: Bool = false) {
             if near {return}
             let all = shown >= 1 && frame.look.w <= 0
-            encoder.pipeline((all && plain ? kinds.plain(kind,trunk:trunk,flat:relief <= 0) : nil) ?? (all ? kinds[kind]?.whole ?? whole : kinds[kind]?.open ?? main))
+            encoder.pipeline((all && plain ? kinds.plain(kind,trunk:trunk,flat:relief <= 0) : all && trunk && draws("damp") ? kinds.trunk(kind,day) : nil) ?? (all ? kinds[kind]?.whole ?? whole : kinds[kind]?.open ?? main))
         }
         // And for a trunk without burrs or scars, as long as it has relief.
         func clean(_ shown: Float, _ kind: TreeKind) -> MTLRenderPipelineState? {
-            !near && plain && relief > 0 && shown >= 1 && frame.look.w <= 0 ? kinds.clean(kind) : nil
+            !near && (plain || draws("damp")) && relief > 0 && shown >= 1 && frame.look.w <= 0 ? kinds.clean(kind,day) : nil
         }
         // The same for what is far off.
         func distant(_ shown: Float, _ kind: TreeKind, trunk: Bool = false) -> MTLRenderPipelineState? {
-            !near && plain && shown >= 1 && frame.look.w <= 0 ? kinds.far(kind,trunk:trunk) : nil
+            !near && (plain || draws("damp")) && shown >= 1 && frame.look.w <= 0 ? kinds.far(kind,trunk:trunk,day) : nil
         }
         let shown = Self.shown(pose)
         func drawArms(_ e: some ForestDrawing) {
@@ -2362,7 +2362,7 @@ final class Renderer {
         if draws("twigs") {
             encoder.depth(softState)
             for crown in bareCrowns.reversed() {
-                snow.crown(encoder,crown.twigs,place:crown.place,frame:frame,volume:crown.volume,without:crown.gone)
+                snow.crown(encoder,crown.twigs,place:crown.place,frame:frame,volume:crown.volume,without:crown.gone,post:post(pose))
             }
         }
         encoder.depth(depthState)
