@@ -199,7 +199,9 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
     float eve=smoothstep(16.f,3.f,high)*(1.f-smoothstep(-3.f,-7.f,high))*(1.f-sheet), dark=smoothstep(-5.f,-12.f,high);
     // Light that has gone through so much water has lost its blue: a rain cloud is grey.
     even=mix(even,float3(dot(even,float3(.21f,.72f,.07f)))*float3(.97f,1.f,1.05f),.8f*f.air.y);
-    float3 lit=cloud.x*mix(.55f+.45f*cloud.x,1.f,f.air.y)*(even*(mix(1.05f,.62f,f.air.y)*(1.f-.42f*eve-.55f*dark))+sun*float3(.030f,.036f,.024f))+cloud.y*sun*(mix(.39f,.27f,f.air.y)*(1.f+3.6f*eve));
+    // One that snows is high, thin and bright, and so is mist.
+    float grey=mix(.62f,.92f,saturate(max(f.falls.y,f.falls.z)));
+    float3 lit=cloud.x*mix(.55f+.45f*cloud.x,1.f,f.air.y)*(even*(mix(1.05f,grey,f.air.y)*(1.f-.42f*eve-.55f*dark))+sun*float3(.030f,.036f,.024f))+cloud.y*sun*(mix(.39f,.27f,f.air.y)*(1.f+3.6f*eve));
     // Where it is thin the glow behind it comes through, and its edge blazes.
     if(thin>0.f)lit+=(hazy*(.55f*ahead(c,.86f)+.10f*ahead(c,.965f))+moony*(.5f*ahead(m,.86f)))*(thin*blue.a*(1.f-.8f*f.air.y));
     return sky*clear+lit;

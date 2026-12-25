@@ -8,6 +8,8 @@
 #include "Finds.h"
 #include "Moss.h"
 #include "Birch.h"
+#include "Snow.h"
+#include "Crown.h"
 #include "Rain.h"
 #include "Shade.h"
 #include "Life.h"
@@ -74,7 +76,9 @@ inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const flo
         o.local=v.p.xyz;
         return o;
     }
+    float3 lift=snowLift(v,f);
     v=moveOak(v,f,weights,i);
+    v.p.xyz+=lift;
     float3 own=v.p.xyz+at.origin.xyz, on=grown(own,at.grow.x,f,lean);
     Raster o=seenAt(on,leant(lean,v.n.xyz),v,f);
     o.local=own;
@@ -208,6 +212,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         float clear=wood ? float(i.light.x)*under.x : 1.f;
         s.glow+=f.skylight.rgb*(fresnel*w.shine*wet*s.ao*mirrored*clear);
     }
+    if(wood)snowOnBark(s,i,spot,f,detail,direct);
     N=s.normal;
     float3 lift=N*.0013f;
     if(direct>0.f) {

@@ -103,8 +103,8 @@ struct Inspect {
                 p.course = course
                 p.boughs = course.boughs
                 p.finds = course.finds
-                if let metres = Float(ProcessInfo.processInfo.environment["CLIMBED"] ?? "") {
-                    // The leap at another hour than noon.
+                // CLIMBED=280, or LEAP_AT, is the leap at the season and the hour of so many metres.
+                if let metres = Float(ProcessInfo.processInfo.environment["CLIMBED"] ?? ProcessInfo.processInfo.environment["LEAP_AT"] ?? "") {
                     (p.wood,p.tree,p.climbed) = (7,start,metres)
                     p.light = Daylight(hour:Daylight.hour(metres:metres)).under(rain:p.shaded)
                 }
@@ -190,6 +190,41 @@ struct Inspect {
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
                 p.light = p.light.under(rain:p.shaded)
                 return p
+            }
+        }
+        if let places = ProcessInfo.processInfo.environment["PATCH_VIEWS"] {
+            // The slippery places of a tree, "tree,metres climbed;...": each from two metres below it, from behind.
+            // RIM lines give the outline that the rules have, in pixels, to lay over the picture.
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7)
+            views = []
+            for place in places.split(separator:";") {
+                let v = place.split(separator:",").compactMap {Float($0)}, course = forest.tree(Int(v[0]))
+                if renderer.model(course) == nil {
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                }
+                for patch in Patch.all(on:course,seed:forest.seed) {
+                    let low = max(1,patch.height-patch.halfLength-1.2)
+                    var p = ViewPose(height:low,angle:patch.angle-0.35,stride:low/0.42,time:v[1]/1.5)
+                    (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,1)
+                    (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,v[1])
+                    p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.sky.x)
+                    let f = renderer.uniforms(p,aspect:Float(width)/Float(height))
+                    print("PATCH",views.count,patch.kind,"tree",Int(v[0]),"height",patch.height,"angle",patch.angle,"half",patch.halfWidth,patch.halfLength,"shown",patch.shown(p.season),"wind",p.season.windFrom)
+                    for share: Float in [1,0.86] {
+                        let rim = (0...48).compactMap {i -> String? in
+                            let turn = Float(i)/48*2 * .pi, angle = patch.angle+cosf(turn)*share*patch.halfWidth
+                            let to = Course.radial(angle)*Course.radius+SIMD3(0,patch.height+sinf(turn)*share*patch.halfLength,0)
+                            let d = to-SIMD3(f.eyeTime.x,f.eyeTime.y,f.eyeTime.z)
+                            func along(_ a: SIMD4<Float>) -> Float {d.x*a.x+d.y*a.y+d.z*a.z}
+                            let z = along(f.look)
+                            guard z > 0.1 else {return nil}
+                            let x = along(f.rightX)/z/f.rightX.w, y = along(f.upY)/z/f.upY.w
+                            return "\(Int((x*0.5+0.5)*Float(width))),\(Int((0.5-y*0.5)*Float(height)))"
+                        }
+                        print("RIM",views.count,share,rim.joined(separator:" "))
+                    }
+                    views.append(p)
+                }
             }
         }
         if let trees = ProcessInfo.processInfo.environment["LIFE_VIEWS"] {

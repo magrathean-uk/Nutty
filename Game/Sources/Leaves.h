@@ -253,6 +253,18 @@ inline Bent bent(Leaf l,float4 head,float foot0,float u,float v,float rib,float 
     b.lever=lever;
     return b;
 }
+// How large a leaf is at this time of the year, as a share of its full size, and in w how brown one is that holds
+// on through the winter. LeafMesh.kept has the same number for each leaf. They go one by one in autumn, and in
+// spring each unfolds slowly from its own bud.
+inline float leafTurn(Leaf l) {return fract(l.own*5.31f+l.chance*9.73f);}
+inline float leafThere(Leaf l,float4 dress,bool birch) {
+    if(dress.x>=1.f)return 1.f;
+    float k=leafTurn(l), wide=dress.z>0.f ? .40f : .07f;
+    float there=smoothstep(0.f,wide,dress.x*(1.f+wide)-k);
+    // An oak keeps a few dry ones until the buds push them off.
+    if(!birch && k<.035f && dress.z<=0.f)there=max(there,1.f-smoothstep(.1f,.8f,dress.y));
+    return there;
+}
 // How much of a leaf's own shadow is thrown, by its distance from the eye.
 inline float throws(float far) {return 1.f-smoothstep(1.7f,3.6f,far);}
 
@@ -277,6 +289,13 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float3 toEye=f.eyeTime.xyz-foot;
     float far=length(toEye), rank=far+shift;
     float autumn=turning(at.tone.w,l.own,l.chance);
+    if(l.cell<48 && at.dress.x<1.f) {
+        float left=leafThere(l,at.dress,birch);
+        if(left<=0.f)return o;
+        l.length*=left;
+        l.age*=1.f-.92f*at.dress.z;
+        autumn=max(autumn,smoothstep(.55f,.95f,at.dress.w)*(1.f-at.dress.z)*(.75f+.25f*l.own));
+    }
     float3 p,n,side;
     float stays=leafStays(l.slot,rank);
     if(stays<=0.f)return o;
@@ -292,8 +311,10 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
             x=float(corner%3)-1.f;
             t=1.f-float(row)*.25f;
             if(bud && row<3) {
-                t=1.f+(row==0 ? .0085f : row==1 ? .0035f : -.0015f)/l.length;
-                wide=row==0 ? .15f : row==1 ? 2.1f : 1.25f;
+                // Buds swell in spring.
+                float full=1.f+.9f*at.dress.y;
+                t=1.f+(row==0 ? .0085f*full : row==1 ? .0035f*full : -.0015f)/l.length;
+                wide=row==0 ? .15f : row==1 ? 2.1f*full : 1.25f;
             } else if(bud && row==3)t=.5f;
             if(row==4)wide=1.35f;
         } else if(stage==1) {
@@ -379,6 +400,8 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
     float3 foot=grown(l.anchor+at.origin.xyz,at.grow.x,f,lean)+bendOak(weight,f.breeze);
     if(at.part.y>>4==2)foot+=birchHang(weight,l.age,f);
     float far=length(f.eyeTime.xyz-foot), shown=throws(far);
+    if(l.cell<48)l.length*=leafThere(l,at.dress,at.part.y>>4==2);
+    if(l.length<.004f)return float4(0,0,-1,1);
     float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
     float3 middle=l.anchor+turned(l.turn,float3(0,l.length*.5f,0));
     bool baked=dot(middle,L)-dot(middle,B)*L.y/B.y>=1.5f && abs(dot(middle,A))<.75f;
@@ -449,6 +472,9 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         N=normalize(N*sqrt(max(.02f,1.f-x*x))+T*x);
         float3 base=mix(mix(float3(.105f,.105f,.045f),float3(.12f,.088f,.058f),float(i.kind.z)),float3(.17f,.085f,.040f),float(i.crease.y));
         if(at.part.y>>4==2)base=birchTwig(i.kind.z,float2(i.uv.x,x),i.uv.y);
+        // Rime on all sides, and snow along the top.
+        base=mix(base,float3(.60f,.65f,.69f),f.bark.z*(1.f-.8f*f.bark.w)*(.30f+.25f*N.y));
+        base=mix(base,float3(.78f,.82f,.86f),f.bark.y*smoothstep(.05f,.55f,N.y));
         lit*=visibility(p+N*.002f,f,shadows);
         c=base*(mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*N.y))*open+f.sun.rgb*(lit*saturate(dot(N,f.light.xyz))));
         return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),f.feedback.w<0 ? half(there)*i.kind.w : 1.h);
@@ -485,6 +511,16 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         float tree=fract(dot(at.tone.xyz,float3(37.1f,91.7f,53.3f)))-.5f, still=1.f-smoothstep(.1f,.4f,float(i.kind.w));
         float3 tint=1.f+still*tree*float3(.34f,.06f,-.30f);
         t.top*=tint;t.under*=tint;t.through*=tint;
+        // The first leaves of an oak are bronze, and light green soon after.
+        float young=at.dress.z*(1.f-smoothstep(.25f,.95f,at.dress.x+.35f*float(i.kind.z)));
+        if(young>0.f) {
+            float3 bronze=mix(float3(1.45f,.86f,.80f),float3(1.12f,1.03f,.8f),float(i.kind.z));
+            t.top*=mix(float3(1),bronze,young);t.through*=mix(float3(1),bronze,young);t.under*=mix(float3(1),bronze,.7f*young);
+        }
+    }
+    if(i.kind.x>.5h || i.kind.w>.3h) {
+        float rime=f.bark.z*(1.f-.8f*f.bark.w)*(1.f-smoothstep(.02f,.30f,r.w))*.6f;
+        t.top=mix(t.top,float3(.55f,.60f,.64f),rime);t.under=mix(t.under,float3(.50f,.55f,.59f),rime);
     }
     c=leafLit(t,N,V,lit,open,wet,f);
     return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),half(cover));

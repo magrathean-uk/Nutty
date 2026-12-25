@@ -69,6 +69,8 @@ inline float3 squirrelTint(float3 base,constant Frame& f,float umber=0) {
     float grey=dot(base,float3(.25f,.62f,.13f));
     base=mix(float3(grey),base,mix(.72f,.98f,f.look.w))*mix(float3(.80f,.80f,.76f),float3(1.02f,.90f,.80f),f.look.w);
     base=mix(base,grey*mix(float3(1.44f,.96f,.55f),float3(1.22f,.98f,.70f),umber),.75f*reddening(f));
+    // The winter coat is thicker and greyer. It changes as slowly as the snow comes and goes.
+    base=mix(base,grey*float3(1.16f,1.f,.86f),.34f*max(f.bark.y,.6f*f.bark.z));
     return base*(1.f-.17f*f.weather.y);
 }
 // Another squirrel has a coat of its own. Cream and grey stay as they are.
@@ -124,6 +126,8 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float own=float(s.far>>24)/255.f, wet=lone ? 0.f : f.weather.y;
     float3 rest=strandSigned(s.tip[0],s.tip[1],s.tip[2])*.08f;
     float3 tip=squirrelMove(end,place+rest)-root;
+    // In winter the tufts of the ears are twice as long.
+    if(!lone && (a==5 || a==6))tip*=1.f+.55f*max(f.bark.y,f.bark.z)*smoothstep(.006f,.014f,length(rest));
     float long_=length(rest), arch=float((s.bones>>24)&31)/31.f*.02f*(1.f-.6f*wet), t=float(corner/2)/float(steps);
     float facing=dot(N,normalize(f.eyeTime.xyz-root));
     // Rain draws the coat on to the skin.
@@ -158,6 +162,9 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float apart=lone ? 0.f : mix(1.f,.55f,saturate((clump.z-1.f)*.8f)), tone=fract(own*7.31f);
     base*=1.f+apart*(.46f*tone-.24f);
     base*=1.f+apart*(.06f+.40f*tone*tone)*smoothstep(.45f,.95f,t);
+    // Flakes that have caught in the ends of the coat, on whatever looks up.
+    float dust=max(f.falls.y,.35f*f.bark.y)*(1.f-f.bark.w)*smoothstep(.05f,.75f,N.y)*step(.80f-.22f*f.falls.y,fract(own*3.71f+root.y*137.f))*smoothstep(.55f,.80f,t);
+    base=mix(base,float3(.74f,.78f,.83f),lone ? 0.f : dust);
     // Seen from above, roots lie under other hair. At the outline one looks in between them.
     float laid=smoothstep(.15f,.80f,facing);
     float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,open);

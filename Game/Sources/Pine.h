@@ -100,6 +100,7 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
         base=mix(float3(.105f,.066f,.034f),float3(.20f,.095f,.045f),bud);
         open=.55f;sheen=.2f;
         o.groove=0;
+        base=mix(base,float3(.76f,.80f,.85f),.8f*f.bark.y);
     } else {
         Blade2 b=needleOf(slot-1,t,light,look,count,1.f+3.2f*smoothstep(1.8f,7.f,far),X,Y,Z);
         if(b.shown<=0.f)return o;
@@ -121,6 +122,12 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
         base=mix(base*float3(1.25f,.85f,.62f),base,smoothstep(.02f,.22f,s));
         open=mix(.26f,1.f,smoothstep(0.f,1.f,s*.75f+.25f*b.along))*mix(.75f,1.f,b.along);
         sheen=1.f-.7f*brown;
+        // Snow lies on the upper needles of a tuft and rime on the ends of all of them.
+        float load=f.bark.y*smoothstep(.22f,.62f,(p-middle).y/radius+.35f*(b.own-.5f)-.35f*(1.f-f.bark.y)+.20f*b.way.y);
+        base=mix(base,float3(.60f,.65f,.68f),.28f*f.bark.z*(1.f-.8f*f.bark.w)*smoothstep(.35f,1.f,s));
+        base=mix(base,float3(.66f,.70f,.74f),load);
+        width*=1.f+1.1f*load;
+        sheen*=1.f-.8f*load;
         o.groove=half((1.f-smoothstep(1.2f,3.f,far))*sheen);
     }
     float3 side=cross(tangent,V);

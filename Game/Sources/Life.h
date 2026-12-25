@@ -197,6 +197,7 @@ inline half4 frondPixel(bool close,Frond i,constant Frame& f,constant Place& at,
         // Wax shows most between the veins.
         t.rough=.36f+.22f*r.z+.16f*fract(own*11.f);
     }
+    snowOnFrond(t,N,V,float3(i.normal),own,r.z,i.chart.y,f);
     // The leaf above lies over the stalk of this one, and little light comes in under it.
     float open=sky0*(fern ? 1.f : mix(.42f,1.f,smoothstep(-.35f,.55f,float(i.chart.y))));
     // The blade is never quite flat. Seen along it, some of it still faces the eye, or the whole

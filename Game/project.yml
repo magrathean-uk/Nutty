@@ -37,6 +37,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Bee.h"
           - "$(SRCROOT)/Sources/Birch.h"
           - "$(SRCROOT)/Sources/Common.h"
+          - "$(SRCROOT)/Sources/Crown.h"
           - "$(SRCROOT)/Sources/Dust.h"
           - "$(SRCROOT)/Sources/FarWood.h"
           - "$(SRCROOT)/Sources/Finds.h"
@@ -51,8 +52,10 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Robin.h"
           - "$(SRCROOT)/Sources/Shade.h"
           - "$(SRCROOT)/Sources/Sky.h"
+          - "$(SRCROOT)/Sources/Snow.h"
           - "$(SRCROOT)/Sources/Squirrel.h"
           - "$(SRCROOT)/Sources/Tracing.h"
+          - "$(SRCROOT)/Sources/TwigShapes.h"
           - "$(SRCROOT)/Sources/Visitor.h"
         outputFiles:
           - "$(DERIVED_FILE_DIR)/Forest41.air"

@@ -307,6 +307,8 @@ struct ForestFrame {
     /// both trees the foot, the first knot of the line and the knots. See TrunkLine.swift.
     var zenith = F4(0,1,0,0), home = ForestFrame.straight
     var stems = (F4.zero,F4.zero), knots = (KnotTable(),KnotTable())
+    /// The year and the weather as Season.swift packs them. See Winter.swift.
+    var trees = Season.still.trees, falls = F4.zero, bark = F4.zero, blowing = F4.zero
 
     /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
     /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
@@ -333,11 +335,13 @@ struct Placement {
     /// Which line it bends with: 0 none, 1 that of the tree the eye is on, 2 that of the other one. The second is 1
     /// for what is drawn in the straight space of the squirrel. See TrunkLine.swift.
     var grow = SIMD4<UInt32>(0,0,0,0)
-    static func tree(_ course: Course, _ foot: SIMD3<Float> = .zero, _ shown: Float = 1, autumn: Float) -> Placement {
+    /// How far a tree is in leaf, its buds, how young its leaves are and how bare it is. See Winter.swift.
+    var dress = F4(1,0,0,0)
+    static func tree(_ course: Course, _ foot: SIMD3<Float> = .zero, _ shown: Float = 1, autumn: Float, dress: F4) -> Placement {
         var tone = course.tone
         tone.w = autumn
         return Placement(origin:F4(foot,shown),spin:course.habit.shown,part:[0,course.kind.rawValue<<4,0,0],tone:tone,
-                         grow:[TrunkLine.on ? ForestFrame.line(foot) : 0,0,0,0])
+                         grow:[TrunkLine.on ? ForestFrame.line(foot) : 0,0,0,0],dress:dress)
     }
     /// Something that lies on the bark of one of the two trees.
     static func on(_ line: UInt32) -> Placement {Placement(grow:[TrunkLine.on ? line : 0,0,0,0])}
@@ -1083,6 +1087,7 @@ final class OakModel: @unchecked Sendable {
     let radialSamples: MTLBuffer
     fileprivate let wood: GpuMesh
     fileprivate let leaves: LeafMesh?, needles: NeedleMesh?
+    let twigs: Twigs
     fileprivate let life: LifeMesh
     let robins: RobinPerches
     let bramble: Bramble
@@ -1131,6 +1136,7 @@ final class OakModel: @unchecked Sendable {
                            limbs:grove.limbRanges.map(\.wood),coarser:true)
         leaves = grove.leaves.vertices.isEmpty ? nil : try LeafMesh(device, grove)
         needles = try NeedleMesh(device, grove)
+        twigs = try Twigs(device, grove)
         if let tracer = LightTracer.shared(device), let sway = wood.movement {
             tracer.light(.init(trunk:strips.vertices,rows:grove.trunkTop,limbs:wood.vertices,order:wood.indices,
                                corners:grove.wood.vertices.count,triangles:grove.wood.indices.count/3,leaves:grove.leaves.vertices),
@@ -1145,7 +1151,7 @@ final class OakModel: @unchecked Sendable {
 
     var buffers: [MTLBuffer] {
         let crown: [MTLBuffer] = (leaves?.buffers ?? [])+(needles?.buffers ?? [])+(curls.map {[$0]} ?? [])
-        return strips.buffers+[mossBuffer,radialSamples]+wood.buffers+crown+life.buffers+robins.buffers+bramble.buffers
+        return strips.buffers+[mossBuffer,radialSamples]+wood.buffers+crown+life.buffers+robins.buffers+bramble.buffers+twigs.buffers
     }
 
     fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
@@ -1238,7 +1244,10 @@ final class Renderer {
     private let kinds: KindModel
     private let birch: BirchModel
     private let heavens: SkyModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor,heavens]}
+    private let snow: SnowModel
+    /// Crowns whose twigs wait for the sky behind them.
+    private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor,heavens,snow]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1366,6 +1375,7 @@ final class Renderer {
         kinds = try KindModel(kit)
         birch = try BirchModel(kit)
         heavens = try SkyModel(kit)
+        snow = try SnowModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
         visitor = try VisitorModel(kit,like:squirrel)
@@ -1390,9 +1400,9 @@ final class Renderer {
         guard let next = pose.next, let there = model(next.course) else {return (own,nil)}
         let foot = Flight.offset(top:pose.course.length,angle:next.angle)
         if pose.crossing.map({$0.progress >= Flight.rebase}) == true {
-            return (there,(own,.tree(pose.course,-foot,autumn:pose.autumn(pose.tree))))
+            return (there,(own,.tree(pose.course,-foot,autumn:pose.autumn(pose.tree),dress:pose.dress(pose.tree))))
         }
-        return (own,(there,.tree(next.course,foot,next.shown,autumn:pose.autumn(pose.tree+1))))
+        return (own,(there,.tree(next.course,foot,next.shown,autumn:pose.autumn(pose.tree+1),dress:pose.dress(pose.tree+1))))
     }
 
     /// One piece of the next tree: whose wood it borrows, where that stands, and what of it is drawn.
@@ -1425,7 +1435,7 @@ final class Renderer {
                 let whole = max(low,Self.bare)+0.3..<max(high,Self.bare+0.4)-0.1
                 volume.limbs = Set(model.course.boughs.indices.filter {whole.contains(model.course.boughs[$0].height+up)})
             }
-            var place = Placement.tree(next.course,SIMD3(foot.x,up,foot.z),autumn:autumn)
+            var place = Placement.tree(next.course,SIMD3(foot.x,up,foot.z),autumn:autumn,dress:pose.dress(pose.tree+1))
             place.origin.w = 1
             // The paper of a pine begins far above its foot. What stands in for the trunk below that is all plates.
             if up != foot.y, next.course.kind == .pine {place.spin.w = 1e6}
@@ -1720,6 +1730,7 @@ final class Renderer {
             let light = pose.light.balanced(rain:frame.weather.x)
             (frame.sun,frame.skylight,frame.ground) = (light.sun,light.skylight,light.ground)
         }
+        frame.dress(pose)
         frame.air = pose.air
         // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
         // -1 is the haze that shows the rays of the sun.
@@ -1746,7 +1757,7 @@ final class Renderer {
         let (own,other) = standing(pose)
         let wood = own.wood, strips = own.strips, rows = own.trunkTop
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
-        let ground = Placement.tree(own.course,autumn:pose.autumn(pose.tree+(arrived ? 1 : 0))), gone = pose.broken.map(\.limb)
+        let ground = Placement.tree(own.course,autumn:pose.autumn(pose.tree+(arrived ? 1 : 0)),dress:pose.dress(pose.tree+(arrived ? 1 : 0))), gone = pose.broken.map(\.limb)
         // In the air the eye looks down as well, so nothing below it may be left out.
         // From behind, it looks up the trunk from further down.
         let floor = pose.crossing == nil ? pose.height - (pose.chase > 0 || pose.menu > 0 ? 0.7 : 0) : -10
@@ -1913,6 +1924,7 @@ final class Renderer {
     /// The leaves of a tree, or its needles. `near` is for the sun's map.
     private func drawCrown(_ encoder: some ForestDrawing, _ tree: OakModel, place: Placement, volume: ClipVolume?, without gone: [Int],
                            eye: SIMD3<Float>, near: Bool) {
+        if !near {bareCrowns.append((tree.twigs,place,volume,gone))}
         if let leaves = tree.leaves {
             if near {foliage.shade(encoder,leaves,place:place,volume:volume,without:gone,eye:eye,solid:shade)}
             else {foliage.draw(encoder,leaves,place:place,volume:volume,without:gone,eye:eye,colour:main)}
@@ -2014,7 +2026,15 @@ final class Renderer {
             encoder.draw(.triangle, count: 3, instances: 1)
         }
         encoder.pipeline(main)
+        bareCrowns = []
         drawWorld(encoder, pose: pose, frame: frame, near: false)
+        if draws("snow") {
+            let (own,other) = standing(pose), view = ClipVolume(frame,shadow:false)
+            snow.lay(encoder,own,foot:.zero,pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+            if let (model,place) = other {
+                snow.lay(encoder,model,foot:SIMD3(place.origin.x,place.origin.y,place.origin.z),pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+            }
+        }
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         if draws("moss"), let moss = standing(pose).own.moss(near:arrived ? Crossing.landingHeight : pose.height) {
             encoder.pipeline(plants)
@@ -2031,6 +2051,12 @@ final class Renderer {
         // The sky comes after all that is solid, so that it is only worked out where it shows, and before
         // the soft things that lie over it.
         if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, sky: heaven)} else {heaven()}
+        if draws("twigs") {
+            encoder.depth(softState)
+            for crown in bareCrowns.reversed() {
+                snow.crown(encoder,crown.twigs,place:crown.place,frame:frame,volume:crown.volume,without:crown.gone)
+            }
+        }
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame.near, colour: main)
         bee.wings(encoder)
@@ -2039,6 +2065,10 @@ final class Renderer {
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
         if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward, haze: -1-frame.laid.w)}
+        if draws("showers") {
+            encoder.depth(softState)
+            snow.fall(encoder,pose:pose,frame:frame)
+        }
     }
 
     /// The camera needs the leaves' own shade for the rays in the air, and where the animal is.

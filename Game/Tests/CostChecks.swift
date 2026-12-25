@@ -12,7 +12,7 @@ import Foundation
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", beside, menu}
-    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
+    private static let parts = ["snow","twigs","shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]+(Lens.on ? ["camera"] : [])
     /// Two marks to each of them.
     private static let marks = (stages.count-1)*2
@@ -89,6 +89,11 @@ struct CostChecks {
                 let height = 2.3+(new.length-4)*Float(i)/46
                 var p = ViewPose(height:height,angle:0.4+0.37*Float(i),stride:height/0.42,time:Float(i)*0.7)
                 (p.course,p.boughs,p.finds,p.tree) = (new,new.boughs,new.finds,1)
+                // COST_AT=280 is that many metres into the wood of the tests: winter there, at noon.
+                if let at = Float(env["COST_AT"] ?? "") {
+                    (p.wood,p.climbed) = (7,at)
+                    p.light = Daylight(hour:Daylight.hour(metres:at)).under(rain:p.sky.x)
+                }
                 return p
             }
         }

@@ -16,6 +16,26 @@ struct LeafMesh {
     let top: Float
     let records, wind: MTLBuffer
     var buffers: [MTLBuffer] {[records,wind]}
+    /// When each record goes in autumn, -1 for a shoot, which stays. In each part of a piece the ones that stay
+    /// longest come first, so a thin crown is a short list. leafTurn in Leaves.h has the same sum.
+    private let kept: [Float]
+    static func turn(_ leaf: LeafRecord) -> Float {
+        let v = leaf.own*5.31+leaf.chance*9.73
+        return leaf.cell >= LeafRecord.shoot ? -1 : v-floor(v)
+    }
+    /// How many of a part there are to draw when so much of the crown is in leaf.
+    func there(_ part: (first: Int, count: Int), dress: SIMD4<Float>) -> Int {
+        let leaf = dress.x
+        if leaf >= 1 || part.count == 0 {return part.count}
+        // Those that hold on through the winter are the first of all.
+        let most = max(0.04,leaf*(dress.z > 0 ? 1.41 : 1.08)+0.01)
+        var low = 0, high = part.count
+        while low < high {
+            let middle = (low+high)/2
+            if kept[part.first+middle] <= most {low = middle+1} else {high = middle}
+        }
+        return low
+    }
 
     init(_ device: MTLDevice, _ grove: Grove) throws {
         var grown = Self.lit(grove.leaves.vertices)
@@ -47,24 +67,32 @@ struct LeafMesh {
         var list = [OakVertex](), sway = [OakBreeze.Weight]()
         list.reserveCapacity(total)
         sway.reserveCapacity(total)
-        let spans = pieces.map {$0.parts[0]}
+        let spans = pieces.map {$0.parts[0]}, turns = grown.map {vertex -> Float in
+            var plain = vertex
+            plain.position.w = Float(Int(vertex.position.w)%LeafRecord.slot)
+            return Self.turn(LeafRecord(plain))
+        }
+        var goes = [Float]()
+        goes.reserveCapacity(total)
         for k in pieces.indices {pieces[k].parts = []}
         for part in 0...LeafLevels.thinned.count {
             for (k,span) in spans.enumerated() {
                 let from = list.count
-                for i in span.first..<(span.first+span.count) {
+                for i in (span.first..<(span.first+span.count)).sorted(by:{turns[$0] < turns[$1]}) {
                     let slot = Int(grown[i].position.w)/LeafRecord.slot
                     // The number of distances that it does not live to see, counted from the last.
                     let own = slot == 0 ? 0 : LeafLevels.thinned.filter {$0.slot >= slot}.count
                     if own == part {
                         list.append(grown[i])
                         sway.append(grove.leafWind[i])
+                        goes.append(turns[i])
                     }
                 }
                 pieces[k].parts.append((from,list.count-from))
             }
         }
         self.pieces = pieces
+        kept = goes
         // The outlines go in front, as one draw takes one buffer. Leaves.h skips them.
         let table = grove.bark.course.birch ? BirchLeaf.table+BirchLeaf.outlines : LeafShape.table+LeafShape.outlines
         let shapes = stride(from:0,to:table.count,by:3).map { i -> OakVertex in
@@ -191,8 +219,9 @@ final class FoliageModel: ScenePart {
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))+shift
             let level = gap<LeafLevels.near ? 0 : gap<LeafLevels.close ? 1 : gap<LeafLevels.middle ? 2 : 3
             let left = classes-LeafLevels.thinned.filter {gap >= $0.from}.count
-            for part in 0..<left where piece.parts[part].count>0 {
-                groups[level][part].append((piece.parts[part].first,piece.parts[part].count,gap))
+            for part in 0..<left {
+                let count = leaves.there(piece.parts[part],dress:place.dress)
+                if count>0 {groups[level][part].append((piece.parts[part].first,count,gap))}
             }
         }
         for (i,(level,parts)) in zip(levels,groups).enumerated() {
@@ -252,7 +281,7 @@ final class FoliageModel: ScenePart {
             if let volume, !volume.touches(box,at:foot,line:place.grow.x) || (box.limb>=0 && gone.contains(box.limb)) {continue}
             let eye = volume?.home(eye,place.grow.x,at:box.centre.y+foot.y) ?? eye
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
-            if gap<LeafLevels.shadow {list += piece.parts.filter {$0.count>0}.map {($0.first,$0.count,gap)}}
+            if gap<LeafLevels.shadow {list += piece.parts.map {($0.first,leaves.there($0,dress:place.dress),gap)}.filter {$0.1>0}}
         }
         list.sort {$0.first<$1.first}
         send(e,leaves,shadow,list.filter {$0.far < 0.7},place)

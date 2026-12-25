@@ -207,6 +207,13 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<
     float moss=smoothstep(.42f,.75f,patch*.7f+.35f*low+.25f*dot(N,float3(-.4f,.5f,-.75f)));
     base=mix(base,float3(.075f,.105f,.025f)*(.5f+g.z),.75f*moss);
     base=mix(base,base*float3(.52f,.5f,.5f),.55f*f.weather.y);
+    if(f.bark.y+f.bark.z>0.f) {
+        // Snow on the backs of limbs, and driven against the weather side of the trunks.
+        float side=smoothstep(-.1f,.9f,-dot(normalize(i.normal),float3(f.blowing.x,0,f.blowing.y)));
+        float lies=1.35f*N.y+.40f*side+.9f*side*(patch-.5f)+1.5f*(g.z-.5f)-1.10f+.72f*f.bark.y;
+        base=mix(base,float3(.42f,.45f,.48f),.16f*f.bark.z*(1.f-.8f*f.bark.w)*smoothstep(.50f,.75f,g.z)*saturate(.5f+N.y));
+        base=mix(base,float3(.66f,.69f,.73f),f.bark.y*smoothstep(-.30f,.40f,lies));
+    }
     float3 c=base*(float3(i.sun)*saturate(dot(N,f.light.xyz))+float3(i.sky)*(.8f+.3f*N.y));
     c=farNight(c,0,f);
     c=c*float(i.air.a)+float3(i.air.rgb);
@@ -308,11 +315,20 @@ fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffe
                             texture2d<half> sprays [[texture(16)]]) {
     bool through=i.cell.z>0.f;
     half4 s=sprays.sample(spraySampler,(i.cell.xy+i.uv)*float2(.25f,.2f),bias(-.6f));
-    half a=saturate((s.a-.5h)*i.edge.y+.5h)*i.edge.x*half(at.origin.w);
+    half leaf=s.b*half(1.f-f.trees.x);
+    // As the leaves go, the twigs that held them are left.
+    half a=saturate((s.a-.5h)*i.edge.y+.5h)*i.edge.x*half(at.origin.w)*(1.h-leaf);
+    // A twig finer than a pixel still takes its share of the light.
+    a=max(a,saturate(s.a*2.2h)*i.edge.x*half(at.origin.w)*half(1.f-f.trees.x)*(1.h-s.b));
+    if(a<.004h)discard_fragment();
     half sun=s.r*s.r*.6h, sky=s.g*s.g*.6h;
     half3 c=through ? sun*i.sunThrough+sky*i.skyThrough : sun*i.sun+sky*i.sky;
     // Twigs are grey-brown, whether the blades are green or gold.
     c*=mix(mix(half3(1.5h,.80h,2.2h),half3(.60h,1.05h,2.4h),half(at.tone.z)),half3(1),s.b);
+    if(f.bark.y+f.bark.z>0.f) {
+        half white=half(max(.75f*f.bark.y,.30f*f.bark.z))*smoothstep(.10h,.42h,s.g)*(1.h-s.b);
+        c=mix(c,half3((f.skylight.rgb*.48f+f.sun.rgb*.09f)*f.ground.w),white);
+    }
     c=c*i.air.a+i.air.rgb;
     return half4(f.laid.w<0.f ? max(c,0.h) : farFinish(c),a);
 }
@@ -337,6 +353,21 @@ inline float3 floorLook(float2 at,float2 dx,float2 dy,constant Frame& f,float tu
     c=mix(float3(1.34f,.92f,.54f)*lum,c,.15f+.85f*turned);
     c=mix(c,float3(.30f,.46f,.11f)*(lum*1.6f),.62f*wild);
     float patch=smoothstep(.50f,.66f,farDapple(float3(at.x,0,at.y),noise));
+    patch=mix(1.f,patch,.45f+.55f*f.trees.x);
+    // Bluebells and wood anemones have their weeks while the light still falls to the floor.
+    float spring=f.trees.y*(1.f-smoothstep(.55f,1.f,f.trees.x))*(1.f-f.bark.y);
+    if(spring>0.f) {
+        float sheet=noise.sample(soft,at*.031f+.11f,level(0)).r, tuft=noise.sample(soft,at*.37f+.7f,level(0)).r, star=noise.sample(soft,at*1.7f,level(0)).r;
+        c=mix(c,float3(.105f,.185f,.045f)*(.5f+lum),.55f*spring*smoothstep(.35f,.6f,tuft));
+        c=mix(c,float3(.150f,.135f,.46f)*(.55f+.9f*tuft),.62f*spring*smoothstep(.47f,.60f,sheet)*smoothstep(.34f,.62f,tuft+.25f*(star-.5f)));
+        c=mix(c,float3(.66f,.68f,.64f),.75f*spring*smoothstep(.56f,.44f,sheet)*smoothstep(.72f,.80f,star));
+    }
+    if(f.bark.y>0.f) {
+        // Snow, with what stands up out of the litter still showing through where it is thin.
+        float drift=noise.sample(soft,at*.11f+.3f,level(0)).r, stands=smoothstep(.16f,.42f,lum);
+        float lies=smoothstep(.0f,.35f,1.25f*f.bark.y-.45f*drift-.35f*stands);
+        c=mix(c,float3(.64f,.68f,.72f)*(.80f+.30f*drift),lies);
+    }
     return c*(f.sun.rgb*(.03f+.68f*patch)+f.skylight.rgb*.30f);
 }
 fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
@@ -410,9 +441,13 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
             stands=1.f-smoothstep(end-3.f,end+1.5f,reach);
         }
         float a=s.a*stands*slant*smoothstep(-.3f,2.6f,foot+1.4f*(s.r+s.g-.8f));
+        // In winter one looks in between the twigs, less so far off, where they lie many deep.
+        a*=1.f-s.b*(1.f-f.trees.x)*(k==0 ? .72f : .58f);
         if(a<.01f)continue;
         // Down by the floor it is dark and damp.
-        float low=mistShare(t,foot,f), haze=airShare(t,foot)*(1.f-low), share=open*a*(1.f-haze-low), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
+        // Without leaves in front the stems would stand there as dark scraps. Twigs veil them.
+        float low=mistShare(t,foot,f), haze=mix(hazeShare(t,foot,f),1.f,.60f*(1.f-f.trees.x))*(1.f-low);
+        float share=open*a*(1.f-haze-low), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
         mist+=open*a*float3(haze*(k==0 ? float2(.5f,.5f) : float2(0,1)),low);
         seen+=share*float4(s.r*s.r*.6f*damp,s.g*s.g*.6f*damp,s.b,1.f);
         where+=share*float3(min(30.f,max(0.f,at.spin.x+line-p.y)),float(k),uv.x);
@@ -425,13 +460,18 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         FarLight l=farLit(fract(patch+way.y*.09f),way.x,0.f,f);
         float hue=abs(fract(patch*3.f+way.y*.3f+.5f*way.z)*2.f-1.f);
         float3 c=farLeaf(got.x*(1.f+1.4f*back),got.y,l,.7f,hue,at.tone.z*smoothstep(.25f,.6f,hue+.3f*at.tone.z),f);
-        c=mix(float3(1.25f,1.f,.78f)*(got.x*l.sun+got.y*l.sky),c,got.z);
+        float bare=1.f-f.trees.x;
+        c=mix(float3(1.25f,1.f,.78f)*(got.x*l.sun+got.y*l.sky),c,got.z*(1.f-bare));
+        // What is left of a far crown is a web of twigs, white after snow.
+        c=mix(c,f.skylight.rgb*.46f+f.sun.rgb*.075f,bare*max(.62f*f.bark.y,.28f*f.bark.z)*smoothstep(.05f,.5f,got.y+.3f*got.z));
         sum+=seen.w*farNight(c,got.z,f);
     }
     sum+=mist.x*close+mist.y*air+mist.z*mistColour(f);
     if(open>.01f && floor) {
+        // A white floor would end in a line against the mist. It goes over into it.
+        float dim=max(f.bark.y,f.falls.z)*smoothstep(22.f,70.f,ground);
         float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise),.3f,f);
-        under=mix(under,mix(close,air,smoothstep(10.f,45.f,ground)),.8f*airShare(ground,0.f));
+        under=mix(under,mix(close,air,smoothstep(10.f,45.f,ground))*mix(1.f,.86f,dim),mix(.8f,1.f,dim)*hazeShare(ground,0.f,f));
         sum+=open*mix(under,mistColour(f),mistShare(ground,0.f,f));
         open=0;
     }

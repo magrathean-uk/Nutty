@@ -39,9 +39,13 @@ struct Frame {
     // TrunkLine.swift says how a trunk grows.
     float4 zenith, home[3], stem[2];
     short2 knots[2][32];
+    // The year and the weather, as Season.swift packs them: leaf, buds, colour, falling, then rain, snowing, fog,
+    // litter, then wet, snow, frost, thaw, then the way the air goes in x and z, the gust here and in the crowns.
+    float4 trees, falls, bark, blowing;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
-struct Place { float4 origin, spin; uint4 part; float4 tone; uint4 grow; };
+// `dress` is for trees: how far in leaf, buds, how young the leaves are, and how bare it is.
+struct Place { float4 origin, spin; uint4 part; float4 tone; uint4 grow; float4 dress; };
 struct Raster {
     float4 clip [[position]];
     float3 world;
@@ -331,8 +335,12 @@ inline float3 airColour(float3 d,float range,constant Frame& f) {
     float day=1.f-f.skylight.w;
     float3 mist=f.skylight.rgb*mix(float3(.30f),float3(.20f,.26f,.24f),day)+f.sun.rgb*mix(.030f,.022f,day);
     float fair=day*day*(1.f-.8f*f.weather.x);
-    float3 close=f.skylight.rgb*float3(.16f,.24f,.10f)+f.sun.rgb*float3(.058f,.067f,.026f);
-    float3 off=f.skylight.rgb*float3(.24f,.34f,.29f)+f.sun.rgb*float3(.042f,.052f,.046f);
+    // Mist and falling snow are lit through and through, and without leaves nothing makes the air green.
+    float thick=max(f.falls.z,.7f*f.falls.y), bare=1.f-f.trees.x;
+    mist=mix(mist,f.skylight.rgb*.62f+f.sun.rgb*.030f,day*thick);
+    fair*=1.f-thick;
+    float3 close=f.skylight.rgb*mix(float3(.16f,.24f,.10f),float3(.27f,.27f,.26f),bare)+f.sun.rgb*mix(float3(.058f,.067f,.026f),float3(.050f,.047f,.040f),bare);
+    float3 off=f.skylight.rgb*mix(float3(.24f,.34f,.29f),float3(.37f,.38f,.38f),bare)+f.sun.rgb*mix(float3(.042f,.052f,.046f),float3(.050f,.050f,.049f),bare);
     float3 air=mix(mist,mix(close,off,smoothstep(12.f,55.f,range)),fair);
     float sun=saturate(dot(d,sunWay(f))), s2=sun*sun, s6=s2*s2*s2, s24=s6*s6*s6*s6;
     // Lit air round the sun, wide and without an edge.
@@ -344,13 +352,17 @@ inline float airShare(float range,float above) {
     float damp=1.f+.7f*exp(-.25f*max(0.f,above));
     return 1.f-exp(-.0062f*damp*max(0.f,range-3.f));
 }
+// The same with mist and falling snow. Season.veil says how much they may take from a limb, and this stays below it.
+inline float hazeShare(float range,float above,constant Frame& f) {
+    return 1.f-(1.f-airShare(range,above))*exp(-.050f*min(1.f,f.falls.z+.30f*f.falls.y)*max(0.f,range-1.f));
+}
 // All that lies between the eye and a place in the wood: multiply by w, then add the rest. Everything
 // that is drawn takes it from here, so that one tree does not stand in a mist of its own.
 inline float4 airAt(float3 p,constant Frame& f) {
     float3 way=p-f.eyeTime.xyz;
     float range=length(way), above=dot(way,f.zenith.xyz)+f.floor.x;
     way/=max(range,1e-4f);
-    float share=airShare(range,above), mist=mistShare(range,above,f);
+    float share=hazeShare(range,above,f), mist=mistShare(range,above,f);
     float4 a=float4(airColour(way,range,f)*(share*(1.f-mist))+mistColour(f)*mist,(1.f-share)*(1.f-mist));
     // Lower down it is darker and damper, darkest where a trunk enters the floor.
     if(above<3.f) {
@@ -373,7 +385,8 @@ inline float crownBroad(float3 p,constant Frame& f,texture2d<float> sky) {
     float3 planar=p-L*p.y/max(.1f,L.y);
     float2 lightUV=planar.xz*float2(.16f,.104f)+float2(.116f,.125f);
     float mask=sky.sample(soft,lightUV,level(2.7f)).g;
-    return .55f+.45f*smoothstep(.07f,.64f,mask);
+    // Bare twigs hold back little.
+    return mix(1.f,.55f+.45f*smoothstep(.07f,.64f,mask),.30f+.70f*f.trees.x);
 }
 inline float crownField(float3 p,constant Frame& f,texture3d<float> field) {
     // The shade was worked out for the first 18 m. Higher up it runs back and forth.
@@ -382,7 +395,7 @@ inline float crownField(float3 p,constant Frame& f,texture3d<float> field) {
     float2 uv=float2(dot(q,f.sunX.xyz)+.5f,dot(q,f.sunY.xyz)+f.sunY.w);
     constexpr sampler sun(coord::normalized,s_address::mirrored_repeat,t_address::clamp_to_edge,
                           r_address::repeat,filter::linear);
-    return field.sample(sun,float3(uv,f.sunX.w),level(0)).r;
+    return mix(1.f,field.sample(sun,float3(uv,f.sunX.w),level(0)).r,.28f+.72f*f.trees.x);
 }
 inline float underCrown(float3 p,constant Frame& f,texture2d<float> sky,texture3d<float> field) {
     return crownBroad(p,f,sky)*crownField(p,f,field);
