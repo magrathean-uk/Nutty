@@ -8,14 +8,13 @@
 #include "Finds.h"
 #include "Moss.h"
 #include "Rain.h"
+#include "Shade.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.
 
 inline Vertex moveOak(Vertex v,constant Frame& f,device const float4* weights,uint i) {
-    // Only the bough and foliage meshes have a table of ring motions.
-    if(v.p.w>=6.f && v.p.w<7.f)
-        v=bladeSway(v,f.breeze.x/1.13f,weights[i]);
+    // Only the boughs have a table of ring motions.
     if((v.p.w>=1.f && v.p.w<2.f) || v.p.w>=6.f)
         v.p.xyz+=bendOak(weights[i],f.breeze);
     return v;
@@ -54,9 +53,12 @@ inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const flo
 }
 vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& f [[buffer(1)]],
                           constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
-                          device const float4* weights [[buffer(4)]],
+                          device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],
                           uint i [[vertex_id]]) {
-    return put(v[i],f,at,radii,weights,i);
+    Raster o=put(v[i],f,at,radii,weights,i);
+    o.air=half4(airAt(o.world,f));
+    o.broad=half(crownBroad(at.part.x==0 ? o.world-at.origin.xyz : o.world,f,sky));
+    return o;
 }
 vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
                            constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
@@ -65,28 +67,28 @@ vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f
     return float4(shadowNdc(put(v[i],f,at,radii,weights,i).world,f),1);
 }
 
-fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-    texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
-    texture2d<float> detail [[texture(2)]],texture2d<float> sky [[texture(3)]],
-    texture2d<float> leaf [[texture(4)]],texture2d<float> coat [[texture(5)]],
-    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
-    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
+// `solid` is for whole wood in play. It throws no pixel away, so the chip can settle what lies in front
+// before it works out any light.
+inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
+    texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
+    texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,bool solid) {
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
-        if(i.kind==6.f && leaf.sample(leafSampler,i.uv.xy).a<.46f)discard_fragment();
         return half4(0,0,0,half(i.collar/255.f));
     }
     #endif
-    // A tree that comes into view behind the trunk arrives grain by grain.
-    if(at.origin.w<1.f && fract(52.9829189f*fract(dot(i.clip.xy,float2(.06711056f,.00583715f))))>=at.origin.w)
-        discard_fragment();
-    float3 p=i.world, N=normalize(i.normal.xyz),L=f.light.xyz;
-    // On the start screen the far trees are lost in the blur of the lens. They come in as the
-    // camera swings up.
-    if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f
-       && fract(52.9829189f*fract(dot(i.clip.xy,float2(.06711056f,.00583715f))))<f.look.w*1.6f)discard_fragment();
+    float3 p=i.world, N=normalize(i.normal.xyz),L=f.light.xyz, face=N;
+    // A tree that comes into view behind the trunk arrives grain by grain. On the start screen the far
+    // trees are lost in the blur of the lens, and come in as the camera swings up.
+    float there=1.f;
+    if(!solid) {
+        there=at.origin.w;
+        if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+        there=grained(i.clip.xy,there,f);
+        if(there<=0.f)discard_fragment();
+    }
     // Nothing is seen through the forest floor.
-    if(p.y<f.eyeTime.y-f.floor.x)discard_fragment();
+    if(!solid && p.y<f.eyeTime.y-f.floor.x)discard_fragment();
     float3 V=normalize(f.eyeTime.xyz-p);
     float3 dx=dfdx(p),dy=dfdy(p);
     float2 tx=dfdx(i.uv.xy),ty=dfdy(i.uv.xy);
@@ -98,7 +100,11 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     s.base=0;
     s.normal=N;
     s.ao=i.normal.w;
-    bool wood=i.kind<1.5f, arm=i.kind>1.5f && i.kind<5.5f, blade=i.kind>5.5f && i.kind<6.5f, find=i.kind>7.5f;
+    // Nearly a third of the bark lies in the deepest shade of the crown. What little sun the map leaves
+    // there is part of the soft light, and all that follows from the sun can be left out.
+    float direct=saturate((float(i.broad)*crownField(own,f,field)-.08f)*1.087f);
+    s.furrow=direct>0.f ? 1.f : 0.f;
+    bool wood=i.kind<1.5f, arm=i.kind>1.5f && i.kind<5.5f, find=i.kind>7.5f;
     if(find){
         float3 axis=surfaceU(dx,dy,tx,ty,normalize(float3(p.z,0,-p.x)));
         FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,f.eyeTime.w,detail);
@@ -108,7 +114,6 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         s.transmission=look.transmission;
         s.glow=look.glow;
     } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,bark,grain,DenseBark{plates,form,cushion,detail});
-    else if(blade) leafSurface(s,i,spot,f,leaf,at.tone.w);
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
@@ -125,10 +130,12 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
         s.glow+=f.skylight.rgb*(fresnel*w.shine*wet*s.ao*(.2f+.8f*saturate(.6f*R.y+.4f)));
     }
     N=s.normal;
-    // A thin blade takes its shadow from the sunward face, or it would
-    // shade its own underside and let no light through.
-    float3 lift=blade ? (dot(N,L)<0 ? -N : N)*.0013f+L*.002f : N*.0013f;
-    float direct=underCrown(own,f,sky,field)*visibility(p+lift,f,shadows)*s.furrow;
+    float3 lift=N*.0013f;
+    if(direct>0.f) {
+        direct*=s.furrow;
+        if(wood)direct*=dot(face,L)>-.10f ? (dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)<20.f ? softVisibility(p+face*.0013f,face,f,shadows) : visibility(p+face*.006f,f,shadows))*smoothstep(-.10f,.05f,dot(face,L)) : 0.f;
+        else direct*=visibility(p+lift,f,shadows);
+    }
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
     float a=s.rough*s.rough,a2=a*a;
@@ -137,6 +144,14 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float F=.032f+.968f*pow(1-saturate(dot(H,V)),5.f);
     spec*=F/(4*mix(NoV,1.f,k)*mix(NoL,1.f,k));
     float3 ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.55f+N.y*.5f));
+    // What the crown and the lit trunks round about scatter fills the shade: warm, and from all sides.
+    // Skylight alone, as in the open, would leave bark in the shade blue and flat.
+    // Between so many leaves a low sun loses much of its red. More of it comes from the sunny side, which
+    // keeps a trunk round in the shade.
+    if(!arm) {
+        float3 strewn=mix(float3(dot(f.sun.xyz,float3(.25f,.62f,.13f))),f.sun.xyz,.62f);
+        ambient=ambient*float3(1.f,.95f,.90f)+strewn*float3(.037f,.031f,.023f)*((1.f-.6f*f.weather.x)*(.50f+.68f*saturate(.5f+.5f*dot(N,L))));
+    }
     float3 sunlight=f.sun.xyz*direct;
     // The squirrel's own arms keep more of the light at night, or they are lost on the bark.
     ambient*=1.f+(arm ? 2.5f+9.f*s.fuzz : 0.f)*f.skylight.w*f.skylight.w;
@@ -150,7 +165,6 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     float3 c=s.base*ambient*s.ao + (s.base+spec)*sunlight*NoL*s.ao;
     if(wood) c+=barkBounce(s,i,f,direct,NoL);
     c+=s.base*(s.transmission*abs(dot(N,L))+.05f*s.transmission)*sunlight;
-    if(blade) c=leafLight(c,s,V,L,sunlight);
     c+=s.base*s.fuzz*pow(1-NoV,2.f)*(1-.5f*f.skylight.w+sunlight);
     c+=s.glow;
     // Everything that only the night does, behind one branch: by day it costs a test.
@@ -165,26 +179,29 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
             if(wood) night+=barkMoon(s,f,direct,NoH,NoV);
             // Under the moon colour all but goes: leaves and bark turn slate, the paws keep some
             // of their chestnut.
-            float drain=blade ? .72f : arm ? .3f : .45f;
+            float drain=arm ? .3f : .45f;
             night=mix(night,dot(night,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),drain*f.skylight.w);
         }
         c=night;
     }
-    float range=length(f.eyeTime.xyz-p);
-    float3 haze=max(float3(.23,.31,.39)+(f.skylight.xyz-noonSky)*.30f+(f.sun.xyz-noonSun)*.02f, 0.f);
-    haze=mix(haze,float3(.30f,.20f,.14f),warmth(f.sun.xyz)*.6f);
-    haze=mix(haze,float3(.028f,.055f,.105f),f.skylight.w*(1.f-.5f*warmth(f.sun.xyz)));
-    c=mix(c,haze,1-exp(-range*.005f));
-    // Lower down it is darker and damper, darkest where a trunk enters the floor.
-    float above=p.y-f.eyeTime.y+f.floor.x;
-    if(above<3.f) {
-        c*=1.f-.55f*exp(-1.9f*max(0.f,above));
-        c=mix(c,deepMist(f),(1.f-exp(-.007f*range))*smoothstep(3.f,10.f,f.floor.x)*(1.f-above/3.f));
-    }
-    float3 halo=mix(float3(.98f,.72f,.35f),float3(.40f,.56f,.90f),f.skylight.w);
-    // The glow lies in the air towards the sun, not on the bark in front of the nose.
-    c+=halo*pow(saturate(dot(-V,L)),86.f)*.13f*f.sun.w*smoothstep(1.f,7.f,range);
-    return half4(half3(finishLight(c,f.ground.w)),s.coverage);
+    c=c*float(i.air.w)+float3(i.air.rgb);
+    return half4(half3(finishLight(c,f.ground.w)),s.coverage*there);
+}
+fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+    texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
+    texture2d<float> detail [[texture(2)]],
+    texture2d<float> coat [[texture(5)]],
+    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
+    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,false);
+}
+fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
+    texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
+    texture2d<float> detail [[texture(2)]],
+    texture2d<float> coat [[texture(5)]],
+    depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
+    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,true);
 }
 
 // MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view

@@ -62,7 +62,7 @@ inline SquirrelLight squirrelLamps(float3 p,float3 N,constant Frame& f,texture2d
         // It is close enough there to see that light creeps round a limb into the fur: its own shade has
         // a wide soft edge.
         float3 q=p+N*.0060f+f.light.xyz*.0050f, A=normalize(cross(float3(0,1,0),f.light.xyz))*.0075f, B=cross(f.light.xyz,A);
-        float own=.2f*(visibility(q,f,shadows)+visibility(q+A,f,shadows)+visibility(q-A,f,shadows)+visibility(q+B,f,shadows)+visibility(q-B,f,shadows));
+        float own=.2f*(glimpse(q,f,shadows)+glimpse(q+A,f,shadows)+glimpse(q-A,f,shadows)+glimpse(q+B,f,shadows)+glimpse(q-B,f,shadows));
         direct=mix(direct,own*(.72f+.28f*direct),f.look.w*.85f);
     }
     l.sun=f.sun.xyz*direct;

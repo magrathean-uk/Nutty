@@ -67,23 +67,23 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
     float photo=saturate(f.look.w*3.f);
     if(photo>0.f) {
         float3 dir=crownRay(d,f,ground);
-        env=sky.sample(soft,panorama(dir),level(.12f+2.4f*f.look.w)).rgb;
+        env=sky.sample(soft,panorama(dir),level(max(0.f,2.4f*f.look.w-.88f))).rgb;
         if(f.look.w>0.f) {
             // Behind the squirrel on the start screen the wood is out of focus: two rings of taps
             // on the disc of a wide lens.
             float3 a=normalize(cross(dir,float3(.13f,.98f,.15f))), b=cross(dir,a);
-            for(uint k=0;k<12;k++) {
-                float turn=2.3999632f*float(k)+.4f, reach=(k<4 ? .017f : .036f)*f.look.w;
-                env+=sky.sample(soft,panorama(normalize(dir+(a*cos(turn)+b*sin(turn))*reach)),level(2.4f)).rgb;
+            for(uint k=0;k<8;k++) {
+                float turn=2.3999632f*float(k)+.4f, reach=(k<3 ? .017f : .036f)*f.look.w;
+                env+=sky.sample(soft,panorama(normalize(dir+(a*cos(turn)+b*sin(turn))*reach)),level(1.8f)).rgb;
             }
-            env/=13.f;
+            env/=9.f;
             env=mix(env,mix(float3(dot(env,float3(.30f,.60f,.10f))),env,.62f)*float3(1.16f,1.f,.80f),f.look.w);
         }
         if(ground>0.f && f.floor.x>1.5f) {
             // From above, the photograph only has a grazing view of the floor further out. Lay the
             // well seen patch in front of the camera there instead, mirrored from tile to tile.
             float2 at=f.eyeTime.xz+f.skyShift.xz+d.xz*ground;
-            float fine=max(.12f,log2(ground*.12f));
+            float fine=max(0.f,log2(ground*.06f));
             float3 near=floorTile(at*.108f+float2(.21f,.37f),fine,sky);
             // A second lay of it, turned and larger, breaks up the mirror images.
             float2 turned=float2(at.x*.809f-at.y*.588f,at.x*.588f+at.y*.809f);

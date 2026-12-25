@@ -16,27 +16,10 @@ struct FarRaster {
     // Metres of the tree still above this point, and its height in the measure of the wood.
     float above, height;
     // Worked out at the corners, for leaves lie many deep: the sun that gets here, the light of the
-    // sky and the colour of the air with how much of it lies between.
+    // sky and the air in between, as airAt gives it.
     half3 sun, sky;
     half4 air;
 };
-
-// The colour of the air between the trees at this hour, looking along `d` through `range` metres.
-// Under the sun it is lit by the leaves round about, warm and green, and only turns blue far away.
-// The grey mist is for rain, for the ends of the day and for the night.
-inline float3 farAir(float3 d,float range,constant Frame& f) {
-    float day=1.f-f.skylight.w;
-    float3 mist=f.skylight.rgb*mix(float3(.30f),float3(.20f,.26f,.24f),day)+f.sun.rgb*mix(.030f,.022f,day);
-    float fair=day*day*(1.f-.8f*f.weather.x);
-    float3 close=f.skylight.rgb*float3(.16f,.24f,.10f)+f.sun.rgb*float3(.058f,.067f,.026f);
-    float3 off=f.skylight.rgb*float3(.24f,.34f,.29f)+f.sun.rgb*float3(.042f,.052f,.046f);
-    float3 air=mix(mist,mix(close,off,smoothstep(12.f,55.f,range)),fair);
-    float sun=saturate(dot(d,f.light.xyz)), s2=sun*sun, s6=s2*s2*s2, s24=s6*s6*s6*s6;
-    // Lit air round the sun, wide and without an edge.
-    air+=f.sun.rgb*f.sun.w*(.034f*s6+.10f*s24)*(1.f-.6f*f.skylight.w);
-    return air;
-}
-inline float farThick(float range) { return 1.f-exp(-.0095f*max(0.f,range-3.f)); }
 
 // Patches of sun wander through the crowns. `p` is measured from the wood, and all that depends on
 // the height comes round with its period, or a leap would end in another light than it began.
@@ -156,7 +139,6 @@ vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Fram
     o.above=low ? 8.f : at.tone.y-y;
     o.height=at.spin.z+y;
     float3 d=o.world-f.eyeTime.xyz;
-    float range=length(d);
     float3 own=float3(o.world.x+f.skyShift.x,o.height,o.world.z+f.skyShift.z);
     FarLight l=farLight(own,o.above,q.n.y,f,noise);
     o.sun=half3(l.sun);
@@ -168,7 +150,7 @@ vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Fram
         o.sun*=half(.25f+.75f*foot);
         o.sky*=half(.72f+.28f*foot);
     }
-    o.air=half4(half3(farAir(d/range,range,f)),half(.72f*farThick(range)));
+    o.air=half4(airAt(o.world,f));
     float z=dot(d,f.look.xyz);
     o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
     corner.over=q.over;
@@ -193,7 +175,7 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<
     base=mix(base,base*float3(.52f,.5f,.5f),.55f*f.weather.y);
     float3 c=base*(float3(i.sun)*saturate(dot(N,f.light.xyz))+float3(i.sky)*(.8f+.3f*N.y));
     c=farNight(c,0,f);
-    c=mix(c,float3(i.air.rgb),float(i.air.a));
+    c=c*float(i.air.a)+float3(i.air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),1);
 }
 
@@ -271,7 +253,8 @@ vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant 
     o.sky=half3(farNight(farLeaf(0.f,1.f,sky,0.f,hue,turned,f),1.f,f)*f.ground.w);
     o.sunThrough=half3(farNight(farLeaf(1.f,0.f,sun,1.f,hue,turned,f),1.f,f)*f.ground.w*glow);
     o.skyThrough=half3(farNight(farLeaf(0.f,1.f,sky,1.f,hue,turned,f),1.f,f)*f.ground.w*glow);
-    o.air=half4(half3(farAir(way,range,f)*f.ground.w),half(.72f*farThick(range)));
+    float4 air=airAt(q.p,f);
+    o.air=half4(half3(air.rgb*f.ground.w),half(air.a));
     o.uv=a.uv.xy;
     // The first eight sprays have a second picture, of the light that comes through.
     bool through=met*dot(face,f.light.xyz)>0.f;
@@ -281,9 +264,10 @@ vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant 
     o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
     return corner;
 }
-inline half3 farFinish(half3 c,constant Frame& f) {
-    half3 shown=saturate(c*(2.51h*c+.03h)/(c*(2.43h*c+.59h)+.14h));
-    return shown+half3(.009h,.012h,.024h)*half(saturate((f.ground.w-1.f)*7.f))*(1.h-shown);
+// finishLight in half precision. The exposure is in the light already.
+inline half3 farFinish(half3 c) {
+    c=max(mix(half3(dot(c,half3(.25h,.65h,.10h))),c,1.10h),0.h);
+    return saturate(c*(2.51h*c+.052h)/(c*(2.50h*c+.62h)+.142h));
 }
 constexpr sampler spraySampler(filter::linear,mip_filter::linear,address::clamp_to_edge,lod_clamp(0.f,5.f));
 fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
@@ -295,8 +279,8 @@ fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffe
     half3 c=through ? sun*i.sunThrough+sky*i.skyThrough : sun*i.sun+sky*i.sky;
     // Twigs are grey-brown where the blades are green.
     c*=mix(half3(1.5h,.80h,2.2h),half3(1),s.b);
-    c=mix(c,i.air.rgb,i.air.a);
-    return half4(farFinish(c,f),a);
+    c=c*i.air.a+i.air.rgb;
+    return half4(farFinish(c),a);
 }
 
 // The wood behind the ring: one long picture on three rounds of trees, each further off and paler,
@@ -333,7 +317,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     float2 o=f.eyeTime.xz+at.origin.xz;
     float high=f.eyeTime.y+at.origin.y, flat=max(length(d.xz),.02f);
     float ground=d.y<-.001f ? f.floor.x/-d.y : 1e6f;
-    float3 air=farAir(d,46.f,f), close=farAir(d,14.f,f), sum=0;
+    float3 air=airColour(d,46.f,f), close=airColour(d,14.f,f), sum=0;
     // Soft shafts between the crowns. They all point to the sun, and pass slowly as the eye moves.
     float3 side=normalize(cross(f.light.xyz,float3(0,0,1))), fore=cross(side,f.light.xyz);
     float2 fan=float2(dot(d,side),dot(d,fore));
@@ -390,7 +374,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         float a=s.a*stands*slant*smoothstep(-.3f,2.6f,foot+1.4f*(s.r+s.g-.8f));
         if(a<.01f)continue;
         // Down by the floor it is dark and damp.
-        float haze=farThick(t), share=open*a*(1.f-haze), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
+        float haze=airShare(t,p.y-high+f.floor.x), share=open*a*(1.f-haze), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
         mist+=open*a*haze*(k==0 ? float2(.5f,.5f) : float2(0,1));
         seen+=share*float4(s.r*s.r*.6f*damp,s.g*s.g*.6f*damp,s.b,1.f);
         where+=share*float3(min(30.f,max(0.f,mix(at.spin.x,at.spin.y,at.spin.z)+line-p.y)),float(k),uv.x);
@@ -409,7 +393,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     sum+=mist.x*close+mist.y*air;
     if(open>.01f && floor) {
         float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise),.3f,f);
-        sum+=open*mix(under,mix(close,air,smoothstep(10.f,45.f,ground)),.8f*farThick(ground));
+        sum+=open*mix(under,mix(close,air,smoothstep(10.f,45.f,ground)),.8f*airShare(ground,0.f));
         open=0;
     }
     if(open>0.f) {

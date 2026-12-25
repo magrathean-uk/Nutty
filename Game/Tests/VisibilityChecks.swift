@@ -51,10 +51,13 @@ struct VisibilityChecks {
         // dozen bytes, whatever is left out. Culling is judged from the second on.
         _ = try frame(ViewPose(height:0,angle:0,stride:0,time:0),all:true)
         var pixels = 0, biggest = 0, cost = [[Double](),[Double]()]
-        let pairs = Int(env["CHECK_PAIRS"] ?? "") ?? 120
+        let pairs = Int(env["CHECK_PAIRS"] ?? "") ?? 240
         for i in 0..<pairs {
             let t = Float(i)/Float(max(1,pairs-1)), h = t*18
             let pose = ViewPose(height:h,angle:Float.pi*(t*8-4)+0.35*sin(t*60),stride:h/0.42,time:t*12.5)
+            // By turns with every row of the trunk, against the full mesh, and with fewer further off,
+            // against the same rows all round.
+            renderer.everyRow = i%4 < 2
             let a = try frame(pose,all:i%2==0)
             let b = try frame(pose,all:i%2 != 0)
             cost[i%2].append(a.1)
@@ -76,7 +79,9 @@ struct VisibilityChecks {
                 print(i == 0 ? "All" : "Culled", "GPU ms p50", values[pairs/2], "p95", values[pairs*95/100])
             }
         }
-        if env["SKIP_CUES"] == "1" {precondition(pixels==0);return}
+        precondition(pixels==0,"Culling changed the colour frame")
+        renderer.everyRow = false
+        if env["SKIP_CUES"] == "1" {return}
 
         renderer.markCollars()
         var pulses: [LineChecks.Pulse] = []

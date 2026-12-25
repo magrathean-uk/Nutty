@@ -313,7 +313,7 @@ final class ArmsModel: ScenePart {
     /// pipeline to go back to afterwards. It is nil in the sun's pass: that map is too coarse for a
     /// finger, so the arms throw their own shade on the bark instead.
     func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame, bark: Bark, height: Int, shown: Float,
-              colour: MTLRenderPipelineState?) {
+              colour: MTLRenderPipelineState?, solid: MTLDepthStencilState, soft: MTLDepthStencilState) {
         guard let colour else {return}
         let sides: [Float] = [-1,1]
         let wood = ArmPose.wood(bark), rows = sides.map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)}
@@ -337,10 +337,13 @@ final class ArmsModel: ScenePart {
         let (across,along) = Self.patch
         if frame.skyShift.w < 1 {
             e.pipeline(contact)
+            // The shade must not hide what is drawn after it.
+            e.depth(soft)
             for i in 0...1 {
                 e.mesh(shade,offset:0,place:place(i,F4(Float(across),Float(along),0,Float(height))),wind:rigs[turn][i])
                 e.indexed(shadeOrder,count:(across-1)*(along-1)*6,type:.uint16,offset:0,base:0)
             }
+            e.depth(solid)
         }
         e.pipeline(hair)
         let pass = max(thin,Int((1500/Float(height)).rounded(.down)))

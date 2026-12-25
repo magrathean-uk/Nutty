@@ -17,7 +17,9 @@ if [[ ${1:-all} != audio ]]; then
   Tools/plates.sh "$tmp/output"
   Tools/cushion.sh "$tmp/output"
   magick "$src/Light/green_sanctuary_8k.hdr" -resize 4096x2048 -colorspace sRGB -depth 8 "PNG24:$tmp/Canopy.png"
-  Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/output/Canopy.ktx"
+  Tools/texture.sh 5x5 colour "$tmp/Canopy.png" "$tmp/Canopy.ktx"
+  # It is only seen out of focus, so the largest level stays out.
+  python3 -I Tools/less-mip.py "$tmp/Canopy.ktx" "$tmp/output/Canopy.ktx"
   Tools/leaves.sh "$tmp/output/Leaf.png"
   # The scanned leaves come from Tools/leaf-atlas.sh. The light on the bark needs their outlines.
   cp "$o"/Leaf{Colour,Relief}.ktx "$tmp/output/"

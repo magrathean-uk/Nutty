@@ -191,10 +191,11 @@ final class FarWoodModel: ScenePart {
                          part:[UInt32(p.oak.number),p.crown ? 1 : 0,0,0],tone:F4(own,p.above,turned,0))
     }
 
-    func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame) {
+    /// `sky` draws the sky, which belongs between the solid wood and the soft.
+    func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame, sky: () -> Void) {
         // On the start screen the wood is the blurred photograph of Sky.h.
         let veil = min(1,max(0,1-pose.menu*1.6))
-        guard veil > 0 else {return}
+        guard veil > 0 else {sky();return}
         let far = FarView(pose,frame), pieces = far.pieces(frame)
         func kind(_ p: FarView.Piece) -> Storey {
             p.crown ? storeys[3+p.oak.number%2] : storeys[(p.oak.number+(p.number&1))%3]
@@ -234,6 +235,7 @@ final class FarWoodModel: ScenePart {
             e.indexed(indices,count:storeys[7].limbs.count,type:.uint32,offset:storeys[7].limbs.lowerBound*4,base:0)
         }
         // Then all that is soft, from the back to the front, each over what lies behind it.
+        sky()
         e.depth(soft)
         e.pipeline(behind)
         let whole = Placement(origin:F4(far.shift,veil),spin:F4(far.top,far.next ?? far.top,far.change,0),

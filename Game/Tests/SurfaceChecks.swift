@@ -22,8 +22,8 @@ struct SurfaceChecks {
         }
         let colour = try texture("Bark",2048,8192,.astc_6x6_srgb)
         let grain = try texture("Grain",2048,8192,.astc_5x5_ldr)
-        let fine = try texture("Detail",4096,4096,.astc_4x4_ldr)
-        let sky = try texture("Canopy",4096,2048,.astc_5x5_srgb)
+        let fine = try texture("Detail",2048,2048,.astc_4x4_ldr)
+        let sky = try texture("Canopy",2048,1024,.astc_5x5_srgb)
         let coat = try texture("Coat",1024,1536,.astc_4x4_ldr)
         let shoots = try texture("Sprigs",2048,2048,.astc_4x4_srgb)
         // The close bark is laid over the broad chart. Its colour is sRGB, its form and the moss are data.

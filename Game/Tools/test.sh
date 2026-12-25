@@ -36,13 +36,13 @@ motion() {
 
 # Trees, the leap and the paws on the bark.
 trees() {
-    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Sources/SampleRun.swift Tests/PlantChecks.swift -o "$p/plant"
     "$p/plant" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest,SampleRun}.swift Tests/AscentChecks.swift -o "$p/ascent"
     "$p/ascent"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Forest}.swift Tests/ForestTreeChecks.swift -o "$p/forest"
     "$p/forest"
-    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel}.swift Tests/FlightChecks.swift -o "$p/flight"
+    xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library Sources/{World,Climb,Ascent,Forest,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel}.swift Tests/FlightChecks.swift -o "$p/flight"
     "$p/flight" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,Foliage,FarWood}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
@@ -54,7 +54,7 @@ trees() {
 
 # Runs by itself, because the engine check is paced against the wall clock.
 sound() {
-    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel,WoodlandAudio}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,GraphChecks}.swift -o "$p/sound"
+    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,BodyShade,WoodModel,FoliageModel,FarWoodModel,WoodlandAudio}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,GraphChecks}.swift -o "$p/sound"
     "$p/sound" "$PWD/Assets"
 }
 

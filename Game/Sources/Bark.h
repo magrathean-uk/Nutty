@@ -183,6 +183,8 @@ inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,flo
                         texture2d<float> bark,texture2d<float> grain,DenseBark dense) {
     float3 p=i.world, own=at.own, V=at.view, L=f.light.xyz, N=s.normal;
     float ao=s.ao, range=length(f.eyeTime.xyz-p);
+    // Where the crown keeps out the sun, the plates throw no shadows of their own.
+    float3 lamp=s.furrow>0.f ? L : -N;
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
     float shaded=.12f*smoothstep(.1f,.9f,-dot(normalize(float3(own.x,0,own.z)+1e-5f),normalize(float3(L.x,0,L.z))));
     // At its foot a limb wears the bark of the trunk. Only the seam between needs both.
@@ -200,7 +202,7 @@ inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,flo
         lie.uv=i.uv.xy; lie.ux=at.tx; lie.uy=at.ty;
         lie.px=at.dx; lie.py=at.dy;
         lie.thick=.3f; lie.damp=shaded;
-        w=sampleWood(bark,grain,dense,lie,N,V,L,range);
+        w=sampleWood(bark,grain,dense,lie,N,V,lamp,range);
     } else if(foot<1.f) {
         float det=at.tx.x*at.ty.y-at.ty.x*at.tx.y;
         float over=abs(det)>1e-14f ? 1.f/det : 0.f;
@@ -220,7 +222,7 @@ inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,flo
         lie.thick=i.rim>0.f ? .13f : clamp(i.uv.z,.002f,.3f);
         // Rain and dust stay on the upper side of a limb.
         lie.damp=.42f*smoothstep(.35f,1.f,N.y)*smoothstep(.02f,.07f,lie.thick)-.95f*smoothstep(0.f,.55f,i.rim);
-        w=sampleWood(bark,grain,dense,lie,N,V,L,range);
+        w=sampleWood(bark,grain,dense,lie,N,V,lamp,range);
     }
     if(foot>0.f){
         float y=unfolded(i.uv.w,own.y), way=abs(unfolded(i.uv.w+.0001f,own.y)-y-.0018f)<.0009f ? 18.f : -18.f;
@@ -236,7 +238,7 @@ inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,flo
         lie.px=at.dx; lie.py=at.dy;
         // Moss thins out before the seam, or it would end there in a line.
         lie.thick=.3f; lie.damp=shaded-.95f*(1.f-smoothstep(.45f,1.f,i.rim));
-        Wood root=sampleWood(bark,grain,dense,lie,N,V,L,range);
+        Wood root=sampleWood(bark,grain,dense,lie,N,V,lamp,range);
         // The plates that stand more open win the seam, so that it follows the furrows.
         float mixIn=foot>=1.f ? 1.f : smoothstep(.25f,.75f,foot+(root.dark-w.dark)*1.2f*foot*(1.f-foot));
         w.colour=mix(w.colour,root.colour,mixIn);
@@ -336,7 +338,7 @@ inline float3 barkBounce(Surface s,Raster i,constant Frame& f,float direct,float
     float3 G=normalize(i.normal.xyz);
     float under=saturate(max(-1.1f*G.y,2.4f*(1.f-i.normal.w)-.2f))*(1.f-.8f*direct*NoL);
     float turned=saturate(.55f+1.3f*dot(s.normal,normalize(float3(G.x,-1.3f,G.z))));
-    return s.base*float3(.30f,.37f,.14f)*(f.ground.xyz/float3(.24f,.26f,.17f))*under*turned*sqrt(s.ao);
+    return s.base*float3(.33f,.35f,.19f)*(f.ground.xyz/float3(.24f,.26f,.17f))*under*turned*sqrt(s.ao);
 }
 // The ridges of the bark look wet under the moon: small hard points of light, and a thin cold
 // edge where the wood turns away, which draws each limb against the dark.
