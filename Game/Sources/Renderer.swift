@@ -614,6 +614,7 @@ final class OakModel: @unchecked Sendable {
     let radialSamples: MTLBuffer
     fileprivate let wood: GpuMesh
     fileprivate let leaves: LeafMesh
+    fileprivate let life: LifeMesh
     fileprivate let strips: TrunkStrips
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
@@ -647,9 +648,10 @@ final class OakModel: @unchecked Sendable {
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood))
         leaves = try LeafMesh(device, grove)
+        life = try LifeMesh(device, grove)
     }
 
-    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers}
+    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers}
 
     fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
         let last = bedStarts.count-1
@@ -697,7 +699,8 @@ final class Renderer {
     private let bough: WoodModel
     private let foliage: FoliageModel
     private let farWood: FarWoodModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood]}
+    private let life: LifeModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,life]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -825,6 +828,7 @@ final class Renderer {
         bough = try WoodModel(kit)
         foliage = try FoliageModel(kit)
         farWood = try FarWoodModel(kit)
+        life = try LifeModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel",blended:true))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1069,10 +1073,14 @@ final class Renderer {
         let drawStrips = true
         let clip = ClipVolume(frame,shadow:near)
         #endif
+        let here = other?.place.origin.w == 1 && pose.crossing.map({$0.progress >= Flight.rebase}) == true
+        // Ivy goes before the bark that it hides, so that no pixel of bark is worked out under it.
+        let sight = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z)
+        if near {life.shade(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,solid:shade)}
+        else {life.draw(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,colour:main)}
         if drawStrips {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground)
         }
-        let here = other?.place.origin.w == 1 && pose.crossing.map({$0.progress >= Flight.rebase}) == true
         wood.draw(encoder,place:ground,volume:clip,without:here ? [] : gone)
         let shown = pose.menu > 0 ? 1 : pose.chase > 0 ? ChaseView.shown(pose.chase) : 0
         if shown < 1 {
@@ -1086,13 +1094,16 @@ final class Renderer {
                                   eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main) }
         else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
                              eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
+        if !near {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
         drawFinds(encoder,pose:pose)
         guard let (model,place) = other, !near || pose.crossing != nil else {return}
+        if !near {life.draw(encoder,model.life,place:place,volume:clip,without:here ? gone : [],eye:sight,colour:main)}
         // Its trunk faces the eye from the side, so every strip may be in view.
         model.strips.draw(encoder,from:0,to:model.trunkTop,eye:.zero,shadow:true,place:place)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [])
         if !near {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],
                                eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main)}
+        if !near {life.skins(encoder,model.life,place:place,volume:clip,without:here ? gone : [],colour:main)}
     }
 
     private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {

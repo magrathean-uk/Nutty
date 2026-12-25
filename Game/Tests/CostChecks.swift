@@ -50,15 +50,41 @@ struct CostChecks {
         // COST_VIEW=behind looks from behind the squirrel. COST_VIEW=leap hangs between two trees,
         // where two crowns are in view, once through the leap in every 96 ticks.
         let view = env["COST_VIEW"] ?? ""
-        let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
-        if view == "leap" {
+        // COST_VIEW=leapivy leaps to a tree that has ivy at its foot.
+        let first = view == "leapivy" ? 1 : 0
+        let forest = Forest(seed:7), old = forest.tree(first), new = forest.tree(first+1)
+        if view.hasPrefix("leap") {
             renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:old)))
             renderer.keep([old,new],adding:try OakModel(device,bark:Bark(renderer.bark,course:new)))
         }
+        // COST_VIEW=life and lifebehind climb through ivy on the first tree of the wood. With BARE=1
+        // nothing lives on it, for a comparison.
+        // The six metres with the most leaves are found on the full tree, so both runs climb the same bark.
+        var thickest: (low: Float, leaves: Int) = (0,0), side: Float = 0
+        if view.hasPrefix("life") {
+            let own = Bark(renderer.bark,course:old)
+            renderer.keep([old],adding:try OakModel(device,bark:own))
+            let leaves = Life(Grove(bark:own),bare:false).leaves.filter {$0.limb < 0}
+            for low in stride(from:Float(1),to:old.length-8,by:1) {
+                let here = leaves.filter {$0.anchor.y > low+0.5 && $0.anchor.y < low+6.5}
+                if here.count > thickest.leaves {
+                    let middle = here.reduce(SIMD3<Float>.zero) {$0+$1.anchor}
+                    (thickest,side) = ((low,here.count),atan2(middle.x,middle.z))
+                }
+            }
+            print("Ivy from",thickest.low,"m with",thickest.leaves,"leaves in six metres")
+            precondition(thickest.leaves > 500)
+        }
         func pose(_ state: Climb, _ tick: Int) -> ViewPose {
             var p = ViewPose(run:state)
+            if view.hasPrefix("life") {
+                p = ViewPose(height:thickest.low+state.height/3,angle:side+state.angle*0.4,stride:state.stride,time:Float(tick)/120)
+                (p.course,p.boughs,p.finds,p.wood) = (old,old.boughs,old.finds,7)
+                p.chase = view == "lifebehind" ? 1 : 0
+                return p
+            }
             if view == "behind" {p.chase = 1}
-            guard view == "leap" else {return p}
+            guard view.hasPrefix("leap") else {return p}
             p = ViewPose(height:old.length,angle:0.5,stride:old.length/0.42,time:Float(tick)/120)
             (p.course,p.boughs,p.finds,p.next) = (old,old.boughs,old.finds,(new,0.2,1))
             p.crossing = (Crossing(launch:.init(height:old.length,angle:0.5),landing:.init(height:Crossing.landingHeight,angle:0.2)),

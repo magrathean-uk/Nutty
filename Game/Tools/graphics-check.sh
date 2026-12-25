@@ -16,7 +16,7 @@ cat > "$root/Info.plist" <<'PLIST'
 PLIST
 Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library \
-    Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,WoodModel,FoliageModel,FarWoodModel,Presentation,Metal4Drawing,SampleRun}.swift \
+    Sources/{World,Climb,Paws,Oak,Foliage,FarWood,FindModels,Flight,Daylight,SquirrelRig,Squirrel,SquirrelWaiting,ChaseView,MenuView,Weather,Ascent,Forest,Renderer,ArmsModel,WoodModel,Life,LifeModel,FoliageModel,FarWoodModel,Presentation,Metal4Drawing,SampleRun}.swift \
     Tests/GraphicsChecks.swift -o "$root/MacOS/Graphics"
 mkdir "$out"
 unset NUTTY_METAL NUTTY_METALFX NUTTY_SAMPLES
