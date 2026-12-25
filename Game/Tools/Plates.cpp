@@ -48,6 +48,43 @@ static F blur(F a,int r){
 static float cubic(float a,float b,float c,float d,float t){
     return b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
 }
+static uint32_t mix(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
+static float chance(int x,int y,uint32_t salt){return float(mix(uint32_t(x)*73856093u^uint32_t(y)*19349663u^salt*83492791u)>>8)/16777216.f;}
+static int wrap(int i,int n){return (i%n+n)%n;}
+// Smooth noise that closes on the tile.
+static float cloud(float x,float y,int n,uint32_t salt,int layers){
+    float s=0,a=.5f,w=0;
+    for(int k=0;k<layers;k++,n*=2){
+        float u=x*n,v=y*n;int i=int(floorf(u)),j=int(floorf(v));u-=i;v-=j;
+        u=u*u*(3-2*u);v=v*v*(3-2*v);
+        auto at=[&](int p,int q){return chance(wrap(i+p,n),wrap(j+q,n),salt+k);};
+        s+=a*((at(0,0)*(1-u)+at(1,0)*u)*(1-v)+(at(0,1)*(1-u)+at(1,1)*u)*v);w+=a;a*=.55f;
+    }
+    return s/w;
+}
+// The scale of bark that a point lies on: millimetres to its edge, its number, and where its
+// middle lies.
+struct Scale{float edge,own,dx,dy;};
+static Scale scaleAt(float x,float y,int nx,int ny,uint32_t salt){
+    x*=nx;y*=ny;int i=int(floorf(x)),j=int(floorf(y));
+    const float wx=942.5f/nx,wy=942.5f/ny;
+    float best=1e9f,ax=0,ay=0;int bi=0,bj=0;
+    auto to=[&](int u,int v,float& dx,float& dy){
+        int p=wrap(i+u,nx),q=wrap(j+v,ny);
+        dx=(i+u+chance(p,q,salt)-x)*wx;dy=(j+v+chance(p,q,salt+1)-y)*wy;
+    };
+    for(int v=-1;v<2;v++)for(int u=-1;u<2;u++){
+        float dx,dy;to(u,v,dx,dy);float d=dx*dx+dy*dy;
+        if(d<best){best=d;ax=dx;ay=dy;bi=wrap(i+u,nx);bj=wrap(j+v,ny);}
+    }
+    float edge=99;
+    for(int v=-2;v<3;v++)for(int u=-2;u<3;u++){
+        float dx,dy;to(u,v,dx,dy);
+        float ex=dx-ax,ey=dy-ay,l=ex*ex+ey*ey;if(l<1e-3f)continue;
+        edge=min(edge,(.5f*(dx+ax)*ex+.5f*(dy+ay)*ey)/sqrtf(l));
+    }
+    return {edge,chance(bi,bj,salt+2),ax,ay};
+}
 int main(int argc,char** argv){
     need(argc==3,"give the folder of raw sources and the target");
     string in=string(argv[1])+"/",out=string(argv[2])+"/";
@@ -102,19 +139,35 @@ int main(int argc,char** argv){
         light[i]=.24f*face[0][i]+.65f*face[1][i]+.11f*face[2][i];
         own[i]=.24f*plate[0][i]+.65f*plate[1][i]+.11f*plate[2][i];
     }
-    F lowRise=blur(rise,14),lowLight=blur(light,120),lowOwn=blur(own,120),fine=blur(light,7),near=blur(own,3),blot=blur(light,26);
+    F lowRise=blur(rise,14),lowLight=blur(light,120),lowOwn=blur(own,120),fine=blur(light,7),near=blur(own,3);
     double e=0;for(size_t i=0;i<n;i++){float d=rise[i]-lowRise[i];e+=d*d;}
     float grain=1/float(sqrt(e/n)+1e-6);
     // Height in millimetres: plates, their crust and the grain that the light of the scan shows.
     // The sun runs almost along the trunk, so a crust any higher breaks into lit and dark spots.
-    F h(n);
-    for(size_t i=0;i<n;i++){
+    F h(n),split(n),shed(n);
+    rows([&](int row){for(int col=0;col<N;col++){
+        size_t i=size_t(row)*N+col;
+        float x=(col+.5f)/N,y=(row+.5f)/N;
         float top=step(.25f,.65f,form[i]);
         float crust=clamp((rise[i]-lowRise[i])*grain,-2.5f,2.5f);
-        float fibre=clamp((light[i]-fine[i])/(fine[i]+.03f),-.8f,.8f);
-        h[i]=deep*form[i]+crust*(.06f+.12f*top)+fibre*(.08f+.16f*top)
-             +.55f*clamp((own[i]-near[i])/(near[i]+.03f),-.8f,.8f);
-    }
+        // The plates of old oak are broken across and shed thin scales. The scan is too smooth
+        // for that, so the breaks are put in here. Their edges wander, and many end half way.
+        float wx=x+.0075f*2*(cloud(x,y,60,3,4)-.5f),wy=y+.0075f*2*(cloud(x,y,60,13,4)-.5f);
+        Scale big=scaleAt(wx,wy,34,17,21),small=scaleAt(wx,wy,92,58,31);
+        float there=step(.40f,.60f,cloud(x,y,26,41,3)),worn=step(.38f,.62f,cloud(x,y,21,51,3));
+        float wide=.5f+1.3f*cloud(x,y,120,61,2);
+        float crack=there*(1-step(.25f*wide,wide,big.edge));
+        float chip=worn*(1-step(.1f*wide,.55f*wide,small.edge));
+        float lift=1.5f*(big.own-.5f)+.02f*(big.dy*(big.own-.3f)+big.dx*(.6f-big.own));
+        lift+=worn*(1.25f*(small.own-.5f)+.03f*small.dy);
+        split[i]=top*max(crack,.55f*chip);shed[i]=top*(.5f*(big.own-.5f)+worn*(small.own-.5f));
+        h[i]=deep*form[i]+crust*(.06f+.12f*top)+top*(lift-2.4f*crack-.7f*chip)
+             +top*.9f*(cloud(x,y,150,71,4)-.5f)
+             +.40f*clamp((own[i]-near[i])/(near[i]+.03f),-.8f,.8f);
+    }});
+    // The hue comes from a finger's breadth round a point. Any finer it is the noise of the camera.
+    vector<F> tint;for(auto& c:face)tint.push_back(blur(c,16));
+    F hue=blur(light,16);for(auto& x:hue)x+=.0005f;
     F a=blur(h,3),b=blur(h,11),c=blur(h,32);
     auto name=[&](const char* f){auto p=fopen((out+f).c_str(),"wb");need(p,f);return p;};
     auto colour=name("Plates.rgba"),shape=name("Form.rgba");
@@ -132,23 +185,22 @@ int main(int argc,char** argv){
         two[4*i]=byte(.5f-.5f*sx*l);two[4*i+1]=byte(.5f-.5f*sy*l);
         two[4*i+2]=byte(h[i]/deep);two[4*i+3]=byte(open);
         // Algae and moss in the scans are taken back to bark. The game grows its own.
-        float r=face[0][i],g=face[1][i],v=face[2][i],lum=light[i];
+        float lum=light[i],r=tint[0][i]*lum/hue[i],g=tint[1][i]*lum/hue[i],v=tint[2][i]*lum/hue[i];
         float green=step(.02f,.30f,(g-max(r*.94f,v))/(lum+.004f)-(lum>.2f?.2f:0));
         float dry=lum*(1+.6f*green);
         r+=(dry*1.17f-r)*green*.92f;g+=(dry*.97f-g)*green*.92f;v+=(dry*.76f-v)*green*.92f;
         // Oak goes grey in the weather. The red of the scan stays only as a hint.
-        float grey=.42f;
+        float grey=.78f;
         r+=(lum*1.10f-r)*grey;g+=(lum*.99f-g)*grey;v+=(lum*.84f-v)*grey;
-        float even=powf(.115f/(lowLight[i]+.004f),.62f);
-        float crumb=clamp(own[i]/(lowOwn[i]+.002f),.25f,2.3f);
+                float crumb=clamp(own[i]/(lowOwn[i]+.002f),.25f,2.3f);
         float red=step(1.45f,2.6f,plate[0][i]/(plate[1][i]+.004f));
-        // Blotches a thumb's breadth across look like camouflage once the sun is on them. Take half
-        // of them out and give the grain more instead.
-        float k=even*(.35f+.65f*crumb)*powf((lowLight[i]+.01f)/(blot[i]+.01f),.6f)
-               *powf((lum+.02f)/(fine[i]+.02f),.35f);
+        // Marks of lichen and algae as broad as a finger look like camouflage once the trunk is seen
+        // along its length, for they do not follow the plates. Only the faintest trace of them stays.
+        float k=.115f/(lum+.004f)*powf((lowLight[i]+.03f)/.13f,.30f)*powf((fine[i]+.05f)/(lowLight[i]+.05f),.34f)
+               *powf((lum+.03f)/(fine[i]+.03f),.55f)*(.45f+.55f*crumb)*(1+.42f*shed[i])*(1-.55f*split[i]);
         float t=sat(h[i]/deep),low=1-step(.18f,.62f,t);
-        r*=k*(1-.30f*low);g*=k*(1-.40f*low);v*=k*(1-.50f*low);
-        r+=(plate[0][i]*.9f-r)*red*.7f;g+=(plate[1][i]*.8f-g)*red*.7f;v+=(plate[2][i]*.8f-v)*red*.7f;
+        r*=k*(1-.24f*low);g*=k*(1-.33f*low);v*=k*(1-.42f*low);
+        r+=(plate[0][i]*.9f-r)*red*.22f;g+=(plate[1][i]*.8f-g)*red*.22f;v+=(plate[2][i]*.8f-v)*red*.22f;
         mean[0]+=r;mean[1]+=g;mean[2]+=v;
         one[4*i]=byte(enc(r));one[4*i+1]=byte(enc(g));one[4*i+2]=byte(enc(v));
         // Where a crust of lichen is likely to sit, from the pale marks of the scan.
