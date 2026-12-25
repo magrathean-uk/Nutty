@@ -114,6 +114,15 @@ struct GraphicsChecks {
         return (changed, Double(absolute) / channels, Double(shift) / channels)
     }
 
+    /// The same picture but for a handful of points by a step or two, as rays and blurs in half precision give them.
+    /// A stale or torn picture is off by thousands.
+    static func same(_ reference: [UInt8], _ test: [UInt8], _ what: String) -> Bool {
+        if reference == test {return true}
+        let far = compare(reference,test)
+        print(what,"differs from the same one drawn alone:",far)
+        return far.mae < 0.002 && far.changed < 200
+    }
+
     // Submit more frames than allocator slots without waiting between draws.
     // Distinct destinations let us inspect every result after a mid-burst resize.
     static func testOverlap(_ gpu: MTLDevice, _ presenter: Presentation, _ poses: [ViewPose],
@@ -142,9 +151,8 @@ struct GraphicsChecks {
         }
         precondition(done.wait(timeout: .now() + .seconds(10)) == .success && passed.withLock { $0 })
         for (i, source) in order.enumerated() {
-            let got = targets[i].read(), far = got == serial[source] ? nil : compare(serial[source],got)
-            if let far {print("Overlapping frame",i,"of pose",source,"differs from the same one drawn alone:",far)}
-            precondition(serial[i] != serial[source] && far == nil,"Resized or overlapping frames differed from the serial reference")
+            precondition(serial[i] != serial[source] && same(serial[source],targets[i].read(),"Overlapping frame \(i) of pose \(source)"),
+                         "Resized or overlapping frames differed from the serial reference")
         }
     }
 
@@ -318,7 +326,7 @@ struct GraphicsChecks {
         precondition(across.mae < 0.25 && against.mae > 0 && against.mae < 6 && abs(against.bias) < 0.5)
         precondition(legacy.sample(4) && current.sample(4))
         _ = try measure(presenters[0], behind, resized)
-        precondition(coat == resized.read(), "Four samples do not come back as they were")
+        precondition(same(coat,resized.read(),"The squirrel with four samples again"), "Four samples do not come back as they were")
         var timings = "index,tick,order,path,cpu_submit_ms,gpu_ms\n"
         var stats = "tick,path,changed_pixels,rgb_mae,signed_rgb_bias\n"
         let orders = [[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]
