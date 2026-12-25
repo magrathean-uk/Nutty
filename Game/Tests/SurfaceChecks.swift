@@ -29,7 +29,7 @@ struct SurfaceChecks {
         // The close bark is laid over the broad chart. Its colour is sRGB, its form and the moss are data.
         let plates = try texture("Plates",4096,4096,.astc_6x6_srgb)
         let form = try texture("Form",4096,4096,.astc_6x6_ldr)
-        let cushion = try texture("Cushion",2048,2048,.astc_5x5_ldr)
+        let cushion = try texture("Cushion",2048,2048,.astc_4x4_ldr)
         print("Compressed textures, Metal allocated bytes", [colour,grain,fine,sky,coat,shoots,plates,form,cushion].reduce(0){$0+$1.allocatedSize})
         let roughPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : nil
         let reference = try roughPath.map {try Array(Data(contentsOf:URL(fileURLWithPath:$0)))}

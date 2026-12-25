@@ -1064,7 +1064,7 @@ struct MossBeds {
             return t*t*(3-2*t)
         }
         let grown = ease(0.50,0.86,(128+127*growth)/255)
-        return ease(-0.55,0.15,1.75*grown-2.20+1.05*liking+0.35)
+        return ease(-0.55,0.15,1.75*grown-2.23+1.05*liking+0.35)
     }
 
     init(bark: Bark, radii: [Float]) {

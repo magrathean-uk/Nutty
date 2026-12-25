@@ -98,9 +98,10 @@ int main(int argc,char** argv){
         float wide=.10f+.22f*rough;
         float split=ease(.54f,.68f,cloud(x,y,47,81,2))*(1-ease(wide*.3f,wide*1.5f,va));
         float fine=amountB*.6f*ease(.45f,.65f,cloud(x,y,120,83,2))*(1-ease(.05f,.22f,vb))+amountD*.2f*(1-ease(.03f,.16f,vd));
-        height-=.46f*split+.24f*fine;
-        height+=.60f*(rough-.5f)+.075f*mark[i];
-        float bright=.17f*mark[i]+.05f*(a.own-.5f)+.06f*amountB*(b.own-.5f)+.30f*(rough-.5f)-.30f*split-.12f*fine;
+        // The plates have cracks of their own. Here only a trace, or they lie on the bark like pen lines.
+        height-=.07f*split+.08f*fine;
+        height+=.60f*(rough-.5f)+.095f*mark[i];
+        float bright=.20f*mark[i]+.05f*(a.own-.5f)+.06f*amountB*(b.own-.5f)+.30f*(rough-.5f)-.03f*split-.05f*fine;
         h[i]=height;c[i]=bright;
     }});
     // Crumbs and pores, a few to the square millimetre where dust collects.
@@ -108,29 +109,33 @@ int main(int argc,char** argv){
     for(int k=0;k<150000;k++){
         float x=next(),y=next();
         float gather=cloud(x,y,23,91,3);
-        bool pore=next()<.33f;
+        bool pore=next()<.10f;
         if(next()>ease(.36f,.62f,pore?1-gather:gather))continue;
-        float r=(pore?.13f+.17f*next():.16f+.42f*next()*next())/mm,tall=(pore?-.24f:.42f)*r*mm,own=.24f*(next()-.42f);
+        float r=(pore?.13f+.17f*next():.16f+.42f*next()*next())/mm,tall=(pore?-.14f:.42f)*r*mm,own=.24f*(next()-.42f);
         float turn=next()*3.14f,flat=.6f+.4f*next(),cs=cosf(turn),sn=sinf(turn);
         int e=int(ceilf(r*1.5f)),cx=int(x*N),cy=int(y*N);
         for(int v=-e;v<=e;v++)for(int u=-e;u<=e;u++){
             float a=(u*cs+v*sn)/r,b=(v*cs-u*sn)/(r*flat),d=a*a+b*b;if(d>=1)continue;
             size_t i=size_t((cy+v)&(N-1))*N+((cx+u)&(N-1));float w=(1-d)*(1-d)*(1+d);
-            h[i]+=tall*w;c[i]+=(pore?-.24f:own)*min(1.f,2*w);
+            h[i]+=tall*w;c[i]+=(pore?-.10f:own)*min(1.f,2*w);
         }
     }
     F wide=blur(h,30);
     vector<uint8_t> o(n*4);
     auto byte=[](float x){return uint8_t(255*sat(x)+.5f);};
     double sum=0,sq=0;for(float v:c){sum+=v;sq+=v*v;}
-    float mean=float(sum/n);printf("spread of brightness %.3f\n",sqrt(sq/n-mean*mean));
+    float mean=float(sum/n),spread=float(sqrt(sq/n-mean*mean));
+    // Both bands always fill the same range. How strong the grain shows is for the shader to say.
+    double up=0;for(size_t i=0;i<n;i++){double d=h[i]-wide[i];up+=d*d;}
+    float bright=.158f/spread,high=.104f/float(sqrt(up/n));
+    printf("brightness raised %.2f times, height %.2f times\n",bright,high);
     rows([&](int y){for(int x=0;x<N;x++){
         auto at=[&](int u,int v){return h[size_t((y+v)&(N-1))*N+((x+u)&(N-1))];};
         float sx=(2*(at(1,0)-at(-1,0))+at(1,1)-at(-1,1)+at(1,-1)-at(-1,-1))/(8*mm);
         float sy=(2*(at(0,1)-at(0,-1))+at(1,1)-at(1,-1)+at(-1,1)-at(-1,-1))/(8*mm);
         size_t i=size_t(y)*N+x;sx=.8f*sx-sx0[i];sy=.8f*sy-sy0[i];float l=1/sqrtf(1+sx*sx+sy*sy);
         o[4*i]=byte(.5f-.5f*sx*l);o[4*i+1]=byte(.5f-.5f*sy*l);
-        o[4*i+2]=byte(.5f+1.13f*(c[i]-mean));o[4*i+3]=byte(.5f+.85f*(h[i]-wide[i]));
+        o[4*i+2]=byte(.5f+bright*(c[i]-mean));o[4*i+3]=byte(.5f+high*(h[i]-wide[i]));
     }});
     auto f=fopen(argv[2],"wb");
     return !f||fwrite(o.data(),1,o.size(),f)!=o.size()||fclose(f);
