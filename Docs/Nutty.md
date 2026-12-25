@@ -1469,10 +1469,10 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 | **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
 | **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
 | **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order, and since 25 December seven characters of oak that can be told apart at a glance. |
-| **C0 · Nothing appears in sight** | Whatever is there was there before one could see it. The next tree stands beside the one being climbed all the way up. The wood round about does not change its tops or its colour in a leap. Leaves and ivy are full before one can tell them apart. Trees are grown two ahead. No frame comes late. | **In hand** since 25 December, asked for by the owner after the first run at full speed. The fades were made for a pace of 1.5 m/s and the run is now 5 m/s. |
+| **C0 · Nothing appears in sight** | Whatever is there was there before one could see it. The next tree stands beside the one being climbed all the way up. The wood round about does not change its tops or its colour in a leap. Leaves and ivy are full before one can tell them apart. Trees are grown two ahead. No frame comes late. | Built on 25 December. `Tools/pops.sh` looks for anything that appears, and `Tools/hitch.sh` for late frames. The owner has not played it yet. |
 | **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
-| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Seven characters of oak are built, among them one with a lightning scar. All are oaks and all stand straight, because the squirrel and the collision stand on one shape. |
-| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only, with wind that is heard before it arrives. Grip, snow and [wildlife](#10-wildlife-at-the-edge-of-the-climb) are open. [Weather pairs](#09-weather-and-seasons) still apply. |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Scots pine and silver birch are built, with bark, limbs, needles and leaves of their own, and so are the three paces and the view from behind. Trunks that lean and bend, and more kinds of bark, are in hand. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Built: day and night under a sky worked out from the air, showers, wet bark, autumn, a robin, a bumblebee, a second squirrel and, at dusk, a pine marten. In hand: a whole year with snow and ice, and bark that is slippery when it is wet, frozen or snowed on. |
 | **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Open. Nothing goes to Apple without the owner's word. |
 
 **Order.** C first. What the owner finds on the phone comes before D, E and F.
@@ -1512,14 +1512,14 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Three hearts, recovery, acorn trails, best mark](#04-nutty) | Built · A2 | They make a longer climb worth it. |
 | [Speed and Fireball](#04-nutty) | Built · A4 | Winged seeds give two seconds of speed. An ember breaks the next branch you would have hit. |
 | [Shield](#04-nutty) | Drop | Hearts and Fireball already do this. |
-| [Three paces](#04-nutty) | Later · D | One pace has to be fun first. |
-| [Practise the fork you missed](#practise-the-fork-you-missed) | Later · D | Useful now that a run is long. Every run already has a seed, so any tree can be grown again. |
+| [Three paces](#04-nutty) | Built · D | Easy, Standard and Hard, each with a wood laid out and proved for it. |
+| [Practise the fork you missed](#practise-the-fork-you-missed) | Built · D | One button on the result, only when a branch ended the run. |
 | System buttons on the start, pause and result screens | Built | The owner wants native controls. |
 | The squirrel on the start screen | Built | The owner asked for it. A lifelike red squirrel waits beside the trunk in the pose of the app icon, and the camera moves into its head on Start. |
 | [Count-in after a pause](#04-nutty) | Built · A2 | Only in the endless climb. |
-| [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Later · after D | They reward a game that already holds people. |
+| [Challenges, lifetime figures, coats, friends' marks](#04-nutty) | Partly built · D | 32 goals one after another, records, and eight coats that acorns earn. Friends' marks would need a service, and wait. |
 | [Story, shop, paid retries, boosts](#04-nutty) | Drop | No use for them in this game. |
-| [Result screen with trees and acorns](#04-nutty) | Built · A3 | It does not name the cause yet. |
+| [Result screen with trees and acorns](#04-nutty) | Built · A3 | Since 25 December it names the cause and shows the side of the branch that was caught. |
 | [A mirrored route](#04-nutty) | Drop | Every grown tree is a new route to both sides. |
 | [Tilt by position instead of by rate](#14-research-notes-for-the-oak) | Later · C | Only if players overshoot on the phone. |
 | [View from behind, full animal and tail](#05-native-iphone-and-metal-plan) | Built · D | The same lifelike squirrel. Through its eyes stays the default. |
@@ -1528,13 +1528,13 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Branch breaks](#07-weight-grip-and-flight) | Built · A4 | The limb goes and ten pieces fly. |
 | [Wind that pushes the squirrel](#09-weather-and-seasons) | Later · E | Until then wind stays decoration. |
 | [Seasons, rain, snow, night](#09-weather-and-seasons) | Partly built · E | Night, showers and autumn trees are in and change nothing about the grip. Snow is open. |
-| [Robin, bee, second squirrel, marten](#10-wildlife-at-the-edge-of-the-climb) | Later · E | Start with the robin, away from the line. |
+| [Robin, bee, second squirrel, marten](#10-wildlife-at-the-edge-of-the-climb) | Built · E | Away from the line, never in the way, heard before they are seen. |
 | Hawk as a threat | Drop | It belongs to [the film](#02-why-the-forest-in-the-film-feels-real). |
 | [Shaped fork, relief, contact shadows](#06-making-the-woodland-look-real) | Built · B1 | The owner found the wood flat. |
 | [Leaves that move apart, one gust](#06-making-the-woodland-look-real) | Built · B2 | The owner saw the leaves move together. |
 | [Hair that parts in the wind](#16-fur-wind-and-woodland-variety) | Built · B2 | By bending the hairs already drawn. |
 | Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
-| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Later · D | The next tree no longer comes out of the haze: it stands there from the start, see C0. |
+| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | In hand · D | The next tree stands there from the start, see C0. The crowns round about are being grown anew, with a twig for every leaf. |
 | [The sky opening at a crossing](#15-effects-and-immersion) | Later · D | With several crossings to compare. |
 | [Close-up of the hollow with an acorn](#06-making-the-woodland-look-real) | Drop | It is off the climb. |
 | [Wet fur](#16-fur-wind-and-woodland-variety) | Built · E | Darker streaks and beads of water in the coat. |
@@ -1549,8 +1549,8 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Steady 60, then 80, 120 optional](#05-native-iphone-and-metal-plan) | Keep · C | 80 comes before 120 because it costs less heat. |
 | [MetalFX Temporal](#15-effects-and-immersion) | Later · C | Only if the phone cannot hold native resolution. |
 | [Spatial scaling, light MSAA](#15-effects-and-immersion) | Keep as they are | Developer switches. Scaling cost more than it saved on the Mac. |
-| [Ray tracing, generated frames](#15-effects-and-immersion) | Drop | Heat, and frames that ignore the tilt. |
-| [Body shadow, a fleck in the fur, bright glints](#15-effects-and-immersion) | Later · after B2 | Polish. |
+| [Ray tracing](#15-effects-and-immersion) | Built · C0 | Where it pays: the light of a whole tree is traced once while it is made, and the shade under the animal live, for 0.1 to 0.3 ms on an M3 Pro. Generated frames wait: they need the movement of every hair and leaf and answer the tilt one picture later. |
+| [Body shadow, a fleck in the fur, bright glints](#15-effects-and-immersion) | In hand | With the sun rays, soft glow and wide range of light of 25 December. |
 | [Unreal, Unity, Godot, RealityKit](#11-engine-languages-and-tools) | Drop | The Metal game works on three platforms. |
 | [A C++ core for other platforms](#11-engine-languages-and-tools) | Drop | No other platform is planned. |
 | [Web version with OpenGame](#03-what-opengame-adds) | Drop | It would test nothing this game needs. |
