@@ -56,7 +56,8 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
                           constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
                           device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],
                           uint i [[vertex_id]]) {
-    Raster o=put(v[i],f,at,radii,weights,i);
+    // The climbed trunk has a tighter vertex of its own.
+    Raster o=put(at.part.y==1 ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
     o.air=half4(airAt(o.world,f));
     o.broad=half(crownBroad(at.part.x==0 ? o.world-at.origin.xyz : o.world,f,sky));
     return o;
@@ -65,7 +66,7 @@ vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f
                            constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
                           device const float4* weights [[buffer(4)]],
                           uint i [[vertex_id]]) {
-    return float4(shadowNdc(put(v[i],f,at,radii,weights,i).world,f),1);
+    return float4(shadowNdc(put(at.part.y==1 ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i).world,f),1);
 }
 
 // `solid` is for whole wood in play. It throws no pixel away, so the chip can settle what lies in front
@@ -114,7 +115,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,bark,grain,DenseBark{plates,form,cushion,detail});
+    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.

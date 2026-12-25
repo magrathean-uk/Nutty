@@ -295,7 +295,7 @@ struct Placement {
     static func tree(_ course: Course, _ foot: SIMD3<Float> = .zero, _ shown: Float = 1, autumn: Float) -> Placement {
         var tone = course.tone
         tone.w = autumn
-        return Placement(origin:F4(foot,shown),tone:tone)
+        return Placement(origin:F4(foot,shown),spin:course.habit.shown,tone:tone)
     }
     static func paw(_ index: UInt32) -> Placement {Placement(part:[index,0,0,0])}
 }
@@ -506,10 +506,13 @@ private struct TrunkStrips {
             }
         }
         // Nothing above the rim is ever drawn.
-        guard let v = device.makeBuffer(bytes:grid,length:min(grid.count,(top+1)*strideCount)*MemoryLayout<OakVertex>.stride),
+        let count = min(grid.count,(top+1)*strideCount)
+        guard let v = device.makeBuffer(length:count*MemoryLayout<TrunkVertex>.stride),
               let buf = device.makeBuffer(bytes:order,length:order.count*MemoryLayout<UInt16>.stride) else {
             throw Renderer.Failure.noBuffer
         }
+        let packed = v.contents().bindMemory(to:TrunkVertex.self,capacity:count)
+        for i in 0..<count {packed[i] = TrunkVertex(grid[i])}
         v.label = "Climbing oak"
         vertices = v
         buf.label = "Reusable oak strip"
@@ -532,11 +535,24 @@ private struct TrunkStrips {
 
     var buffers: [MTLBuffer] { [vertices, indices] }
 
+    #if CHECK_CULLING
+    /// Every triangle of the grid, on the very vertices of play. What differs then was left out.
+    func whole(_ e: some ForestDrawing, _ all: MTLBuffer, span: Range<Int>, place: Placement) {
+        var packed = place
+        packed.part.y = 1
+        e.mesh(vertices, offset: 0, place: packed, wind: nil)
+        e.indexed(all, count: span.count, type: .uint32, offset: span.lowerBound*4, base: 0)
+    }
+    #endif
+
     /// `eye` is measured in the wood like the foot of the tree in `place`. What `volume` does not reach is
     /// left out.
     func draw(_ e: some ForestDrawing, from bottom:Int, to top:Int, eye:F4, shadow:Bool, place:Placement, volume:ClipVolume?,
               hides:Bool = true, every:Bool = false) {
-        e.mesh(vertices, offset: 0, place: place, wind: nil)
+        // Tells the vertex shaders of the wood that the vertices are packed.
+        var packed = place
+        packed.part.y = 1
+        e.mesh(vertices, offset: 0, place: packed, wind: nil)
         let lowerEye = self.base + Float(bottom)/TrunkGrid.perMetre
         let eye = eye-F4(place.origin.x,place.origin.y,place.origin.z,0), foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         let wide = 2*Float.pi/Float(centres.count)
@@ -1243,7 +1259,7 @@ final class Renderer {
         if checkAll {
             if everyRow {
                 let row = Grove.trunkColumns*6
-                own.trunk.draw(encoder,place:ground,span:bottom*row..<top*row)
+                strips.whole(encoder,own.trunk.indices,span:bottom*row..<top*row,place:ground)
             } else {
                 // The same rows and columns as in play, with nothing left out.
                 strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:nil,hides:false)

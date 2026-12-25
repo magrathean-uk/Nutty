@@ -104,7 +104,7 @@ struct CollarChecks {
     static func checkMoss(_ grove: Grove) {
         let radii = grove.trunk.vertices.map { hypotf($0.position.x,$0.position.z) }
         let bed = MossBeds(bark:grove.bark,radii:radii)
-        precondition(MemoryLayout<MossBeds.Shoot>.stride == 32)
+        precondition(MemoryLayout<MossBeds.Shoot>.stride == 24)
         precondition(bed.starts.first == 0 && bed.starts.last == bed.shoots.count)
         precondition(bed.starts.count == 2305)
         var error: Float = 0, tallest: Float = 0
@@ -112,12 +112,13 @@ struct CollarChecks {
         for row in 0..<bed.rows {
             for i in bed.starts[row]..<bed.starts[row+1] {
                 let shoot = bed.shoots[i]
-                let p = SIMD3(shoot.root.x,shoot.root.y,shoot.root.z)
+                let p = shoot.root
                 // As the shader unpacks it.
-                let axis = SIMD3(Float(shoot.axis.x),Float(shoot.axis.y),Float(shoot.axis.z))*(0.0125/32767)
+                let bits = [UInt32(0),10,20].map {Float(Int32(bitPattern:shoot.axis<<(22-$0))>>22)/511}
+                let axis = SIMD3(bits[0],bits[1],bits[2])*Float(0.0125)
                 let radial = simd_normalize(SIMD3(p.x,0,p.z))
                 precondition(simd_dot(axis,radial)>0)
-                precondition((0...18).contains(p.y) && (0...8).contains(Int(shoot.root.w)))
+                precondition((0...18).contains(p.y) && (0...8).contains(Int(shoot.kind & 255)))
                 precondition(abs(p.y-(Float(row)+0.5)/128)<0.006)
                 precondition(grove.bark.growth(atan2(p.x,p.z),p.y)>0.139)
                 error = max(error,abs(meshRadius(p,grove)-hypot(p.x,p.z)-0.00038))
