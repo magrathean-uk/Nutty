@@ -56,7 +56,7 @@ vertex TwigPoint twigVertex(device const TwigCard* cards [[buffer(0)]],constant 
     else if(k>=twigFew)there*=1.f-smoothstep(8.f,14.5f,far);
     // Nothing on the lens.
     there*=smoothstep(.45f,1.3f,far);
-    if(f.look.w>0.f)there*=1.f-f.look.w;
+    if(f.look.w>0.f)there*=stageThere(f);
     if(there<=.004f)return o;
     float3 A=leant(lean,card.axis);
     float4 h=chance(n*31u+k,51), g=chance(n*31u+k,52);

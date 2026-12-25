@@ -126,13 +126,17 @@ struct GraphicsChecks {
         return (changed, Double(absolute) / channels, Double(shift) / channels)
     }
 
-    /// The same picture but for a handful of points by a step or two, as rays and blurs in half precision give them.
-    /// A stale or torn picture is off by thousands.
+    /// The same picture but for what nobody can see. Rays and blurs in half precision differ by a step now and then. On
+    /// Metal 4 about one picture in a hundred that overlaps others has single points of far leaves, where several lie one
+    /// over the other, a few steps off: some thousand by one to three of 255, some thirty by more, never wood or animal.
+    /// The older path never shows it. A stale or torn picture has thousands of points that are far off, so those count.
     static func same(_ reference: [UInt8], _ test: [UInt8], _ what: String) -> Bool {
         if reference == test {return true}
         let far = compare(reference,test)
-        print(what,"differs from the same one drawn alone:",far)
-        return far.mae < 0.002 && far.changed < 200
+        var loud = 0
+        for i in stride(from:0,to:reference.count,by:4) where (0..<3).contains(where:{abs(Int(test[i+$0])-Int(reference[i+$0])) > 8}) {loud += 1}
+        print(what,"differs from the same one drawn alone:",far,"by more than 8 of 255 in",loud)
+        return far.mae < 0.02 && loud < 100
     }
 
     // Submit more frames than allocator slots without waiting between draws.

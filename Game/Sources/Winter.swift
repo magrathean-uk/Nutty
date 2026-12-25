@@ -146,8 +146,10 @@ final class SnowModel: ScenePart {
     private static let motes = 9000+150+7+70, powder = 44, beds = 44, blooms = 36
     private struct Sheet {let wide, high: Int; let order: MTLBuffer; let count: Int}
     private let ice, flake, twig, puff, bloom, flower: MTLRenderPipelineState
-    /// Moss where it is closed, its rim and its tufts, water and ice, the wet under leaves, ice that hangs, and leaves.
-    private let core, mat, tuft, glaze, film, drip, glued: MTLRenderPipelineState
+    /// Moss where it is closed, its rim, and ice, each close by and further off, where fine shapes are left out. Then the
+    /// shoots of moss, running water, the wet under leaves, ice that hangs, and leaves.
+    private let core, mat, glaze: [MTLRenderPipelineState]
+    private let tuft, water, film, drip, glued: MTLRenderPipelineState
     /// The corners of a leaf.
     private let blade: Sheet
     /// A slippery place is drawn in bands of a quarter of a metre, each as fine as its way from the eye asks for.
@@ -156,7 +158,7 @@ final class SnowModel: ScenePart {
     private let twigOrder: [MTLBuffer]
     private let trail = SnowTrail()
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[ice,flake,twig,puff,bloom,flower,core,mat,tuft,glaze,film,drip,glued]}
+    var pipelines: [MTLRenderPipelineState] {[ice,flake,twig,puff,bloom,flower,tuft,water,film,drip,glued]+core+mat+glaze}
     var buffers: [MTLBuffer] {([blade]+bands).map(\.order)+twigOrder}
     private var beds: [PatchBed] = []
 
@@ -164,10 +166,11 @@ final class SnowModel: ScenePart {
         ice = try kit.pipeline("iceVertex","icePixel",blended:true)
         // In the middle the mat hides the bark for good. Being solid it saves the chip the light on what lies under it.
         // At its rim it thins out by single shoots.
-        core = try kit.pipeline("mossCoreVertex","mossSolidPixel")
-        mat = try kit.pipeline("mossRimVertex","mossMatPixel",blended:true)
+        core = try ["mossSolidPixel","mossFarSolidPixel"].map {try kit.pipeline("mossCoreVertex",$0)}
+        mat = try ["mossMatPixel","mossFarMatPixel"].map {try kit.pipeline("mossRimVertex",$0,blended:true)}
         tuft = try kit.pipeline("tuftVertex","tuftPixel")
-        glaze = try kit.pipeline("slickVertex","glazePixel",blended:true)
+        glaze = try ["glazePixel","glazeFarPixel"].map {try kit.pipeline("slickVertex",$0,blended:true)}
+        water = try kit.pipeline("slickVertex","waterPixel",blended:true)
         film = try kit.pipeline("slickVertex","filmPixel",blended:true)
         drip = try kit.pipeline("dripVertex","dripPixel",blended:true)
         glued = try kit.pipeline("gluedVertex","gluedPixel")
@@ -198,7 +201,7 @@ final class SnowModel: ScenePart {
         bloom = try kit.pipeline("bloomVertex","bloomPixel",blended:true)
         flower = try kit.pipeline("flowerVertex","flowerPixel")
         puff = try kit.pipeline("powderVertex","flakePixel",blended:true)
-        textures = [35:try kit.texture("SnowForm"),43:try kit.texture("MossMat")]
+        textures = [35:try kit.texture("SnowForm"),43:try kit.texture("MossMat"),45:try kit.texture("IceForm")]
     }
 
     private func bed(_ course: Course, _ wood: UInt32) -> [Patch] {
@@ -222,14 +225,18 @@ final class SnowModel: ScenePart {
     }
 
     /// The patches of a tree on its bark, just where the rules have them. They are solid but for water and ice.
+    /// `closed` is the closed middle of the moss alone. It goes before all bark, so that the chip never lights what lies
+    /// under it, whatever is drawn in between.
     func lay(_ e: some ForestDrawing, _ tree: OakModel, foot: SIMD3<Float>, pose: ViewPose, frame: ForestFrame, volume: ClipVolume?,
-             soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
+             soft: MTLDepthStencilState, solid: MTLDepthStencilState, closed: Bool) {
         guard pose.course.top == .broken, pose.menu <= 0 else {return}
+        // It is the first thing of a picture, when nothing has said yet how depth counts.
+        if closed {e.depth(solid)}
         let now = pose.season, lens = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z), line = TrunkLine.on ? ForestFrame.line(foot) : 0
         for patch in bed(tree.course,pose.wood) {
             // Moss is there all the year. The weather only changes how it looks.
             // A drift is a part of the bark itself, for it fills the furrows. See snowOnBark.
-            guard patch.kind != .drift else {continue}
+            guard patch.kind != .drift, !closed || patch.kind == .moss else {continue}
             let shown = patch.kind == .moss ? 1 : patch.shown(now)
             guard shown > 0.004 else {continue}
             let middle = foot+Course.radial(patch.angle)*Course.radius+SIMD3(0,patch.height,0)
@@ -240,8 +247,9 @@ final class SnowModel: ScenePart {
             let out = SIMD2(eye.x-foot.x,eye.z-foot.z), away = simd_length(out)
             let turned = abs(Climb.wrap(patch.angle-atan2(out.x,out.y)))-1.12*patch.halfWidth
             guard turned < acos(min(1,0.30/max(0.31,away)))+0.15 else {continue}
-            spread(e,patch,shown,tree,foot:foot,line:line,lens:lens,volume:volume,soft:soft,solid:solid)
+            spread(e,patch,shown,tree,foot:foot,line:line,lens:lens,volume:volume,soft:soft,solid:solid,closed:closed,icy:now.frost > 0)
         }
+        if closed {return}
         // Bluebells and wood anemones about the foot, while the light still falls to the floor. floorLook has the same sum.
         let spring = now.buds*(1-Season.ease(0.55,1,now.leaf))*(1-min(1,4*now.snow))
         if foot == .zero, spring > 0.08, frame.floor.x < 20, frame.look.y < 0.72 {
@@ -254,14 +262,16 @@ final class SnowModel: ScenePart {
 
     /// Bands of a slippery place next to each other that are drawn alike.
     private struct Run {let step, first: Int; var count: Int}
-    /// How far from the eye the bands of each fineness go, and how many tufts stand in one of the first three.
-    private static let reach: [Float] = [0.75,2.0,5.5,.infinity], tufts = [1500,520,170], band: Float = 0.25
+    /// How far from the eye the bands of each fineness go. From the third on no fine shape is left, see `slickClose`.
+    private static let reach: [Float] = [0.75,2.0,5.5,.infinity], band: Float = 0.25
+    /// How many shoots of moss can be seen in a band so far away. tuftVertex has the same sum.
+    private static func tufts(_ away: Float) -> Int {away > 3.1 ? 0 : Int((1500*powf(0.42/max(0.42,away),1.85)).rounded(.up))}
 
     /// One slippery place on its bark, just where the rules have it. Slick.h has the shapes.
     private func spread(_ e: some ForestDrawing, _ patch: Patch, _ shown: Float, _ tree: OakModel, foot: SIMD3<Float>, line: UInt32,
-                        lens: SIMD3<Float>, volume: ClipVolume?, soft: MTLDepthStencilState, solid: MTLDepthStencilState) {
+                        lens: SIMD3<Float>, volume: ClipVolume?, soft: MTLDepthStencilState, solid: MTLDepthStencilState, closed: Bool, icy: Bool) {
         let bark = tree.bark, long = 1.12*patch.halfLength, count = Int((2*long/Self.band).rounded(.up)), around = Course.radial(patch.angle)
-        var runs = [Run]()
+        var runs = [Run](), shoots = [(band: Int, many: Int)]()
         for k in 0..<count {
             let low = Float(k)*Self.band, high = min(low+Self.band,2*long), y = foot.y+patch.height-long+(low+high)/2
             // The way round it is as wide as the ellipse of the rules is there.
@@ -274,6 +284,7 @@ final class SnowModel: ScenePart {
             let eye = volume?.home(lens,line,at:y) ?? lens
             let away = simd_length(SIMD3(max(0,abs(eye.x-middle.x)-half.x),max(0,abs(eye.y-y)-(high-low)/2),max(0,abs(eye.z-middle.z)-half.z)))
             let step = Self.reach.firstIndex {away < $0}!
+            if patch.kind == .moss, !closed, Self.tufts(away) > 0 {shoots.append((k,Self.tufts(away)))}
             if let last = runs.last, last.step == step, last.first+last.count == k {runs[runs.count-1].count += 1}
             else {runs.append(Run(step:step,first:k,count:1))}
         }
@@ -284,9 +295,12 @@ final class SnowModel: ScenePart {
         place.dress = bark.course.habit.shown
         place.part = [UInt32(patch.kind.rawValue),UInt32(bark.course.kind.rawValue)<<4,0,0]
         // The rim has two sides, and each of them is an instance.
-        func sheets(_ state: MTLRenderPipelineState, sides: Int = 1) {
-            e.pipeline(state)
+        // Fine shapes only cost something where they can be seen: `states` is close by, then further off.
+        func sheets(_ states: [MTLRenderPipelineState], sides: Int = 1) {
+            var last = -1
             for run in runs {
+                let which = min(states.count-1,run.step/2)
+                if which != last {e.pipeline(states[which]);last = which}
                 let grid = bands[run.step]
                 (place.part.z,place.part.w) = (UInt32(grid.wide),UInt32(grid.high))
                 (place.grow.z,place.grow.w) = (UInt32(run.first),UInt32(run.step))
@@ -305,13 +319,19 @@ final class SnowModel: ScenePart {
         }
         switch patch.kind {
         case .moss:
-            sheets(core)
-            strewn(tuft,corners:6,Self.tufts)
+            if closed {sheets(core);return}
+            if !shoots.isEmpty {e.pipeline(tuft)}
+            for (band,many) in shoots {
+                (place.part.z,place.part.w) = (UInt32(many),0)
+                (place.grow.z,place.grow.w) = (UInt32(band),0)
+                e.mesh(blade.order,offset:0,place:place,wind:tree.radialSamples)
+                e.draw(.triangleStrip,count:6,instances:many)
+            }
             sheets(mat,sides:2)
         case .seep:
             e.depth(soft)
-            sheets(glaze)
-            strewn(drip,corners:12,[12,12,8])
+            sheets(icy ? glaze : [water])
+            if icy {strewn(drip,corners:12,[12,12,8])}
             e.depth(solid)
         case .leaves:
             // The leaves first: what they hide of the wet under them is then never lit.
@@ -320,7 +340,7 @@ final class SnowModel: ScenePart {
             e.mesh(blade.order,offset:0,place:place,wind:tree.radialSamples)
             e.indexed(blade.order,count:blade.count,type:.uint16,offset:0,base:0,instances:Int(210*patch.halfWidth*patch.halfLength)+16)
             e.depth(soft)
-            sheets(film)
+            sheets([film])
             e.depth(solid)
         case .drift: break
         }

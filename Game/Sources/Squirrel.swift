@@ -451,7 +451,7 @@ enum Squirrel {
             // At speed the tail streams out straight behind.
             let calm = 1-0.65*min(1,pose.rush)*(1-air), low = bound
             let walking: Float = (0.24-0.60*t+0.42*t*t)*calm, running: Float = -0.20+0.0*t
-            let bow: Float = (0.34*sin(.pi*t*1.1)-0.10*t)*calm*(1-0.8*low)-turn*0.35*t
+            let bow: Float = (0.18*sin(.pi*t*1.1)-0.10*t)*calm*(1-0.8*low)-turn*0.35*t
             var rise = mix(mix(walking,running,low),0.03+0.10*sin(.pi*(t-0.9*u)),air), side = mix(bow,0.17*sin(.pi*(1.3*t-1.5*u)),air)
             // The rump throws it, and the throw runs down it as one wave: the end answers half a stride late.
             let late: Float = pose.stride-0.80-0.46*t
@@ -460,7 +460,7 @@ enum Squirrel {
             let swing: Float = 0.13*t*sin(.pi*pose.stride-2.0*t), flick: Float = 0.55*sin(.pi*t)*sin(pose.time*19-3.5*t)
             side += low*swing+near*flick
             rise += flare*(0.12+0.40*t)+slip*0.30*t
-            side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)+rudder*(0.25+0.6*t)
+            side += flare*0.30*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)+rudder*(0.25+0.6*t)
             // The jerk of the leap leaves it low, that of the landing throws it up over the back.
             rise += -0.35*leap.gather*t+leap.press*(0.35+0.75*t)
             return simd_normalize(-forward+up*rise+right*side)
@@ -469,7 +469,7 @@ enum Squirrel {
         /// How a walk moved the rump `then`, in strides.
         func hip(_ then: Float) -> V {
             // The quick beat of the endless run would set the brush swinging. It streams instead.
-            let alive = min(1,2.5*then)*(pose.steps == nil ? 1 : 0.4*(1-pose.bounding)), beat = 4 * .pi * then
+            let alive = min(1,2.5*then)*(pose.steps == nil ? 0.35 : 0.12*(1-pose.bounding)), beat = 4 * .pi * then
             return V(-0.006*sin(2 * .pi * then),0.008*cos(beat),-0.003*sin(beat))*alive
         }
         // The way that led here ends where the rump is now. Any step at its end would run into the brush and fold it.

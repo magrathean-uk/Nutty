@@ -2,6 +2,7 @@
 // number, the forest clock and the eye, so a pause or a replay holds the same picture.
 #pragma once
 #include "Fire.h"
+#include "Stage.h"
 
 // As Showers in Weather.swift has them.
 constant uint rainDrops=1500, splashes=28;
@@ -40,6 +41,10 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         float2 along=normalize(a-b+float2(0,1e-6f));
         float z=q.y>0.f ? za : zb;
         float width=clamp(.0019f/z,.0012f,.0042f);
+        // On the start screen the lens is wide open: a drop before or behind the squirrel is wide and faint.
+        float wide=length(float2(width,.8f*stageSpread(f)*abs(1.f-stageFocus/z)));
+        alpha*=width/wide;
+        width=wide;
         o.clip=seen((q.y>0.f ? a : b)+float2(along.y,-along.x)*(q.x*width),z,f);
         o.tone=float4(finishLight(f.skylight.rgb*.5f+f.sun.rgb*(.03f+.3f*back)+fireAir(head,f)*.4f,f.ground.w),alpha);
     } else if(n<rainDrops+splashes) {
@@ -77,7 +82,7 @@ vertex Mote rainVertex(constant Frame& f [[buffer(1)]],device const float* radii
         float4 h=chance(n,4u+uint(floor(beat))%4096u);
         float2 at=float2(side*(.52f+.36f*h.x),.08f+.76f*h.y-.05f*age*age);
         float size=(.011f+.012f*h.z)*f.upY.w;
-        float alpha=smoothstep(.35f,.7f,rain)*smoothstep(0.f,.04f,age)*(1.f-smoothstep(.3f,.75f,age))*step(h.w,.7f);
+        float alpha=smoothstep(.35f,.7f,rain)*smoothstep(0.f,.04f,age)*(1.f-smoothstep(.3f,.75f,age))*step(h.w,.7f)*(1.f-f.look.w);
         if(alpha<=0.f)return o;
         o.clip=float4(at+q*size/float2(f.rightX.w,f.upY.w),0,1);
         o.kind=2;

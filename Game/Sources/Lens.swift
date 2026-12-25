@@ -45,7 +45,9 @@ final class Lens {
         let from: [(slot: Int, texture: MTLTexture)]
         /// Waits for all that came before it. What stands together without it runs at once.
         let waits: Bool
-        var grid: MTLSize {MTLSize(width:into[0].width,height:into[0].height,depth:1)}
+        /// One thread works through a whole line.
+        var lines = false
+        var grid: MTLSize {MTLSize(width:lines ? 1 : into[0].width,height:into[0].height,depth:1)}
         static let group = MTLSize(width:8,height:8,depth:1)
     }
     /// The one pass that writes the screen.
@@ -66,11 +68,16 @@ final class Lens {
     private let half, shafts, calm, first, down, up, grid, guide, guideSoft, exposure, near: MTLComputePipelineState
     /// By the format of what is drawn into, and of the samples by their number.
     private let finish: [MTLPixelFormat:MTLRenderPipelineState]
+    /// The same for the glide from the start screen, with what is far off out of focus. See Stage.swift.
+    private let gliding: [MTLPixelFormat:MTLRenderPipelineState]
+    var stage: StageModel?
+    /// Whether anything of the start screen is left, and whether its camera is on the way.
+    private var staged = false, glides = false
     private let resolves: [Int:MTLRenderPipelineState]
     var pipelines: [MTLRenderPipelineState] {
-        Array(finish.values)+Array(resolves.values)
+        Array(finish.values)+Array(gliding.values)+Array(resolves.values)
     }
-    var kernels: [MTLComputePipelineState] {[half,shafts,calm,first,down,up,grid,guide,guideSoft,exposure,near]}
+    var kernels: [MTLComputePipelineState] {[half,shafts,calm,first,down,up,grid,guide,guideSoft,exposure,near]+(stage?.kernels ?? [])}
     private(set) var frame = LensFrame()
     /// 1 with everything, 0 without rays, softness and movement. A late or hot phone goes there by small steps.
     var plenty: Float = 1
@@ -113,8 +120,8 @@ final class Lens {
         guideSoft = try kernel("lensGuideSoft")
         exposure = try kernel("lensExposure")
         near = try kernel("lensNear")
-        var ends = [MTLPixelFormat:MTLRenderPipelineState](), tiles = [Int:MTLRenderPipelineState]()
-        for format in [MTLPixelFormat.bgra8Unorm_srgb,.rgba16Float] {ends[format] = try pipeline("lensFinish",[format],from:"lensLast")}
+        var ends = [MTLPixelFormat:MTLRenderPipelineState](), ways = ends, tiles = [Int:MTLRenderPipelineState]()
+        for format in [MTLPixelFormat.bgra8Unorm_srgb,.rgba16Float] {ends[format] = try pipeline("lensFinish",[format],from:"lensLast");ways[format] = try pipeline("stageFinish",[format],from:"lensLast")}
         if let tile = library.makeFunction(name:"lensResolve") {
             for samples in [2,4] {
                 let d = MTLTileRenderPipelineDescriptor()
@@ -126,7 +133,7 @@ final class Lens {
                 tiles[samples] = try library.device.makeRenderPipelineState(tileDescriptor:d,options:[],reflection:nil)
             }
         }
-        (finish,resolves) = (ends,tiles)
+        (finish,gliding,resolves) = (ends,ways,tiles)
     }
 
     /// The pictures for a screen of this size: where the wood goes, and whether they are new. `old` may be let go
@@ -216,6 +223,8 @@ final class Lens {
         now.tone = F4(Self.share("open",0.15),Self.share("hold",0.24),Self.share("bloom",0.045),Self.share("grain",0.010))
         count = pose.reduced || Self.without.contains("grain") ? 0 : (count+1)%64
         now.small.x = grown ? 1 : 0
+        staged = pose.menu > 0 && stage != nil
+        glides = staged && !StageModel.holds(pose)
         now.look = F4(room,Float(count),Self.share("corners",0.16),Self.share("colour",1))
         frame = now
         last = moment
@@ -256,6 +265,7 @@ final class Lens {
         let shining = frame.shaft.x > 0.002
         add("half",half,[p.half,p.range],[(0,p.scene),(1,p.depth)])
         add("glow",first,[p.down[0]],[(0,p.half)])
+        if glides, let stage {list += stage.steps(p.half,p.range)}
         if shining {add("rays",shafts,[p.rays],[(0,p.range),(3,crown),(6,shadow),(8,dapple)],waits:false)}
         add("stops",grid,[p.grid,p.close],[(0,p.down[0]),(1,p.range)])
         add("glow",down,[p.down[1]],[(0,p.down[0])],waits:false)
@@ -274,8 +284,8 @@ final class Lens {
     }
     /// The last pass, which puts all of it together and writes a picture of this format.
     func end(_ format: MTLPixelFormat) -> End? {
-        guard let p = plates, let state = finish[format] else {return nil}
-        return End(state:state,from:[(0,p.scene),(1,p.depth),(2,p.half),(3,p.range),(4,p.near),(5,p.exposure[turn]),(6,p.calm),(7,p.up[0]),(8,p.line)])
+        guard let p = plates, let state = (staged ? gliding : finish)[format] else {return nil}
+        return End(state:state,from:(staged ? [(9,stage!.soft)] : [])+[(0,p.scene),(1,p.depth),(2,p.half),(3,p.range),(4,p.near),(5,p.exposure[turn]),(6,p.calm),(7,p.up[0]),(8,p.line)])
     }
 
     func encode(_ command: MTLCommandBuffer, _ target: MTLTexture, shadow: MTLTexture, dapple: MTLTexture, crown: MTLTexture, forest: inout ForestFrame,

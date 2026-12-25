@@ -239,6 +239,16 @@ inline void snowOnBark(thread Surface& s,Raster i,Spot at,constant Frame& f,text
             // On a limb it starts along the crest and comes down both flanks as it deepens.
             float steep=G.y+.32f*(slope-G.y);
             lies=(steep-mix(1.05f,.40f,sqrt(snow)))*1.5f+.34f*grit+.40f*broad+.25f*weather*max(0.f,G.y+.2f);
+            if(i.rim>.02f) {
+                // At its foot it is the trunk's skin: a drift there goes on over it, and more gathers in the upper angle.
+                float3 lane=0.f;
+                float deep=driftAt(own,pixel,line,f,lane), web=smoothstep(0.f,.75f,i.rim);
+                if(deep>-.12f)lies=max(lies,2.9f*deep-.72f+.8f*saturate(deep*1.6f)*smoothstep(.25f,.75f,sunk)+1.05f*broad+.42f*grit-1.5f*(1.f-snow)-1.4f*(1.f-web));
+                float round=i.uv.z*1.885f, humps=.5f+.5f*sin(round*3.33f+1.3f*own.y+2.f*sin(.9f*own.y+round*3.33f));
+                lies=max(lies,(.30f+.70f*weather)*smoothstep(.10f,.62f,slope)*1.15f+weather*(.55f*smoothstep(.25f,.75f,sunk)+.62f*humps*humps*weather-.12f)
+                              +.45f*grit+.5f*broad-1.16f+.72f*snow-1.4f*(1.f-web));
+                lies+=.42f*web*smoothstep(.05f,.5f,G.y)*snow;
+            }
         }
         float edge=.09f+smoothstep(.0006f,.006f,pixel)*.16f;
         if(drift>0.f)edge=mix(edge,.045f+smoothstep(.0008f,.008f,pixel)*.20f,drift);

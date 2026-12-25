@@ -82,6 +82,9 @@ struct Raster {
 #endif
 };
 struct Sky { float4 p [[position]]; float2 uv; };
+// On the start screen the wood behind the animal is a picture of its own, see Stage.h. All of the real one is there from
+// the moment the camera glides. StageModel.glides is the same number.
+inline float stageThere(constant Frame& f) {return f.look.w>.93f ? 0.f : 1.f;}
 constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
 constexpr sampler soft(filter::linear, mip_filter::linear, address::repeat);
 constexpr sampler leafSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);

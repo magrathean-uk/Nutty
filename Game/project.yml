@@ -62,6 +62,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Snow.h"
           - "$(SRCROOT)/Sources/Spring.h"
           - "$(SRCROOT)/Sources/Squirrel.h"
+          - "$(SRCROOT)/Sources/Stage.h"
           - "$(SRCROOT)/Sources/Tracing.h"
           - "$(SRCROOT)/Sources/Veils.h"
           - "$(SRCROOT)/Sources/Visitor.h"

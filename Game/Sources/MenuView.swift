@@ -10,6 +10,16 @@ struct MenuView {
     /// Half the height of the picture at one metre. Narrower than in play, as for a portrait.
     let fov: Float
 
+    /// Where the sun stands on the start screen: at most so many degrees high, and so far round from the side of the
+    /// trunk that the squirrel waits on. The camera looks 99 degrees round, so this is ahead of it and to the right.
+    static let sun: (high: Float, turn: Float) = (tried(0,18),tried(1,1.15))
+    /// How much of the mist is left out there.
+    static let clear = tried(5,0.85)
+    /// NUTTY_STAGE="18,1.15,0.17,0.33,0.322,0.85" tries another sun, place in the picture and lens, and less mist: height and turn of the sun,
+    /// how far the head is to the right and above the middle of a tall picture, and half the angle seen.
+    private static let given = (ProcessInfo.processInfo.environment["NUTTY_STAGE"] ?? "").split(separator:",").compactMap {Float($0)}
+    private static func tried(_ i: Int, _ usual: Float) -> Float {given.count > i ? given[i] : usual}
+
     /// Seconds from the press to the first step of the climb.
     static let glide: Float = 1.0
 
@@ -31,11 +41,11 @@ struct MenuView {
         // A little outside the line along the wood, so that the bark shows its face as well.
         let turn: Float = 0.16
         let ahead = along*cos(turn)-out*sin(turn)
-        fov = 0.322
+        fov = Self.tried(4,0.322)
         let distance: Float = 0.47
         // The words and the button take the lower half of a tall screen and the middle of a wide one.
         let tall = aspect < 0.8
-        let across: Float = tall ? 0.17 : -0.52, above: Float = tall ? 0.33 : 0.06
+        let across: Float = tall ? Self.tried(2,0.17) : -0.52, above: Float = tall ? Self.tried(3,0.33) : 0.06
         right = simd_normalize(simd_cross(ahead,axis))
         up = axis
         forward = ahead

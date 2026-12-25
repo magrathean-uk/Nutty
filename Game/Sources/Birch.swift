@@ -43,7 +43,8 @@ enum BirchTree {
             most = max(most,(across > 1.12 ? -0.08 : thick-abs(y-line))/0.08)
             // The skin that wraps the root itself is black all round.
             let gap = (hypotf(x/a,y/r)-1)*min(a,r)
-            most = max(most,(0.026+0.012*sin(3*atan2f(y,x)+own)-gap)/0.08)
+            let over = 0.25+0.75*smooth(-0.5,0.6,y/r)
+            most = max(most,((0.022+0.012*sin(3*atan2f(y,x)+own))*over-gap)/0.08)
         }
         return max(-1,min(1,most))
     }

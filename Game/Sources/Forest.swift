@@ -588,6 +588,18 @@ struct Forest: Equatable, Sendable {
                 if !Driver(reaction:Self.reaction).run(Entry(course,angle:angle,rate:rate,ground:ground)).finished {return false}
             }
         }
+        return course.drive.rows <= 4 || stands(course,ground)
+    }
+    /// The same in a gale from either side, on firm bark and on ice. Where rows are close, a gust can carry the squirrel
+    /// across the middle of a limb just before it comes into sight, and the way round is then the longer one. About one
+    /// stretch in seventy is drawn again for it.
+    private func stands(_ course: Course, _ ground: Bool) -> Bool {
+        let ways = course.boughs.map(\.angle)+(0..<8).map {Float($0) * .pi/4+0.1}, gale = Footing.gale*tempo.bite
+        for footing in [Footing(slick:0,push:-gale),Footing(slick:0,push:gale),Footing(slick:1,push:-gale),Footing(slick:1,push:gale)] {
+            for angle in ways {
+                if !Driver(reaction:course.drive.patience).run(Entry(course,angle:angle,rate:0,ground:ground),on:footing).clean {return false}
+            }
+        }
         return true
     }
 
@@ -714,10 +726,11 @@ struct Forest: Equatable, Sendable {
             rate == 0 ? 0 : (coasts.first {$0.rate >= rate} ?? coasts.last!).angle
         }
 
-        /// Drives to the end of the climb.
-        func run(_ entry: Entry) -> (finished: Bool, clean: Bool, climb: Climb) {
+        /// Drives to the end of the climb, on firm bark or in weather that is as bad all the way up.
+        func run(_ entry: Entry, on footing: Footing? = nil) -> (finished: Bool, clean: Bool, climb: Climb) {
             var driver = self, climb = entry.climb, scraped = false
             while climb.phase == .climbing {
+                if let footing {climb.footing = Footing(slick:footing.slick,push:footing.push*Footing.open(climb))}
                 if climb.step(steer:driver.steer(climb)).contains(.scrape) {scraped = true}
             }
             return (climb.phase == .summit,climb.phase == .summit && !scraped,climb)

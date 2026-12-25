@@ -1,6 +1,7 @@
 // What the squirrel's arms and its body share: bones, the light round about, and light in hair.
 #pragma once
 #include "Common.h"
+#include "Stage.h"
 
 struct SquirrelBone { float4 x, y, z; };
 inline SquirrelBone squirrelBone(uint a,uint b,float w,device const float4* rig) {
@@ -163,13 +164,13 @@ inline float coatShade(float3 rest,float3 out,float3 p,float3 N,uint a,device co
     float x=side==1 ? 1.f : -1.f, open=1.f;
     if(a>=7)return coatRod(p,N,1,float3(0,-.026f,.046f),float3(0,.040f,.045f),.0200f,rig);
     if(rest.y>-.010f) {
-        open=coatRod(p,N,7+3*side,float3(x*.017f,.044f,.036f),float3(x*.0324f,.0468f,.0128f),.0100f,rig)
-            *coatRod(p,N,8+3*side,float3(x*.0324f,.0468f,.0128f),float3(x*.0499f,.0685f,-.0082f),.0070f,rig);
+        open=coatRod(p,N,7+3*side,float3(x*.0135f,.044f,.036f),float3(x*.0289f,.0468f,.0128f),.0100f,rig)
+            *coatRod(p,N,8+3*side,float3(x*.0289f,.0468f,.0128f),float3(x*.0464f,.0685f,-.0082f),.0070f,rig);
         if(rest.y>.040f)open*=coatRod(p,N,4,float3(0,.103f,.050f),float3(0,.120f,.054f),.0150f,rig);
     }
     // From one to the other without a line.
     float low=smoothstep(.030f,-.010f,rest.y);
-    if(low>0.f)open=mix(open,1.f,low)*mix(1.f,coatRod(p,N,13+3*side,float3(x*.024f,-.036f,.038f),float3(x*.0448f,-.0139f,.0243f),.0130f,rig),low);
+    if(low>0.f)open=mix(open,1.f,low)*mix(1.f,coatRod(p,N,13+3*side,float3(x*.022f,-.036f,.038f),float3(x*.0428f,-.0139f,.0243f),.0130f,rig),low);
     return mix(open,1.f,smoothstep(.30f,.62f,out.z));
 }
 inline float3 squirrelWay(float2 e) {
@@ -223,11 +224,12 @@ inline float squirrelSun(float3 p,float3 N,constant Frame& f,texture2d<float> sk
     float own=(glimpse(q+A,f,shadows)+glimpse(q-.5f*A+.866f*B,f,shadows)+glimpse(q-.5f*A-.866f*B,f,shadows))/3.f;
     direct*=own;
     direct=mix(direct,own*(.72f+.28f*direct),f.look.w*.85f);
+    direct*=stageDrift(p,f);
     return direct;
 }
 inline SquirrelLight squirrelLamps(float direct,float3 p,constant Frame& f) {
     SquirrelLight l;
-    l.sun=sunlit(f)*(mix(.90f,.44f,saturate(f.look.w))*direct);
+    l.sun=sunlit(f)*(mix(.90f,1.05f,saturate(f.look.w))*direct);
     // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
     // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
     float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
@@ -302,7 +304,8 @@ inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant 
     // The first shine is pale but never white: the hair is thin and the next one shows through it.
     c+=l.sun*(one*(sqrt(base)*(.040f+.085f*h.guard))+base*two*(.30f+.14f*h.guard))*(facing*h.deep*h.deep*(.4f+1.2f*h.own));
     // Light that has been through its neighbours comes back in a deeper colour.
-    c+=deepened*l.sun*((1.f-h.deep)*.16f*facing+through*2.8f*mix(.2f,1.f,h.t)*h.thin);
+    // Through a single hair the colour stays that of the hair. Only where many lie behind each other does it get deeper.
+    c+=l.sun*(deepened*((1.f-h.deep)*.16f*facing)+mix(deepened,base*.55f+.020f,h.t)*(through*1.9f*mix(.2f,1.f,h.t)*h.thin));
     float3 soft=normalize(h.out+h.way*(.35f*dot(h.way,h.view)));
     c+=worn*squirrelAmbient(soft,p,l)*(h.deep*h.open);
     // At the outline one looks through single tips at the light behind them.

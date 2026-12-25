@@ -1,5 +1,6 @@
 #include "Common.h"
 #include "Fire.h"
+#include "Stage.h"
 #include "Sky.h"
 #include "FarWood.h"
 #include "Bark.h"
@@ -160,7 +161,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     float there=1.f;
     if(!solid) {
         there=at.origin.w;
-        if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+        if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,stageThere(f));
         there=grained(i.clip.xy,there,f);
         if(there<=0.f)discard_fragment();
     }
@@ -254,6 +255,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         else map=visibility(p+lift,f,shadows);
         // Beyond the layers of the crown's shade the rays know the shade of the limbs, as it is with no wind.
         direct*=map*mix(1.f,float(i.light.w),f.about.w*(1.f-veils.y));
+        if(wood)direct*=stageDrift(p,f);
     }
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
@@ -292,7 +294,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         // From behind one sees the bark beside the animal, where the shade is thin, so it is drawn deeper there.
         under.x*=under.x*mix(1.f,under.x,f.laid.z);
         // On the start screen one looks into the gap from the side, and light comes in there from all the wood behind.
-        ambient*=mix(half3(.085h,.055h,.038h)*half(1.f+3.2f*saturate(f.look.w*1.6f)),half3(1),half(under.x));
+        ambient*=mix(half3(.085h,.055h,.038h)*half(1.f+3.2f*saturate(f.look.w*1.6f)),half3(1),half(under.x))*half(1.f+.7f*f.look.w);
     }
     half3 sunlight=half3(sunlit(f))*lit;
     // What is left behind a leaf came through it, and is green.

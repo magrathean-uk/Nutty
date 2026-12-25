@@ -204,6 +204,7 @@ final class Metal4Drawing: ModernDrawing {
 
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable?,
                 scaled: Bool, minimumDuration: Double?, completion: @escaping GPUCompletion) throws -> Double {
+        let pose = pose.staged
         guard let target = pass.colorAttachments[0].texture,
               let depth = pass.depthAttachment.texture else { throw Renderer.Failure.encoding }
         let slot = slots[next]

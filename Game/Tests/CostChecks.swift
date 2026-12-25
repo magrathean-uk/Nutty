@@ -119,8 +119,11 @@ struct CostChecks {
                     return p
                 }
             case .menu:
+                // The wood behind it is drawn afresh in each of these pictures. MENU_PACE=0.0167 has them follow one
+                // another as on the screen, where that is so in one of three.
+                let pace = Float(ProcessInfo.processInfo.environment["MENU_PACE"] ?? "") ?? 0.4
                 return (0..<12).map { i in
-                    var p = ViewPose(height:0,angle:0,stride:0,time:Float(i)*0.4)
+                    var p = ViewPose(height:0,angle:0,stride:0,time:Float(i)*pace)
                     p.course = Forest.opening
                     p.boughs = p.course.boughs
                     p.light = Daylight(hour:9.5)

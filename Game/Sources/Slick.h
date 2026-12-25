@@ -23,6 +23,8 @@ struct SlickPoint {
     half4 air;
     // The sun that the crowns let through, before the limbs of the map.
     half sun;
+    // What strays in from all round on the bark as a whole, and the slow number by which the sorts of moss change.
+    half4 round;
     float turn;
     // Where the tile of an oak's bark lies, which piece of it, and how far the bark of young wood is.
     float4 lie;
@@ -108,9 +110,12 @@ inline SlickSeat slickSeat(float angle,float y,float seen,constant Frame& f,cons
     return s;
 }
 inline float crownSun(float3 local,float3 G,constant Frame& f,constant Place& at,texture3d<float> field,texture2d<float> sky);
+inline float3 slickAmbient(float3 N,float ao,float under,constant Frame& f);
+// Bands further off than two metres have pixels without drops, cracks and bubbles. What they leave out is gone by there.
+inline float slickClose(float far) {return smoothstep(1.92f,1.55f,far);}
 // `part` is 0 for the whole width of the place, 1 for the middle, where moss has closed for good, and 2 and 3 for what is
 // left of it to both sides.
-constant float mossClosed=.80f;
+constant float mossClosed=.84f;
 inline SlickPoint slickPoint(uint i,uint n,uint part,constant Frame& f,constant Place& at,device const float* radii,
                              texture2d<float> sky,texture2d<float> crust,texture3d<float> field,RimBark bark) {
     uint wide=at.part.z, high=at.part.w, kind=at.part.x;
@@ -139,6 +144,8 @@ inline SlickPoint slickPoint(uint i,uint n,uint part,constant Frame& f,constant 
     o.normal=half3(leant(lean,s.R));
     o.air=half4(airAt(o.world,f));
     o.sun=half(crownSun(p,float3(o.normal),f,at,field,sky));
+    o.round=half4(half3(slickAmbient(normalize(float3(o.normal)+f.zenith.xyz*(kind==0u ? 0.f : .5f)),.9f,1.f,f)),
+                  half(crust.sample(soft,o.at*.61f+at.tone.y*.23f,level(3.f)).z));
     o.lie=oakLies(s.turn,y,at.dress);
     float3 d=o.world-f.eyeTime.xyz;
     float z=dot(d,f.look.xyz);
@@ -201,12 +208,12 @@ inline half4 slickDone(float3 c,float cover,half4 air,constant Frame& f) {
     return half4(half3(finishLight(c,f.ground.w)),half(cover));
 }
 // Water beads on what does not take it in. In a net of cells each holds one drop at most: slopes, then how much of it
-// is there. `q` is metres.
+// is there. `q` is metres. Most are fine as dew, and one in twenty has run together into a real drop.
 inline float3 beads(float2 q,float cell,float share,float pixel) {
     float2 c=floor(q/cell), in=fract(q/cell)-.5f;
     float4 h=fract(sin(float4(dot(c,float2(127.1f,311.7f)),dot(c,float2(269.5f,183.3f)),dot(c,float2(419.2f,371.9f)),dot(c,float2(71.7f,157.3f)))+share)*43758.5453f);
     if(h.z>share)return float3(0);
-    float r=.10f+.22f*h.w*h.w;
+    float w=h.w*h.w, r=.040f+.055f*h.w+.27f*w*w*w*w*h.w;
     float2 d=in-(h.xy-.5f)*(1.f-2.f*r);
     float far=length(d*float2(1.f,.8f))/r;
     return float3(d/r,(1.f-smoothstep(.8f,1.f+pixel/(cell*r),far))*saturate(cell*r*1.6f/pixel));
@@ -226,34 +233,34 @@ inline float3 beadLight(float3 bead,float3 G,float3 T,float3 B,float3 V,float di
 // Three sorts share a place. Hypnum hangs down in feathered mats and covers most. Dicranum and Grimmia make round
 // cushions on the ridges, and the stars of Mnium stand in the wet of the furrows. All of them are young and bright at the
 // tip and brown at the root.
-struct MossLook { float3 base; float2 slope; float high, young, star; };
+struct MossLook { half3 base; half2 slope; half high, young, star; };
 inline MossLook mossAt(float2 q,float2 qx,float2 qy,Patch pick,float star,float broad,texture2d<float> mat,texture2d<float> tufts) {
     constexpr float2 hung=1.f/float2(.108f,.108f), stars=1.f/float2(.19f,.19f);
     MossLook m;
-    float4 g=mat.sample(close,q*hung+pick.from,gradient2d(qx*hung,qy*hung));
+    half4 g=half4(mat.sample(close,q*hung+pick.from,gradient2d(qx*hung,qy*hung)));
     if(pick.share>0.f) {
-        float4 o=mat.sample(close,q*hung+pick.other,gradient2d(qx*hung,qy*hung));
-        g=mix(g,o,winner(pick.share,g.z,o.z));
+        half4 o=half4(mat.sample(close,q*hung+pick.other,gradient2d(qx*hung,qy*hung)));
+        g=mix(g,o,half(winner(pick.share,g.z,o.z)));
     }
-    float share=0.f;
+    half share=0.h;
     if(star>-.35f) {
-        float4 o=tufts.sample(close,q*stars,gradient2d(qx*stars,qy*stars));
+        half4 o=half4(tufts.sample(close,q*stars,gradient2d(qx*stars,qy*stars)));
         // The higher shoots win the seam.
-        share=smoothstep(-.10f,.10f,star+.7f*(o.z-g.z+.15f));
+        share=smoothstep(-.10h,.10h,half(star)+.7h*(o.z-g.z+.15h));
         g=mix(g,o,share);
     }
-    m.slope=g.xy*2.f-1.f;
+    m.slope=g.xy*2.h-1.h;
     m.high=g.z;m.young=g.w;m.star=share;
-    float tip=smoothstep(.42f,.92f,g.w)*smoothstep(.35f,.80f,g.z), up=smoothstep(.12f,.78f,g.z);
-    float3 hypnum=mix(mix(float3(.020f,.017f,.008f),float3(.044f,.056f,.016f),up),float3(.132f,.150f,.038f),tip);
+    half tip=smoothstep(.42h,.92h,g.w)*smoothstep(.35h,.80h,g.z), up=smoothstep(.12h,.78h,g.z);
+    half3 hypnum=mix(mix(half3(.020h,.017h,.008h),half3(.044h,.056h,.016h),up),half3(.132h,.150h,.038h),tip);
     // Old mats go golden brown in the middle.
-    hypnum=mix(hypnum,dot(hypnum,float3(.3f,.6f,.1f))*float3(1.65f,1.02f,.30f),.55f*smoothstep(.52f,.80f,broad)*(1.f-.5f*tip));
-    float3 cushion=mix(mix(float3(.016f,.018f,.008f),float3(.026f,.046f,.014f),up),float3(.074f,.112f,.032f),smoothstep(.45f,.95f,g.w*.5f+g.z*.5f));
+    hypnum=mix(hypnum,dot(hypnum,half3(.3h,.6h,.1h))*half3(1.65h,1.02h,.30h),.55h*smoothstep(.52h,.80h,half(broad))*(1.h-.5h*tip));
+    half3 cushion=mix(mix(half3(.016h,.018h,.008h),half3(.026h,.046h,.014h),up),half3(.074h,.112h,.032h),smoothstep(.45h,.95h,g.w*.5h+g.z*.5h));
     m.base=mix(hypnum,cushion,share);
     return m;
 }
-// SOLID is the closed middle. There is no bark to be seen in it, so the chip need not light any.
-template<bool SOLID> inline half4 mossMat(SlickPoint i,constant Frame& f,constant Place& at,texture2d<float> tufts,texture2d<float> crust,texture2d<float> mat,
+// SOLID is the closed middle. There is no bark to be seen in it, so the chip need not light any. FAR has no fine shapes.
+template<bool SOLID,bool FAR> inline half4 mossMat(SlickPoint i,constant Frame& f,constant Place& at,texture2d<float> tufts,texture2d<float> crust,texture2d<float> mat,
                                           depth2d<float> shadows,texture2d_array<float> lapSky,texture2d_array<float> lapSun,RimBark bark) {
     float2 q=float2(i.at.x,-i.at.y), qx=dfdx(q), qy=dfdy(q);
     float pixel=max(length(qx),length(qy)), thin=max(1e-5f,min(length(qx),length(qy)));
@@ -261,54 +268,58 @@ template<bool SOLID> inline half4 mossMat(SlickPoint i,constant Frame& f,constan
     if(!SOLID && inside<=0.f){discard_fragment();return half4(0);}
     float seen=max(1.5f,log2(sqrt(pixel*thin)*4096.f/(2.f*tileWidth))+1.f);
     // Well inside the moss has closed over every plate, and nobody can tell what is under it.
-    float h=!SOLID && inside<.97f ? barkSeen(bark,at,i.lie,i.turn,i.at.y,seen).z : .55f;
-    h=mix(h,.55f,smoothstep(.80f,.97f,inside));
-    float4 hill=mossHills(i.at,at.tone.y,crust,pixel), slow=crust.sample(soft,i.at*.61f+at.tone.y*.23f,level(3.f));
+    float h=!SOLID && inside<.87f ? barkSeen(bark,at,i.lie,i.turn,i.at.y,seen).z : .55f;
+    h=mix(h,.55f,smoothstep(.70f,.87f,inside));
+    float4 hill=mossHills(i.at,at.tone.y,crust,pixel);
+    float slow=float(i.round.w);
     Patch pick=pieceOf(i.lie.z*2.3f+at.tone.y);
     // The stars like the furrows, and there are whole cushions of them.
-    float star=1.7f*(slow.z-.62f)+.45f*(.45f-h)*(1.2f-inside);
-    float3 G=normalize(float3(i.normal)), T=normalize(cross(f.zenith.xyz,G)), B=cross(T,G), V=normalize(f.eyeTime.xyz-i.world);
-    MossLook m=mossAt(q,qx,qy,pick,star,slow.z,mat,tufts);
-    float lies=mossLevel(inside,h,hill.z,.5f+3.f*(hill.x-.5f))+.45f*smoothstep(.85f,.985f,inside), edge=lies+.62f*(m.high-.62f), wide=.05f+smoothstep(.0004f,.006f,pixel)*.22f;
+    float star=1.7f*(slow-.62f)+.45f*(.45f-h)*(1.2f-inside);
+    float3 G=normalize(float3(i.normal)), T=normalize(cross(f.zenith.xyz,G)), B=cross(T,G), to=f.eyeTime.xyz-i.world;
+    float away=length(to);
+    float3 V=to/away;
+    MossLook m=mossAt(q,qx,qy,pick,star,slow,mat,tufts);
+    float lies=mossLevel(inside,h,hill.z,.5f+3.f*(hill.x-.5f))+.45f*smoothstep(.76f,.874f,inside), edge=lies+.62f*(m.high-.62f), wide=.05f+smoothstep(.0004f,.006f,pixel)*.22f;
     float there=SOLID ? 1.f : smoothstep(-wide,wide,edge);
     // Beside and under its rim the bark is wet and lies in its shade.
     float shade=.52f*smoothstep(-.55f,.0f,lies)*(1.f-there);
     float cover=there+shade;
     if(!SOLID && cover<=.02f){discard_fragment();return half4(0);}
     float near=smoothstep(.0045f,.0008f,pixel);
-    float2 slope=m.slope*mix(.55f,.95f,near)+(hill.xy*2.f-1.f)*float2(1.f,-1.f)*mix(.50f,.45f,near);
+    float2 slope=float2(m.slope)*mix(.55f,.95f,near)+(hill.xy*2.f-1.f)*float2(1.f,-1.f)*mix(.50f,.45f,near);
     float3 N=normalize(G+T*slope.x+B*slope.y);
-    float2 under=underAnimal(i.local,f,lapSky,lapSun);
+    // No band so far off has an animal on it.
+    float2 under=FAR ? float2(1) : underAnimal(i.local,f,lapSky,lapSun);
     float direct=slickSun(i,G,f,shadows)*under.y;
     float wet=f.bark.x, frost=seasonFrost(f), tip=smoothstep(.45f,.9f,m.high*.6f+m.young*.4f);
     // Water fills the gaps between the leaves: deeper and stronger in colour, never paler.
-    float3 base=m.base*mix(.92f,.70f,wet);
+    float3 base=float3(m.base)*mix(.92f,.70f,wet);
     base=mix(float3(dot(base,float3(.25f,.65f,.10f))),base,1.f+.22f*wet);
     base=mix(base,float3(.58f,.63f,.66f),.62f*frost*tip);
     float white=seasonSnow(f)*smoothstep(.40f,.70f,.45f*saturate(N.y+.35f)+.45f*hill.z+.30f*(m.high-.5f)+.30f*(seasonSnow(f)-.5f));
     base=mix(base,snowWhite,.92f*white);
     float NoV=saturate(dot(N,V)), body=smoothstep(0.f,.5f,lies);
-    float ao=mix(.30f,1.f,smoothstep(.22f,.82f,m.high))*mix(.75f,1.f,body);
+    float ao=mix(.30f,1.f,smoothstep(.22f,.82f,float(m.high)))*mix(.75f,1.f,body);
     // A low view does not look down between the shoots.
     ao=mix(ao,1.f,.35f*pow(1.f-saturate(dot(G,V)),2.f));
-    ao*=1.f-.6f*loadAt(i.local,f);
+    if(!FAR)ao*=1.f-.6f*loadAt(i.local,f);
     float3 c=slickLight(base,N,ao,mix(.92f,.50f,wet*tip),.65f,direct,V,under.x,f);
     // The tips let the light through that comes from behind them, and the mat is bright where it turns away.
     float behind=pow(saturate(dot(-V,f.light.xyz)*.5f+.5f),5.f);
-    c+=m.base*float3(1.25f,1.45f,.45f)*sunlit(f)*(direct*behind*tip*.8f)+base*slickAmbient(G,ao,under.x,f)*(.10f*pow(1.f-NoV,3.f));
+    c+=float3(m.base)*float3(1.25f,1.45f,.45f)*sunlit(f)*(direct*behind*tip*.8f)+base*float3(i.round.rgb)*(under.x*ao*.11f*(1.f-NoV)*(1.f-NoV)*(1.f-NoV));
     if(wet>0.f) {
         float3 R=reflect(-V,N);
         float shine=(.012f+.055f*pow(1.f-NoV,5.f))*smoothstep(-.1f,.7f,R.y)*tip*ao;
         c+=f.skylight.xyz*(wet*shine*(1.f-white)*under.x);
-        if(pixel<.0022f) {
-            float3 bead=beads(q,.0036f,.12f*wet,pixel);
-            bead.z*=smoothstep(.45f,.7f,m.high)*(1.f-white);
+        if(!FAR && pixel<.0022f) {
+            float3 bead=beads(q,.0062f,.42f*wet,pixel);
+            bead.z*=slickClose(away)*smoothstep(.45f,.7f,float(m.high))*(1.f-white);
             c=mix(c,c*.70f+beadLight(bead,N,T,B,V,direct,f)*mix(.25f,.6f,under.x),bead.z);
         }
         // Further off the drops are points of light that come and go as one passes.
-        c+=sunlit(f)*(wet*tip*(.01f+direct)*1.6f*snowSparkle(q*.6f,pixel*.6f,N,normalize(V+f.light.xyz)));
+        if(!FAR)c+=sunlit(f)*(slickClose(away)*wet*tip*(.01f+direct)*1.6f*snowSparkle(q*.6f,pixel*.6f,N,normalize(V+f.light.xyz)));
     }
-    if(frost>0.f)c+=f.sun.xyz*(direct*2.f*frost*tip*snowSparkle(q,pixel,N,normalize(V+f.light.xyz)));
+    if(!FAR && frost>0.f)c+=f.sun.xyz*(slickClose(away)*direct*2.f*frost*tip*snowSparkle(q,pixel,N,normalize(V+f.light.xyz)));
     if(f.flame.w>0.f)c+=fireLight(i.world,N,V,base,.6f,f)*ao;
     return slickDone(c*(there/cover),cover,i.air,f);
 }
@@ -318,18 +329,18 @@ template<bool SOLID> inline half4 mossMat(SlickPoint i,constant Frame& f,constan
 #else
 #define MOSS_MAT mat
 #endif
-fragment half4 mossMatPixel(SlickPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                            texture2d<float> tufts [[texture(15)]],texture2d<float> crust [[texture(HIGH(35))]],texture2d<float> mat [[texture(HIGH(43))]],
-                            depth2d<float> shadows [[texture(6)]],
-                            texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],SLICK_BARK) {
-    return mossMat<false>(i,f,at,tufts,crust,MOSS_MAT,shadows,lapSky,lapSun,SLICK_FORMS);
+#define MOSS_PIXEL(NAME,SOLID,FAR) \
+fragment half4 NAME(SlickPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]], \
+                    texture2d<float> tufts [[texture(15)]],texture2d<float> crust [[texture(HIGH(35))]],texture2d<float> mat [[texture(HIGH(43))]], \
+                    depth2d<float> shadows [[texture(6)]], \
+                    texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],SLICK_BARK) { \
+    return mossMat<SOLID,FAR>(i,f,at,tufts,crust,MOSS_MAT,shadows,lapSky,lapSun,SLICK_FORMS); \
 }
-fragment half4 mossSolidPixel(SlickPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                            texture2d<float> tufts [[texture(15)]],texture2d<float> crust [[texture(HIGH(35))]],texture2d<float> mat [[texture(HIGH(43))]],
-                            depth2d<float> shadows [[texture(6)]],
-                            texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],SLICK_BARK) {
-    return mossMat<true>(i,f,at,tufts,crust,MOSS_MAT,shadows,lapSky,lapSun,SLICK_FORMS);
-}
+MOSS_PIXEL(mossMatPixel,false,false)
+MOSS_PIXEL(mossFarMatPixel,false,true)
+MOSS_PIXEL(mossSolidPixel,true,false)
+MOSS_PIXEL(mossFarSolidPixel,true,true)
+#undef MOSS_PIXEL
 
 // Shoots that stand up from the mat near by, and at the outline of the trunk out of it. Each has a place of its own, and
 // as the eye goes away those with a high number sink first while the others grow a little.
@@ -441,17 +452,6 @@ fragment half4 tuftPixel(TuftPoint i [[stage_in]],constant Frame& f [[buffer(1)]
 
 // MARK: Water and ice
 
-// The nearest seam between cells of about one unit. White cracks in ice run along some of them.
-inline float2 seams(float2 q) {
-    float2 i=floor(q), f=q-i;
-    float a=9.f, b=9.f, own=0.f;
-    for(int v=-1;v<2;v++)for(int u=-1;u<2;u++) {
-        float2 c=i+float2(u,v), h=fract(sin(float2(dot(c,float2(127.1f,311.7f)),dot(c,float2(269.5f,183.3f))))*43758.5453f), d=float2(u,v)+h-f;
-        float t=dot(d,d);
-        if(t<a){b=a;a=t;own=h.x;}else if(t<b)b=t;
-    }
-    return float2(sqrt(b)-sqrt(a),own);
-}
 // Water that froze as it ran down makes ropes with round ends, one over the other. Slope across, then height.
 inline float2 ropesOf(float2 at,float wide,float salt) {
     float x=at.x/wide+.35f*sin(at.y*3.1f+salt)+.16f*sin(at.y*9.7f+2.f*salt), c=floor(x);
@@ -462,9 +462,11 @@ inline float2 ropesOf(float2 at,float wide,float salt) {
     return float2(high>0.f ? -2.f*t*high : 0.f,high*(.45f+.55f*(1.f-low)));
 }
 // Wet bark under a sheet of water, or under clear ice. The picture behind is only dimmed, so one sees the bark through
-// it, darker, and darkest in the furrows. What it mirrors and what is shut up in it comes on top.
-inline half4 glazed(SlickPoint i,float amount,float ice,constant Frame& f,constant Place& at,RimBark bark,texture2d<float> crust,texture2d<float> crown,
+// it, darker, and darkest in the furrows. What it mirrors and what is shut up in it comes on top. WATER has nothing of
+// ice in it, and FAR ice no cracks and no bubbles.
+template<bool WATER,bool FAR> inline half4 glazed(SlickPoint i,constant Frame& f,constant Place& at,RimBark bark,texture2d<float> crust,texture2d<float> crown,texture2d<float> forms,
                     depth2d<float> shadows,texture2d_array<float> lapSky,texture2d_array<float> lapSun) {
+    const float frost=WATER ? 0.f : seasonFrost(f), amount=max(f.bark.x,frost), ice=WATER ? 0.f : frost/max(.001f,frost+f.bark.x*(1.f-frost)), night=f.skylight.w;
     float2 q=float2(i.at.x,-i.at.y), qx=dfdx(q), qy=dfdy(q);
     float pixel=max(length(qx),length(qy)), thin=max(1e-5f,min(length(qx),length(qy))), inside=slickInside(i.chart), salt=at.tone.y;
     if(inside<=0.f || amount<=0.f){discard_fragment();return half4(0);}
@@ -472,66 +474,79 @@ inline half4 glazed(SlickPoint i,float amount,float ice,constant Frame& f,consta
     float h=under.z;
     // It runs in strands. Ice is lumpy and its strands have grown together.
     float2 run=float2(i.at.x*3.1f+.05f*sin(i.at.y*5.f+salt),i.at.y*.55f+salt*.61f);
-    float4 a=crust.sample(tile,run+float2(0,ice<.5f ? f.eyeTime.w*.045f : 0.f)), b=crust.sample(tile,i.at*float2(1.7f,.8f)+salt*float2(.37f,.61f));
+    // The waves are those of a crust of snow. Read as finely as it is, its grains would glitter in the water.
+    float4 a=crust.sample(tile,run+float2(0,WATER ? f.eyeTime.w*.045f : 0.f),bias(WATER ? 1.6f : .8f)), b=crust.sample(soft,i.at*float2(1.7f,.8f)+salt*float2(.37f,.61f));
     float lies=glazeLevel(inside,h,a.z,b.z)-(1.f-amount)*.75f;
-    float edge=mix(.10f,.030f,ice)+smoothstep(.0006f,.006f,pixel)*.10f, there=smoothstep(-.4f*edge,edge,lies);
+    // By night nothing draws a line round it: it thins out over the furrows.
+    float edge=mix(.10f,.030f+night*(.10f+.24f*(1.f-h)),ice)+smoothstep(.0006f,.006f,pixel)*.10f, there=smoothstep(-.4f*edge,edge,lies);
+    float3 slopeOf=float3(dfdx(lies),dfdy(lies),0);
     if(there<=0.f){discard_fragment();return half4(0);}
-    float3 G=normalize(float3(i.normal)), T=normalize(cross(f.zenith.xyz,G)), B=cross(T,G), V=normalize(f.eyeTime.xyz-i.world);
-    float near=smoothstep(.006f,.0010f,pixel);
-    float2 ropes1=ice>0.f ? ropesOf(i.at,.036f,salt) : float2(0), ropes2=ice>0.f ? ropesOf(i.at+float2(.013f,.4f),.017f,salt+5.f) : float2(0);
+    float3 G=normalize(float3(i.normal)), T=normalize(cross(f.zenith.xyz,G)), B=cross(T,G), to=f.eyeTime.xyz-i.world;
+    float away=length(to), close=FAR ? 0.f : slickClose(away), near=smoothstep(.006f,.0010f,pixel);
+    float3 V=to/away;
+    float2 ropes1=WATER ? float2(0) : ropesOf(i.at,.036f,salt), ropes2=WATER || FAR ? float2(0) : ropesOf(i.at+float2(.013f,.4f),.017f,salt+5.f)*close;
     // Its surface is smooth over a rough ground. Where it is thin the plates still show in it.
     float thick=saturate(lies*1.1f)*(.30f+.95f*(1.f-h))+.45f*ice*max(ropes1.y,.6f*ropes2.y);
     float2 slope=(a.xy*2.f-1.f)*mix(.42f,.30f,ice)+(b.xy*2.f-1.f)*float2(.55f,.40f)+under.xy*mix(.42f,.14f,saturate(thick));
     slope.x+=ice*(ropes1.x*.62f+ropes2.x*.40f);
-    // The rim is round like that of a drop.
-    float3 dx=dfdx(i.world), dy=dfdy(i.world), r1=cross(dy,G), r2=cross(G,dx);
-    float det=dot(dx,r1), lift=smoothstep(.22f,.0f,lies)*mix(.012f,.022f,ice)*near;
-    float3 bend=abs(det)>1e-14f ? (dfdx(lies)*r1+dfdy(lies)*r2)/det : float3(0);
-    bend*=lift;bend*=min(1.f,.9f/max(1e-4f,length(bend)));
-    float3 N=normalize(G+T*slope.x*mix(.6f,1.f,near)+B*slope.y*mix(.6f,1.f,near)-bend), R=reflect(-V,N), H=normalize(V+f.light.xyz);
-    float2 lap=underAnimal(i.local,f,lapSky,lapSun);
+    slope*=mix(.6f,1.f,near);
+    float3 N=G+T*slope.x+B*slope.y;
+    if(!WATER && !FAR && lies<.22f) {
+        // The rim is round like that of a drop. Running water is too thin for one: its bright line broke up into grains.
+        float3 dx=T*qx.x+B*qx.y, dy=T*qy.x+B*qy.y, r1=cross(dy,G), r2=cross(G,dx);
+        float det=dot(dx,r1), lift=smoothstep(.22f,.0f,lies)*mix(.012f,.022f*(1.f-night),ice)*near*close;
+        float3 bend=abs(det)>1e-14f ? (slopeOf.x*r1+slopeOf.y*r2)*(lift/det) : float3(0);
+        N-=bend*min(1.f,.9f/max(1e-4f,length(bend)));
+    }
+    N=normalize(N);
+    float3 R=reflect(-V,N);
+    float2 lap=FAR ? float2(1) : underAnimal(i.local,f,lapSky,lapSun);
     float direct=slickSun(i,G,f,shadows)*lap.y;
     // A sheet of water on rough bark is no mirror. Seen from a low angle its waves hide each other, and far off all of
     // them lie in one pixel: without this a wet place high up shone white at night, as if it had light of its own.
-    float NoV=saturate(dot(N,V)), smoothly=mix(mix(.16f,.30f,ice),mix(.34f,.80f,ice),near), fresnel=.025f+(smoothly-.025f)*pow(1.f-NoV,5.f);
-    // What is really overhead: twigs or leaves, and the bright gaps between them.
-    float gaps=crown.sample(soft,panorama(R),level(2.5f+2.f*(1.f-near))).b;
+    float past=1.f-saturate(dot(N,V)), past2=past*past, smoothly=mix(mix(.16f,.30f,ice),mix(.34f,.80f,ice),near), fresnel=.025f+(smoothly-.025f)*(past2*past2*past);
+    // What stands in it: straight up the sky between twigs or leaves, and further down the dark wood. So each wave has a
+    // bright side and a dark one. A wave that leans away from the eye mirrors only the trunk.
+    // It is read coarsely: the least tilt of a wave goes over many twigs, and each point would mirror another one.
+    float gaps=crown.sample(soft,float2(.5f+.31f*R.x,.20f+.16f*R.z),level(5.f+1.f*(1.f-near))).b;
     float open=mix(mix(.10f,2.1f,smoothstep(.22f,.80f,gaps)),1.05f,.75f*(1.f-f.trees.x));
-    float3 mirrored=f.skylight.xyz*(open*saturate(.85f*R.y+.38f)*mix(.15f,1.f,lap.x));
-    float NoH=saturate(dot(N,H)), hard=mix(.0040f,.0011f,ice)+(1.f-near)*.006f, broad=.05f;
-    float spot=hard/(3.14159f*pow(NoH*NoH*(hard-1.f)+1.f,2.f))*.035f+broad/(3.14159f*pow(NoH*NoH*(broad-1.f)+1.f,2.f))*mix(.0035f,.012f,ice);
+    float high=mix(saturate(.85f*R.y+.38f),.07f+1.55f*smoothstep(.60f,.97f,R.y)*smoothstep(-.10f,.36f,dot(R,G)),ice);
+    float3 mirrored=f.skylight.xyz*(open*high*(1.f-.42f*ice*night)*mix(.15f,1.f,lap.x));
+    float NoH=saturate(dot(N,normalize(V+f.light.xyz))), hard=mix(.0040f,.0011f,ice)+(1.f-near)*.006f, broad=.05f, d1=NoH*NoH*(hard-1.f)+1.f, d2=NoH*NoH*(broad-1.f)+1.f;
+    float spot=hard/(3.14159f*d1*d1)*.035f+broad/(3.14159f*d2*d2)*mix(.0035f,.012f,ice);
     float3 light=mirrored*(fresnel*mix(.62f,1.25f,ice)+.022f)+sunlit(f)*(min(spot,20.f)*(.03f+direct)*saturate(dot(N,f.light.xyz)*2.f+.1f));
     // Running water shines along its crests alone. An even shine would lie on the bark like a grey cloth.
-    light*=mix(.18f+1.5f*smoothstep(.52f,.78f,a.z+.35f*(b.z-.5f)),1.f,ice);
+    if(ice<1.f)light*=mix(.18f+1.5f*smoothstep(.52f,.78f,a.z+.35f*(b.z-.5f)),1.f,ice);
     float milk=0.f;
-    if(ice>0.f && (thick>.28f || lies<.14f)) {
-        // Cracks and bubbles lie inside, so they slide against the surface as the eye goes by.
-        float2 deep=q-float2(dot(V,T),dot(V,B))/max(.35f,dot(V,G))*(.006f*saturate(thick));
-        float2 warp=deep+.008f*(b.xy-.5f)+.0035f*sin(deep.yx*90.f);
-        float fine=max(.012f,pixel*17.f), body=smoothstep(.30f,.75f,thick);
-        float2 crack=body>.02f && pixel<.006f ? seams(warp*float2(17.f,11.f)) : float2(1.f,0.f), small=body>.02f && pixel<.0011f ? seams(warp*float2(46.f,37.f)+3.f) : float2(1.f,0.f);
-        float line=(1.f-smoothstep(0.f,fine+.018f,crack.x))*step(.45f,crack.y)*min(1.f,.02f/fine);
-        line+=.55f*(1.f-smoothstep(0.f,.05f+pixel*46.f,small.x))*step(.70f,small.y);
-        // Behind a crack the ice is dull, and this veil runs out to one side.
-        float veil=smoothstep(.55f,.80f,b.z+.30f*(a.z-.5f)+.12f*crack.y);
-        float3 air=pixel<.0014f && body>.02f && b.z>.56f ? beads((deep+.004f*sin(deep.yx*float2(210.f,130.f)))*float2(1.f,.8f),.0031f,.50f*smoothstep(.56f,.72f,b.z),pixel) : float3(0);
-        float ring=air.z*(.35f+.65f*smoothstep(.3f,.9f,length(air.xy)));
-        milk=ice*saturate(body*(.62f*line+.30f*veil+.30f*ring)+.10f*max(ropes1.y,ropes2.y)*body+.16f*smoothstep(.14f,.02f,lies)*near);
+    float3 pale=float3(0);
+    if(!WATER) {
+        float body=smoothstep(.30f,.75f,thick), square=.45f+.55f*saturate(dot(V,G)*1.6f), veil=smoothstep(.55f,.80f,b.z+.30f*(a.z-.5f));
+        milk=body*(.30f*veil*square+.10f*max(ropes1.y,ropes2.y))+.34f*(1.f-night)*smoothstep(.13f,.02f,lies)*near;
+        if(!FAR && body*close>.02f && pixel<.006f) {
+            // Cracks and bubbles lie inside, so they slide against the surface as the eye goes by.
+            float2 deep=q-float2(dot(V,T),dot(V,B))/max(.35f,dot(V,G))*(.006f*saturate(thick));
+            // They run on over the edge of their tile, so it is bent by a slow number and is never seen twice alike.
+            float2 shut=forms.sample(tile,deep*(1.f/.50f)+.030f*(b.xy-.5f)+salt*float2(.37f,.73f)).rg;
+            milk+=close*body*(.80f*shut.x+.80f*shut.y*smoothstep(.50f,.70f,b.z));
+        }
+        milk=ice*saturate(milk);
+        pale=float3(.56f,.62f,.66f)*(float3(i.round.rgb)*lap.x+sunlit(f)*(direct*.55f*saturate(.35f+dot(G,f.light.xyz))));
     }
-    float3 pale=float3(.56f,.62f,.66f)*(slickAmbient(normalize(G+f.zenith.xyz*.5f),.9f,lap.x,f)+sunlit(f)*(direct*.55f*saturate(.35f+dot(G,f.light.xyz))));
     // Bark under water is darker, and the furrows, where it stands, darkest of all.
-    float dark=mix(.52f,.42f,ice)*smoothstep(0.f,.18f,lies)+.26f*smoothstep(.62f,.22f,h)*smoothstep(0.f,.3f,lies);
+    float dark=mix(.52f,.38f,ice)*smoothstep(0.f,.18f,lies)+.26f*smoothstep(.62f,.22f,h)*smoothstep(0.f,.3f,lies);
     float alpha=saturate(there*(dark+(1.f-dark)*milk+fresnel*mix(.10f,.45f,ice)));
     float3 c=(light+pale*milk)*(there/max(alpha,.02f));
     return slickDone(c,alpha,i.air,f);
 }
-#define GLAZE_PIXEL(NAME,AMOUNT,ICE) \
+#define GLAZE_PIXEL(NAME,WATER,FAR) \
 fragment half4 NAME(SlickPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],texture2d<float> crust [[texture(HIGH(35))]], \
-                    texture2d<float> crown [[texture(3)]],depth2d<float> shadows [[texture(6)]], \
+                    texture2d<float> crown [[texture(3)]],texture2d<float> forms [[texture(HIGH(45))]],depth2d<float> shadows [[texture(6)]], \
                     texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],SLICK_BARK) { \
-    return glazed(i,AMOUNT,ICE,f,at,SLICK_FORMS,crust,crown,shadows,lapSky,lapSun); \
+    return glazed<WATER,FAR>(i,f,at,SLICK_FORMS,crust,crown,forms,shadows,lapSky,lapSun); \
 }
-GLAZE_PIXEL(glazePixel,max(f.bark.x,seasonFrost(f)),seasonFrost(f)/max(.001f,seasonFrost(f)+f.bark.x*(1.f-seasonFrost(f))))
+GLAZE_PIXEL(glazePixel,false,false)
+GLAZE_PIXEL(glazeFarPixel,false,true)
+GLAZE_PIXEL(waterPixel,true,false)
 #undef GLAZE_PIXEL
 // The wet under the leaves. Most of it is hidden, so it only darkens the bark and gleams a little along its crests.
 fragment half4 filmPixel(SlickPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],texture2d<float> crust [[texture(HIGH(35))]]) {

@@ -559,7 +559,7 @@ final class SceneCount {
 }
 #endif
 
-private struct MetalDrawing: ForestDrawing {
+struct MetalDrawing: ForestDrawing {
     let encoder: MTLRenderCommandEncoder
     var twins: PipelineTwins?
     #if PROFILE_SCENE
@@ -1291,6 +1291,8 @@ final class OakModel: @unchecked Sendable {
                                corners:grove.wood.vertices.count,triangles:grove.wood.indices.count/3,leaves:grove.leaves.vertices,sun:bark.sun,
                                low:bark.grid.base,high:bark.course.length),
                          trunk:(strips.light,4),limbs:(sway,wood.lightStart))
+            // At the foot of a limb the two are one skin, and the light goes over it without a step.
+            grove.weldLight(trunk:strips.light.contents().assumingMemoryBound(to:UInt32.self)+4,limbs:sway.contents().assumingMemoryBound(to:UInt32.self)+wood.lightStart)
         }
         life = try LifeMesh(device, grove)
         robins = try RobinPerches(device, grove)
@@ -1406,9 +1408,11 @@ final class Renderer {
     private let heavens: SkyModel
     private let snow: SnowModel
     private let rim: RimModel
+    /// What stands behind the start screen. Without the camera there is none, and the wood is drawn as ever.
+    private let stage: StageModel?
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim,fire]}
+    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim,fire]+(stage.map {[$0]} ?? [])}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1526,6 +1530,8 @@ final class Renderer {
         heavens = try SkyModel(kit)
         snow = try SnowModel(kit)
         rim = try RimModel(kit)
+        stage = lens == nil ? nil : try StageModel(kit)
+        lens?.stage = stage
         rinds = try RindModel(kit)
         fire = try FireModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
@@ -1792,9 +1798,9 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
-    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames, 43 the moss mat.
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames, 43 the moss mat, 44 the stage of the start screen, 45 the ice.
     /// GraphicsChecks asks whether everything fits in.
-    static let textureSlots = 44
+    static let textureSlots = 46
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:veils.map,9:cloudNoise]) {$1}
@@ -1817,7 +1823,7 @@ final class Renderer {
         get {contact?.step ?? ContactTracer.most}
         set {contact?.step = newValue}
     }
-    var everyLap: [MTLTexture] {(contact?.all ?? [blank])+fire.all}
+    var everyLap: [MTLTexture] {(contact?.all ?? [blank])+fire.all+(stage?.all ?? [])}
 
     /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here. Where nothing
     /// is painted afresh, as while the squirrel hangs still, there is nothing to hand over and nothing to wait for.
@@ -1839,6 +1845,7 @@ final class Renderer {
     func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) -> Bool {
         var some = shadeCrown(pose,frame:&frame,into:command)
         if draws("fire"), fire.encode(command,pose:pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark,height:pixels) {some = true}
+        if behindStage(pose,frame:frame,into:command) {some = true}
         guard let contact, draws("contact") else {return some}
         let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
         var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
@@ -1867,6 +1874,33 @@ final class Renderer {
             }
         }
         return contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map) || some
+    }
+
+    /// The wood behind the start screen, small and out of focus. See Stage.swift.
+    private func behindStage(_ pose: ViewPose, frame: ForestFrame, into command: MTLCommandBuffer) -> Bool {
+        guard let stage, draws("far") else {return false}
+        return stage.encode(command,pose,frame) { e in
+            let both = Self.pair(frame)
+            e.setVertexBytes(both,length:Self.frames,index:1)
+            e.setFragmentBytes(both,length:Self.frames,index:1)
+            e.setVertexBuffer(radii(pose),offset:0,index:3)
+            // Nothing out there looks at the sun's map, which is not drawn yet.
+            for (i,t) in sceneTextures(shadowMap:cloudNoise) where i != 6 && i != 44 {
+                e.setFragmentTexture(t,index:i)
+                e.setVertexTexture(t,index:i)
+                if Clusters.on(device) {e.setMeshTexture(t,index:i)}
+            }
+            if Clusters.on(device) {
+                e.setObjectBytes(both,length:Self.frames,index:1)
+                e.setMeshBytes(both,length:Self.frames,index:1)
+            }
+            let drawing = MetalDrawing(encoder:e,twins:twins)
+            drawing.depth(depthState)
+            farWood.draw(drawing,pose:pose,frame:frame,post:.none) {
+                drawing.pipeline(sky)
+                drawing.draw(.triangle,count:3,instances:1)
+            }
+        }
     }
 
     /// Puts the trees and the eye where they are once the trunks have bent. `parameters` still has them straight.
@@ -1936,6 +1970,7 @@ final class Renderer {
         if pose.course.top == .broken, pose.menu <= 0 {
             PassingCloud.dim(&frame,by:PassingCloud.cover(time:pose.time,seed:pose.wood)*max(0,1-2*pose.light.skylight.w)*(1-pose.overcast))
         }
+        if stage != nil {PassingCloud.dim(&frame,by:pose.cloudOnTheWay)}
         // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
         // -1 is the haze that shows the rays of the sun.
         frame.laid.w = lens == nil ? 1 : -1-Lens.haze(pose,weather:frame.weather,air:frame.air,sun:frame.sun.w,night:frame.skylight.w)
@@ -2294,13 +2329,17 @@ final class Renderer {
         }
         encoder.pipeline(main)
         bareCrowns = []
+        slippery(true)
         drawWorld(encoder, pose: pose, frame: frame, near: false)
-        if draws("snow") {
+        slippery(false)
+        func slippery(_ closed: Bool) {
+            guard draws("snow") else {return}
             let (own,other) = standing(pose), view = ClipVolume(frame,shadow:false)
-            snow.lay(encoder,own,foot:.zero,pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+            snow.lay(encoder,own,foot:.zero,pose:pose,frame:frame,volume:view,soft:softState,solid:depthState,closed:closed)
             if let (model,place) = other {
-                snow.lay(encoder,model,foot:SIMD3(place.origin.x,place.origin.y,place.origin.z),pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+                snow.lay(encoder,model,foot:SIMD3(place.origin.x,place.origin.y,place.origin.z),pose:pose,frame:frame,volume:view,soft:softState,solid:depthState,closed:closed)
             }
+            if closed {encoder.pipeline(main)}
         }
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         if draws("fire") {fire.marks(encoder,pose:pose,soft:softState,solid:depthState)}
@@ -2318,7 +2357,8 @@ final class Renderer {
         }
         // The sky comes after all that is solid, so that it is only worked out where it shows, and before
         // the soft things that lie over it.
-        if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, post: post(pose), sky: heaven)} else {heaven()}
+        if let stage, StageModel.holds(pose) {stage.draw(encoder)}
+        else if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, post: post(pose), sky: heaven)} else {heaven()}
         if draws("twigs") {
             encoder.depth(softState)
             for crown in bareCrowns.reversed() {
@@ -2353,6 +2393,7 @@ final class Renderer {
 
     /// Offscreen captures and the interactive view share the same two passes.
     func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
+        let pose = pose.staged
         guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
         command.label = "Climb"
         if let there = pass.colorAttachments[0].texture {pixels = lens?.tall(there.width,there.height) ?? there.height}

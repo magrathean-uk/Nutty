@@ -535,7 +535,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
     #endif
     float3 p=i.world, d=f.eyeTime.xyz-p;
     float there=at.origin.w;
-    if(f.look.w>0.f && dot(d,d)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+    if(f.look.w>0.f && dot(d,d)>2.2f)there=min(there,stageThere(f));
     there=grained(i.clip.xy,there,f);
     if(there<=0.f)discard_fragment();
     cover*=there;
@@ -638,7 +638,8 @@ vertex Mote fallVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint
     p+=float3(sin(swing),.35f*sin(2.f*swing),cos(.83f*swing))*.13f+bearing*(.3f*gust);
     float3 d=p-eye;
     float z=dot(d,f.look.xyz), far=length(d), radius=length(homeward(p,f).xz);
-    if(z<.15f)return o;
+    // On the start screen one would hang there as sharp as a print before a wood that is out of focus.
+    if(z<.15f || stageThere(f)<=0.f)return o;
     // Never close across the middle of the view.
     float2 s=onView(d,f)/float2(f.rightX.w,f.upY.w);
     float middle=(1.f-smoothstep(.45f,.8f,abs(s.x)))*(1.f-smoothstep(.3f,.65f,s.y));

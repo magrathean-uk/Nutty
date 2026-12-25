@@ -166,10 +166,31 @@ struct Inspect {
             }
             renderer.keep([Forest.opening],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:Forest.opening)))
             views = [0,1.7,3.1,4.6].map(start)
-            for i in 1...8 {
-                var p = start(4.6+Float(i)/8*MenuView.glide)
-                (p.menu,p.perch) = MenuView.moving(Float(i)/8)
-                p.chase = ChaseView.changing(1,towards:0,seconds:max(0,Float(i)/8-0.6)*MenuView.glide)
+            let set = ProcessInfo.processInfo.environment
+            // MENU_AT="wood,metres,hour;..." is the start screen of other woods, seasons and hours instead. The metres
+            // are those of `climbed`.
+            if let places = set["MENU_AT"] {
+                views = places.split(separator:";").map { place in
+                    let v = place.split(separator:",").compactMap {Float($0)}
+                    var p = start(3)
+                    (p.wood,p.climbed) = (UInt32(v[0]),v[1])
+                    p.light = Daylight(hour:v[2]).under(rain:p.shaded)
+                    print("Start screen at",v[2],"h, year",p.season.year,"snow",p.season.snow)
+                    return p
+                }
+            }
+            // MENU_STEPS says in how many steps the way into the climb is shown, MENU_BEHIND=1 that it ends behind the
+            // squirrel, MENU_TIMES="0,0.016" gives other moments of waiting.
+            if let times = set["MENU_TIMES"] {views = times.split(separator:",").compactMap {Float($0)}.map(start)}
+            let steps = Int(set["MENU_STEPS"] ?? "") ?? (set["MENU_AT"] == nil && set["MENU_TIMES"] == nil ? 8 : 0)
+            for i in 0..<steps {
+                // MENU_PART="0.18,0.25" shows only that part of the way.
+                let part = (set["MENU_PART"] ?? "0,1").split(separator:",").compactMap {Float($0)}
+                let along = part[0]+(part[1]-part[0])*Float(i+1)/Float(steps)
+                var p = start(4.6+along*MenuView.glide)
+                if let first = views.first {(p.wood,p.climbed,p.light) = (first.wood,first.climbed,first.light)}
+                (p.menu,p.perch) = MenuView.moving(along)
+                p.chase = set["MENU_BEHIND"] == "1" ? 1 : ChaseView.changing(1,towards:0,seconds:max(0,along-0.6)*MenuView.glide)
                 views.append(p)
             }
         }
@@ -448,6 +469,40 @@ struct Inspect {
                 p.course = course
                 p.broken = [(0,age)]
                 views.append(p)
+            }
+        }
+        if let joints = ProcessInfo.processInfo.environment["JOINTS"] {
+            // The feet of limbs, "tree,limb,metres below,radians aside,metres climbed,behind;...", as a run sees them. With
+            // CLOSE=1 a camera of its own stands "tree,limb,metres off,radians round from it,radians below it,metres climbed".
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7), orbit = ProcessInfo.processInfo.environment["CLOSE"] == "1"
+            if joints == "list" {
+                for k in 0..<24 {
+                    let c = forest.tree(k)
+                    print("Tree",k,c.kind,"length",c.length,"limbs",c.boughs.count,k < 14 ? c.boughs.enumerated().prefix(9).map {"\($0.offset): \($0.element.height) \($0.element.angle) \($0.element.halfWidth) \($0.element.radius)"}.joined(separator:" | ") : "")
+                }
+                return
+            }
+            views = []
+            for joint in joints.split(separator:";") {
+                let v = joint.split(separator:",").compactMap {Float($0.trimmingCharacters(in:.whitespaces))}
+                precondition(v.count == 6,"JOINTS takes six numbers for each place")
+                let course = forest.tree(Int(v[0])), limb = course.boughs[Int(v[1])], metres = orbit ? v[5] : v[4]
+                let height = max(0.3,limb.height-(orbit ? 3 : v[2])), angle = limb.angle+(orbit ? 0 : v[3])
+                if renderer.model(course) == nil {
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course,began:metres-limb.height/3)))
+                }
+                var p = ViewPose(height:height,angle:angle,stride:height/0.42,time:metres/1.5)
+                (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,orbit ? 1 : v[5])
+                (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,metres)
+                p.light = Daylight(hour:Daylight.hour(metres:metres)).under(rain:p.shaded)
+                print("Joint",views.count,course.kind,limb,"season",p.sky)
+                views.append(p)
+                if orbit {
+                    let look = Course.radial(limb.angle)*(Course.radius+0.04)+SIMD3(0,limb.height,0)
+                    let from = Course.radial(limb.angle+v[3])*cos(v[4])-SIMD3(0,sin(v[4]),0), forward = -simd_normalize(from)
+                    let right = simd_normalize(simd_cross(forward,SIMD3(0,1,0)))
+                    cameras.append(MenuView(eye:look+from*v[2],forward:forward,up:simd_cross(right,forward),right:right,fov:0.62))
+                }
             }
         }
         if let pass = ProcessInfo.processInfo.environment["PASS_VIEWS"] {

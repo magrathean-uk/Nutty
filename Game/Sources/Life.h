@@ -29,7 +29,7 @@ inline bool lifeGone(float4 clip,float3 p,constant Frame& f,constant Place& at) 
     float grain=fract(52.9829189f*fract(dot(clip.xy,float2(.06711056f,.00583715f))));
     if(at.origin.w<=grain)return true;
     float3 d=f.eyeTime.xyz-p;
-    if(f.look.w>0.f && dot(d,d)>2.2f && grain<f.look.w*1.6f)return true;
+    if(f.look.w>0.f && dot(d,d)>2.2f && stageThere(f)<=0.f)return true;
     return p.y<f.eyeTime.y-f.floor.x;
 }
 

@@ -147,8 +147,6 @@ final class FarWoodModel: ScenePart {
     private let tasks: ClusterTasks?
     private let behind, wood, rims, sprays: MTLRenderPipelineState
     private let limbs, twigs, leaves, needles: MTLRenderPipelineState
-    /// The same for a wood that comes out of the photograph of the start screen.
-    private let paleWood, paleLimbs, paleTwigs, paleLeaves, paleNeedles: MTLRenderPipelineState
     private let vertices, indices, trunk, trunkOrder, joints, order, blades: MTLBuffer
     private let blade: [MTLBuffer]
     private let herbs: [Herb]
@@ -156,7 +154,7 @@ final class FarWoodModel: ScenePart {
     private let thin: RingThinning
     private let solid, soft: MTLDepthStencilState
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[behind,wood,rims,sprays,limbs,twigs,leaves,needles,paleWood,paleLimbs,paleTwigs,paleLeaves,paleNeedles]+(clusters.map {[$0.limbs,$0.twigs,$0.leaves,$0.needles]} ?? [])}
+    var pipelines: [MTLRenderPipelineState] {[behind,wood,rims,sprays,limbs,twigs,leaves,needles]+(clusters.map {[$0.limbs,$0.twigs,$0.leaves,$0.needles]} ?? [])}
     var buffers: [MTLBuffer] {[vertices,indices,trunk,trunkOrder,joints,order,blades]+blade}
 
     init(_ kit: SceneKit) throws {
@@ -168,11 +166,6 @@ final class FarWoodModel: ScenePart {
         twigs = try kit.pipeline("ringTwigVertex","ringTwigPixel")
         leaves = try kit.pipeline("ringLeafVertex","ringSolidPixel")
         needles = try kit.pipeline("ringNeedleVertex","ringSolidPixel")
-        paleWood = try kit.pipeline("farOakVertex","farFadingPixel",blended:true)
-        paleLimbs = try kit.pipeline("ringLimbVertex","farFadingPixel",blended:true)
-        paleTwigs = try kit.pipeline("ringTwigVertex","ringFadingPixel",blended:true)
-        paleLeaves = try kit.pipeline("ringLeafVertex","ringFadingPixel",blended:true)
-        paleNeedles = try kit.pipeline("ringNeedleVertex","ringFadingPixel",blended:true)
         if let a = try kit.clusters("ring","ringTwigObject","ringTwigMesh","ringTwigPixel"),
            let b = try kit.clusters("ring","ringLeafObject","ringLeafMesh","ringSolidPixel"),
            let c = try kit.clusters("ring","ringNeedleObject","ringNeedleMesh","ringSolidPixel"),
@@ -286,15 +279,15 @@ final class FarWoodModel: ScenePart {
     /// A chunk that is in view, with its nearest leaf at `near`.
     private struct Seen {let part: Part, place: Placement, near: Float}
 
-    private func place(_ p: FarView.Piece, _ far: FarView, _ frame: ForestFrame, _ veil: Float, rooted: Bool = false) -> Placement {
+    private func place(_ p: FarView.Piece, _ far: FarView, _ frame: ForestFrame, rooted: Bool = false) -> Placement {
         // Every tree turns in its own time, some early and some late, and a few never lose all their green.
         let own = Float((p.oak.number*37+11)%17)/17
         let turned = p.oak.kind == .pine ? 0 : Weather.turned(frame.weather.z,own:own)
-        return Placement(origin:F4(p.foot,veil),spin:F4(thin.near,thin.power,p.foot.y+far.shift.y,p.oak.girth),
+        return Placement(origin:F4(p.foot,1),spin:F4(thin.near,thin.power,p.foot.y+far.shift.y,p.oak.girth),
                          part:[UInt32(p.oak.number),p.oak.kind.rawValue<<4 | (rooted ? 1 : 0),0,0],tone:F4(own,p.above,turned,p.distance))
     }
 
-    private func inView(_ pieces: [FarView.Piece], _ far: FarView, _ frame: ForestFrame, _ veil: Float, _ post: TrunkPost) -> [Seen] {
+    private func inView(_ pieces: [FarView.Piece], _ far: FarView, _ frame: ForestFrame, _ post: TrunkPost) -> [Seen] {
         let stand = PostStand(frame,post)
         func xyz(_ p: F4) -> SIMD3<Float> {SIMD3(p.x,p.y,p.z)}
         let eye = xyz(frame.eyeTime), look = xyz(frame.look), right = xyz(frame.rightX), up = xyz(frame.upY)
@@ -302,7 +295,7 @@ final class FarWoodModel: ScenePart {
         let across = 1/(1+wide*wide).squareRoot(), along = 1/(1+tall*tall).squareRoot(), floor = eye.y-frame.floor.x
         var list = [Seen]()
         for p in pieces {
-            let place = post.within(place(p,far,frame,veil))
+            let place = post.within(place(p,far,frame))
             for part in parts[p.oak.number*3+(p.crown ? 2 : p.number&1)] {
                 let c = part.chunk, middle = p.foot+SIMD3(c.x,c.y,c.z)-eye, z = simd_dot(middle,look), reach = c.radius
                 guard z > -reach, z*wide+reach/across > abs(simd_dot(middle,right)), z*tall+reach/along > abs(simd_dot(middle,up)),
@@ -315,20 +308,17 @@ final class FarWoodModel: ScenePart {
 
     /// `sky` draws the sky, which belongs between the solid wood and the soft.
     func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame, post: TrunkPost, sky: () -> Void) {
-        // On the start screen the wood is the blurred photograph of Sky.h.
-        let veil = min(1,max(0,1-pose.menu*1.6))
-        guard veil > 0 else {sky();return}
-        let far = FarView(pose,frame), pieces = far.pieces(frame), seen = inView(pieces,far,frame,veil,post)
+        let far = FarView(pose,frame), pieces = far.pieces(frame), seen = inView(pieces,far,frame,post)
         func stem(_ p: FarView.Piece) {
             // The spreading roots need all corners.
             let rooted = p.foot.y < frame.eyeTime.y-frame.floor.x+1
-            e.mesh(trunk,offset:0,place:place(p,far,frame,veil,rooted:rooted),wind:nil)
+            e.mesh(trunk,offset:0,place:place(p,far,frame,rooted:rooted),wind:nil)
             let whole = Self.sides*Self.rings*6, half = p.distance > Self.plain && !rooted
             e.indexed(trunkOrder,count:half ? whole/4 : whole,type:.uint32,offset:half ? whole*4 : 0,base:0)
         }
         func arms(_ s: Seen) {
             guard !s.part.tubes.isEmpty else {return}
-            if clusters != nil && veil >= 1 {
+            if clusters != nil {
                 var place = s.place
                 place.grow.x = s.part.chunk.joints
                 tasks?.add(place)
@@ -344,7 +334,7 @@ final class FarWoodModel: ScenePart {
             var place = s.place
             (place.spin.x,place.spin.y) = (thin.twigNear,thin.twigPower)
             place.part.w = thin.twigLeast.bitPattern
-            if clusters != nil && veil >= 1 {
+            if clusters != nil {
                 // The joints of the first so many sixteenths, as the steps count them.
                 let c = s.part.chunk, joints = min(Int(c.twigs),(Int(c.twigs)*step+15)/16)
                 place.part.z = UInt32(joints)
@@ -365,7 +355,7 @@ final class FarWoodModel: ScenePart {
             place.part.z = c.count
             place.spin.w = p(c) ? 1 : Self.leafage ?? (summer ? 1 : Season.dress(year,own:s.place.tone.x).leaf)
             place.part.w = thin.least.bitPattern
-            if clusters != nil && veil >= 1 {
+            if clusters != nil {
                 place.grow.x = c.leaves
                 tasks?.add(place)
                 tasks?.add(first:0,count:count)
@@ -390,62 +380,46 @@ final class FarWoodModel: ScenePart {
         func p(_ c: RingChunk) -> Bool {c.kind == TreeKind.pine.rawValue}
         let plants = far.plants(frame)
         func bed(_ p: (plant: FarOaks.Plant, foot: FarView.V, distance: Float)) -> Placement {
-            Placement(origin:F4(p.foot,veil*min(1,(28-p.distance)/6)),spin:F4(p.plant.turn,p.plant.size,0,1),
+            Placement(origin:F4(p.foot,min(1,(28-p.distance)/6)),spin:F4(p.plant.turn,p.plant.size,0,1),
                       part:[UInt32(p.plant.own*64),0,1,0],tone:F4(p.plant.own,8,frame.weather.z,0))
         }
         e.pipeline(wood)
-        if veil >= 1 {
-            for p in pieces {stem(p)}
-            if Rim.on {
-                // The rough outline of those near by. See Rim.h.
-                e.pipeline(rims)
-                for p in pieces where p.distance < 13.5 {
-                    var place = place(p,far,frame,veil)
-                    place.part.w = p.distance < 8 ? 256 : 128
-                    e.mesh(trunk,offset:0,place:place,wind:nil)
-                    e.draw(.triangleStrip,count:Int(place.part.w)*2+2,instances:6)
-                }
+        for p in pieces {stem(p)}
+        if Rim.on {
+            // The rough outline of those near by. See Rim.h.
+            e.pipeline(rims)
+            for p in pieces where p.distance < 13.5 {
+                var place = place(p,far,frame)
+                place.part.w = p.distance < 8 ? 256 : 128
+                e.mesh(trunk,offset:0,place:place,wind:nil)
+                e.draw(.triangleStrip,count:Int(place.part.w)*2+2,instances:6)
             }
         }
         for p in plants where p.plant.kind == 2 {
             e.mesh(vertices,offset:0,place:bed(p),wind:nil)
             e.indexed(indices,count:herbs[2].limbs.count,type:.uint32,offset:herbs[2].limbs.lowerBound*4,base:0)
         }
-        if veil >= 1 {
-            e.pipeline(clusters?.limbs ?? limbs)
-            for s in seen {arms(s)}
-            flush(joints,32)
-            e.pipeline(clusters?.leaves ?? leaves)
-            for s in seen where !p(s.part.chunk) {leaf(s)}
-            flush(blades,48)
-            e.pipeline(clusters?.needles ?? needles)
-            for s in seen where p(s.part.chunk) {leaf(s)}
-            flush(blades,64)
-            // They cover only a share of a pixel, so they come after all that is solid.
-            e.pipeline(clusters?.twigs ?? twigs)
-            for s in seen {fingers(s)}
-            flush(joints,64)
-        }
+        e.pipeline(clusters?.limbs ?? limbs)
+        for s in seen {arms(s)}
+        flush(joints,32)
+        e.pipeline(clusters?.leaves ?? leaves)
+        for s in seen where !p(s.part.chunk) {leaf(s)}
+        flush(blades,48)
+        e.pipeline(clusters?.needles ?? needles)
+        for s in seen where p(s.part.chunk) {leaf(s)}
+        flush(blades,64)
+        // They cover only a share of a pixel, so they come after all that is solid.
+        e.pipeline(clusters?.twigs ?? twigs)
+        for s in seen {fingers(s)}
+        flush(joints,64)
         // Then all that is soft, from the back to the front, each over what lies behind it.
         sky()
         e.depth(soft)
         e.pipeline(behind)
-        let whole = Placement(origin:F4(far.shift,veil),spin:F4(far.top,0,0,0),
+        let whole = Placement(origin:F4(far.shift,1),spin:F4(far.top,0,0,0),
                               tone:F4(0,0,frame.weather.z,0))
         e.mesh(trunk,offset:0,place:whole,wind:nil)
         e.draw(.triangle,count:3,instances:1)
-        if veil < 1 {
-            // Each thing hides what is behind it, and all of them together let the photograph through.
-            e.depth(solid)
-            e.pipeline(paleWood)
-            for p in pieces.reversed() {stem(p)}
-            for s in seen.reversed() {
-                e.pipeline(paleLimbs);arms(s)
-                e.pipeline(paleTwigs);fingers(s)
-                e.pipeline(p(s.part.chunk) ? paleNeedles : paleLeaves);leaf(s)
-            }
-            e.depth(soft)
-        }
         e.pipeline(sprays)
         for p in plants.reversed() {
             let k = herbs[p.plant.kind].leaves

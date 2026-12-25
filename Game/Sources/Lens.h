@@ -5,6 +5,7 @@
 #include "Common.h"
 #include "Sky.h"
 #include "Fire.h"
+#include "Stage.h"
 
 // Matches LensFrame in Lens.swift.
 struct LensFrame {
@@ -468,11 +469,10 @@ inline float3 lensGrown(texture2d<half> scene,float2 st) {
     float3 back=float3(c);
     return back/max(1e-3f,1.f-lensLuma(back));
 }
-fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                          texture2d<half> scene [[texture(0)]],depth2d<float> depth [[texture(1)]],
-                          texture2d<float> image [[texture(2)]],texture2d<float> range [[texture(3)]],
-                          texture2d<float> close [[texture(4)]],texture2d<float> rays [[texture(6)]],
-                          texture2d<float> glow [[texture(7)]],texture2d<float> guide [[texture(8)]]) {
+// GLIDE is for the way from the start screen into the climb: what lies far off is still out of focus. See Stage.h.
+template<bool GLIDE> inline half4 lensDone(Plate i,constant LensFrame& l,constant Frame& f,texture2d<half> scene,depth2d<float> depth,
+                          texture2d<float> image,texture2d<float> range,texture2d<float> close,texture2d<float> rays,
+                          texture2d<float> glow,texture2d<float> guide,texture2d<float> wood) {
     uint2 at=uint2(i.p.xy);
     bool grown=l.small.x>0.f;
     float2 st=i.at, whole=float2(scene.get_width(),scene.get_height());
@@ -483,8 +483,17 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
     float z=lensDepth(grown ? depth.sample(lensNearest,i.at) : depth.read(at));
     float2 size=float2(scene.get_width(),scene.get_height());
     float rim=length(i.screen*float2(.92f,.80f));
+    float sharp=1.f;
+    if(GLIDE) {
+        if(stageThere(f)>0.f) {
+            float share=smoothstep(.25f,.75f,stageBlur(z))*smoothstep(0.f,.30f,f.look.w);
+            if(share>0.f){float4 far=stageSmooth(wood,i.at);c=mix(c,far.rgb,share*far.a);sharp=1.f-share*far.a;}
+        } else if(z>stageNear)sharp=0.f;
+        c=stageBark(c,i.at,z,i.p.xy,image,range,wood,f);
+        c=stageTwig(c,i.screen,z,f);
+    }
     // Far off the lens is a hair out of focus.
-    if(l.blur.z>0.f && z>9.f)c=mix(c,image.sample(lensSampler,i.at).rgb,l.blur.z*smoothstep(9.f,34.f,z));
+    if(l.blur.z>0.f && z>9.f)c=mix(c,image.sample(lensSampler,i.at).rgb,l.blur.z*sharp*smoothstep(9.f,34.f,z));
     // The wood goes by while the shutter is open. Only at the rim, where one does not look.
     if(l.blur.w>0.f && rim>.42f) {
         float3 p=f.eyeTime.xyz+(f.look.xyz+i.screen.x*f.rightX.xyz*f.rightX.w+i.screen.y*f.upY.xyz*f.upY.w)*z;
@@ -537,3 +546,9 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
     seen+=half(grain*(.0009f+l.tone.w*sqrt(y)*(1.f-y)));
     return half4(max(seen,0.h),1);
 }
+#define LENS_DONE Plate i [[stage_in]],constant LensFrame& l [[buffer(0)]],constant Frame& f [[buffer(1)]], \
+    texture2d<half> scene [[texture(0)]],depth2d<float> depth [[texture(1)]],texture2d<float> image [[texture(2)]], \
+    texture2d<float> range [[texture(3)]],texture2d<float> close [[texture(4)]],texture2d<float> rays [[texture(6)]], \
+    texture2d<float> glow [[texture(7)]],texture2d<float> guide [[texture(8)]]
+fragment half4 lensFinish(LENS_DONE) {return lensDone<false>(i,l,f,scene,depth,image,range,close,rays,glow,guide,image);}
+fragment half4 stageFinish(LENS_DONE,texture2d<float> wood [[texture(9)]]) {return lensDone<true>(i,l,f,scene,depth,image,range,close,rays,glow,guide,wood);}

@@ -33,7 +33,7 @@ final class BodyShade: ScenePart {
     private static func parts(_ bones: [SquirrelRig.Segment]) -> [F4] {
         var all = [F4]()
         func solid(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ from: Float, _ to: Float) {all += [F4(a,from),F4(b,to)]}
-        let spine: [(Float,Float)] = [(0.026,0.030),(0.030,0.029),(0.029,0.026),(0.024,0.019),(0.019,0.015)]
+        let spine: [(Float,Float)] = [(0.022,0.025),(0.025,0.024),(0.024,0.023),(0.021,0.018),(0.018,0.015)]
         for (i,wide) in spine.enumerated() {solid(bones[i].a,bones[i].b,wide.0,wide.1)}
         for side in 0..<2 {
             let arm = Rig.arms+side*3, leg = Rig.legs+side*3
