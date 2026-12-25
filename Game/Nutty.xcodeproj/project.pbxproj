@@ -720,6 +720,7 @@
 				"$(SRCROOT)/Sources/Leaves.h",
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Sky.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
 			);
@@ -753,6 +754,7 @@
 				"$(SRCROOT)/Sources/Leaves.h",
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Sky.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
 			);
@@ -786,6 +788,7 @@
 				"$(SRCROOT)/Sources/Leaves.h",
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Sky.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
 			);
