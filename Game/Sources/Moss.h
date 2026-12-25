@@ -4,8 +4,9 @@
 
 // Measured crop origins and stem bases in the 2048-square moss atlas.
 // `axis` and `across` are packed by MossBeds.Shoot in Oak.swift.
-struct Sprig { float4 root; short4 axis, across; };
-inline float4 unpacked(short4 v) {return float4(v)*float4(float3(.0125f),1.f)/32767.f;}
+struct Sprig { packed_float3 root; uint axis, across, kind; };
+// Three signed numbers of ten bits. The library has no call for them in every version of the language.
+inline float3 unpacked(uint v) {return float3(int3(uint3(v<<22,v<<12,v<<2))>>22)*(.0125f/511.f);}
 constant float4 patches[] = {
     {98,178,227,354}, {555,125,167,996}, {871,110,178,968},
     {1292,325,317,623}, {1694,349,227,354}, {112,1316,311,400},
@@ -34,35 +35,36 @@ inline float loadAt(float3 root,constant Frame& f) {
 vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Frame& f [[buffer(1)]],
                              uint v [[vertex_id]],uint n [[instance_id]]) {
     Sprig s=data[n];
-    float3 delta=s.root.xyz-f.eyeTime.xyz;
-    float3 R=normalize(float3(s.root.x,0,s.root.z));
+    float3 root=s.root;
+    float3 delta=root-f.eyeTime.xyz;
+    float3 R=normalize(float3(root.x,0,root.z));
     float distance2=dot(delta,delta);
     MossPoint out={};
     if(distance2>.7f || dot(delta,R)>.023f){
         out.clip=float4(0,0,-1,1);
         return out;
     }
-    uint id=uint(s.root.w);
+    uint id=s.kind&255;
     float4 chart=patches[id];
     float2 q=float2(v&1,v>>1);
     float2 pixel=chart.xy+float2(q.x,1-q.y)*chart.zw;
     float u=(pixel.x-bases[id])/chart.w;
-    float wind=.025f*sin(3.1f*f.eyeTime.w+s.root.x*8.f+s.root.y*5.f);
-    float4 axis=unpacked(s.axis), across=unpacked(s.across);
-    float3 stem=axis.xyz;
-    float pressure=loadAt(s.root.xyz,f);
+    float wind=.025f*sin(3.1f*f.eyeTime.w+root.x*8.f+root.y*5.f);
+    float3 axis=unpacked(s.axis), across=unpacked(s.across);
+    float3 stem=axis;
+    float pressure=loadAt(root,f);
     // Leave the stem base pinned and fold the tip against the grain.
     stem-=R*dot(stem,R)*pressure*.91f;
-    stem.y-=pressure*length(axis.xyz)*.58f;
+    stem.y-=pressure*length(axis)*.58f;
     float fade=1-smoothstep(.21f,.69f,distance2);
-    float3 p=s.root.xyz+fade*(stem*q.y+across.xyz*(u+wind*q.y));
+    float3 p=root+fade*(stem*q.y+across*(u+wind*q.y));
     float3 d=p-f.eyeTime.xyz;
     float z=dot(d,f.look.xyz);
     out.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
     out.p=p;
-    out.normal=half3(normalize(R+.59f*normalize(cross(axis.xyz,across.xyz))));
+    out.normal=half3(normalize(R+.59f*normalize(cross(axis,across))));
     out.uv=pixel/2048.f;
-    out.tone=half3(q.y,across.w,pressure);
+    out.tone=half3(q.y,float((s.kind>>8)&255)/255.f,pressure);
     return out;
 }
 

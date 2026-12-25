@@ -163,7 +163,7 @@ struct Inspect {
                 precondition(v.count == 5,"AT takes five numbers for each place")
                 let course = forest.tree(Int(v[0]))
                 if renderer.model(course) == nil {
-                    renderer.keep(renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                    renderer.keep(renderer.trees.map(\.course)+[course],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
                 }
                 var p = ViewPose(height:v[1],angle:v[2],stride:v[1]/0.42,time:v[3]/1.5)
                 (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,v[4])
