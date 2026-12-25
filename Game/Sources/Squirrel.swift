@@ -24,6 +24,8 @@ enum Squirrel {
         let origin, forward, back, right: V
         /// 0 on the bark, 1 stretched out in the air.
         let air, progress: Float
+        /// In the air, whether everything is already measured from the foot of the new tree.
+        let arrived: Bool
 
         init(_ given: ViewPose, flight: Flight?, bark: Bark) {
             var pose = given
@@ -38,6 +40,7 @@ enum Squirrel {
                 pose.steps = nil
             }
             self.pose = pose
+            arrived = flight?.arrived == true
             let axis = V(0,1,0)
             if let flight {
                 let c = cos(ViewPose.pitch), s = sin(ViewPose.pitch)
@@ -58,7 +61,7 @@ enum Squirrel {
         }
     }
 
-    private static func ramp(_ a: Float, _ b: Float, _ v: Float) -> Float {
+    fileprivate static func ramp(_ a: Float, _ b: Float, _ v: Float) -> Float {
         let t = min(1,max(0,(v-a)/(b-a)))
         return t*t*(3-2*t)
     }
@@ -125,6 +128,64 @@ enum Squirrel {
         return (0..<6).map {V(0,along[$0]*gather,arch[$0]*gather+hop-0.005*(front[$0]*hands+rear[$0]*feet))}
     }
 
+    /// What the leap does to the animal, from the last bound under the edge to the moment after the landing.
+    struct Leap {
+        /// Seconds since it came over the edge, below zero before that and after the landing.
+        var time: Float = -1
+        /// Metres past the edge, and how much of the pose the leap has taken over from the run.
+        var past: Float = -9, own: Float = 0
+        /// Drawn together under the edge, stretched out, spread flat, reaching for the bark, legs drawn through.
+        var gather: Float = 0, stretch: Float = 0, spread: Float = 0, reach: Float = 0, tuck: Float = 0
+        /// The weight that comes on after the hands have hold.
+        var press: Float = 0
+        /// The nose up from the camera's level, in radians, and the tail to the side.
+        var tilt: Float = 0, rudder: Float = 0
+        /// The same as `time`, but it goes on for a moment on the new tree. Below zero before and after.
+        var clock: Float = -1
+        /// When the hands have hold of the new bark.
+        static let caught: Float = 1.27
+        /// The edge that it leaves.
+        var rim: Climb.Hold?
+
+        /// `body` in the air or on the bark. All of it follows from where that is.
+        init(_ body: Body) {
+            let pose = body.pose
+            if let leap = pose.crossing?.leap {
+                time = body.progress*Float(Crossing.ticks)/Climb.Tuning.ticksPerSecond
+                clock = time
+                past = time*max(Climb.Tuning.climbSpeed,leap.speed)
+                own = 1
+                if !body.arrived {rim = leap.launch}
+                let round = Climb.wrap(leap.landing.angle-leap.launch.angle)
+                rudder = 0.45*max(-1,min(1,round))*ramp(0.05,0.3,time)*(1-ramp(0.45,0.9,time))+0.30*sin(5.2*time)*ramp(0.2,0.5,time)*(1-ramp(0.9,1.2,time))
+            } else if pose.course.top == .broken, pose.menu == 0, pose.slip == 0 {
+                past = pose.height-pose.course.length
+                if past > -0.6 {
+                    own = ramp(-0.50,-0.14,past)
+                    rim = .init(height:pose.course.length,angle:pose.angle)
+                }
+                if pose.cameFrom != nil, pose.height < 3 {
+                    // It picks up speed from the landing on at a rate that is known.
+                    let up = max(0,pose.height-Crossing.landingHeight), first = Ascent.landingSpeed, gain = Climb.Pace.gain
+                    clock = Float(Crossing.ticks)/Climb.Tuning.ticksPerSecond+((first*first+2*gain*up).squareRoot()-first)/gain
+                }
+            }
+            gather = own*(1-ramp(-0.05,0.13,past))
+            if time >= 0 {
+                stretch = ramp(0.01,0.15,time)*(1-ramp(0.38,0.62,time))
+                spread = ramp(0.38,0.62,time)*(1-ramp(0.88,1.10,time))
+                reach = ramp(0.90,1.14,time)
+                tuck = ramp(0.86,1.05,time)*(1-ramp(1.10,1.34,time))
+            }
+            if clock > 0 {
+                let k = max(0,clock-Self.caught)/0.075
+                press = k*exp(1-k)
+                tilt = 0.16*ramp(0.02,0.16,time)*(1-ramp(0.30,0.55,time))-0.08*spread
+                    + 0.36*ramp(0.80,1.0,clock)*(1-ramp(1.04,1.24,clock))-0.17*ramp(1.16,1.28,clock)*(1-ramp(1.30,1.48,clock))
+            }
+        }
+    }
+
     /// Every bone in world space, a pure function of the pose: climbing, waiting beside the
     /// trunk, or part of the way from one to the other.
     static func skeleton(_ body: Body, bark: Bark) -> [Segment] {
@@ -157,18 +218,28 @@ enum Squirrel {
         // It points where it is going, a little, while the camera only follows round.
         let pace = pose.steps == nil ? Climb.Tuning.climbSpeed : max(Climb.Tuning.climbSpeed,pose.speed)
         let heading = atan2(turn*Course.radius,pace)*0.8*(1-air)
-        let up = body.back
-        let forward = body.forward*cos(heading)+body.right*sin(heading)
+        let leap = Leap(body)
+        // Before the bark it stands up sooner than the camera does, and its rump swings in last.
+        let level = body.forward*cos(heading)+body.right*sin(heading)
         let right = body.right*cos(heading)-body.forward*sin(heading)
-        func at(_ p: V) -> V {body.origin+right*p.x+forward*p.y+up*p.z}
+        let forward = level*cos(leap.tilt)+body.back*sin(leap.tilt), up = body.back*cos(leap.tilt)-level*sin(leap.tilt)
+        let middle: Float = 0.045
+        func at(_ p: V) -> V {body.origin+body.back*(middle-0.010*leap.press)+right*p.x+forward*p.y+up*(p.z-middle)}
         /// A hold on the bark, `off` metres out. Through a leap it is carried along with the
         /// body, so that no leg reaches back for the tree it has left or on to the next one.
         func wood(_ angle: Float, _ height: Float, _ off: Float) -> V {
-            if pose.crossing != nil {
+            if pose.crossing != nil && !body.arrived {
                 let proud = bark.radius(angle,height)-bark.stance(pose.angle,pose.height)
                 return at(V(Climb.wrap(angle-pose.angle)*Course.radius,height-pose.height,off+proud))
             }
             return Course.radial(angle)*(bark.radius(angle,height)+off)+V(0,height,0)
+        }
+
+        /// A hold under the edge, no further ahead than the limb reaches and let go when the body is past it.
+        func edge(_ rim: Climb.Hold, _ below: Float, _ aside: Float, ahead: Float, behind: Float) -> V {
+            let angle = rim.angle+aside/Course.radius, height = min(rim.height-below,pose.height+(leap.time < 0 ? ahead : 9))
+            let hold = Course.radial(angle)*(bark.radius(angle,height)+0.0035)+V(0,height,0)
+            return hold+forward*max(0,-behind-simd_dot(hold-body.origin,forward))+up*(0.021*sin(.pi*leap.own))
         }
 
         // The spine gathers and stretches twice a stride and bows towards the reaching paw.
@@ -177,7 +248,7 @@ enum Squirrel {
         let beat = 4 * .pi * pose.stride, sway = sin(2 * .pi * pose.stride)
         let flex = sin(beat)*walk, gather = cos(beat)*walk
         // Over the edge it stretches long, then humps to bring the hind feet through.
-        let hump = air*sin(.pi*ramp(0.3,0.85,u))
+        let hump = leap.tuck
         var spine = Rig.spine
         spine[0] += V(-0.006*sway*walk-0.006*turn,0.008*gather,-0.003*flex+0.004*slip)
         spine[1] += V(-0.003*sway*walk-0.003*turn,0.004*gather,0.008*flex+0.012*hump)
@@ -188,7 +259,14 @@ enum Squirrel {
                       0.014*slip-0.012*air*(1-ramp(0.7,1,u)))
         if bound > 0 {
             let bend = bend(pose.stride)
-            for i in spine.indices {spine[i] += bend[i]*bound}
+            for i in spine.indices {spine[i] += bend[i]*(bound*(1-leap.own))}
+        }
+        if leap.own > 0 || leap.press > 0 {
+            // Drawn together with a round back, then one long line from the nose to the tail. As it catches hold
+            // the weight goes on and folds it up once more.
+            let gather = 1.7*leap.gather-1.15*leap.stretch-0.35*leap.spread+0.8*leap.press
+            let along: [Float] = [0.015,0.008,0,-0.008,-0.010,-0.012], arch: [Float] = [-0.004,0.009,0.011,0.003,-0.001,0]
+            for i in spine.indices {spine[i] += V(0,along[i],arch[i])*gather}
         }
         // The shoulder blade glides after a long reach, and the hip after a long push.
         func gliding(_ root: V, _ end: V, _ long: Float, _ most: Float) -> V {
@@ -219,12 +297,24 @@ enum Squirrel {
             // The hands land on the holds the simulation gives. A wider swing than the first
             // person paws use lets the reach read from behind.
             let across = grip.angle+s*(0.004+0.016*slip)/Course.radius
-            var paw = wood(across,grip.height+0.016*slip,0.0035+grip.lift*1.4)
-            if air > 0 {
-                // Side by side in front, the head between them, then down and apart to meet the new bark.
-                let meet = ramp(0.60,0.92,u)
-                let flying = at(V(s*mix(0.026,0.046,meet),mix(0.134,0.112,meet),mix(0.030,-0.004,meet)))
-                paw += (flying-paw)*air
+            let given = wood(across,grip.height+0.016*slip,0.0035+grip.lift*1.4)
+            var paw = given
+            if let rim = leap.rim, leap.own > 0 {
+                // The last hold is on the very edge. The body goes by over it.
+                paw += (edge(rim,0.02,s*0.030,ahead:0.137,behind:0.01)-paw)*leap.own
+            }
+            if leap.time >= 0 {
+                // Thrown out in front with the head between them, then wide, then ahead for the new bark. There
+                // they have hold while the body still comes on.
+                let long = V(s*0.024,0.137,0.026), wide = V(s*0.060,0.110,0.016), ahead = V(s*0.044,0.124,-0.012)
+                let flying = at(long+(wide-long)*leap.spread+(ahead-long)*leap.reach)
+                paw += (flying-paw)*ramp(0,0.12,leap.time)
+                if body.arrived {
+                    // Both at once, then the first of them goes on up.
+                    let hold = wood(pose.angle+s*0.038/Course.radius,pose.height+0.108,0.0035)
+                    paw += (hold-paw)*ramp(1.17,1.29,leap.time)
+                    paw += (given-paw)*ramp(1.33,1.40,leap.time)
+                }
             }
             let along = simd_normalize(forward+right*(s*(0.12+0.3*slip)))
             let hand = paw-along*0.0125+up*0.0052
@@ -237,27 +327,41 @@ enum Squirrel {
         for s: Float in [-1,1] {
             var root = at(Rig.hip(s)+spine[0]-Rig.spine[0])
             let foot = hindFoot(s,pose)
-            var toe = wood(foot.hold.angle+s*0.012*slip/Course.radius,foot.hold.height-0.018*slip,0.0035+foot.lift)
+            let given = wood(foot.hold.angle+s*0.012*slip/Course.radius,foot.hold.height-0.018*slip,0.0035+foot.lift)
+            var toe = given
             // The long foot lies on the bark with its toes turned out.
             var along = simd_normalize(forward+right*(s*(0.52+0.25*slip)))
             var heel = toe-along*0.0325+up*0.0095
-            if air > 0 {
-                // They push off, trail close together below the root of the tail, and swing through under
-                // the belly to land.
-                let meet = ramp(0.52,0.94,u), trailing = ramp(0.14,0.36,u), under = sin(.pi*meet)
-                let flying = at(V(s*mix(mix(0.034,0.019,trailing),0.044,meet),mix(-0.168,-0.026,meet),mix(0.026,-0.002,meet)-0.026*under))
-                let pushed: V = right*(s*0.10)-forward, reaching: V = forward+right*(s*0.35)
-                let trail = simd_normalize(simd_mix(pushed,reaching,V(repeating:meet))-up*(0.9*under))
-                toe += (flying-toe)*air
-                along = simd_normalize(simd_mix(along,trail,V(repeating:air)))
-                heel = toe-along*0.0325+up*(0.0095*(1-air*(1-meet)))
+            if let rim = leap.rim, leap.own > 0 {
+                // Both feet come down together behind the hands and hold until the legs are straight.
+                toe += (edge(rim,0.075,s*0.036,ahead:0.012,behind:0.178)-toe)*leap.own
+                along = simd_normalize(simd_mix(along,simd_normalize(level+right*(s*0.30)),V(repeating:leap.own)))
+                heel = toe-along*0.0325+up*(0.0095+0.016*ramp(-0.04,0.10,leap.past))
+            }
+            if leap.time >= 0 {
+                // They let go, trail in one line with the back, open wide, and swing through under the belly to land.
+                let meet = ramp(0.93,1.24,leap.time), under = sin(.pi*meet), wide = leap.spread
+                let trail = V(s*mix(0.022,0.064,wide),mix(-0.178,-0.160,wide),0.036), land = V(s*0.044,-0.030,0.004-0.030*under)
+                let flying = at(trail+(land-trail)*meet), free = ramp(0.02,0.13,leap.time)
+                let pushed: V = right*(s*mix(0.10,0.75,wide))-forward, reaching: V = forward+right*(s*0.35)
+                let point = simd_normalize(simd_mix(pushed,reaching,V(repeating:meet))-up*(0.9*under))
+                toe += (flying-toe)*free
+                along = simd_normalize(simd_mix(along,point,V(repeating:free)))
+                heel = toe-along*0.0325+up*mix(0.018*(1-free),0.0095,meet)
+                if body.arrived {
+                    // The feet find the bark a moment after the hands.
+                    let step = wood(pose.angle+s*0.044/Course.radius,pose.height-0.034,0.0035)
+                    toe += (step-toe)*ramp(1.24,1.34,leap.time)
+                    toe += (given-toe)*ramp(1.35,1.40,leap.time)
+                    heel = toe-along*0.0325+up*(0.0095*meet)
+                }
             }
             // A heel drawn up to the hip would leave the knee free to spin about it.
             let tucked = max(0,0.034-simd_distance(root,heel))
             heel += (right*(s*0.6)-forward*0.8)*tucked
             root = gliding(root,heel,Rig.leg.0+Rig.leg.1,0.016)
             // Stretched out behind, the knees stay in below the hips.
-            let long = air*(1-ramp(0.52,0.9,u))
+            let long = leap.time < 0 ? 0 : ramp(0,0.1,leap.time)*(1-ramp(0.86,1.2,leap.time))
             let bend = joint(root,heel,Rig.leg.0,Rig.leg.1,towards:right*(s*(0.80-0.60*long))+forward*(0.95-0.55*long)-up*(0.60+0.30*long))
             all += [Segment(a:root,b:bend,up:up),Segment(a:bend,b:heel,up:up),Segment(a:heel,b:toe,up:up)]
         }
@@ -269,6 +373,8 @@ enum Squirrel {
         let settling = (1-ramp(0.05,0.9,pose.stride))
             * (pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < 3.5 ? 1 : 0)
         let flare = max(settling*(1-air),air*ramp(0.6,0.95,u))
+        // It turns against the way the body swings round, as an arm does on a wire.
+        let rudder = leap.rudder*air
         // In the air a slow wave runs down it, with which the squirrel steers.
         let shape = (0..<Rig.tailBones).map {i -> V in
             let t = Float(i+1)/Float(Rig.tailBones)
@@ -276,7 +382,9 @@ enum Squirrel {
             let calm = 1-0.65*min(1,pose.rush)*(1-air)
             var rise = mix((0.34-0.75*t+0.50*t*t)*calm,0.03+0.10*sin(.pi*(t-0.9*u)),air), side = mix((0.42*sin(.pi*t*1.1)-0.10*t)*calm-turn*0.35*t,0.17*sin(.pi*(1.3*t-1.5*u)),air)
             rise += flare*(0.12+0.40*t)+slip*0.30*t
-            side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)
+            side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)+rudder*(0.25+0.6*t)
+            // The jerk of the leap leaves it low, that of the landing throws it up over the back.
+            rise += -0.35*leap.gather*t+leap.press*(0.35+0.75*t)
             return simd_normalize(-forward+up*rise+right*side)
         }
         let start = at(Rig.tailRoot+spine[0]-Rig.spine[0])
@@ -311,7 +419,8 @@ enum Squirrel {
         for i in 0..<Rig.tailBones {
             // In the air the hair parts to both sides, and the brush lies on it flat and wide.
             var piece = Segment(a:line[i],b:line[i+1],up:up)
-            (piece.wide,piece.deep) = (1+0.28*air,1-0.25*air)
+            let flat = air*(0.35+0.65*leap.spread)
+            (piece.wide,piece.deep) = (1+0.42*flat,1-0.30*flat)
             all.append(piece)
         }
         return all

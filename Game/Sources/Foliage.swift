@@ -286,8 +286,8 @@ extension Grove {
     /// Oak.swift bends the boughs down below the same line.
     private func roof(_ p: V) -> Float {
         guard bark.course.top == .broken else {return .infinity}
-        let out = hypotf(p.x,p.z), far = max(0,out-3.4)
-        return out<6.5 ? bark.course.length-0.25-0.12*out-0.9*far*far : .infinity
+        let out = hypotf(p.x,p.z)
+        return out<6.5 ? bark.course.length-0.25-Self.dip(out) : .infinity
     }
 
     /// What the shoots of one spray have in common.

@@ -16,6 +16,7 @@
 #include "Tracing.h"
 #include "Pine.h"
 #include "Visitor.h"
+#include "Dust.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.
@@ -123,7 +124,6 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     if(!solid) {
         there=at.origin.w;
         if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,1.f-f.look.w*1.6f);
-        if(i.kind>=1.f && i.kind<1.5f)there=min(there,outOfTheWay(p,f));
         there=grained(i.clip.xy,there,f);
         if(there<=0.f)discard_fragment();
     }

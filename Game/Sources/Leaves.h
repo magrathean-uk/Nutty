@@ -264,37 +264,20 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     o.clip=float4(0,0,-1,1);
     // The wind never carries one further than a metre, so those long gone need no more sums.
     float3 still=l.anchor+at.origin.xyz;
-    if(l.slot>0 && length(f.eyeTime.xyz-still)>leaves0(l.slot)+1.f)return o;
+    // The next tree is drawn as if it stood a little further off, see Renderer.swift.
+    float shift=float(at.part.z)*.01f;
+    if(l.slot>0 && length(f.eyeTime.xyz-still)+shift>leaves0(l.slot)+1.f)return o;
     float4 weight=weights[id];
     float3 foot=still+bendOak(weight,f.breeze);
     const bool birch=at.part.y>>4==2;
     if(birch)foot+=birchHang(weight,l.age,f);
     float3 toEye=f.eyeTime.xyz-foot;
-    float far=length(toEye);
-    // From behind the squirrel no leaf may hang between it and the eye. Those that would draw in.
-    // And none lies on the lens, where it would shut out everything for a frame or two.
-    if(far<1.6f) {
-        float3 to=foot+turned(l.turn,float3(0,l.length*.5f,0))-f.eyeTime.xyz;
-        // In a leap from behind it swings through the outer sprays of the next tree at ten metres a second. There
-        // they draw in sooner, or a whole one stands before the picture from one frame to the next.
-        float swift=f.clear.w*saturate(f.skyShift.w*2.f);
-        float left=smoothstep(.13f+.32f*swift,.34f+1.0f*swift,length(to));
-        l.length*=left;
-        // A shoot that only grew shorter would hang in the air by itself.
-        if(l.cell>=48 && swift>.05f && left<.72f)return o;
-        if(l.length<.004f)return o;
-    }
-    if(f.clear.w>0.f && far<1.6f) {
-        float3 way=f.clear.xyz-f.eyeTime.xyz, to=foot+turned(l.turn,float3(0,l.length*.5f,0))-f.eyeTime.xyz;
-        float s=dot(to,way)/dot(way,way), off=length(to-way*saturate(s)), wide=mix(.13f,.17f,saturate(s));
-        l.length*=1.f-f.clear.w*(1.f-smoothstep(wide,wide+.15f,off))*(1.f-smoothstep(.95f,1.25f,s));
-        if(l.length<.004f)return o;
-    }
+    float far=length(toEye), rank=far+shift;
     float autumn=turning(at.tone.w,l.own,l.chance);
     float3 p,n,side;
-    float stays=leafStays(l.slot,far);
+    float stays=leafStays(l.slot,rank);
     if(stays<=0.f)return o;
-    if(l.cell<48)l.length*=stays*leafGain(far)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
+    if(l.cell<48)l.length*=stays*leafGain(rank)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
     if(l.cell>=48) {
         // The shoot: a bent ribbon that faces the eye, thick where it starts from a node. The last
         // one ends in a bud.
@@ -328,7 +311,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
         // The lower end of a hanging twig swings further than its upper one.
         if(birch)p+=birchHang(weight,mix(l.age,l.twist*.5f+.5f,line),f)-birchHang(weight,l.age,f);
         // It is thinner than a pixel long before its leaves have gone, and fades within that.
-        float going=l.slot==0 ? 1.f : 1.f-smoothstep(leaves0(l.slot)-7.f,leaves0(l.slot),far);
+        float going=l.slot==0 ? 1.f : 1.f-smoothstep(leaves0(l.slot)-7.f,leaves0(l.slot),rank);
         o.kind=half4(2,l.age,l.own,half(half0/drawn*going));
         o.crease=half2(half(x),half(bud && t>.96f ? 1 : 0));
         o.uv=float2(line,l.ripple>.9f ? 1.f : 0.f);
@@ -336,7 +319,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
         device const float4* shape=reinterpret_cast<device const float4*>(list)+l.cell*6;
         float4 head=shape[0];
         float foot0=shape[5].y, u, v, rib;
-        float fine=stage==0 ? leafFine(far) : 0.f, folded=stage<2 ? leafFolded(far,l.chance) : 0.f;
+        float fine=stage==0 ? leafFine(rank) : 0.f, folded=stage<2 ? leafFolded(rank,l.chance) : 0.f;
         if(stage==0) {
             if(corner>=15)return o;
             float4 row=shape[1+corner/3];
@@ -351,7 +334,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
             rib=corner<2 ? shape[1].y : foot0;
         }
         // Far away a blade's own flutter is about a pixel. There it goes with its twig alone.
-        float loose=stage==0 ? 1.f : 1.f-smoothstep(5.5f,10.f,far);
+        float loose=stage==0 ? 1.f : 1.f-smoothstep(5.5f,10.f,rank);
         Bent b=bent(l,head,foot0,u,v,rib,u<rib ? rib-head.z : head.w-rib,fine,folded,foot,weight,f,loose);
         p=b.p;n=b.n;side=b.side;
         o.uv=(float2(l.cell%8,l.cell/8)+float2(u,v))/float2(8,6);

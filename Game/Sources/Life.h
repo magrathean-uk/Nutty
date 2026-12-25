@@ -26,7 +26,7 @@ inline float3 lifeLight(float3 base,float3 N,float3 V,float3 p,float3 own,float 
 // Trees that come into view arrive grain by grain, and nothing is seen through the forest floor.
 inline bool lifeGone(float4 clip,float3 p,constant Frame& f,constant Place& at) {
     float grain=fract(52.9829189f*fract(dot(clip.xy,float2(.06711056f,.00583715f))));
-    if(min(at.origin.w,outOfTheWay(p,f))<=grain)return true;
+    if(at.origin.w<=grain)return true;
     float3 d=f.eyeTime.xyz-p;
     if(f.look.w>0.f && dot(d,d)>2.2f && grain<f.look.w*1.6f)return true;
     return p.y<f.eyeTime.y-f.floor.x;

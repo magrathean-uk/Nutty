@@ -358,6 +358,7 @@
 		0D3D87391F46400361BC873B /* RunRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRecord.swift; sourceTree = "<group>"; };
 		10420C0240EA0E2D577466F4 /* FarSprays.ktx */ = {isa = PBXFileReference; path = FarSprays.ktx; sourceTree = "<group>"; };
 		160AF1291FF64759B4150160 /* VisitorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitorModel.swift; sourceTree = "<group>"; };
+		1761994DB932752334D0A995 /* Dust.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Dust.h; sourceTree = "<group>"; };
 		1882EA41221AF6DA76167A43 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		18929312B6040708694AF49F /* Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presentation.swift; sourceTree = "<group>"; };
 		1A664CC1D5FC7BB11B87924F /* LifeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeModel.swift; sourceTree = "<group>"; };
@@ -582,6 +583,7 @@
 				427AB8C85655B80B4F267E47 /* Climb.swift */,
 				84EE935FA4514D439F8870D4 /* Common.h */,
 				60BAD6AB17388A6030D7B2E5 /* Daylight.swift */,
+				1761994DB932752334D0A995 /* Dust.h */,
 				FCB4F7A0D94774A44664A714 /* FarWood.h */,
 				0796FB3129A14712408EAAC7 /* FarWood.swift */,
 				7D7B777A2984EB7C87305824 /* FarWoodModel.swift */,
@@ -993,6 +995,7 @@
 				"$(SRCROOT)/Sources/Bee.h",
 				"$(SRCROOT)/Sources/Birch.h",
 				"$(SRCROOT)/Sources/Common.h",
+				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
 				"$(SRCROOT)/Sources/Fur.h",
@@ -1035,6 +1038,7 @@
 				"$(SRCROOT)/Sources/Bee.h",
 				"$(SRCROOT)/Sources/Birch.h",
 				"$(SRCROOT)/Sources/Common.h",
+				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
 				"$(SRCROOT)/Sources/Fur.h",
@@ -1077,6 +1081,7 @@
 				"$(SRCROOT)/Sources/Bee.h",
 				"$(SRCROOT)/Sources/Birch.h",
 				"$(SRCROOT)/Sources/Common.h",
+				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
 				"$(SRCROOT)/Sources/Fur.h",

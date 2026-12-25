@@ -179,6 +179,7 @@ final class FoliageModel: ScenePart {
               eye: SIMD3<Float>, colour: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         let classes = LeafLevels.thinned.count+1
+        let shift = Float(place.part.z)*0.01
         // For each level the runs of each class, in the order of the list.
         var groups = Array(repeating:Array(repeating:[(first: Int, count: Int, far: Float)](),count:classes),count:levels.count)
         for piece in leaves.pieces {
@@ -186,7 +187,7 @@ final class FoliageModel: ScenePart {
             if let volume, !volume.touches(box,at:foot) || (box.limb>=0 && gone.contains(box.limb))
                 || (place.origin.w>=1 && Self.hidden(box,from:eye-foot,top:leaves.top)) {continue}
             // From the nearest that a leaf of this piece can be.
-            let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
+            let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))+shift
             let level = gap<LeafLevels.near ? 0 : gap<LeafLevels.close ? 1 : gap<LeafLevels.middle ? 2 : 3
             let left = classes-LeafLevels.thinned.filter {gap >= $0.from}.count
             for part in 0..<left where piece.parts[part].count>0 {

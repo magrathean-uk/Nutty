@@ -75,6 +75,8 @@ struct Pops {
         var run = Ascent(.endless,seed:seed), last = run, frame = 0
         var poses = [(second: Double, pose: ViewPose, origin: SIMD3<Float>, axes: SIMD4<Float>)](), foot = SIMD3<Float>.zero, leap = 0.0, landed = 0.0
         run.start()
+        // As the game does it. The next tree stands there long before the last limb is passed.
+        for number in 1...2 {run.expect(forest.tree(number),number:number)}
         while run.phase == .climbing && (landed == 0 || Double(frame)/60 < landed+1.5) {
             for _ in 0..<2 {
                 last = run

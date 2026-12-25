@@ -1201,14 +1201,21 @@ struct Grove {
         }
     }
 
+    /// How far below the edge the path of a leap runs, so many metres out. The camera comes after the squirrel
+    /// and lower than it, so nothing may grow in its way either.
+    static func dip(_ out: Float) -> Float {
+        let far = max(0,out-3.4), near = max(0,out-2.6)
+        return 0.12*out+max(0.9*far*far,1.2*near*near/(near+0.25))
+    }
+
     /// The squirrel leaps off a broken top in any direction. Boughs that grow this high level off
     /// below its path instead of crossing it.
     func underLeap(_ p: V) -> V {
         guard bark.course.top == .broken else {return p}
         // The trees around stand well clear of it and may grow on.
-        let out = hypotf(p.x,p.z), far = max(0,out-3.4)
+        let out = hypotf(p.x,p.z)
         guard out < 6.5 else {return p}
-        let bend: Float = 0.3, roof = bark.course.length-0.45-0.12*out-0.9*far*far
+        let bend: Float = 0.3, roof = bark.course.length-0.45-Self.dip(out)
         let over = p.y-(roof-bend)
         return over > 0 ? V(p.x,roof-bend*exp(-over/bend),p.z) : p
     }

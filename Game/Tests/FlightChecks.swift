@@ -77,8 +77,10 @@ struct FlightChecks {
                 }
             }
         }
-        for seed:UInt32 in [7,2,3] {run(bark,seed:seed)}
-        for number in 0..<2 {beside(Bark(bark,course:Forest(seed:7).tree(number)))}
+        // A number as a third word looks at one run only, for a quick answer.
+        let only = CommandLine.arguments.dropFirst(3).first.flatMap {UInt32($0)}
+        for seed:UInt32 in only.map({[$0]}) ?? [7,2,3] {for wild in [false,true] {run(bark,seed:seed,wild:wild)}}
+        for rate: Float in [60,80,120] {seams(seed:7,rate:rate,bark)}
         print("Through its eyes and from behind, the most that a sixtieth of a second changes the speed",kick,"m/s, the turning",twist,"rad/s",worst)
         print("The squirrel lies at most",aside,"to the side and",under,"below or above the middle, of half a screen")
         expect(kick.max() < 1.3,"the camera jerks")
@@ -143,110 +145,189 @@ struct FlightChecks {
         }
     }
 
-    /// A run over two trees from behind, with the pilot of the audits at the controls and at full speed. The
-    /// camera may not answer to a limb at all. It keeps its distance, and whatever wood comes between it and
-    /// the animal goes out of the way. The limbs ahead are all there.
-    static func run(_ bark: Bark, seed: UInt32) {
-        var run = Ascent(.endless,seed:seed), last = run, barks: [Int:Bark] = [:]
-        var eyes = [V](), looks = [V](), ends = [Int](), hard = Set<Int>(), covered = 0, frames = 0, through: Float = 0, ahead: Float = 1, near: Float = 9, far: Float = 0
-        var side: Float = 0, high: Float = 0, groves: [Int:[V]] = [:]
+    /// Wood and leaves near the trunk, by slices of a tenth of a metre from the foot up.
+    struct Near {
+        var wood: [[V]], leaves: [[V]]
+        static let slice: Float = 0.1
+        init(_ bark: Bark) {
+            let grove = Grove(bark:bark), count = Int((bark.course.length+4)/Self.slice)
+            var wood = [[V]](repeating:[],count:count), leaves = wood
+            func put(_ p: V, _ list: inout [[V]]) {
+                let k = Int(p.y/Self.slice)
+                if p.y >= 0, k < count, hypotf(p.x,p.z) < 4 {list[k].append(p)}
+            }
+            // Triangles are long on a straight twig, so their middles count as well.
+            let v = grove.wood.vertices, order = grove.wood.indices
+            func at(_ i: UInt32) -> V {let p = v[Int(i)].position;return V(p.x,p.y,p.z)}
+            for i in stride(from:0,to:grove.limbRanges.last!.wood,by:3) {
+                let (a,b,c) = (at(order[i]),at(order[i+1]),at(order[i+2]))
+                put(a,&wood);put((a+b)/2,&wood);put((b+c)/2,&wood)
+            }
+            for leaf in grove.leaves.vertices.map({LeafRecord($0)}) {
+                for t: Float in [0,0.5,1] {put(leaf.anchor+leaf.pose.act(V(0,leaf.length*t,0)),&leaves)}
+            }
+            for leaf in Life(grove).leaves where leaf.limb >= 0 {for i in [1,7,13,16] {put(Life.corner(leaf,i),&leaves)}}
+            (self.wood,self.leaves) = (wood,leaves)
+        }
+        static func between(_ low: Float, _ high: Float, _ list: [[V]], _ body: (V) -> Void) {
+            let a = max(0,Int(low/slice)), b = min(list.count-1,Int(high/slice))
+            if a <= b {for k in a...b {list[k].forEach(body)}}
+        }
+    }
+    /// The nearest wood and leaf to the lens, and to the lines from it to the head, the back and the hips.
+    static func room(_ view: ChaseView, _ near: Near, _ foot: V) -> (wood: Float, leaf: Float, line: Float, leafLine: Float) {
+        let eye = view.eye-foot, chest = view.chest-foot
+        let goals = [(Float(0.09),Float(0)),(0,0.03),(0,-0.03),(-0.08,0)].map {chest+view.up*$0+view.right*$1}
+        let low = min(eye.y,chest.y)-0.35, high = max(eye.y,chest.y)+0.35
+        func least(_ list: [[V]]) -> (Float,Float) {
+            var lens: Float = 9, line: Float = 9
+            Near.between(low,high,list) {p in
+                let d = simd_distance(p,eye)
+                lens = min(lens,d)
+                guard d < 1.2 else {return}
+                for goal in goals {
+                    let way = goal-eye, along = simd_dot(p-eye,way)/simd_dot(way,way)
+                    if along > 0 && along < 0.82 {line = min(line,simd_distance(p,eye+way*along))}
+                }
+            }
+            return (lens,line)
+        }
+        let a = least(near.wood), b = least(near.leaves)
+        return (a.0,b.0,a.1,b.1)
+    }
+
+    /// A run over two trees from behind and at full speed. Every piece of wood is always there, so none may come
+    /// between the camera and the animal or touch the lens. `wild` turns back over each limb as soon as
+    /// the rules allow, which no way past a limb is harder for.
+    static func run(_ bark: Bark, seed: UInt32, wild: Bool) {
+        var run = Ascent(.endless,seed:seed), last = run, places: [Int:(bark: Bark, near: Near)] = [:]
+        var eyes = [V](), looks = [V](), hard = Set<Int>(), air = Set<Int>(), foot = V.zero, frames = 0, close = 0
+        var near: Float = 9, far: Float = 0, side: Float = 0, high: Float = 0
+        var least = [(value: Float, what: String)](repeating:(9,""),count:4), touched = [0,0,0,0]
+        func place(_ number: Int, _ course: Course) -> (bark: Bark, near: Near) {
+            if let there = places[number] {return there}
+            let own = Bark(bark,course:course), made = (own,Near(own))
+            places[number] = made
+            return made
+        }
         run.start()
         while run.tree < 2 && run.phase == .climbing {
-            for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
-            guard run.crossing == nil else {if ends.last != eyes.count {ends.append(eyes.count)};continue}
+            for _ in 0..<2 {last = run;_ = run.step(steer:wild ? back(run) : AuditDriver.steer(run))}
             let pose: ViewPose = {var p = ViewPose(from:last,to:run,blend:1);p.chase = 1;return p}()
-            if barks[run.tree] == nil {
-                let own = Bark(bark,course:run.climb.course)
-                barks[run.tree] = own
-                groves[run.tree] = limbs(own)
+            if last.tree != run.tree {foot += Flight.offset(top:last.climb.course.length,angle:last.crossingAngle!)}
+            let own = place(run.tree,run.climb.course), axis = V(0,1,0)
+            var flight: Flight?, other: (near: Near, foot: V)?, stand = foot
+            if let air = pose.crossing, let next = run.next {
+                let there = place(run.tree+1,next), leap = air.leap
+                flight = Flight(leap,progress:air.progress,out:(own.bark.stance(leap.launch.angle,leap.launch.height)+ViewPose.eyeOffset,
+                                                               there.bark.stance(leap.landing.angle,leap.landing.height)+ViewPose.eyeOffset),slope:Flight.slope(own.bark,leap.launch))
+                let way = Flight.offset(top:run.climb.course.length,angle:leap.landing.angle)
+                other = (there.near,flight!.arrived ? .zero : way)
+                if flight!.arrived {stand += way}
             }
-            let own = barks[run.tree]!, radial = Course.radial(pose.angle), axis = V(0,1,0)
-            let shift = pose.reaction, pitch = ViewPose.pitch+shift.w
-            let eye = radial*(own.stance(pose.angle,pose.height)+ViewPose.eyeOffset+shift.z)+axis*(pose.height+shift.y)+Course.tangent(pose.angle)*shift.x
-            let view = ChaseView(pose,flight:nil,bark:own,eye:eye,forward:axis*cos(pitch)-radial*sin(pitch),
-                                 up:radial*cos(pitch)+axis*sin(pitch),right:Course.tangent(pose.angle))
+            let ground = flight?.arrived == true ? places[run.tree+1]!.bark : own.bark
+            let radial = Course.radial(pose.angle), shift = pose.reaction, pitch = ViewPose.pitch+shift.w
+            let eye = flight?.eye ?? radial*(ground.stance(pose.angle,pose.height)+ViewPose.eyeOffset+shift.z)+axis*(pose.height+shift.y)+Course.tangent(pose.angle)*shift.x
+            let view = ChaseView(pose,flight:flight,bark:ground,eye:eye,forward:flight?.forward ?? axis*cos(pitch)-radial*sin(pitch),
+                                 up:flight?.up ?? radial*cos(pitch)+axis*sin(pitch),right:flight?.right ?? Course.tangent(pose.angle))
             // A blow and a slip are meant to be felt.
             if run.slip != nil || pose.reaction != .zero {hard.insert(eyes.count)}
-            eyes.append(view.eye)
+            if flight != nil {air.insert(eyes.count)}
+            eyes.append(view.eye+stand)
             looks.append(view.forward)
             frames += 1
             let to = view.chest-view.eye, tall = ViewPose.projectionScale(aspect:0.46), deep = simd_dot(to,view.forward)
-            (near,far) = (min(near,simd_length(to)),max(far,simd_length(to)))
+            if flight == nil {(near,far) = (min(near,simd_length(to)),max(far,simd_length(to)))}
             side = max(side,abs(simd_dot(to,view.right))/(deep*tall*0.46))
             high = max(high,abs(simd_dot(to,view.up))/(deep*tall))
-            let seen = sight(view,groves[run.tree]!,height:pose.height,stance:own.stance(pose.angle,pose.height))
-            (through,ahead) = (max(through,seen.through),min(ahead,seen.ahead))
-            if seen.hides {covered += 1}
-        }
-        var jolt: Float = 0, sway: Float = 0
-        for i in stride(from:1,to:eyes.count-1,by:1) where !ends.contains(where:{abs($0-i) < 2}) && !(i-2...i+2).contains(where:hard.contains) {
-            jolt = max(jolt,simd_length(eyes[i+1]-eyes[i]*2+eyes[i-1])*60)
-            sway = max(sway,simd_distance(looks[i+1],looks[i])*60)
-        }
-        print("Run",seed,"from behind:",frames,"frames over",run.tree,"trees,",run.metres,"m. Most change of speed",jolt,"m/s, of the look",sway,"rad/s. From the back",near,"to",far,
-              "m. Wood in between in",covered,"frames, at most",through,"of it drawn. Least of a limb ahead",ahead)
-        expect(run.tree == 2,"the run from behind ends early")
-        expect(jolt < 0.6,"the camera from behind jolts")
-        expect(near > 0.5 && far < 0.8,"the camera from behind comes too close or falls behind")
-        expect(side < 0.75 && high < 0.85,"the squirrel leaves the picture in a run")
-        expect(through < 0.35,"wood hides the squirrel")
-        expect(ahead == 1,"a limb ahead is not all there")
-    }
-
-    /// The wood of the limbs near the trunk, from the foot up.
-    static func limbs(_ bark: Bark) -> [V] {
-        Grove(bark:bark).wood.vertices.compactMap {
-            let p = V($0.position.x,$0.position.y,$0.position.z)
-            return $0.position.w >= 1 && $0.position.w < 1.5 && hypotf(p.x,p.z) < 1.2 ? p : nil
-        }.sorted {$0.y < $1.y}
-    }
-    /// What the limbs do to the view: whether wood lies between the eye and the head, the back or the hips,
-    /// how much of it is drawn there, and the least that is drawn of any limb further up.
-    static func sight(_ view: ChaseView, _ wood: [V], height: Float, stance: Float) -> (hides: Bool, through: Float, ahead: Float) {
-        var low = 0, top = wood.count, hides = false, through: Float = 0, ahead: Float = 1
-        while low < top {let m = (low+top)/2;if wood[m].y < view.eye.y-0.1 {low = m+1} else {top = m}}
-        for p in wood[low...] {
-            if p.y > height+2.5 {break}
-            let there = ChaseView.shown(p,eye:view.eye,chest:view.chest)
-            if p.y > height+0.25 {ahead = min(ahead,there);continue}
-            // The foot of a limb stays on the bark, where it hides nothing.
-            guard hypotf(p.x,p.z) > stance+0.07 else {continue}
-            for (up,across) in [(Float(0.09),Float(0)),(0,0.03),(0,-0.03),(-0.08,0)] {
-                let goal = view.chest+V(0,up,0)+view.right*across, line = goal-view.eye
-                let along = simd_dot(p-view.eye,line)/simd_dot(line,line)
-                guard along > 0 && along < 0.75, simd_distance(p,view.eye+line*along) < 0.03 else {continue}
-                hides = true
-                through = max(through,there)
-            }
-        }
-        return (hides,through,ahead)
-    }
-    /// Past every limb of a tree, turning in over it as early as the rules allow. The pilot never comes so close.
-    static func beside(_ bark: Bark) {
-        let wood = limbs(bark), axis = V(0,1,0), pitch = ViewPose.pitch
-        var places = 0, covered = 0, through: Float = 0, ahead: Float = 1
-        for limb in bark.course.boughs {
-            for side: Float in [-0.9,-0.4,0,0.4,0.9] {
-                for k in 0..<12 {
-                    let angle = limb.angle+side*(limb.halfWidth+Climb.Tuning.bodyHalfWidth)
-                    let height = limb.height+limb.radius+Climb.Tuning.bodyHalfLength+Float(k)*0.05
-                    guard height < bark.course.length else {continue}
-                    var pose = ViewPose(height:height,angle:angle,stride:height/0.42,time:0)
-                    (pose.course,pose.boughs,pose.chase) = (bark.course,bark.course.boughs,1)
-                    let radial = Course.radial(angle), stance = bark.stance(angle,height)
-                    let view = ChaseView(pose,flight:nil,bark:bark,eye:radial*(stance+ViewPose.eyeOffset)+axis*height,
-                                         forward:axis*cos(pitch)-radial*sin(pitch),up:radial*cos(pitch)+axis*sin(pitch),right:Course.tangent(angle))
-                    let seen = sight(view,wood,height:height,stance:stance)
-                    places += 1
-                    if seen.hides {covered += 1}
-                    (through,ahead) = (max(through,seen.through),min(ahead,seen.ahead))
+            func look(_ near: Near, _ foot: V, _ whose: Int) {
+                let r = room(view,near,foot)
+                if r.wood < 0.5 && flight == nil {close += 1}
+                for (i,x) in [r.wood,r.leaf,r.line,r.leafLine].enumerated() {
+                    if x < least[i].value {
+                        least[i] = (x,String(format:"%.2f m%@ on tree %d, the eye %.2f m from its axis at %.2f m",run.climb.height,pose.crossing.map {String(format:", %.2f of the leap",$0.progress)} ?? "",whose,
+                                              hypotf(view.eye.x-foot.x,view.eye.z-foot.z),view.eye.y-foot.y))
+                    }
+                    if x < limits[i] {touched[i] += 1}
                 }
             }
+            look(own.near,flight?.arrived == true ? -Flight.offset(top:run.climb.course.length,angle:pose.crossing!.leap.landing.angle) : .zero,run.tree)
+            if let other {look(other.near,other.foot,run.tree+1)}
         }
-        print("Close over the limbs:",places,"places, wood in between in",covered,"of them, at most",through,"of it drawn. Least of a limb ahead",ahead)
-        expect(covered > 100,"no limb came in between, so nothing was tested")
-        expect(through < 0.35,"wood hides the squirrel beside a limb")
-        expect(ahead == 1,"a limb ahead is not all there")
+        var jolt: Float = 0, rough = 0, leap: Float = 0, sway: Float = 0
+        for i in stride(from:1,to:eyes.count-1,by:1) where !(i-2...i+2).contains(where:hard.contains) {
+            let change = simd_length(eyes[i+1]-eyes[i]*2+eyes[i-1])*60
+            if (i-1...i+1).contains(where:air.contains) {leap = max(leap,change)} else if change > jolt {(jolt,rough) = (change,i)}
+            sway = max(sway,simd_distance(looks[i+1],looks[i])*60)
+        }
+        print("Run",seed,wild ? "back over every limb:" : "from behind:",frames,"frames over",run.tree,"trees, hearts",run.hearts,run.metres,"m. Most change of speed",jolt,"m/s in frame",rough,"in the leap",leap,"m/s, of the look",sway,"rad/s. From the back",near,"to",far,"m, to the side",side,"with a limb within half a metre in",close,"frames")
+        for (i,what) in ["wood at the lens","a leaf at the lens","wood before the animal","a leaf before it"].enumerated() {
+            print("  least room for",what,least[i].value,"m at",least[i].what,"| under",limits[i],"in",touched[i],"frames")
+        }
+        expect(run.tree == 2,"the run from behind ends early")
+        expect(jolt < 0.6,"the camera from behind jolts")
+        expect(leap < 1.3,"the camera from behind jolts in the leap")
+        expect(close > 100,"no limb came near, so nothing was tested")
+        expect(near > 0.5 && far < 0.8,"the camera from behind comes too close or falls behind")
+        expect(side < 0.75 && high < 0.85,"the squirrel leaves the picture in a run")
+        expect(touched[0] == 0,"a limb touches the lens")
+        expect(touched[2] == 0,"wood hides the squirrel")
+        expect(touched[1] == 0,"a leaf lies on the lens")
+        expect(touched[3] == 0,"a leaf hides the squirrel")
+    }
+    /// Metres that wood and leaves keep from the lens, and from the lines to the squirrel.
+    static let limits: [Float] = [0.10,0.08,0.03,0.02]
+    /// The pilot, but on open bark it turns back over the limb it has just left behind.
+    static func back(_ run: Ascent) -> Float {
+        let climb = run.climb, steer = AuditDriver.steer(run,lapses:false)
+        guard run.crossing == nil, run.slip == nil else {return steer}
+        let above = climb.boughs.map {$0.height-climb.height}.filter {$0 > -0.05}.min() ?? 9
+        let below = climb.boughs.filter {$0.height < climb.height && climb.height-$0.height < 2.2}
+        guard above > max(1.6,climb.speed*0.85),
+              let left = below.min(by:{abs(Climb.wrap($0.angle-climb.angle)) < abs(Climb.wrap($1.angle-climb.angle))}) else {return steer}
+        return max(-1,min(1,Climb.wrap(left.angle-climb.angle)*4))
+    }
+
+    /// The eye from the last second on one tree to the first on the next, at a rate that does not fit the ticks.
+    /// Where the leap begins and where it ends no step may differ from its neighbours.
+    static func seams(seed: UInt32, rate: Float, _ bark: Bark) {
+        var run = Ascent(.endless,seed:seed), last = run, foot = V.zero, tick = 0
+        run.start()
+        while run.climb.height < run.climb.course.length-1.5 {last = run;_ = run.step(steer:AuditDriver.steer(run));tick += 1}
+        let trees = [run.climb.course,Forest(seed:seed).tree(1)].map {Bark(bark,course:$0)}
+        var worst: (step: Float, where: Float) = (0,0), seam: Float = 0
+        for behind in [false,true] {
+            var run = run, last = last, tick = tick, eyes = [(eye: V, at: Float)](), now = Float(tick), landed = 0
+            foot = .zero
+            while landed < 40 {
+                now += Climb.Tuning.ticksPerSecond/rate
+                while Float(tick) < now {last = run;_ = run.step(steer:AuditDriver.steer(run));tick += 1}
+                var pose = ViewPose(from:last,to:run,blend:now-Float(tick)+1)
+                pose.chase = behind ? 1 : 0
+                if run.tree > 0 {landed += 1}
+                let way = Flight.offset(top:trees[0].course.length,angle:pose.crossing?.leap.landing.angle ?? run.cameFrom ?? 0)
+                let own = pose.crossing == nil && run.tree > 0 ? trees[1] : trees[0], radial = Course.radial(pose.angle), axis = V(0,1,0)
+                let flight = pose.crossing.map {air in Flight(air.leap,progress:air.progress,
+                    out:(trees[0].stance(air.leap.launch.angle,air.leap.launch.height)+ViewPose.eyeOffset,trees[1].stance(air.leap.landing.angle,air.leap.landing.height)+ViewPose.eyeOffset),slope:Flight.slope(trees[0],air.leap.launch))}
+                let shift = pose.reaction, pitch = ViewPose.pitch+shift.w
+                var eye = flight?.eye ?? radial*(own.stance(pose.angle,pose.height)+ViewPose.eyeOffset+shift.z)+axis*(pose.height+shift.y)
+                if behind {
+                    eye = ChaseView(pose,flight:flight,bark:flight?.arrived == true ? trees[1] : own,eye:eye,forward:flight?.forward ?? axis*cos(pitch)-radial*sin(pitch),
+                                    up:flight?.up ?? radial*cos(pitch)+axis*sin(pitch),right:flight?.right ?? Course.tangent(pose.angle)).eye
+                }
+                foot = flight?.arrived == true || pose.crossing == nil && run.tree > 0 ? way : .zero
+                eyes.append((eye+foot,pose.crossing?.progress ?? (run.tree > 0 ? 2 : -1)))
+            }
+            for i in 1..<eyes.count-1 {
+                let edge = simd_length(eyes[i+1].eye-eyes[i].eye*2+eyes[i-1].eye)
+                if edge > worst.step {worst = (edge,eyes[i].at)}
+                // The three pictures about the edge and those about the landing.
+                func ends(_ k: Int) -> Bool {(eyes[k].at < 0) != (eyes[k+1].at < 0) || (eyes[k].at < 1.5) != (eyes[k+1].at < 1.5)}
+                if ends(i-1) || ends(i) {seam = max(seam,edge)}
+            }
+        }
+        print("At",rate,"pictures a second the step of the eye changes by at most",worst.step*1000,"mm, at",worst.where,"and where the leap begins and ends by",seam*1000)
+        expect(seam < 0.006,"the leap begins or ends with a jerk at \(rate) pictures a second")
     }
 
     /// Wood that the path can come near, thinned to what matters at a hand's width.

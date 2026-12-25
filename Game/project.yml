@@ -37,6 +37,7 @@ targetTemplates:
           - "$(SRCROOT)/Sources/Bee.h"
           - "$(SRCROOT)/Sources/Birch.h"
           - "$(SRCROOT)/Sources/Common.h"
+          - "$(SRCROOT)/Sources/Dust.h"
           - "$(SRCROOT)/Sources/FarWood.h"
           - "$(SRCROOT)/Sources/Finds.h"
           - "$(SRCROOT)/Sources/Fur.h"

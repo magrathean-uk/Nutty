@@ -11,7 +11,7 @@ import Foundation
 @main
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
-    private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", menu}
+    private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", beside, menu}
     private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]
     private struct Key: Hashable {let view: View, variant: String}
@@ -24,7 +24,7 @@ struct CostChecks {
         precondition(w > 0 && h > 0 && loops >= 1)
         let chosen = env["COST_VIEW"].map {$0.split(separator:",").map(String.init)}
         let views = View.allCases.filter {chosen?.contains($0.rawValue) ?? true}
-        precondition(!views.isEmpty,"COST_VIEW takes eyes, behind, leap, leap-behind and menu")
+        precondition(!views.isEmpty,"COST_VIEW takes eyes, behind, leap, leap-behind, beside and menu")
         let output = URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent("stages.csv")
         guard let device = MTLCreateSystemDefaultDevice(), device.supportsCounterSampling(.atStageBoundary),
               let clock = device.counterSets?.first(where: {$0.name == MTLCommonCounterSet.timestamp.rawValue})
@@ -94,6 +94,14 @@ struct CostChecks {
             switch view {
             case .eyes: return climb
             case .behind: return climb.map {var p = $0;p.chase = 1;return p}
+            case .beside:
+                // All round the trunk with the next tree beside it, which the climb of the tests does not have.
+                return (0..<48).map { i in
+                    let height = 12+Float(i)*3.4
+                    var p = ViewPose(height:height,angle:Float(i)*2.4,stride:height/0.42,time:Float(i)/34)
+                    (p.course,p.boughs,p.finds,p.next,p.chase) = (old,old.boughs,old.finds,(new,0.2,1),1)
+                    return p
+                }
             case .leap, .leapBehind:
                 return (0..<48).map { i in
                     var p = ViewPose(height:old.length,angle:0.5,stride:old.length/0.42,time:Float(i)/34)

@@ -154,11 +154,16 @@ struct ArmPose {
             }
             // In the leap the arms belong to the squirrel. They reach ahead with the fingers wide.
             let right = V(f.rightX.x,f.rightX.y,f.rightX.z)*side, top = V(f.upY.x,f.upY.y,f.upY.z), look = V(f.look.x,f.look.y,f.look.z)
-            let line = simd_normalize(look*0.95+top*0.10-right*0.06), sky = simd_normalize(top-line*simd_dot(top,line)-look*0.12)
+            // They point a little outwards, or perspective would fold them in at the wrist.
+            let line = simd_normalize(look*0.95+top*0.20+right*0.22), sky = simd_normalize(top-line*simd_dot(top,line)-look*0.12)
             let out = simd_normalize(simd_cross(line,sky)*side)*side
-            let at = eye+look*0.150-top*0.050+right*0.040
+            // For a moment nothing weighs anything: the hands float up and apart with the fingers wide, each in its
+            // own time. Then they go out for the bark.
+            let light = f.clear.y, own = f.clear.x*3.6+side*0.8, drift = air*min(1,f.clear.x*3)
+            var at = eye+look*(0.150-0.010*light)-top*0.050+right*0.040
+            at += top*(0.021*light+0.0045*drift*sin(own))+right*(0.005*light+0.0035*drift*sin(own*0.8+1.9*side))
             func fly(_ p: V) -> V {at+out*p.x+line*p.y+sky*p.z}
-            let open: Float = 0.30
+            let open: Float = 0.30+0.20*light
             func blend(_ a: V, _ b: V) -> V {a+(b-a)*air}
             hand = (blend(hand.wrist,fly(Paws.wrist*unit)),blend(hand.crown,fly(Paws.crown*unit)),simd_normalize(blend(hand.back,sky)))
             for (i,d) in Paws.digits.enumerated() {

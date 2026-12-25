@@ -9,13 +9,65 @@ struct Crossing: Equatable, Sendable {
     static let distance: Float = 5.6, drop: Float = 2.0, landingHeight: Float = 1.7
     /// Where it leaves the old bark. `landing` is on the new trunk, on the side that faces the
     /// old one, so the angle and the feel of left and right carry over.
-    let launch, landing: Climb.Hold
+    private(set) var launch: Climb.Hold
+    let landing: Climb.Hold
     /// How fast it ran up to the edge, m/s.
     var speed = Climb.Tuning.climbSpeed
     /// How fast it still went round the trunk there, rad/s.
     var turning: Float = 0
+    /// The share of the last tick of the climb that was still to go when the squirrel came over the edge.
+    /// Only the picture uses it, which would else lose that time.
+    var early: Float = 0
     var tick = 0
     var progress: Float {Float(tick)/Float(Self.ticks)}
+    /// For the picture: it came over the edge so much of a turn earlier.
+    mutating func edge(turned: Float) {launch.angle -= turned}
+    /// For the picture: how far the leap is `blend` of the way through the present tick, below zero while that
+    /// is still a piece of the climb. The time gained at the edge is used up evenly, so that it ends on its tick.
+    func shown(_ blend: Float) -> Float {
+        let since = Float(tick)-1+blend, all = Float(Self.ticks)
+        return (since+early*(1-max(0,since)/all))/all
+    }
+}
+
+/// Where round the trunk the squirrel was over the last metre of its way, for the camera that follows it.
+/// It passed every limb there, so what comes after it on the same way does too.
+struct Trail: Equatable, Sendable {
+    /// One place for each `step` metres, the latest first, as turns away from the angle of now.
+    private var places = SIMD32<Float>.zero
+    private var gone: Float = 0
+    static let step: Float = 0.03
+
+    /// `way` metres further, up or down, with a turn of `swing`.
+    mutating func go(_ way: Float, _ swing: Float) {
+        places -= swing
+        gone += abs(way)
+        while gone >= Self.step {
+            gone -= Self.step
+            let old = places
+            for i in 1..<32 {places[i] = old[i-1]}
+            // Where it was when it came by the mark.
+            places[0] = -swing*min(1,gone/max(1e-6,abs(way)))
+        }
+    }
+    /// The angle so many metres back, seen from now.
+    private func back(_ far: Float) -> Float {
+        let x = (far-gone)/Self.step
+        if x <= 0 {return places[0]*far/max(1e-6,gone)}
+        let i = min(30,Int(x)), t = min(1,x-Float(i))
+        return places[i]+(places[i+1]-places[i])*t
+    }
+    /// The mean of a stretch of it, heaviest in the middle, so that the camera swings evenly.
+    static let near: Float = 0.29, far: Float = 0.68
+    var lag: Float {
+        var sum: Float = 0, all: Float = 0
+        for i in 0..<9 {
+            let weight = 1-abs(Float(i)-4)/5
+            sum += weight*back(Self.near+(Self.far-Self.near)*(Float(i)+0.5)/9)
+            all += weight
+        }
+        return sum/all
+    }
 }
 
 /// Losing the grip with a heart to spare: the claws drag down the bark towards the open side.
@@ -70,6 +122,8 @@ struct Ascent: Equatable, Sendable {
     private(set) var crossing: Crossing?
     private(set) var slip: Slip?
     private(set) var ticks = 0
+    /// For the picture only, see `Trail`.
+    private(set) var trail = Trail()
     /// When limbs of this tree broke and when it was reached, for the picture.
     private(set) var breaks: [(limb: Int, tick: Int)] = []
     private(set) var landedAt: Int?
@@ -194,6 +248,7 @@ struct Ascent: Equatable, Sendable {
                 events.append(.broke(limb))
             }
         }
+        trail.go(climb.height-from.height,climb.angle-from.angle)
         guard kind == .endless else {
             if phase != .climbing {events.append(.ended)}
             return events
@@ -228,6 +283,7 @@ struct Ascent: Equatable, Sendable {
             crossing = Crossing(launch:.init(height:climb.height,angle:climb.angle),
                                 landing:.init(height:Crossing.landingHeight,angle:crossingAngle ?? climb.angle),
                                 speed:climb.speed,turning:climb.angularVelocity)
+            crossing?.early = 1-min(1,(climb.height-from.height)/max(1e-6,climb.speed*Climb.Tuning.dt))
         }
         return events
     }
@@ -246,6 +302,7 @@ struct Ascent: Equatable, Sendable {
         landedAt = ticks
         cameFrom = flight.landing.angle
         crossing = nil
+        trail = Trail()
         crossingAngle = Self.way(on:course,from:flight.landing.angle)
         upcoming = nil
         grown = grown.filter {$0.key > tree}
