@@ -142,6 +142,43 @@ struct TiltChecks {
             precondition(input.reading(at:3.003)!.demand > 0.99)
         }
 
+        // Leaning to one side was neutral in the last run. Started flat after that, tipping the phone
+        // forward or back still steers nothing, and to the side it steers.
+        input = MotionSteering()
+        turned(&input,20,0,100)
+        input.begin(at:1.003)
+        turned(&input,20,101,120)
+        input.stop()
+        for i in 121...220 {input.receive(x:0,y:-0.02,measured:Double(i)*0.01,received:Double(i)*0.01+0.002)}
+        input.begin(at:2.203)
+        for i in 221...420 {
+            let tip = 0.26*sin(Double(i-220)*0.05)
+            input.receive(x:0,y:tip,measured:Double(i)*0.01,received:Double(i)*0.01+0.002)
+            precondition(input.reading(at:Double(i)*0.01+0.003)!.demand == 0)
+        }
+        for i in 421...450 {input.receive(x:0.14,y:0,measured:Double(i)*0.01,received:Double(i)*0.01+0.002)}
+        precondition(input.reading(at:4.503)!.demand > 0.99)
+        // Held up with the same lean and then tipped flat about the player's own axis: straight on.
+        input = MotionSteering()
+        turned(&input,20,0,100)
+        input.begin(at:1.003)
+        for i in 101...300 {
+            let a = 20*Double.pi/180, along = max(0,1-Double(i-100)*0.006)
+            input.receive(x:along*sin(a),y:-along*cos(a),measured:Double(i)*0.01,received:Double(i)*0.01+0.002)
+            precondition(input.reading(at:Double(i)*0.01+0.003)!.demand == 0)
+        }
+
+        // A retry in the middle of a turn, before the sensor has spoken again: the turn goes on.
+        input = MotionSteering()
+        turned(&input,0,0,100)
+        input.begin(at:1.003)
+        turned(&input,14,101,150)
+        precondition(input.reading(at:1.503)!.demand > 0.9)
+        input.stop()
+        input.begin(at:1.504)
+        turned(&input,14,151,190)
+        precondition(input.reading(at:1.903)!.demand > 0.9)
+
         // A start before the sensor has said a word. The hold of its first moments is neutral.
         input = MotionSteering()
         input.begin(at:0)

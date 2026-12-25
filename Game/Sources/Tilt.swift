@@ -11,10 +11,15 @@ struct Tilt {
     private var settled: Double?
     /// Set by a start before the first reading: how long to look for the hold once they come.
     private var wait: Double?
+    /// The look for the hold is that of a quick retry, which may keep the last neutral.
+    private var quick = false
     /// Where gravity has pointed along the screen lately, and the sideways part of it that is neutral
     /// while the phone lies nearly flat.
     private var ground: (x: Double, y: Double)?
     private var level = 0.0
+    /// Started lying down, the last neutral angle says nothing about which way is sideways. The phone's
+    /// own axis does, until it is held up again.
+    private var lying = false
     static let deadZone = 2.0   // degrees
     /// Below this much of gravity along the screen, the phone lies too flat for an angle in its plane.
     private static let flat = 0.28
@@ -73,8 +78,12 @@ struct Tilt {
         let along = hypot(x,y)
         if along >= Self.steep {return Self.wrap(atan2(x,-y)-zero)*180/Double.pi}
         let share = 1-max(0,(along-Self.flat)/(Self.steep-Self.flat))
-        let side = x*cos(zero)+y*sin(zero)-level*share
-        return asin(max(-1,min(1,side/Self.steep)))*180/Double.pi
+        return asin(max(-1,min(1,(sideways(x,y,share)-level*share)/Self.steep)))*180/Double.pi
+    }
+    /// Gravity across the neutral direction. `share` is how flat the phone lies.
+    private func sideways(_ x: Double, _ y: Double, _ share: Double) -> Double {
+        let axis = lying ? zero*(1-share) : zero
+        return x*cos(axis)+y*sin(axis)
     }
     /// The demand for one reading. The times have to rise.
     mutating func read(x: Double, y: Double, at time: Double, idle: Bool) -> Float {
@@ -93,7 +102,7 @@ struct Tilt {
             if hypot(x,y) > Self.flat {recent.append((time,atan2(x,-y)))}
             guard !idle, let end = settled, time >= end else {return 0}
             settled = nil
-            take(usual ?? zero)
+            if quick {decide()} else {take(usual ?? zero)}
             return 0
         }
         let alpha = 1 - exp(-min(dt,0.1)/0.022)
@@ -107,25 +116,31 @@ struct Tilt {
         zero = angle
         calibrated = true
         filtered = 0
-        level = ground.map {hypot($0.x,$0.y) < Self.steep ? $0.x*cos(angle)+$0.y*sin(angle) : 0} ?? 0
+        let along = ground.map {hypot($0.x,$0.y)} ?? 1
+        lying = along <= Self.flat
+        level = along < Self.steep ? sideways(ground!.x,ground!.y,1-max(0,(along-Self.flat)/(Self.steep-Self.flat))) : 0
         recent.removeAll(keepingCapacity:true)
     }
     /// Makes the usual hold neutral, at once and in any position. With time to spare before the climb it
     /// goes on looking for `settling` seconds and steers nothing meanwhile. Without, a quick retry keeps
     /// the last neutral, because it often comes in the middle of a lean. A phone at rest gets a new one.
-    /// If the sensor has not said anything yet, the first third of a second of it decides.
+    /// If the sensor has not said anything yet, its first readings decide by the same rules.
     mutating func calibrate(settling: Double = 0) {
         settled = nil
         wait = nil
         filtered = 0
+        quick = settling <= 0 && calibrated
         guard let last else {
-            wait = max(settling,0.3)
+            wait = max(settling,quick ? 0.05 : 0.3)
             return
         }
         guard settling <= 0 else {
             settled = last+settling
             return
         }
+        decide()
+    }
+    private mutating func decide() {
         guard let usual else {return take(zero)}
         if calibrated && !rested(at:usual) && abs(Self.wrap(usual-zero))*180/Double.pi <= Self.sameHold {
             take(zero)
