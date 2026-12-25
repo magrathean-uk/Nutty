@@ -353,7 +353,7 @@ struct GripChecks {
         let light = OakSun.direction
         // Sample the whole run, including roots and both sides of the seam.
         for p in poses {
-            let stamp = p.focus.y*OakSun.vertical.y*1536/4.10
+            let stamp = p.focus.y*OakSun.vertical.y*1536/(2*ClipVolume.sunReach*ClipVolume.sunPull/(1+ClipVolume.sunPull))
             worst = max(worst,abs(stamp-stamp.rounded()))
             if p.focus.y != before { changes += 1 }
             before = p.focus.y

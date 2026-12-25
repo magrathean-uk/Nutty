@@ -9,7 +9,7 @@ inline Raster seenAt(float3 p,float3 n,Vertex v,constant Frame& f) {
     o.collar=max(0.f,-v.n.w);
     #endif
     o.local=p;
-    o.world=p;o.parting=0;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
+    o.world=p;o.air=half4(0,0,0,1);o.broad=1.h;o.normal=float4(n,v.n.w);o.uv=v.uv;o.kind=floor(v.p.w);o.rim=fract(v.p.w)*4.f;
     float3 delta=p-f.eyeTime.xyz;
     float z=dot(delta,f.look.xyz);
     o.clip=float4(dot(delta,f.rightX.xyz)/f.rightX.w,dot(delta,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);

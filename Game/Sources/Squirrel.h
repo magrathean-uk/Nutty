@@ -19,7 +19,8 @@ inline Raster squirrelPlace(Vertex v,constant Frame& f,device const float4* rig,
     o.uv=v.uv;
     o.kind=v.p.w;
     o.rim=0;
-    o.parting=0;
+    o.air=half4(0,0,0,1);
+    o.broad=1.h;
     o.clip=squirrelClip(p,f);
     return o;
 }

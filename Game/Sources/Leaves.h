@@ -60,6 +60,8 @@ struct Blade {
     // Sun and sky that reach it, then age and a number of its own.
     half4 light;
     half4 kind [[flat]];
+    // What lies between it and the eye, from airAt.
+    half4 air;
 };
 // What a leaf is made of at one point: the light it throws back on its two sides and the light
 // it lets through.
@@ -174,32 +176,17 @@ inline float3 leafLit(Tissue t,float3 N,float3 V,float lit,float open,float wet,
     c+=mix(low*.35f,over,up)*open*(shine*.8f+(above ? .19f : .07f)*edge)*(1.f-.55f*rough+.5f*wet);
     return c;
 }
-// The air between, the forest floor and the glow round the sun, as scenePixel has them.
-inline float3 leafAir(float3 c,float3 p,float3 V,constant Frame& f) {
+// The night, then the air as the corner of the leaf has it.
+inline float3 leafAir(float3 c,half4 air,constant Frame& f) {
     if(f.skylight.w>0.f)
         c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.72f*f.skylight.w);
-    float range=length(f.eyeTime.xyz-p);
-    float3 haze=max(float3(.23,.31,.39)+(f.skylight.xyz-noonSky)*.30f+(f.sun.xyz-noonSun)*.02f, 0.f);
-    haze=mix(haze,float3(.30f,.20f,.14f),warmth(f.sun.xyz)*.6f);
-    haze=mix(haze,float3(.028f,.055f,.105f),f.skylight.w*(1.f-.5f*warmth(f.sun.xyz)));
-    c=mix(c,haze,1-exp(-range*.005f));
-    // The light that hangs between the leaves of a crown, greened by them and golden near the sun.
-    float glow=pow(saturate(.5f-.5f*dot(V,f.light.xyz)),6.f);
-    float3 veil=f.skylight.rgb*float3(.080f,.115f,.052f)*(1.f-.75f*f.skylight.w)*(1.f-.35f*warmth(f.sun.rgb))+f.sun.rgb*float3(.026f,.032f,.010f)*(.25f+1.8f*glow);
-    c=mix(c,veil,1.f-exp(-.020f*max(0.f,range-2.f)));
-    float above=p.y-f.eyeTime.y+f.floor.x;
-    if(above<3.f) {
-        c*=1.f-.55f*exp(-1.9f*max(0.f,above));
-        c=mix(c,deepMist(f),(1.f-exp(-.007f*range))*smoothstep(3.f,10.f,f.floor.x)*(1.f-above/3.f));
-    }
-    float3 halo=mix(float3(.98f,.72f,.35f),float3(.40f,.56f,.90f),f.skylight.w);
-    return c+halo*pow(saturate(dot(-V,f.light.xyz)),86.f)*.13f*f.sun.w*smoothstep(1.f,7.f,range);
+    return c*float(air.a)+float3(air.rgb);
 }
 // The shade of the wood round about, from its picture. It changes slowly, so corners will do.
 inline float farShade(float3 own,constant Frame& f,texture2d<float> sky) {
     float3 L=f.light.xyz;
     float3 planar=own-L*own.y/max(.1f,L.y);
-    float mask=sky.sample(soft,planar.xz*float2(.16f,.104f)+float2(.116f,.125f),level(3.7f)).g;
+    float mask=sky.sample(soft,planar.xz*float2(.16f,.104f)+float2(.116f,.125f),level(2.7f)).g;
     return .18f+.82f*smoothstep(.07f,.64f,mask);
 }
 
@@ -314,6 +301,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
         o.kind=half4(l.cell>=24 ? 1 : 0,l.age,l.own,autumn);
     }
     o.world=p;
+    o.air=half4(airAt(p,f));
     o.normal=half3(n);
     o.across=half3(side);
     // Further off the leaves draw together: the eye sees the crown and no longer each blade.
@@ -398,10 +386,12 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0)return half4(0);
     #endif
-    float grain=fract(52.9829189f*fract(dot(i.clip.xy,float2(.06711056f,.00583715f))));
-    if(at.origin.w<1.f && grain>=at.origin.w)discard_fragment();
     float3 p=i.world, d=f.eyeTime.xyz-p;
-    if(f.look.w>0.f && dot(d,d)>2.2f && grain<f.look.w*1.6f)discard_fragment();
+    float there=at.origin.w;
+    if(f.look.w>0.f && dot(d,d)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+    there=grained(i.clip.xy,there,f);
+    if(there<=0.f)discard_fragment();
+    cover*=there;
     if(p.y<f.eyeTime.y-f.floor.x)discard_fragment();
     float3 V=normalize(d), N=normalize(float3(i.normal)), T=normalize(float3(i.across)), c;
     float lit=i.light.x, open=i.light.y, wet=f.weather.y;
@@ -411,7 +401,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         float3 base=mix(mix(float3(.105f,.105f,.045f),float3(.12f,.088f,.058f),float(i.kind.z)),float3(.17f,.085f,.040f),float(i.crease.y));
         lit*=visibility(p+N*.002f,f,shadows);
         c=base*(mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*N.y))*open+f.sun.rgb*(lit*saturate(dot(N,f.light.xyz))));
-        return half4(half3(finishLight(leafAir(c,p,V,f),f.ground.w)),f.feedback.w<0 ? i.kind.w*(1.h-smoothstep(7.h,9.3h,half(length(d)))) : 1.h);
+        return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),f.feedback.w<0 ? half(there)*i.kind.w*(1.h-smoothstep(7.h,9.3h,half(length(d)))) : 1.h);
     }
     float4 r=relief.sample(leafSampler,i.uv);
     float lever=i.crease.x*.01f;
@@ -442,7 +432,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         t.top*=tint;t.under*=tint;t.through*=tint;
     }
     c=leafLit(t,N,V,lit,open,wet,f);
-    return half4(half3(finishLight(leafAir(c,p,V,f),f.ground.w)),half(cover));
+    return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),half(cover));
 }
 #define LEAF_PIXEL(NAME,CLOSE) \
 fragment half4 NAME(Blade i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]], \
@@ -453,11 +443,6 @@ fragment half4 NAME(Blade i [[stage_in]],constant Frame& f [[buffer(1)]],constan
 LEAF_PIXEL(leafNearPixel,true)
 LEAF_PIXEL(leafFarPixel,false)
 #undef LEAF_PIXEL
-
-// Forest.metal still names these for solid things that are leaves. There are none any more.
-inline Vertex bladeSway(Vertex v,float,float4) {return v;}
-inline void leafSurface(thread Surface&,Raster,Spot,constant Frame&,texture2d<float>,float) {}
-inline float3 leafLight(float3 c,Surface,float3,float3,float3) {return c;}
 
 // Loose leaves cross the wood on the wind, outside the trunk, and drop past it.
 vertex Mote fallVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint n [[instance_id]]) {
@@ -529,6 +514,6 @@ fragment half4 fallPixel(Mote i [[stage_in]],constant Frame& f [[buffer(1)]],tex
     Tissue t=tissue(colour.rgb,r.z,r.w,i.tone.x<0,.8f,i.tone.y,max(0.f,i.tone.x),fract(i.uv*float2(8,6)));
     float3 c=leafLit(t,N,V,i.tone.z,.8f,f.weather.y,f);
     if(f.skylight.w>0.f)c=mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.72f*f.skylight.w);
-    c=mix(c,mix(float3(.23f,.31f,.39f),float3(.028f,.055f,.105f),f.skylight.w),1.f-exp(-i.tone.a*.005f));
+    c=mix(c,airColour(-V,i.tone.a,f),airShare(i.tone.a,9.f));
     return half4(half3(finishLight(c,f.ground.w)),1);
 }
