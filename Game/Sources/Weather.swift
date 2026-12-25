@@ -80,11 +80,11 @@ struct Showers {
     private static let leaves = 56
     /// Dust in the air of a fast run.
     private static let dust = 64
-    let rain, fall, air: MTLRenderPipelineState
+    let rain, fall, air, glow: MTLRenderPipelineState
     /// Rain is hidden by wood but hides nothing.
     private let glass: MTLDepthStencilState
 
-    init(_ device: MTLDevice, _ library: MTLLibrary, samples: Int) throws {
+    init(_ device: MTLDevice, _ library: MTLLibrary, samples: Int, book: PipelineBook) throws {
         func pipeline(_ name: String, _ look: String, blended: Bool) throws -> MTLRenderPipelineState {
             guard let vertex = library.makeFunction(name:name+"Vertex"),
                   let pixel = library.makeFunction(name:look+"Pixel") else {throw Renderer.Failure.noShader}
@@ -103,12 +103,13 @@ struct Showers {
                 colour.sourceAlphaBlendFactor = .zero
                 colour.destinationAlphaBlendFactor = .one
             }
-            return try device.makeRenderPipelineState(descriptor:desc)
+            return try book.make(device,desc)
         }
         rain = try pipeline("rain","rain",blended:true)
         fall = try pipeline("fall","fall",blended:false)
         // Seen as the drops are, only smaller and slower.
         air = try pipeline("air","rain",blended:true)
+        glow = try pipeline("glow","glow",blended:true)
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = false
@@ -117,12 +118,16 @@ struct Showers {
     }
 
     /// Leaves first, while the depth of the wood is still being written.
-    func draw(_ e: some ForestDrawing, sky: F4, rush: Float) {
+    func draw(_ e: some ForestDrawing, sky: F4, rush: Float, sunward: Float) {
         if sky.w > 0 {
             e.pipeline(fall)
             e.draw(.triangleStrip,count:4,instances:Self.leaves)
         }
-        if sky.x > 0 || rush > 0.15 {e.depth(glass)}
+        if sky.x > 0 || rush > 0.15 || sunward > 0.55 {e.depth(glass)}
+        if sunward > 0.55 {
+            e.pipeline(glow)
+            e.draw(.triangleStrip,count:4,instances:1)
+        }
         if rush > 0.15 {
             e.pipeline(air)
             e.draw(.triangleStrip,count:4,instances:Self.dust)

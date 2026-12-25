@@ -147,8 +147,56 @@ struct GraphicsChecks {
         }
     }
 
+    /// The rule that steps down to two samples: it reacts to trouble that lasts and never swings.
+    static func testSamples() {
+        func run(_ policy: inout SamplePolicy, _ seconds: Int, late: Int = 0, load: Double = 0.4, hot: Bool = false, covered: Bool = true) -> Int {
+            var changes = 0
+            for _ in 0..<seconds {
+                let before = policy.samples
+                policy.second(frames:60,late:late,load:load,hot:hot)
+                policy.rise(covered:covered)
+                if policy.samples != before {changes += 1}
+            }
+            return changes
+        }
+        var p = SamplePolicy()
+        precondition(run(&p,600) == 0 && p.samples == 4,"It steps down for nothing")
+        // Single bad seconds are not trouble.
+        for _ in 0..<50 {precondition(run(&p,2,late:30) == 0 && run(&p,1) == 0)}
+        precondition(run(&p,3,late:30) == 1 && p.samples == 2,"Late frames do not count")
+        // It waits for the calm, then for a moment that hides the change.
+        precondition(run(&p,29) == 0 && run(&p,300,covered:false) == 0 && run(&p,1) == 1 && p.samples == 4)
+        // Heat at once, and no way back while it lasts.
+        precondition(run(&p,1,hot:true) == 1 && p.samples == 2 && run(&p,900,hot:true) == 0)
+        // No way back either while two samples only just do.
+        p = SamplePolicy()
+        _ = run(&p,10,late:30)
+        precondition(p.samples == 2 && run(&p,900,load:0.7) == 0)
+        // A phone that can do with two samples and not with four: the worst case for swinging.
+        p = SamplePolicy()
+        var changes = [Int]()
+        for second in 0..<3600 {
+            let before = p.samples
+            p.second(frames:60,late:before == 4 ? 40 : 0,load:0.4,hot:false)
+            p.rise(covered:second%12 == 0)
+            if p.samples != before {changes.append(second)}
+        }
+        let down = zip(changes,changes.dropFirst()).map {$1-$0}
+        print("Samples changed at seconds",changes)
+        precondition(changes.count <= 14 && changes.filter {$0 > 1800}.count <= 2,"It swings")
+        precondition(down.allSatisfy {$0 >= SamplePolicy.trouble})
+        // Little is drawn in a pause. It proves nothing.
+        p = SamplePolicy()
+        for _ in 0..<100 {p.second(frames:3,late:3,load:2,hot:false)}
+        precondition(p.samples == 4)
+        print("The rule for samples passed")
+    }
+
     static func main() throws {
+        // A check that traps must still show what it had measured.
+        setbuf(stdout,nil)
         testPolicy()
+        testSamples()
         let env = ProcessInfo.processInfo.environment
         let width = Int(env["FRAME_WIDTH"] ?? "") ?? 1206
         let height = Int(env["FRAME_HEIGHT"] ?? "") ?? 2622
@@ -200,6 +248,26 @@ struct GraphicsChecks {
         let hair = compare(coat, resized.read())
         print("Squirrel from behind in a small window, Metal 4 against classic: RGB error", hair.mae)
         precondition(hair.mae < 0.25, "The paths draw the squirrel's hair differently")
+        // Two samples and back again, on both paths. The way back must give the very same picture.
+        for (scene, pair) in [(legacy,[presenters[0]]),(current,[presenters[1],presenters[2]])] {
+            for presenter in pair {
+                var ready = false
+                presenter.prepare(samples:2) {ready = true}
+                while !ready {RunLoop.main.run(until:Date().addingTimeInterval(0.01))}
+            }
+            precondition(scene.sample(2))
+        }
+        var two: [[UInt8]] = []
+        for presenter in presenters.prefix(2) {
+            _ = try measure(presenter, behind, resized)
+            two.append(resized.read())
+        }
+        let across = compare(two[0], two[1]), against = compare(coat, two[0])
+        print("Two samples, Metal 4 against classic: RGB error", across.mae, "and against four", against.mae)
+        precondition(across.mae < 0.25 && against.mae > 0 && against.mae < 6 && abs(against.bias) < 0.5)
+        precondition(legacy.sample(4) && current.sample(4))
+        _ = try measure(presenters[0], behind, resized)
+        precondition(coat == resized.read(), "Four samples do not come back as they were")
         var timings = "index,tick,order,path,cpu_submit_ms,gpu_ms\n"
         var stats = "tick,path,changed_pixels,rgb_mae,signed_rgb_bias\n"
         let orders = [[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]

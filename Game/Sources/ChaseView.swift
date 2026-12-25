@@ -7,6 +7,8 @@ import simd
 struct ChaseView {
     typealias V = SIMD3<Float>
     let eye, forward, up, right: V
+    /// The back of the animal, which nothing may hide.
+    let chest: V
 
     /// Seconds for a whole move between the two views.
     static let changeTime: Float = 0.6
@@ -30,7 +32,9 @@ struct ChaseView {
         let t = Self.ease(pose.chase)
         let chest = body.origin+body.forward*0.025+body.back*0.055
         // In a leap it drops back and lifts, to take in the outstretched animal.
-        let far = chest-body.forward*(Self.back+0.12*body.air)+body.back*(Self.out+0.14*body.air)
+        let swell = flight?.swell ?? 0
+        let far = chest-body.forward*(Self.back+0.24*swell)+body.back*(Self.out+0.20*swell)
+        self.chest = chest
         // Pulled right in, it is beside the back: just over a limb that the squirrel has cleared.
         let near = chest-body.forward*0.07+body.back*0.25
         let room = body.air < 1 ? Self.room(from:chest,to:far,near:near,boughs:body.pose.boughs) : 1

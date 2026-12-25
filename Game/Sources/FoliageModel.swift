@@ -117,9 +117,11 @@ final class FoliageModel: ScenePart {
     private let levels: [Level]
     /// Cut to the outline with triangles alone: 18 lines of two corners.
     private let shadow: Level
+    /// The same with every other line left out, for leaves whose shadow is only a few points of the map.
+    private let shadowFar: Level
     let textures: [Int:MTLTexture]
     var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)}
-    var buffers: [MTLBuffer] {(levels+[shadow]).map(\.order)}
+    var buffers: [MTLBuffer] {(levels+[shadow,shadowFar]).map(\.order)}
 
     init(_ kit: SceneKit) throws {
         func order(_ corners: Int, _ triangles: [UInt16]) throws -> MTLBuffer {
@@ -135,6 +137,9 @@ final class FoliageModel: ScenePart {
                   Level(pipeline:try kit.pipeline("leafFarVertex","leafFarPixel"),corners:4,order:far,each:6)]
         let outline = (0..<17).flatMap {row -> [UInt16] in [0,1,2,2,1,3].map {UInt16(row*2)+$0}}
         shadow = Level(pipeline:try kit.pipeline("leafShadowVertex"),corners:36,order:try order(36,outline),each:102)
+        let rows = [0,2,4,6,8,10,12,14,16,17]
+        let rough = zip(rows,rows.dropFirst()).flatMap {a,b -> [UInt16] in [a*2,a*2+1,b*2,b*2,a*2+1,b*2+1].map {UInt16($0)}}
+        shadowFar = Level(pipeline:shadow.pipeline,corners:36,order:try order(36,rough),each:rough.count)
         textures = [10:try kit.texture("LeafColour"),11:try kit.texture("LeafRelief")]
     }
 
@@ -187,7 +192,8 @@ final class FoliageModel: ScenePart {
             let gap = simd_length(simd_max(abs(box.centre+foot-eye)-box.half+0.2,.zero))
             return gap<LeafLevels.shadow ? (piece.first,piece.count,gap) : nil
         }
-        send(e,leaves,shadow,list,place)
+        send(e,leaves,shadow,list.filter {$0.far < 0.7},place)
+        send(e,leaves,shadowFar,list.filter {$0.far >= 0.7},place)
         e.pipeline(solid)
     }
 }

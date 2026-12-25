@@ -105,14 +105,17 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
     float rise=saturate(d.y), pale=(1.f-rise)*(1.f-rise);
     float3 blue=mix(zenith,horizon,.12f*(1.f-rise)+.88f*pale);
     // Late in the day the warmth goes over a pale peach and a soft grey into the blue, round the sun too.
-    float glowing=max(pale,smoothstep(.45f,1.f,sun)*.85f);
+    float glowing=max(pale,smoothstep(.62f,1.f,sun)*.85f);
+    // The light goes in the west. Over the other half of the sky the blue comes down.
+    float west=smoothstep(-.35f,.55f,dot(d.xz,normalize(f.light.xz)));
+    glowing*=mix(1.f,.45f+.55f*west,late);
     float3 evening=glowing<.45f ? mix(zenith,float3(.42f,.43f,.47f),glowing/.45f)
                                 : mix(float3(.42f,.43f,.47f),float3(1.12f,.70f,.44f),(glowing-.45f)/.55f);
     blue=mix(blue,evening,late);
     // A heap of cloud is white towards the sun and grey-blue where its own body stands in the way.
     // In a shower there is only the grey sheet.
     float lit=mix(cover.y,.45f,f.weather.x);
-    float3 heap=mix(mix(float3(.50f,.57f,.68f),float3(.44f,.40f,.44f),late),mix(float3(1.34f,1.34f,1.33f),float3(1.55f,1.02f,.72f),late),lit);
+    float3 heap=mix(mix(float3(.50f,.57f,.68f),float3(.33f,.38f,.47f),late),mix(float3(1.34f,1.34f,1.33f),mix(float3(.78f,.70f,.70f),float3(1.60f,1.00f,.62f),west),late),lit);
     float3 skyc=mix(blue,heap,clouds*.92f);
     skyc=mix(skyc,mix(float3(.84f,1.02f,1.35f),float3(1.50f,.92f,.44f),warm),(.55f*pow(sun,26.f)+.3f*pow(sun,160.f))*saturate(f.sun.w));
     // Only the brightness of the hour. Its colour is in the gradient, and twice over it turns violet.

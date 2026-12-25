@@ -123,5 +123,7 @@ inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant 
     float3 soft=normalize(h.out+h.way*(.35f*dot(h.way,h.view)));
     c+=base*squirrelAmbient(soft,p,l)*(h.deep*mix(h.open,1.f,.25f*h.t));
     c+=(base*.5f+.010f)*squirrelAmbient(-h.view,p,l)*(rim*rim*rim*.45f*h.t);
+    c+=base*lowSun(soft,f)*(h.deep*h.open);
+    if(f.skylight.w>0.f)c+=(base*2.1f+.020f)*f.sun.xyz*(moonSide(soft,f)*h.deep*mix(h.open,1.f,.4f)*f.skylight.w);
     return c;
 }

@@ -232,6 +232,19 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float3 foot=l.anchor+at.origin.xyz+bendOak(weight,f.breeze);
     float3 toEye=f.eyeTime.xyz-foot;
     float far=length(toEye);
+    // From behind the squirrel no leaf may hang between it and the eye. Those that would draw in.
+    // And none lies on the lens, where it would shut out everything for a frame or two.
+    if(far<1.6f) {
+        float3 to=foot+turned(l.turn,float3(0,l.length*.5f,0))-f.eyeTime.xyz;
+        l.length*=smoothstep(.13f,.34f,length(to));
+        if(l.length<.004f)return o;
+    }
+    if(f.clear.w>0.f && far<1.6f) {
+        float3 way=f.clear.xyz-f.eyeTime.xyz, to=foot+turned(l.turn,float3(0,l.length*.5f,0))-f.eyeTime.xyz;
+        float s=dot(to,way)/dot(way,way), off=length(to-way*saturate(s)), wide=mix(.13f,.17f,saturate(s));
+        l.length*=1.f-f.clear.w*(1.f-smoothstep(wide,wide+.15f,off))*(1.f-smoothstep(.95f,1.25f,s));
+        if(l.length<.004f)return o;
+    }
     float autumn=turning(at.tone.w,l.own,l.chance);
     float3 p,n,side;
     // Half of the leaves shrink away and the others grow by as much, so that the crown stays as full.

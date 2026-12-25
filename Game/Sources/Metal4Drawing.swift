@@ -31,8 +31,9 @@ private struct BoundDrawing: ForestDrawing {
     /// All zeros, the wind weight of a rigid mesh.
     let still: MTLGPUAddress
     let places: PlaceList
+    let twins: PipelineTwins?
 
-    func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state) }
+    func pipeline(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(twins?[state] ?? state) }
     func depth(_ state: MTLDepthStencilState) { encoder.setDepthStencilState(state) }
     func mesh(_ vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?) {
         table.setAddress(vertices.gpuAddress + UInt64(offset), index: 0)
@@ -130,6 +131,12 @@ final class Metal4Drawing: ModernDrawing {
         }
         resident.commit()
         queue.addResidencySet(resident)
+    }
+
+    /// Pipelines that came later than the renderer. They stay from then on.
+    func take(_ twins: PipelineTwins) {
+        for state in twins.all { resident.addAllocation(state) }
+        resident.commit()
     }
 
     private func attend(to models: [OakModel]) throws {
@@ -274,7 +281,7 @@ final class Metal4Drawing: ModernDrawing {
         guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
         encoder.label = title
         encoder.setArgumentTable(slot.table, stages: [.vertex, .fragment])
-        return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places)
+        return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places, twins: scene.twins)
     }
 
     private func selectImage(target: MTLTexture, enabled: Bool) -> ScaledImage? {

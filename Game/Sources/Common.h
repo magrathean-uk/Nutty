@@ -15,6 +15,8 @@ struct Frame {
     float4 weather;
     // Height of the eye above the forest floor, and the one the far forest is looked up from.
     float4 floor;
+    // The back of the squirrel seen from behind, and how much that view counts.
+    float4 clear;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 struct Place { float4 origin, spin; uint4 part; float4 tone; };
@@ -46,6 +48,21 @@ constant float3 noonSun=float3(3.75f,3.13f,2.30f), noonSky=float3(.75f,.86f,1.04
 // How golden the direct light is. 0 at noon, in the morning and under the moon.
 inline float warmth(float3 sun) {
     return saturate(((sun.r-sun.b)/max(sun.r,.001f)-.40f)*3.f);
+}
+// When the sun is low its last light comes in level between the trunks, under every crown, and warms the
+// side that looks that way. The other side is left to the cool sky. Nothing of it by day or by night.
+inline float3 lowSun(float3 N,constant Frame& f) {
+    float late=warmth(f.sun.xyz);
+    if(late<=0.f)return float3(0);
+    float side=saturate(.42f+.62f*dot(N,normalize(float3(f.light.x,.12f,f.light.z))));
+    return f.sun.xyz*(late*.105f*side*side);
+}
+// The moon comes in from one side of the picture, from the one where it stands, and a little from the
+// front. Straight from its own place it would leave whatever hangs on the dark side of a trunk unseen.
+inline float moonSide(float3 N,constant Frame& f) {
+    float3 from=f.light.xyz*.5f+f.rightX.xyz*clamp(3.f*dot(f.light.xyz,f.rightX.xyz),-1.f,1.f)-f.look.xyz*.45f+float3(0,.25f,0);
+    float lit=saturate(.18f+.82f*dot(N,normalize(from)));
+    return lit*lit;
 }
 // The film. Deep shade comes out nearly as dark as it is, so that it stays readable, and the shoulder
 // is long: a leaf against the sky keeps its colour. Black stays black at every hour.
@@ -121,12 +138,12 @@ inline float2 shadowScale(float2 q) {
     return .5f*(1.f+shadowPull)*shadowPull/(u*u*shadowReach);
 }
 // A thing that comes in or goes out grain by grain. `there` is how much of it is there. Where a pixel
-// has four samples each takes a step of its own, so the grain is four times as faint. Returns the
+// has several samples each takes a step of its own, so the grain is as many times as faint. Returns the
 // share of the pixel to cover, 0 for none.
 inline float grained(float2 at,float there,constant Frame& f) {
     if(there>=1.f)return 1.f;
     float grain=fract(52.9829189f*fract(dot(at,float2(.06711056f,.00583715f))));
-    return f.feedback.w<0.f ? floor(saturate(there)*4.f+grain)*.25f : (grain<there ? 1.f : 0.f);
+    return f.feedback.w<0.f ? floor(saturate(there)*-f.feedback.w+grain)/-f.feedback.w : (grain<there ? 1.f : 0.f);
 }
 inline float shadowEdge(float2 q) { return 1.f-smoothstep(.93f,.995f,max(abs(q.x),abs(q.y))); }
 constant float shadowTexel=1.f/1536.f;

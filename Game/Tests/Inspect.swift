@@ -88,10 +88,12 @@ struct Inspect {
             let began = CACurrentMediaTime()
             let first = try OakModel(gpu,bark:Bark(renderer.bark,course:old))
             print("One tree built in",CACurrentMediaTime()-began,"s,",first.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
-            // The tallest of many trees, for the memory of the worst case.
-            let tallest = (1...200).flatMap {seed in (1...3).map {Forest(seed:UInt32(seed)).tree($0)}}.max {$0.length < $1.length}!
-            let again = CACurrentMediaTime(), most = try OakModel(gpu,bark:Bark(renderer.bark,course:tallest))
-            print("The tallest of 600,",tallest.length,"m, built in",CACurrentMediaTime()-again,"s,",most.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
+            if ProcessInfo.processInfo.environment["LEAP_FRAMES"] == nil {
+                // The tallest of many trees, for the memory of the worst case.
+                let tallest = (1...200).flatMap {seed in (1...3).map {Forest(seed:UInt32(seed)).tree($0)}}.max {$0.length < $1.length}!
+                let again = CACurrentMediaTime(), most = try OakModel(gpu,bark:Bark(renderer.bark,course:tallest))
+                print("The tallest of 600,",tallest.length,"m, built in",CACurrentMediaTime()-again,"s,",most.buffers.reduce(0) {$0+$1.length}/1_048_576,"MiB")
+            }
             renderer.keep([old,new],adding:first)
             renderer.keep([old,new],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:new)))
             func pose(_ height: Float, _ course: Course) -> ViewPose {
@@ -114,6 +116,16 @@ struct Inspect {
                 views.append(p)
             }
             views.append(pose(2.3,new))
+            if let list = ProcessInfo.processInfo.environment["LEAP_FRAMES"] {
+                // Any frames of the leap as a film of sixtieths of a second, with commas between them.
+                views = list.split(separator:",").compactMap {Int($0)}.map { frame in
+                    var p = pose(old.length,old)
+                    p.next = (new,to.angle,1)
+                    p.time = 20+Float(frame)/60
+                    p.crossing = (Crossing(launch:from,landing:to),Float(frame*2)/Float(Crossing.ticks))
+                    return p
+                }
+            }
         }
         if ProcessInfo.processInfo.environment["WOOD_VIEWS"] == "1" {
             // Twelve stills from the first four trees of a wood, over one whole day.

@@ -16,9 +16,13 @@ struct Flight {
     let arrived: Bool
     /// How far the wood around and the floor have changed from the old tree's to the new one's.
     let glide: Float
+    /// 0 at both ends, 1 in open air: the view widens and the camera behind falls back by it.
+    let swell: Float
 
     static let rebase: Float = 0.5
     private static let crest: Float = 0.50
+    /// The last part, in which it spreads itself and swings up to the bark.
+    private static let brake: Float = 0.42
     private static var seconds: Float {Float(Crossing.ticks)/Climb.Tuning.ticksPerSecond}
     private static let gravity: Float = 9.81
 
@@ -33,35 +37,51 @@ struct Flight {
         let a = crossing.launch.angle, b = crossing.landing.angle, top = crossing.launch.height
         let turn = Climb.wrap(a-b), axis = V(0,1,0), away = -Course.radial(b)
         let foot = Self.offset(top:top,angle:b)
-        func ease(_ x: Float) -> Float {let v = min(1,max(0,x));return v*v*(3-2*v)}
+        // Neither speed nor push jumps at its ends. Where the camera starts to turn or stops with a jerk, one sees it.
+        func ease(_ x: Float) -> Float {let v = min(1,max(0,x));return v*v*v*(v*(6*v-15)+10)}
 
-        // Over the edge first, then a thrown stone. Both pieces meet with the same speed.
+        // Over the edge first, then a thrown stone, then the swing up to the bark. The pieces meet with
+        // the same speed and the same push.
         let start = Course.radial(a)*out.old+axis*top
         let end = foot+Course.radial(b)*out.new+axis*Crossing.landingHeight
-        let brow = away*0.14+axis*(top+0.62)
-        let air = Self.seconds-Self.crest
-        var thrown = (end-brow)/air
-        thrown.y += 0.5*Self.gravity*air
+        let brow = away*0.70+axis*(top+0.62)
+        let fall = -axis*Self.gravity, free = Self.seconds-Self.crest-Self.brake, brake = Self.brake
+        let after = axis*Ascent.landingSpeed
+        // So fast that the swing ends on the bark, no matter how fast it ran up.
+        var gap = end-brow-fall*(0.5*free*free)
+        gap -= (after+fall*free)*(brake/2)
+        gap -= fall*(brake*brake/12)
+        let thrown = gap/(free+brake/2)
         let place: V
         if t < Self.crest {
             let s = t/Self.crest, s2 = s*s, s3 = s2*s
-            let run = axis*(crossing.speed*Self.crest), push = thrown*Self.crest
-            place = start*(2*s3-3*s2+1)+run*(s3-2*s2+s)+brow*(3*s2-2*s3)+push*(s3-s2)
-        } else {
+            let way = brow-start, run = axis*(crossing.speed*Self.crest), push = thrown*Self.crest, pull = fall*(Self.crest*Self.crest)
+            let a = way*10-run*6-push*4+pull*0.5, b = way * -15+run*8+push*7-pull, c = way*6-run*3-push*3+pull*0.5
+            place = start+run*s+(a+(b+c*s)*s)*s3
+        } else if t < Self.crest+free {
             let s = t-Self.crest
-            place = brow+thrown*s-axis*(0.5*Self.gravity*s*s)
+            place = brow+thrown*s+fall*(0.5*s*s)
+        } else {
+            let s = (t-Self.crest-free)/brake, s2 = s*s, s3 = s2*s, s4 = s2*s2
+            let from = brow+thrown*free+fall*(0.5*free*free), speed = thrown+fall*free
+            var way = speed*(s-s3+0.5*s4)+after*(s3-0.5*s4)
+            way += fall*(brake*(0.5*s2-s3*(2.0/3)+0.25*s4))
+            place = from+way*brake
         }
 
         // Look over the edge, then at the bark ahead, then up along it for the landing.
-        let level: Float = reduced ? 1.18 : 1.47
-        let over = ease((t-0.08)/0.50), back = ease((t-0.90)/(Self.seconds-0.90))
+        let level: Float = reduced ? 1.18 : 1.55
+        let over = ease((t-0.02)/0.66), back = ease((t-0.68)/(Self.seconds-0.68))
         let pitch = ViewPose.pitch+(level-ViewPose.pitch)*over*(1-back)
-        let radial = Course.radial(b+turn*(1-ease(t/0.55)))
+        let radial = Course.radial(b+turn*(1-ease(t/0.75)))
         forward = axis*cos(pitch)-radial*sin(pitch)
         up = radial*cos(pitch)+axis*sin(pitch)
         right = simd_normalize(simd_cross(forward,up))
-        reach = ease((t-0.12)/0.26)*(1-ease((t-1.10)/(Self.seconds-1.10)))
-        glide = ease((t-0.2)/(Self.seconds-0.2))
+        // The arms are kept out of the old bark until they are stretched out, so that has to be done before
+        // they pass over the rim.
+        reach = ease((t-0.06)/0.22)*(1-ease((t-1.02)/(Self.seconds-1.02)))
+        swell = ease(t/0.75)*(1-ease((t-0.65)/(Self.seconds-0.65)))
+        glide = ease((t-0.1)/(Self.seconds-0.1))
         arrived = u >= Self.rebase
         eye = arrived ? place-foot : place
         skyShift = arrived ? foot*(1-glide) : -foot*glide

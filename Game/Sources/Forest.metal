@@ -152,8 +152,11 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
         float3 strewn=mix(float3(dot(f.sun.xyz,float3(.25f,.62f,.13f))),f.sun.xyz,.62f);
         ambient=ambient*float3(1.f,.95f,.90f)+strewn*float3(.037f,.031f,.023f)*((1.f-.6f*f.weather.x)*(.50f+.68f*saturate(.5f+.5f*dot(N,L))));
     }
+    ambient+=lowSun(N,f);
     float3 sunlight=f.sun.xyz*direct;
     // The squirrel's own arms keep more of the light at night, or they are lost on the bark.
+    // By day too they lie in the shade of the head, and a little more of the sky draws them on the bark.
+    if(arm)ambient*=1.f+.35f*(1.f-f.skylight.w);
     ambient*=1.f+(arm ? 2.5f+9.f*s.fuzz : 0.f)*f.skylight.w*f.skylight.w;
     if(s.fuzz>0.f) {
         // The long hairs scatter light along the forearm. Spread the wrist
@@ -177,6 +180,8 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
             night+=(f.sun.xyz*(h8*h8*h8*h8*h8*.6f+rim*.10f)+s.base*.12f)*f.skylight.w;
         } else {
             if(wood) night+=barkMoon(s,f,direct,NoH,NoV);
+            // A limb stands out from the trunk behind it: that is what the squirrel must dodge.
+            if(i.kind>=1.f && wood) night+=(s.base*.95f+.010f)*f.sun.xyz*(moonSide(N,f)*(.25f+.75f*s.ao)*f.skylight.w);
             // Under the moon colour all but goes: leaves and bark turn slate, the paws keep some
             // of their chestnut.
             float drain=arm ? .3f : .45f;
