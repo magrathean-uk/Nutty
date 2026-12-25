@@ -217,6 +217,11 @@ enum Replay {
                            flight:air.isEmpty ? nil : air[min(start/perTick,air.count-1)],
                            boosted:!quick.isEmpty && quick[min(start/perTick,quick.count-1)],
                            surroundings:around.isEmpty ? Surroundings() : around[min(start/perTick,around.count-1)])
+            for item in runCues where item.cue == .breakLimb && (start..<end).contains(item.tick*perTick) {
+                let at = item.tick*perTick
+                duckUntil = at + Int(MixLevels.duck * SoundBank.sampleRate)
+                chooser.brace(at:Double(at)/SoundBank.sampleRate)
+            }
             while next < hits.count, hits[next].tick*perTick < end {
                 let hit = hits[next], at = hit.tick*perTick
                 next += 1
@@ -256,7 +261,9 @@ enum Replay {
             // A player taken again cuts off what it was playing.
             let voice = item.cue.voice, start = item.start
             let taken = cues[(n+1)...].lazy.filter { $0.cue.voice == voice }.dropFirst(voice.players-1).first?.start
-            let end = min(taken ?? count,count,start+Int(item.cue.buffer.frameLength))
+            // A limb that breaks cuts off the scrape and the steps before it.
+            let broken = voice == .grips || voice == .scrapes ? cues[(n+1)...].first {$0.cue.endsScrape}?.start : nil
+            let end = min(taken ?? count,broken ?? count,count,start+Int(item.cue.buffer.frameLength))
             guard start < end else { continue }
             for ch in 0..<2 {
                 let pcm = item.cue.buffer.floatChannelData![ch]

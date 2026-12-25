@@ -279,6 +279,14 @@ struct SoundChecks {
             expect(cracks == (contact == .collision), "\(name): \(contact) has the wrong sound")
         }
         expect(chooser.cue(.collision, ContactSurface(), at: 15.1, speed: 1, from: bank) == nil, "\(name): a collision doubles")
+        // Steps give way to a break for a quarter of a second, and then come back whole.
+        var plain = ContactCues(seed: 31), braced = ContactCues(seed: 31)
+        braced.brace(at: 1)
+        for (at, share) in [(0.9, 1), (1.02, ContactCues.held), (1.2, ContactCues.held), (1.3, 1)] as [(Double, Float)] {
+            let free = plain.cue(.left, ContactSurface(), at: at, speed: 1, rush: 1, from: bank)!.volume
+            let held = braced.cue(.left, ContactSurface(), at: at, speed: 1, rush: 1, from: bank)!.volume
+            expect(abs(held / free - share) < 0.001 && free <= ContactCues.loudestHand, "\(name): a step at \(at) s is held to \(held / free)")
+        }
     }
 
     static func directions(_ name:String,_ bank:SoundBank) {
@@ -538,6 +546,7 @@ struct SoundChecks {
     /// Steps as they are really played: each its own, light, dry and short, with a clear attack.
     static func steps(_ name: String, _ bank: SoundBank) {
         var chooser = ContactCues(seed: 21), openings = [[Float]](), rattled = 0, plain = 0
+        var crests = [Float](), attacks = [Float]()
         for n in 0 ..< 600 {
             let loose: Float = n % 2 == 0 ? 1 : 0, contact = [Contact.left, .right, .hind][n % 3]
             guard let cue = chooser.cue(contact, ContactSurface(loose: loose), at: Double(n) * 0.2, speed: 1, rush: 1, from: bank),
@@ -550,11 +559,20 @@ struct SoundChecks {
             // Only a crumb still falls after a fifth of a second.
             if cue.buffer.frameLength > 10_000 { if loose > 0 { rattled += 1 } else { plain += 1 } }
             if n < 90 { openings.append(zip(x[0], x[1]).map { $0 + $1 }) }
+            let both = zip(x[0], x[1]).map { $0 + $1 }, tall = peak(both)
+            crests.append(decibels(tall, over: rms(both.prefix(2_400))))
+            attacks.append(Float(both.firstIndex { abs($0) > 0.9 * tall }! - both.firstIndex { abs($0) > 0.1 * tall }!) / 48)
         }
         expect(rattled > plain * 3 / 2 && plain > 0, "\(name): loose bark drops \(rattled) crumbs and firm bark \(plain)")
         var alike: Float = 0
         for i in openings.indices { for j in max(0, i - 24) ..< i { alike = max(alike, likeness(openings[i], openings[j])) } }
         expect(alike < 0.95, "\(name): two steps close together are \(alike) alike")
+        // Loud for its peak, and still claws: a quick attack with an edge.
+        func middling(_ x: [Float]) -> Float { x.sorted()[x.count / 2] }
+        let crest = middling(crests), rise = middling(attacks)
+        expect(crest < 13.5, "\(name): a step peaks \(crest) dB over its loudness")
+        expect(rise < 6, "\(name): a step takes \(rise) ms to land")
+        print("\(name): the middle step peaks", crest, "dB over its loudness after", rise, "ms")
         for take in 0 ..< SoundBank.footTakes {
             let foot = samples(bank.foot(take: take, growth: 0)), moss = samples(bank.foot(take: take, growth: 2))
             expect(peak(moss[0]) < 0.8 * peak(foot[0]) && brightness(moss[0]) < 0.85 * brightness(foot[0]),
@@ -747,7 +765,7 @@ struct SoundChecks {
                     }
                     beds.append(mix)
                 }
-                var claws = [Float](repeating: 0, count: 48_000)
+                var claws = [Float](repeating: 0, count: 48_000), steps = claws
                 func lay(_ buffer: AVAudioPCMBuffer, _ volume: Float, at: Double, into mix: inout [Float]) {
                     let first = Int(at * SoundBank.sampleRate), pcm = buffer.floatChannelData![ch]
                     for i in 0 ..< max(0, min(Int(buffer.frameLength), mix.count - first)) { mix[first + i] += pcm[i] * volume }
@@ -755,10 +773,17 @@ struct SoundChecks {
                 for n in 0 ..< 8 {
                     let right = n % 2 == 1
                     let grip = bank.grip(right: right, take: n, growth: 0, boosted: true)
-                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right), 0.41 * 1.18,
-                        at: 0.112 * Double(n), into: &claws)
+                    // They give way to the scrape, and once more to a break, which cuts off those before it.
+                    func held(from start: Double, to end: Double) -> Float { 0.112 * Double(n) >= start && 0.112 * Double(n) < end ? ContactCues.held : 1 }
+                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right),
+                        ContactCues.loudestHand * held(from: 0.2, to: 0.2 + ContactCues.bracing), at: 0.112 * Double(n), into: &claws)
+                    var one = [Float](repeating: 0, count: 48_000)
+                    let at = 0.112 * Double(n), crack = 0.22
+                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right),
+                        ContactCues.loudestHand * held(from: 0.2, to: crack + ContactCues.bracing), at: at, into: &one)
+                    if at < crack { for i in Int(crack * SoundBank.sampleRate) ..< one.count { one[i] = 0 } }
+                    for i in one.indices { steps[i] += one[i] }
                 }
-                let steps = claws
                 lay(bank.damped(bank.scrapesCentre[0], wet: around.wet), 0.46 * 1.15, at: 0.2, into: &claws)
                 for cue in RunCue.all {
                     for take in 0 ..< RunCue.takes {
@@ -787,17 +812,21 @@ struct SoundChecks {
             (0 ..< RunCue.takes).map { bank.run(cue, take: $0) }
                 .max { max(peak(samples($0)[0]), peak(samples($0)[1])) < max(peak(samples($1)[0]), peak(samples($1)[1])) }!
         }
-        var worst: Float = 0
+        var worst: Float = 0, place = ""
         for offset in stride(from: 0.0, to: 0.3, by: 0.0107) {
             var sounds = [(Double, AVAudioPCMBuffer, Float)]()
+            // The steps give way to the scrape and the break, as in the game. The break cuts off those before it.
+            let crack = offset + 0.1
+            func held(_ at: Double) -> Float { at >= offset && at < crack + ContactCues.bracing ? ContactCues.held : 1 }
             for n in 0 ..< 7 {
                 let paw = n % 2 == 1
                 let grips = (0 ..< SoundBank.gripTakes).map { bank.grip(right: paw, take: $0, growth: 0, boosted: true) }
                 let grip = around.wet > 0 ? bank.damped(grips[n], wet: around.wet, tick: n % SoundBank.wetTicks, right: paw)
                     : grips[n]
-                sounds.append((0.112 * Double(n), grip, 0.41 * 1.18))
-                sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), 0.33 * 1.22))
+                sounds.append((0.112 * Double(n), grip, ContactCues.loudestHand * held(0.112 * Double(n))))
+                sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), ContactCues.loudestFeet * held(0.112 * Double(n) + 0.05)))
             }
+            let steps = sounds.count
             for step in 0 ..< 5 { sounds.append((0.1 * Double(step), loudest(.acorn(step: step)), 1)) }
             sounds.append((0.5, loudest(.trail), 1))
             let scrape = bank.damped(bank.scrapesCentre[0], wet: around.wet)
@@ -827,20 +856,24 @@ struct SoundChecks {
                 }
                 var chooser = RunCues(seed: 1)
                 expect(chooser.cue(.breakLimb, side: 0, from: bank).endsScrape, "\(name): a break leaves the scrape")
-                for (at, buffer, volume) in sounds {
+                for (number, (at, buffer, volume)) in sounds.enumerated() {
                     let first = Int(at * SoundBank.sampleRate), pcm = buffer.floatChannelData![ch]
                     var length = min(Int(buffer.frameLength), count - first)
-                    if buffer === scrape {
+                    if buffer === scrape || (number < steps && at < crack) {
                         length = min(length, Int((offset + 0.1) * SoundBank.sampleRate) - first)
                     }
                     for i in 0 ..< length { mix[first + i] += pcm[i] * volume }
                 }
-                worst = max(worst, peak(mix))
+                if peak(mix) > worst {
+                    worst = peak(mix)
+                    let at = Double(mix.firstIndex { abs($0) == worst }!) / SoundBank.sampleRate
+                    place = "\(Int(at * 1_000)) ms, the break at \(Int(crack * 1_000)) ms"
+                }
             }
         }
         let weather = around == Surroundings() ? "" : " in \(around)"
         expect(worst < 1, "\(name): the densest second\(weather) peaks at \(worst)")
-        print("\(name): densest second\(weather) peaks at \(worst)")
+        print("\(name): densest second\(weather) peaks at \(worst), at \(place)")
     }
 
     // MARK: - Whole climbs, through the exporter's own mixer
