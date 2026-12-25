@@ -18,8 +18,23 @@ struct Weather: Equatable, Sendable {
         return Float((x ^ (x >> 16)) >> 8) / 16777216
     }
 
-    /// About one tree in three is in autumn leaf, never the first.
-    static func autumn(tree: Int, seed: UInt32) -> Float {tree > 0 && draw(tree,4,seed) < 0.34 ? 1 : 0}
+    /// How far the year has gone in the wood, 0 in summer and 1 in full autumn, by the same `metres` as the
+    /// hour. It drifts over a few hundred real metres each way, so nobody sees a leaf change its colour.
+    static func season(metres: Float, seed: UInt32) -> Float {
+        let year: Float = 300, turn: Float = 100
+        func ease(_ x: Float) -> Float {let t = min(1,max(0,x));return t*t*(3-2*t)}
+        // A run begins in summer. When the leaves begin to turn differs from wood to wood.
+        let at = max(0,metres-35-25*draw(0,4,seed)).truncatingRemainder(dividingBy:year)
+        return ease(at/turn)*(1-ease((at-year+turn+40)/turn))
+    }
+    /// The same for one tree, which goes early or late by its own number, 0...1.
+    static func turned(_ season: Float, own: Float) -> Float {
+        min(1,max(0,season*1.45-0.45*own))*(1-0.3*own)
+    }
+    /// A tree that is climbed. The first is late.
+    static func autumn(tree: Int, metres: Float, seed: UInt32) -> Float {
+        turned(season(metres:metres,seed:seed),own:tree > 0 ? draw(tree,4,seed) : 0.9)
+    }
 
     /// `metres` climbed in the run, so that a shower carries on over a leap. `seed` is the wood's.
     static func at(metres: Float, seed: UInt32) -> Weather {
@@ -52,22 +67,17 @@ extension Daylight {
 }
 
 extension ViewPose {
-    /// Whether the leaves of a tree in this wood have turned. The practice oak's never do.
+    /// How far the leaves of a tree in this wood have turned. The practice oak's never do.
     func autumn(_ number: Int) -> Float {
-        course.top == .broken ? Weather.autumn(tree:number,seed:wood) : 0
+        course.top == .broken ? Weather.autumn(tree:number,metres:climbed,seed:wood) : 0
     }
-    /// Rain, wet and autumn as the shaders read them. W is 1 where leaves may fall. All of it is
+    /// Rain, wet and the season of the whole wood as the shaders read them. Nothing is climbed in a leap, so
+    /// none of it changes there. W is 1 where leaves may fall. All of it is
     /// zero on the practice oak, and on any other tree with a crown.
     var sky: F4 {
         guard course.top == .broken else {return .zero}
         let now = Weather.at(metres:climbed,seed:wood)
-        var turned = autumn(tree)
-        if let crossing {
-            // Loose leaves change while the squirrel is in the air.
-            let t = min(1,max(0,(crossing.progress-0.25)*2))
-            turned += (autumn(tree+1)-turned)*t*t*(3-2*t)
-        }
-        return F4(now.rain,now.wet,turned,1)
+        return F4(now.rain,now.wet,Weather.season(metres:climbed,seed:wood),1)
     }
 }
 

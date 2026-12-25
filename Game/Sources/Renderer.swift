@@ -18,6 +18,8 @@ struct ViewPose {
     /// The tree under the paws, and the one to leap to once it is known.
     var course = Course.practice
     var next: (course: Course, angle: Float, shown: Float)?
+    /// The angle at which it came from the tree before, if there was one.
+    var cameFrom: Float?
     var crossing: (leap: Crossing, progress: Float)?
     /// What still lies on this tree's bark, and limbs a fireball went through, with seconds since.
     var finds: [Find] = []
@@ -131,6 +133,7 @@ extension ViewPose {
         self.init(from:same ? previous.climb : run.climb,to:run.climb,blend:blend,tail:tail,reduced:reduced)
         let ticks = Float(run.ticks)-1+blend, second = Climb.Tuning.ticksPerSecond
         (tree,wood,climbed) = (run.tree,run.seed,Float(run.metres/3))
+        cameFrom = run.cameFrom
         finds = run.climb.course.finds.filter {!run.taken.contains($0.id)}
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
         if let course = run.next, let angle = run.crossingAngle, let last = course.limbs.isEmpty ? nil : run.climb.course.limbs.last {
@@ -272,11 +275,11 @@ struct ForestFrame {
     /// The back of the squirrel seen from behind, and how much that view counts. Leaves keep out of the way to it.
     var clear = F4.zero
 
-    /// The floor sinks away for the first eight metres. After that it only settles, because in
-    /// a leap the next tree's floor takes over, and that one must not come rushing up. Every
-    /// trunk is cut off where it meets this floor.
+    /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
+    /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
+    /// meets this floor.
     static func floor(_ height: Float) -> F4 {
-        F4(height < 8 ? height : 8+4*(1-exp((8-height)/8)),26*(1-exp(-height/26)),0,0)
+        F4(height < 20 ? height : 20+4*(1-exp((20-height)/4)),26*(1-exp(-height/26)),0,0)
     }
 }
 
@@ -1101,7 +1104,9 @@ final class Renderer {
             let foot = Flight.offset(top:pose.course.length,angle:next.angle).y
             let old = ForestFrame.floor(eye.y+(flight.arrived ? foot : 0)+pose.course.ground)
             let new = ForestFrame.floor(eye.y-(flight.arrived ? 0 : foot)+next.course.ground)
-            floor = old+(new-old)*flight.glide
+            // It changes while the eye still looks up over the edge. Once the floor is in view it stands still.
+            let x = min(1,max(0,(pose.crossing?.progress ?? 1)/0.32))
+            floor = old+(new-old)*(x*x*(3-2*x))
         }
         let grips = pose.grips(), waits = Squirrel.waitingHolds
         func paw(_ side: Float) -> F4 {
@@ -1152,7 +1157,7 @@ final class Renderer {
                            grid:F4(Float(Grove.trunkColumns),Float(own.trunkTop),bark.grid.base,TrunkGrid.perMetre),rootLeft:left,rootRight:rightRoot,
                            sunX:F4(x,phase),sunY:F4(y,0.5*Float(OakSun.width)/Float(OakSun.height)),
                            breeze:OakBreeze.clock(pose.time*OakSun.wind),
-                           skyShift:F4(flight?.skyShift ?? .zero,flight?.reach ?? 0),
+                           skyShift:F4(FarView.aside(pose),flight?.reach ?? 0),
                            sun:pose.light.sun,skylight:pose.light.skylight,ground:pose.light.ground,
                            floor:floor,clear:clear)
     }

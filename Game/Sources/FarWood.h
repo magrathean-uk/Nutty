@@ -64,9 +64,28 @@ inline float3 farBend(float y,uint n) {
 }
 // How stout a trunk still is with `above` metres of it to go.
 inline float farTaper(float above) { return .025f+.975f*pow(saturate(above/15.f),.72f); }
+// What a corner becomes further off, and where it shrinks to. See FarWoodModel.swift.
+struct FarShape { float4 plain, root; };
+// Nothing may appear at once. High over the eye a trunk begins as a point, a limb as a thread and each spray
+// as nothing, and all of them grow for some seconds at full speed. `from` is where one begins. It differs from
+// spray to spray, so that no edge of the wood is seen to come down, and the wood is there before its leaves. FarView.sight is the largest number here.
+inline float farTrunkGrown(float over) { return 1.f-smoothstep(22.f,57.f,over); }
+inline float farGrown(float over,float from) {
+    return 1.f-smoothstep(from-16.f,from,over);
+}
+// How far a storey has gone over to its plain shape, complete before the meshes are exchanged at 15 m.
+inline float farPlain(float distance) { return smoothstep(7.f,14.8f,distance); }
 // Where a corner of the far wood belongs. `over` is its height above the floor.
-struct FarPoint { float3 p, n; float over, slim; };
-inline FarPoint farPlace(Vertex a,constant Frame& f,constant Place& at) {
+struct FarPoint { float3 p, n; float over, slim, grown=1.f; };
+inline float3 farTrunk(float angle,float y,float floor,constant Frame& f,constant Place& at) {
+    // Broad ribs, and roots that run out into the floor.
+    float high=y+at.origin.y;
+    float girth=at.spin.w*farTaper(at.tone.y-y)*farTrunkGrown(high-f.eyeTime.y);
+    float toe=.5f+.5f*cos(5.f*angle+float(at.part.x));
+    girth*=1.f+.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y)+(.35f+1.0f*toe)*exp(-2.1f*max(0.f,high-floor));
+    return float3(sin(angle)*girth,y,cos(angle)*girth);
+}
+inline FarPoint farPlace(Vertex a,uint i,device const FarShape* shapes,constant Frame& f,constant Place& at) {
     FarPoint o;
     float s=sin(at.spin.x), c=cos(at.spin.x), size=at.spin.y;
     float3 p=a.p.xyz, n=a.n.xyz;
@@ -83,14 +102,27 @@ inline FarPoint farPlace(Vertex a,constant Frame& f,constant Place& at) {
         return o;
     }
     if(a.p.w<.5f) {
-        float above=at.tone.y-y, angle=atan2(p.x,p.z);
-        // Broad ribs, and roots that run out into the floor.
-        float girth=at.spin.w*farTaper(above);
-        float over=y+at.origin.y-floor;
-        float toe=.5f+.5f*cos(5.f*angle+float(at.part.x));
-        girth*=1.f+.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y)+(.35f+1.0f*toe)*exp(-2.1f*max(0.f,over));
-        p.xz*=girth;
+        // Fourteen sides and sixteen joints go over into half as many: every other corner moves on to the
+        // line between its neighbours.
+        constexpr float side=6.2831853f/14.f, joint=.5f;
+        uint k=i%15, j=i/15;
+        float angle=float(k)*side, bend=at.part.y>0 ? 0.f : farPlain(at.tone.w);
+        p=farTrunk(angle,y,floor,f,at);
+        if(bend>0.f && ((k|j)&1)) {
+            float da=(k&1) ? side : 0.f, dy=(j&1) ? joint : 0.f;
+            p=mix(p,.5f*(farTrunk(angle-da,y+dy,floor,f,at)+farTrunk(angle+da,y-dy,floor,f,at)),bend);
+        }
     } else {
+        FarShape shape=shapes[i];
+        float rank=shape.root.w, over=at.origin.y+shape.root.y-f.eyeTime.y;
+        p=mix(p,shape.plain.xyz,farPlain(at.tone.w));
+        float grown=farGrown(over,a.p.w<1.5f ? 62.f-6.f*rank : 42.f+20.f*fract(rank*61.7f));
+        // Thin twigs far off are hidden in the leaves. Each goes at a distance of its own.
+        if(shape.plain.w>0.f)grown*=1.f-smoothstep(9.f+6.f*rank,15.5f+6.f*rank,at.tone.w);
+        // The last sprays of the share are the ones that are just coming.
+        if(a.p.w>1.5f)grown*=smoothstep(0.f,.07f,as_type<float>(at.part.w)-rank);
+        p=shape.root.xyz+(p-shape.root.xyz)*grown;
+        o.grown=grown;
         // The swollen foot of a limb was made for a trunk 0.3 m thick. High up it shrinks with the trunk.
         o.slim=min(1.f,at.spin.w*farTaper(at.tone.y-attach)/.3f);
         // Near the top of a tree the limbs are shorter as well.
@@ -124,12 +156,12 @@ struct FarCorner {
     float over [[clip_distance]];
 };
 vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                              constant Place& at [[buffer(2)]],uint i [[vertex_id]],
-                              texture2d<float> noise [[texture(9)]]) {
+                              constant Place& at [[buffer(2)]],device const FarShape* shapes [[buffer(4)]],
+                              uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
     Vertex a=v[i];
     FarCorner corner;
     thread FarRaster& o=corner.at;
-    FarPoint q=farPlace(a,f,at);
+    FarPoint q=farPlace(a,i,shapes,f,at);
     float y=a.p.y;
     bool trunk=a.p.w<.5f, low=at.part.z>0;
     o.world=q.p;
@@ -211,16 +243,16 @@ struct SprayCorner {
     float over [[clip_distance]];
 };
 vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                  constant Place& at [[buffer(2)]],uint i [[vertex_id]],
-                                  texture2d<float> noise [[texture(9)]]) {
+                                  constant Place& at [[buffer(2)]],device const FarShape* shapes [[buffer(4)]],
+                                  uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
     Vertex a=v[i];
     SprayCorner corner;
     thread SprayRaster& o=corner.at;
     o={};
-    FarPoint q=farPlace(a,f,at);
+    FarPoint q=farPlace(a,i,shapes,f,at);
     o.clip=float4(0,0,-1,1);
     corner.over=q.over;
-    if(q.over<0.f)return corner;
+    if(q.over<0.f || q.grown<=0.f)return corner;
     // How squarely the whole card is met. On edge its leaves would be drawn out to streaks.
     float3 face;
     face.x=fmod(a.n.w,1024.f)/511.5f-1.f;
@@ -311,7 +343,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     float3 d=normalize(f.look.xyz+i.uv.x*f.rightX.xyz*f.rightX.w+i.uv.y*f.upY.xyz*f.upY.w);
     float pixel=max(length(dfdx(d)),length(dfdy(d)));
     // Steeply up there is only sky.
-    float tops=mix(at.spin.x,at.spin.y,at.spin.z)-f.eyeTime.y-at.origin.y;
+    float tops=at.spin.x-f.eyeTime.y-at.origin.y;
     float edge=clamp(tops/70.f,-.1f,.62f);
     if(d.y>max(.82f,edge+.28f))return half4(0);
     float2 o=f.eyeTime.xz+at.origin.xz;
@@ -346,7 +378,6 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     // Where the ray meets a round is its own bearing and a little more, by how far it passes the middle.
     float bearingOf=atan2(d.z,d.x), aside=(o.y*d.x-o.x*d.z)/flat;
     // The tree tops are even in the measure of the wood, but for the few metres of their ragged line.
-    float lowest=at.spin.z>0.f ? min(at.spin.x,at.spin.y) : at.spin.x;
     // High up the round is met at a slant and its leaves would be drawn as lines.
     float slant=1.f-smoothstep(.62f,.82f,d.y);
     for(uint k=0;k<2 && slant>0.f;k++) {
@@ -354,7 +385,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         if(ground<t)break;
         float3 p=float3(o.x,high,o.y)+d*t;
         // Above the highest tops there is nothing to look up.
-        if(p.y>max(at.spin.x,at.spin.z>0.f ? at.spin.y : at.spin.x)+9.6f)continue;
+        if(p.y>at.spin.x+9.6f)continue;
         float x=aside/R, turn=(bearingOf+x+.1666667f*x*x*x)*.15915494f;
         float2 uv=float2(turn*repeats[k]+float(k)*.37f,-(p.y+float(k)*5.3f)/16.f);
         if(k==1)uv.x=-uv.x;
@@ -366,10 +397,10 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         float foot=p.y-high+f.floor.x;
         // The tops of the trees make an uneven line, ragged with leaves. It closes after a full turn.
         float line=0, stands=1.f;
-        if(p.y>lowest-10.f) {
+        if(p.y>at.spin.x-10.f) {
             line=2.4f*sin(turn*31.415927f+float(k)*2.f)+1.6f*sin(turn*75.398224f+1.3f)+1.1f*sin(turn*163.36282f+float(k));
-            float old=at.spin.x+line, fresh=at.spin.y+line, reach=p.y-6.f*(s.a-.5f);
-            stands=mix(1.f-smoothstep(old-3.f,old+1.5f,reach),1.f-smoothstep(fresh-3.f,fresh+1.5f,reach),at.spin.z);
+            float end=at.spin.x+line, reach=p.y-6.f*(s.a-.5f);
+            stands=1.f-smoothstep(end-3.f,end+1.5f,reach);
         }
         float a=s.a*stands*slant*smoothstep(-.3f,2.6f,foot+1.4f*(s.r+s.g-.8f));
         if(a<.01f)continue;
@@ -377,7 +408,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         float haze=airShare(t,p.y-high+f.floor.x), share=open*a*(1.f-haze), damp=1.f-.6f*exp(-.8f*max(0.f,foot));
         mist+=open*a*haze*(k==0 ? float2(.5f,.5f) : float2(0,1));
         seen+=share*float4(s.r*s.r*.6f*damp,s.g*s.g*.6f*damp,s.b,1.f);
-        where+=share*float3(min(30.f,max(0.f,mix(at.spin.x,at.spin.y,at.spin.z)+line-p.y)),float(k),uv.x);
+        where+=share*float3(min(30.f,max(0.f,at.spin.x+line-p.y)),float(k),uv.x);
         open*=1.f-a;
         if(open<.01f)break;
     }

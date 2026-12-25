@@ -71,6 +71,8 @@ struct Ascent: Equatable, Sendable {
     /// When limbs of this tree broke and when it was reached, for the picture.
     private(set) var breaks: [(limb: Int, tick: Int)] = []
     private(set) var landedAt: Int?
+    /// The angle of the last landing. The tree before stands on that side.
+    private(set) var cameFrom: Float?
     /// Fresh height on the trees before this one.
     private var climbed = 0.0
     /// Where the climb on this tree began, and the highest bark reached on it.
@@ -212,6 +214,7 @@ struct Ascent: Equatable, Sendable {
         taken = []
         breaks = []
         landedAt = ticks
+        cameFrom = flight.landing.angle
         crossing = nil
         crossingAngle = nil
         upcoming = nil

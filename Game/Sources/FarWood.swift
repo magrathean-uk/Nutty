@@ -20,16 +20,17 @@ enum FarOaks {
         let number: Int
     }
 
-    /// The first stands well outside the longest limb of the climb and behind the next tree of a leap.
+    /// The first stands behind the next tree of a leap, and far enough behind it that its limbs keep clear of
+    /// the squirrel when it lands there, for the wood does not move with it.
     static let ring: [Oak] = {
         var random = CanopySeed(seed:0x51f0a6c3)
-        return (0..<18).map { i in
-            // Nine close ones, then a looser round behind their gaps.
-            let near = i < 9, step = 2*Float.pi/9
+        return (0..<19).map { i in
+            // Ten close ones, then a looser round behind their gaps.
+            let near = i < 10, step = 2*Float.pi/(near ? 10 : 9)
             let a = Float(i)*step+0.6*step*(random.next()-0.5)+(near ? 0 : 0.3)
-            let far = near ? 8.6+2.6*random.next() : 12.5+6*random.next()
+            let far = near ? 11.4+1.8*random.next() : 14.5+5*random.next()
             let old = random.next()
-            return Oak(x:sin(a)*far,z:cos(a)*far,girth:0.21+0.25*old*old,size:0.82+0.3*random.next(),
+            return Oak(x:sin(a)*far,z:cos(a)*far,girth:0.21+0.25*old*old,size:near ? 0.80+0.14*random.next() : 0.86+0.26*random.next(),
                        turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i)
         }
     }()
