@@ -147,6 +147,6 @@ jobs:
           defaults write -g AppleKeyboardUIMode -int 2
           Game/Tools/panel.sh "$RUNNER_TEMP/keys" --keys
       - name: Tilt, drag, pause and retry
-        run: Game/Tools/panel.sh "$RUNNER_TEMP/panel"
+        run: PANEL_RATE=skip Game/Tools/panel.sh "$RUNNER_TEMP/panel"
       - name: Play an endless run over a leap
         run: TREES=1 Game/Tools/panel.sh "$RUNNER_TEMP/endless" --endless
