@@ -196,7 +196,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
             // Under the moon colour all but goes: leaves and bark turn slate, the paws keep some
             // of their chestnut.
             float drain=arm ? .3f : .45f;
-            night=mix(night,dot(night,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),drain*f.skylight.w);
+            night=moonlit(night,drain,f);
         }
         c=night;
     }

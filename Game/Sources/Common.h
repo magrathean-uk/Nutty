@@ -57,6 +57,13 @@ inline float3 lowSun(float3 N,constant Frame& f) {
     float side=saturate(.42f+.62f*dot(N,normalize(float3(f.light.x,.12f,f.light.z))));
     return f.sun.xyz*(late*.105f*side*side);
 }
+// As the light goes, so does colour. First only its strength: copper and rust turn umber. The blue of the
+// moon comes last, for blue laid over what is still warm would make it pink. `share` is what goes by night.
+inline float3 moonlit(float3 c,float share,constant Frame& f) {
+    float night=f.skylight.w;
+    float3 hue=mix(float3(1.07f,.98f,.88f),float3(.72f,.98f,1.55f),smoothstep(.65f,1.f,night));
+    return mix(c,dot(c,float3(.21f,.72f,.07f))*hue,share*night);
+}
 // The moon comes in from one side of the picture, from the one where it stands, and a little from the
 // front. Straight from its own place it would leave whatever hangs on the dark side of a trunk unseen.
 inline float moonSide(float3 N,constant Frame& f) {

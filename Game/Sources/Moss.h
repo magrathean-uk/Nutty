@@ -87,6 +87,6 @@ fragment half4 sprigPixel(MossPoint i [[stage_in]],constant Frame& f [[buffer(1)
     float3 sunlight=float3(1.38,1.15,.76)+(f.sun.xyz-noonSun)*float3(.368f,.367f,.330f);
     float3 lit=base*(ambient+sunlight*sun);
     lit*=1.f-.68f*float(i.tone.z);
-    lit=mix(lit,dot(lit,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.55f*f.skylight.w);
+    lit=moonlit(lit,.55f,f);
     return half4(half3(finishLight(lit,f.ground.w)),coverage);
 }

@@ -48,13 +48,13 @@ inline float3 farLeaf(float sun,float sky,FarLight l,float through,float hue,flo
     if(turned>0.f) {
         float t=turned*smoothstep(.05f,.35f,hue+.35f*turned);
         float3 gold=mix(float3(1.9f,.72f,.12f),float3(1.75f,1.12f,.14f),fract(hue*3.7f));
-        back=mix(back,gold*float3(.72f,.80f,1.1f),t);
+        back=mix(back,gold*float3(.72f,.80f,.80f),t);
         lit=mix(lit,gold,t);
     }
     return lit*sun*l.sun+back*sky*l.sky;
 }
 inline float3 farNight(float3 c,float leaf,constant Frame& f) {
-    return mix(c,dot(c,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),mix(.45f,.72f,leaf)*f.skylight.w);
+    return moonlit(c,mix(.45f,.72f,leaf),f);
 }
 
 // An old trunk is never straight. The bends come round with the period of the wood.
@@ -277,8 +277,8 @@ fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffe
     half a=saturate((s.a-.5h)*i.edge.y+.5h)*i.edge.x*half(at.origin.w);
     half sun=s.r*s.r*.6h, sky=s.g*s.g*.6h;
     half3 c=through ? sun*i.sunThrough+sky*i.skyThrough : sun*i.sun+sky*i.sky;
-    // Twigs are grey-brown where the blades are green.
-    c*=mix(half3(1.5h,.80h,2.2h),half3(1),s.b);
+    // Twigs are grey-brown, whether the blades are green or gold.
+    c*=mix(mix(half3(1.5h,.80h,2.2h),half3(.60h,1.05h,2.4h),half(at.tone.z)),half3(1),s.b);
     c=c*i.air.a+i.air.rgb;
     return half4(farFinish(c),a);
 }

@@ -550,8 +550,9 @@ inline void barkWet(thread Surface& s,thread Wetness& w,Raster i,Spot at,constan
     constexpr float2 chart=float2(8.f,76.4f);
     float4 drop=detail.sample(tile,i.uv.xy*chart-float2(0,f.eyeTime.w*.05f),gradient2d(at.tx*chart,at.ty*chart));
     float film=smoothstep(.60f,.78f,drop.z)*smoothstep(.35f,.8f,s.ao)*(1.f-.8f*moss);
-    w.dim=mix(.40f+.12f*pool,-.05f,moss);
-    s.base*=mix(float3(1),float3(.96f,1.10f,.88f),moss*wet);
+    w.dim=mix(.40f+.12f*pool,.16f,moss);
+    // Wet moss is a deeper green, not a brighter one: under a grey sky it would glow.
+    s.base*=mix(float3(1),float3(.98f,1.05f,1.12f),moss*wet);
     w.gloss=mix(mix(.66f,.50f,pool),.30f,film*(.55f+.45f*f.weather.x));
     w.gloss=mix(w.gloss,s.rough,.8f*moss);
     w.shine=(.16f+.18f*pool+.55f*film)*(1.f-.8f*moss);
