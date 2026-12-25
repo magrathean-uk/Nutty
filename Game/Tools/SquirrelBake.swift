@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 // Sculpts a red squirrel from signed distance shapes, meshes its skin with surface nets, grows
-// every hair of its coat as a strand of its own, and writes Assets/Squirrel.bin.
+// its coat as tufts of hair, and writes Assets/Squirrel.bin.
 // Run Tools/squirrel-bake.sh after any change here or in Sources/SquirrelRig.swift.
 
 typealias V = SIMD3<Float>
@@ -331,8 +331,8 @@ struct Coat {
     /// 0 flat on the skin, 1 on end.
     var lift: Float = 0.24
     var width: Float = 0.00012
-    /// Hairs to a square centimetre.
-    var thick: Float = 300
+    /// How many tufts lie over each other.
+    var thick: Float = 2.6
     /// How far apart its locks are, in metres, and how closely hairs keep to them.
     var lock: Float = 0.0024
     var hold: Float = 0.62
@@ -350,8 +350,8 @@ struct Model {
     var indices: [[UInt32]] = Rig.Part.allCases.map {_ in []}
     var hairs: [[Hair]] = Rig.Tuft.allCases.map {_ in []}
 
-    mutating func add(_ p: V, _ n: V, _ open: Float, colour: V, flow: V = V(0,-1,0), kind: Float, _ skin: Skin) -> UInt32 {
-        vertices.append(Vertex(p:SIMD4(p,kind),n:SIMD4(n,open),uv:SIMD4(skin.packed,pack(colour:colour),pack(way:unit(flow)),0)))
+    mutating func add(_ p: V, _ n: V, _ open: Float, colour: V, flow: V = V(0,-1,0), kind: Float, end: V? = nil, _ skin: Skin) -> UInt32 {
+        vertices.append(Vertex(p:SIMD4(p,kind),n:SIMD4(n,open),uv:SIMD4(skin.packed,pack(colour:colour),pack(way:unit(flow)),pack(colour:end ?? colour))))
         return UInt32(vertices.count-1)
     }
 
@@ -370,7 +370,7 @@ struct Model {
     /// another part of the body lies over the skin, in body space.
     mutating func grow(_ surface: Surface, _ tuft: (V) -> Rig.Tuft, field: @escaping @Sendable (V) -> Float, scale: Float, reach: Float,
                        place: @escaping @Sendable (V) -> V, way: @escaping @Sendable (V) -> V, hidden: (V) -> Bool,
-                       coat: (V,V) -> Coat?, order: (V) -> Float, skin: (V) -> Skin, seed: UInt64) {
+                       coat: (V,V) -> Coat?, order: (V) -> Float, skin: (V) -> Skin, seed: UInt64?) {
         let first = UInt32(vertices.count)
         func open(_ p: V, _ n: V) -> Float {
             // How soon the shape comes back along the normal.
@@ -385,12 +385,13 @@ struct Model {
         for (p,n) in zip(surface.points,surface.normals) {
             let here = coat(p,n), o = open(p,n)
             opens.append(o)
-            thick.append(here?.thick ?? 0)
-            // Between the hairs one sees more hair, deeper in.
-            let colour = here.map {mix($0.root,$0.end,0.36)} ?? rgb(46,31,27)
-            _ = add(place(p),unit(way(n)),o,colour:colour,flow:here.map {way($0.flow)} ?? V(0,-1,0),kind:20,skin(p))
+            // So many tufts to a square centimetre that they lie `thick` deep.
+            thick.append(here.map {$0.length > 0.0002 ? $0.thick*1e-4/($0.length*Hair.broad($0.length)*0.5) : 0} ?? 0)
+            _ = add(place(p),unit(way(n)),o,colour:tinted(here?.root ?? rgb(46,31,27)),flow:here.map {way($0.flow)} ?? V(0,-1,0),kind:20,end:tinted(here?.end ?? rgb(58,40,34)),skin(p))
         }
-        indices[Rig.Part.coat.rawValue] += surface.indices.map {$0+first}
+        indices[(seed == nil ? Rig.Part.far : .coat).rawValue] += surface.indices.map {$0+first}
+        // The coarse skin takes the hair of the fine one.
+        guard let seed else {return}
 
         var random = Random(state:seed), areas: [Float] = [], total: Float = 0
         let list = surface.indices
@@ -421,11 +422,9 @@ struct Model {
             areas.append(total)
         }
         var t = 0
-        let guards = Int(total*0.8), count = guards+Int(total*0.42)
+        let count = Int(total)
         for i in 0..<count {
-            let wool = i >= guards
-            if i == guards {t = 0}
-            let target = (Float(wool ? i-guards : i)+random.next())/Float(wool ? count-guards : guards)*total
+            let target = (Float(i)+random.next())/Float(count)*total
             while t < areas.count-1 && areas[t] < target {t += 1}
             let ia = Int(list[t*3]), ib = Int(list[t*3+1]), ic = Int(list[t*3+2])
             let s = random.next().squareRoot(), r = random.next(), wa = 1-s, wb = s*(1-r), wc = s*r
@@ -435,9 +434,6 @@ struct Model {
             guard let c = coat(p,n), c.length > 0.0002, !hidden(at) else {continue}
             let up = unit(way(n)), flow = way(c.flow)
             var hair = Hair.lying(at,up,flow,c,skin:skin(p),open:opens[ia]*wa+opens[ib]*wb+opens[ic]*wc,order:order(p),&random)
-            if wool {
-                hair.tip *= 0.55;hair.width *= 0.55;hair.end = mix(hair.colour,hair.end,0.5);hair.order -= 500
-            }
             if scale == 1 {
                 let a = hair.skin, b = skin(p+hair.tip)
                 hair.tipShare = a.a == b.a && a.b == b.b ? b.w : b.a == a.b ? 1 : b.b == a.a ? 0 : a.w
@@ -477,7 +473,7 @@ struct Model {
         vertices.withUnsafeBytes {data.append(contentsOf:$0)}
         for part in indices {part.withUnsafeBytes {data.append(contentsOf:$0)}}
         for tuft in hairs {
-            let packed = tuft.sorted {$0.order < $1.order}.map {$0.strand(random.next())}
+            let packed = tuft.map {($0,random.next())}.sorted {$0.1 < $1.1}.map {$0.0.strand(random.next())}
             packed.withUnsafeBytes {data.append(contentsOf:$0)}
         }
         try data.write(to:url)
@@ -487,6 +483,8 @@ struct Model {
 }
 
 extension Hair {
+    /// How broad a tuft of this length is. Long hair hangs together in broader ones.
+    static func broad(_ length: Float) -> Float {0.00034+0.090*length}
     /// A hair of a coat: it leans with its neighbours towards the middle of their lock.
     static func lying(_ at: V, _ up: V, _ way: V, _ c: Coat, skin: Skin, open: Float, order: Float, _ random: inout Random) -> Hair {
         let flow = unit(way-up*simd_dot(way,up),V(0,-1,0))
@@ -508,12 +506,12 @@ extension Hair {
         let lift = c.lift*0.976*(0.55+0.9*random.next())
         let stray = V(random.signed(),random.signed(),random.signed())*c.stray*0.982
         let lean = unit(flow+up*lift+bent*0.42+stray)
-        var hair = Hair(root:at-up*0.0004,normal:up,tip:lean*long+pull*min(0.95,c.hold*1.1),skin:skin,
-                        width:c.width*0.8*(0.75+0.5*random.next()),arch:long*0.10*(0.5+random.next()),
+        var hair = Hair(root:at-up*0.0004,normal:up,tip:lean*long+pull*(c.hold*0.35),skin:skin,
+                        width:broad(c.length)*(0.75+0.5*random.next()),arch:long*0.10*(0.5+random.next()),
                         colour:c.root,end:c.end,open:open,order:order)
-        let shade = 1+((own-0.5)*0.16+random.signed()*0.08)*2.3, pick = random.next()
+        let shade = 1+(own-0.5)*0.24+random.signed()*0.08, pick = random.next()
         hair.colour = c.root*shade
-        hair.end = pick < c.dark ? mix(c.end,c.root,0.62)*shade : pick > 1-c.pale ? mix(c.end,c.light,0.65) : c.end*shade
+        hair.end = pick < c.dark ? mix(c.end,c.root,0.24)*shade : pick > 1-c.pale ? mix(c.end,c.light,0.16) : c.end*shade
         hair.colour = tinted(hair.colour);hair.end = tinted(hair.end)
         return hair
     }
@@ -523,8 +521,9 @@ extension Hair {
 
 func rgb(_ r: Float, _ g: Float, _ b: Float) -> V {V(r,g,b)/255}
 let slate = rgb(74,50,40), russet = rgb(132,84,62), rust = rgb(140,89,65), fox = rgb(146,97,72)
-let cream = rgb(236,212,180), creamRoot = rgb(190,160,130)
+let cream = rgb(216,194,166), creamRoot = rgb(152,128,106)
 let umber = rgb(66,42,31)
+let wristRoot = rgb(76,53,43), wristEnd = rgb(124,82,60)
 
 func headCoat(_ p: V, _ n: V) -> Coat? {
     let ax = abs(p.x), s: Float = p.x < 0 ? -1 : 1
@@ -540,11 +539,11 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
         let t = ear.y/earLong, inside = simd_dot(n,unit(V(s*0.62,0,0.78))) > 0.2 && abs(ear.x) < earWide(ear.y)-0.9
         let way = unit(Rig.earTip(s)-Rig.earRoot(s)), out = unit(V(n.x,0,n.z))
         if inside {
-            return Coat(root:rgb(84,60,49),end:mix(rgb(138,104,82),rgb(104,74,58),ramp(0.45,1.0,t)),length:0.0048,flow:way+out*0.45,lift:0.46,width:0.00007,thick:1700,lock:0.0018,hold:0.45,stray:0.2)
+            return Coat(root:rgb(84,60,49),end:mix(rgb(138,104,82),rgb(104,74,58),ramp(0.45,1.0,t)),length:0.0048,flow:way+out*0.45,lift:0.46,width:0.00007,thick:1.5,lock:0.0018,hold:0.45,stray:0.2)
         }
         // Long dark hair up the back of the ear, longer and longer to the tuft.
         return Coat(root:umber,end:mix(rgb(132,83,57),rgb(112,71,51),t),length:mix(0.0050,0.0130,ramp(0.35,1.0,t)),flow:way,
-                    lift:0.16,width:0.00012,thick:mix(700,1000,t),lock:0.0024,hold:0.5,stray:0.12,dark:0.35,pale:0.05)
+                    lift:0.16,width:0.00012,thick:2.2,lock:0.0024,hold:0.5,stray:0.12,dark:0.35,pale:0.05)
     }
 
     // The lie of the hair: away from the nose, parting round the eye.
@@ -572,6 +571,7 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     let edge = noise(p*0.35)*1.5+noise(p*0.9)*0.8+noise(p*3.1)*1.6
     let under = ramp(-9.6,-17.0,p.y+edge-0.10*(p.z-4)*ramp(4,14,p.z)+ramp(6,12,ax)*0.8)
     end = mix(end,cream,under);root = mix(root,creamRoot,under)
+    length = mix(length,0.0046,under)
     pale *= 1-under;dark *= 1-0.8*under
     // Paler wherever the cheek looks down, as on most wild animals: it takes the weight out of the shade there.
     let below = ramp(0.10,-0.60,n.y+noise(p*0.6)*0.12)*(1-under)
@@ -582,8 +582,8 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     end = mix(end,rgb(212,184,154),lip*0.7);root = mix(root,rgb(120,98,84),lip*0.7)
     // A ring of short pale hair round the eye, open towards the nose and the ear.
     if q.z > -1.5 {
-        let ring = ramp(1.72,1.34,k)*ramp(1.03,1.10,k)*0.85
-        end = mix(end,rgb(214,176,132),ring);root = mix(root,rgb(96,71,58),ring)
+        let ring = ramp(1.72,1.34,k)*ramp(1.03,1.10,k)*0.60
+        end = mix(end,rgb(192,154,118),ring);root = mix(root,rgb(104,78,62),ring)
         length = mix(length,0.0017,ramp(2.0,1.15,k))
         dark *= 1-ring
     }
@@ -593,15 +593,15 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     end *= 1+mottle*0.16
     let fine = ramp(0.0050,0.0012,length)
     return Coat(root:root,end:end,length:length,flow:flow,lift:mix(0.16,0.26,fore),width:mix(0.000080,0.000060,fine),
-                thick:mix(1000,2600,fine),lock:mix(0.0018,0.0009,fine),hold:0.45,stray:0.17,dark:dark,pale:pale)
+                thick:mix(1.9,1.15,fine),lock:mix(0.0018,0.0009,fine),hold:0.45,stray:0.17,dark:dark,pale:pale)
 }
 
 // MARK: - The body (metres)
 
 func trunkDistance(_ p: V) -> Float {trunkShape(p)-(1.017-1)*0.020}
 func trunkShape(_ p: V) -> Float {
-    let path: [(V,Float)] = [(V(0,-0.060,0.044),0.0135),(V(0,-0.038,0.043),0.0235),(V(0,-0.008,0.0425),0.0235),
-                             (V(0,0.022,0.043),0.0225),(V(0,0.046,0.044),0.0208),(V(0,0.068,0.0490),0.0176),(V(0,0.088,0.0535),0.0152)]
+    let path: [(V,Float)] = [(V(0,-0.060,0.044),0.0135),(V(0,-0.038,0.043),0.0235),(V(0,-0.008,0.0425),0.0222),
+                             (V(0,0.022,0.043),0.0212),(V(0,0.044,0.044),0.0206),(V(0,0.067,0.0485),0.0146),(V(0,0.088,0.0535),0.0128)]
     // Rather deeper than wide. The thickness of the woolly undercoat is part of it.
     let q = V(p.x*1.08,p.y,p.z)
     var d = Float.infinity
@@ -609,11 +609,11 @@ func trunkShape(_ p: V) -> Float {
         d = smin(d,cone(q,V(0,path[i-1].0.y,path[i-1].0.z),V(0,path[i].0.y,path[i].0.z),path[i-1].1,path[i].1),0.010)
     }
     // A full throat, so that no edge shows where the jaw meets the neck as the head turns and lifts.
-    d = smin(d,cone(p,V(0,0.066,0.040),V(0,0.092,0.0425),0.0149,0.0126),0.008)
+    d = smin(d,cone(p,V(0,0.066,0.040),V(0,0.092,0.0435),0.0132,0.0114),0.008)
     for s: Float in [-1,1] {
         // Shoulder blades and haunches.
-        d = smin(d,ellipsoid(p,V(s*0.0140,0.043,0.043),V(0.0095,0.0170,0.0145)),0.008)
-        d = smin(d,ellipsoid(p,V(s*0.0145,-0.035,0.045),V(0.0125,0.0215,0.0170)),0.010)
+        d = smin(d,ellipsoid(p,V(s*0.0165,0.041,0.043),V(0.0112,0.0170,0.0150)),0.007)
+        d = smin(d,ellipsoid(p,V(s*0.0155,-0.034,0.044),V(0.0125,0.0215,0.0165)),0.009)
     }
     return d
 }
@@ -629,26 +629,28 @@ func front(_ p: V, _ n: V) -> Float {
 }
 func trunkCoat(_ p: V, _ n: V, bib: Float = 1) -> Coat? {
     let mottle = noise(p*95)*0.6+noise(p*240)*0.4
-    let back = ramp(0.0,0.85,n.z)
-    var end = mix(rgb(140,114,96),mix(russet,rgb(138,98,76),0.4),back)
+    let back = ramp(0.10,0.92,n.z)
+    var end = mix(rgb(132,114,101),mix(russet,rgb(138,98,76),0.4),back)
     // A darker line down the middle of the back.
-    end = mix(end,rgb(98,63,47),ramp(0.016,0.001,abs(p.x)+noise(p*130)*0.004)*back*0.70)
+    end = mix(end,rgb(84,51,38),ramp(0.015,0.001,abs(p.x)+noise(p*130)*0.004)*back*0.82)
     end = mix(end,rgb(146,95,69),ramp(0.050,0.092,p.y)*0.45)
     end *= 1+mottle*0.20
     let light = front(p,n)*bib
     let root = mix(slate,creamRoot,light)
     end = mix(end,cream,light)
-    var length = mix(0.0085,0.0100,ramp(0.02,-0.05,p.y))
-    length = mix(length,0.0070,ramp(0.058,0.088,p.y))
+    var length = mix(0.0098,0.0112,ramp(0.02,-0.05,p.y))
+    length = mix(length,0.0056,ramp(0.066,0.086,p.y))
     length = mix(length,0.0080,light)
     // Longer and looser over the throat, to run on over the line of the jaw.
     length = mix(length,0.0125,light*ramp(0.060,0.078,p.y))
+    // Where the back bends it stands up. Seen from behind the tail, that takes the edge off the hump.
+    let loin = ramp(-0.050,-0.020,p.y)*ramp(0.086,0.060,p.y)*ramp(0.3,0.9,n.z)
     // Back along the body, falling away to the sides, whorled a little on the chest.
     var flow = V(p.x*7,-1,-0.18*(1-back))
     flow += V(noise(p*60),0,noise(p*60+V(4,2,7)))*0.28
-    return Coat(root:root,end:end,length:length,flow:unit(flow),lift:mix(0.15,0.27,back)*(1+0.5*noise(p*70)),width:0.000124,
-                thick:mix(285,310,light),lock:mix(0.0024,0.0028,light),hold:mix(0.52,0.60,light),stray:0.07,
-                dark:0.18*(1-light),pale:0.13*(1-light))
+    return Coat(root:root,end:end,length:length,flow:unit(flow),lift:(mix(0.11,0.18,back)+0.36*loin)*(1+0.5*noise(p*70)),width:0.000124,
+                thick:2.0,lock:mix(0.0024,0.0028,light),hold:mix(0.52,0.60,light),stray:0.07,
+                dark:0.09*(1-light),pale:0.07*(1-light))
 }
 
 func share(_ t: Float, _ middles: [Float], _ first: Int) -> Skin {
@@ -683,7 +685,7 @@ func armShape(_ p: V, _ s: Float) -> Float {
     d = smin(d,ellipsoid(p,a+(b-a)*0.55,V(0.0105,0.0092,0.0085)),0.005)
     // Muscle below the elbow, sinew above the wrist.
     d = smin(d,cone(p,b-up*0.001,b+fore*0.013,0.0070,0.0068),0.004)
-    return smin(d,cone(p,b+fore*0.010,c+fore*0.002,0.0068,0.0032),0.004)
+    return smin(d,cone(p,b+fore*0.010,c+fore*0.003,0.0068,0.0030),0.004)
 }
 func legDistance(_ p: V, _ s: Float) -> Float {
     let g: Float = 0.0004
@@ -740,7 +742,7 @@ func limbCoat(_ p: V, _ n: V, light: Float, length: Float, flow: V, dark: Float)
     end *= 1+(noise(p*130)*0.6+noise(p*330)*0.4)*0.10
     let fine = ramp(0.009,0.002,length)
     return Coat(root:mix(slate,creamRoot,light),end:mix(end,cream,light),length:length,flow:flow+V(noise(p*80),noise(p*80+V(2,5,1)),0)*0.18,
-                lift:0.15,width:mix(0.000112,0.000088,fine),thick:mix(270,560,fine),lock:mix(0.0026,0.0011,fine),hold:mix(0.6,0.35,fine),
+                lift:0.15,width:mix(0.000112,0.000088,fine),thick:mix(1.9,1.1,fine),lock:mix(0.0026,0.0011,fine),hold:mix(0.6,0.35,fine),
                 stray:0.11,dark:0.18*(1-light),pale:0.10*(1-light))
 }
 
@@ -751,7 +753,7 @@ func armJoints(_ s: Float) -> [V] {[Rig.shoulder(s),Rig.elbow(s),Rig.wrist(s)]}
 func legJoints(_ s: Float) -> [V] {[Rig.hip(s),Rig.knee(s),Rig.ankle(s),Rig.ball(s)]}
 func bodyDistance(_ p: V) -> Float {
     let s: Float = p.x < 0 ? -1 : 1
-    return smin(smin(trunkDistance(p),armDistance(p,s),0.010*1.862),legDistance(p,s),0.014*1.862)
+    return smin(smin(trunkDistance(p),armDistance(p,s),0.010*1.862),legDistance(p,s),0.0165)
 }
 /// The limb nearest to a place, how far along it that lies, and how much it belongs to it
 /// rather than to the trunk.
@@ -766,6 +768,11 @@ func owned(_ p: V) -> Float {
     let l = limb(p), s: Float = p.x < 0 ? -1 : 1, near = l.front ? armDistance(p,s) : legDistance(p,s)
     return ramp(-0.020,0.010,trunkDistance(p)-near)*ramp(-0.10,0.75,l.at)
 }
+/// Across the wrist the skin of forearm and hand turns gradually from one bone to the other. If either
+/// kept to its own, the light would break off in a ring.
+func wristSkin(_ p: V, _ s: Float, _ first: Int) -> Skin {
+    Skin(a:first+1,b:first+2,w:ramp(1.80,2.42,along(p,armJoints(s)+[Rig.palm(s)]).at))
+}
 func bodySkin(_ p: V) -> Skin {
     let l = limb(p), i = p.x < 0 ? 0 : 1, first = (l.front ? Rig.arms : Rig.legs)+i*3, s: Float = p.x < 0 ? -1 : 1
     let own = owned(p)
@@ -779,7 +786,7 @@ func bodySkin(_ p: V) -> Skin {
         return trunk
     }
     if own < 0.98 {return Skin(a:l.front ? Rig.chest : Rig.pelvis,b:first,w:own)}
-    return share(l.at,l.front ? [0.74,1.26] : [0.74,1.26,2.0],first)
+    return l.front && l.at > 1.5 ? wristSkin(p,s,first) : share(l.at,l.front ? [0.74,1.26] : [0.74,1.26,2.0],first)
 }
 func bodyCoat(_ p: V, _ n: V) -> Coat? {
     let l = limb(p), s: Float = p.x < 0 ? -1 : 1
@@ -799,13 +806,17 @@ func bodyCoat(_ p: V, _ n: V) -> Coat? {
     var other: Coat
     if l.front {
         let j = armJoints(s), inner = ramp(-0.45,-0.85,n.z*0.95+noise(p*200)*0.12)*ramp(0.60,0.30,l.at)
-        other = limbCoat(p,n,light:inner,length:mix(mix(0.0080,0.0036,ramp(0.5,1.5,l.at)),0.0021,ramp(1.5,1.95,l.at)),
+        other = limbCoat(p,n,light:inner,length:mix(mix(0.0080,0.0036,ramp(0.5,1.5,l.at)),0.0034,ramp(1.5,1.95,l.at)),
                          flow:mix(unit(V(s*0.40*(1-ramp(0.0,0.6,n.z)),-0.85,-0.60+0.40*ramp(0.0,0.6,n.z))),unit(j[2]-j[1]),ramp(0.55,1.25,l.at)),dark:0.35*ramp(1.0,2.0,l.at))
+        // It darkens towards the hand and meets it in one colour, or the wrist would wear a cuff.
+        let near = ramp(1.05,1.95,l.at)
+        other.end = mix(other.end,wristEnd,near);other.root = mix(other.root,wristRoot,near)
     } else {
         // Over the haunch it runs back and down as on the flank, then along the shank.
         let j = legJoints(s), shank = unit(j[2]-j[1]), foot = unit(j[3]-j[2])
         let way = l.at < 1.6 ? mix(unit(V(s*0.35,-0.95,-0.35)),shank,ramp(0.5,1.2,l.at)) : mix(shank,foot,ramp(1.75,2.15,l.at))
         other = limbCoat(p,n,light:0,length:mix(0.0100,0.0040,ramp(1.2,2.3,l.at)),flow:way,dark:0.45*ramp(1.5,2.5,l.at))
+        other.end = mix(other.end,rgb(118,80,59),ramp(1.35,2.3,l.at)*0.8)
     }
     let k = l.share
     c.root = mix(c.root,other.root,k);c.end = mix(c.end,other.end,k)
@@ -829,7 +840,8 @@ func build() -> Model {
         }
         return .one(Rig.head)
     }
-    let skull = surfaceNet(V(-27,-19,-33),V(27,36,26),0.54,headDistance)
+    for (step,seed) in [(Float(0.60),UInt64(0x5C1F_FE12)),(1.15,nil)] as [(Float,UInt64?)] {
+    let skull = surfaceNet(V(-27,-19,-33),V(27,36,26),step,headDistance)
     model.grow(skull,{_ in .head},field:headDistance,scale:1000,reach:3.5,place:toBody,way:wayOut,hidden:{p in
         // The neck takes over at the nape. Under the jaw the coat goes on, for when the head turns.
         trunkDistance(p) < -0.0045 && p.z > 0.052
@@ -837,7 +849,8 @@ func build() -> Model {
         let ear = inEar(p,p.x < 0 ? -1 : 1)
         // The ears first, from the tip down, then from the nape to the nose.
         return ear.y > 1 && skullDistance(p) > 1.2 ? -100-ear.y : p.z
-    },skin:headSkin,seed:0x5C1F_FE12)
+    },skin:headSkin,seed:seed)
+    }
     let pad = surfaceNet(V(-5,-12.5,15),V(5,-4,24),0.20,noseDistance)
     model.add(pad,to:.bare,kind:23,place:toBody,way:wayOut,open:{p,n in
         var shut: Float = 0
@@ -856,7 +869,8 @@ func build() -> Model {
 
     // MARK: Trunk and limbs
     // One skin, so that shoulders and haunches flow out of the body.
-    let body = surfaceNet(V(-0.094,-0.080,-0.018),V(0.094,0.106,0.082),0.0018,bodyDistance)
+    for (step,seed) in [(Float(0.0025),UInt64(0xA11CE)),(0.0032,nil)] as [(Float,UInt64?)] {
+    let body = surfaceNet(V(-0.094,-0.080,-0.018),V(0.094,0.106,0.082),step,bodyDistance)
     model.grow(body,{p in
         let l = limb(p)
         guard l.share > 0.5 else {return .trunk}
@@ -866,7 +880,8 @@ func build() -> Model {
     },coat:bodyCoat,order:{p in
         let l = limb(p)
         return l.share > 0.5 ? -l.at : p.y
-    },skin:bodySkin,seed:0xA11CE)
+    },skin:bodySkin,seed:seed)
+    }
 
     for (i,s) in [Float(-1),1].enumerated() {
         let arm = Rig.arms+i*3, leg = Rig.legs+i*3
@@ -875,21 +890,25 @@ func build() -> Model {
         for front in [true,false] {
             let hand = paw(s,front:front), bone = front ? arm+2 : leg+2
             let field: @Sendable (V) -> Float = {paw(s,front:front).distance($0)}
-            let mesh = surfaceNet(hand.palm+V(-0.030,-0.030,-0.006),hand.palm+V(0.030,0.030,0.012),0.00062,field)
+            for step: Float in [0.00082,0.0013] {
+            let mesh = surfaceNet(hand.palm+V(-0.030,-0.030,-0.006),hand.palm+V(0.030,0.030,0.012),step,field)
             model.grow(mesh,{_ in front ? armTuft : legTuft},field:field,scale:1,reach:0.0022,place:still,way:still,hidden:{_ in false},coat:{p,n in
                 let out = hand.local(p).y
                 // The soles and the pads are bare.
                 if n.z < -0.45 {return nil}
-                var c = limbCoat(p,n,light:0,length:mix(0.0032,0.0013,ramp(-0.004,0.012,out)),flow:hand.ahead+V(0,0,0.05),dark:mix(0.45,0.95,ramp(0,0.014,out)))
+                // On the wrist it still lies as on the forearm.
+                let j = armJoints(s), lie = front ? mix(unit(j[2]-j[1]),hand.ahead+V(0,0,0.05),ramp(1.85,2.75,along(p,j+[Rig.palm(s)]).at)) : hand.ahead+V(0,0,0.05)
+                var c = limbCoat(p,n,light:0,length:mix(0.0032,0.0013,ramp(-0.004,0.012,out)),flow:lie,dark:mix(0.35,0.95,ramp(0,0.014,out)))
                 c.lift = 0.12
-                c.root = rgb(84,61,52)
-                c.end = mix(c.end,rgb(140,96,71),0.5)
+                c.root = front ? wristRoot : rgb(78,55,46)
+                c.end = front ? mix(wristEnd,rgb(104,71,54),ramp(0,0.014,out)) : mix(c.end,rgb(112,76,57),0.8)
                 c.width = 0.00007
-                c.thick = 1700
+                c.thick = mix(1.3,0.45,ramp(-0.010,0.002,out))
                 c.length *= 1.15*0.838
                 c.stray = 0.16
                 return c
-            },order:{-10-hand.local($0).y},skin:{_ in .one(bone)},seed:0xF00+UInt64(i*2)+(front ? 1 : 0))
+            },order:{-10-hand.local($0).y},skin:{front ? wristSkin($0,s,arm) : .one(bone)},seed:step > 0.001 ? nil : 0xF00+UInt64(i*2)+(front ? 1 : 0))
+            }
             for (_,_,c,e,r) in hand.toes {
                 let way = unit(V(e.x-c.x,e.y-c.y,0)), long: Float = 0.0042*0.964
                 let p0 = e+V(0,0,r*0.45), p1 = p0+way*long*0.60+V(0,0,long*0.22), p2 = p0+way*long*0.90-V(0,0,long*0.62)
@@ -911,32 +930,37 @@ func build() -> Model {
     let wool: @Sendable (V) -> Float = {p in
         let t = (Rig.tailRoot.y-p.y)/(Rig.tailStep*Float(Rig.tailBones)), c = min(1,max(0,t))
         let size = mix(0.35,1,ramp(0,0.28,c))*mix(1,0.30,ramp(0.70,1.0,c))
-        let half = V2(0.0092,0.0072)*size, q = V2(p.x,p.z-Rig.tailRoot.z)/half
+        let half = V2(0.0100,0.0078)*size, q = V2(p.x,p.z-Rig.tailRoot.z)/half
         return max((simd_length(q)-1)*half.y,max(p.y-Rig.tailRoot.y+0.001,Rig.tailRoot.y-0.182-p.y))
     }
     func tailSkin(_ t: Float) -> Skin {share(t*Float(Rig.tailBones)-0.5,(0..<Rig.tailBones).map {Float($0)},Rig.tail)}
     let core = surfaceNet(root+V(-0.017,-long-0.012,-0.012),root+V(0.017,0.010,0.012),0.0022,wool)
-    model.add(core,to:.coat,kind:20,open:{_,_ in 0.75},colour:{p,_ in rgb(134,90,66)*(1+noise(p*160)*0.12)},skin:{p in tailSkin((root.y-p.y)/long)})
+    for part in [Rig.Part.coat,.far] {
+        model.add(core,to:part,kind:20,open:{_,_ in 0.75},colour:{p,_ in rgb(92,60,45)*(1+noise(p*160)*0.12)},skin:{p in tailSkin((root.y-p.y)/long)})
+    }
     var random = Random(state:0x7A11)
-    let count = 60000
+    let count = 5600
     for i in 0..<count {
-        let t = min(1,pow((Float(i)+random.next())/Float(count),0.94)*1.02), under = random.next() < 0.36
+        let t = min(1,pow((Float(i)+random.next())/Float(count),0.94)*1.02), under = random.next() < 0.30
         let turn = random.next()*2 * .pi
         let side = abs(cos(turn)), out = V(cos(turn),0,sin(turn)), size = full(t)
-        let lock = noise(V(t*52,cos(turn)*2.6,sin(turn)*2.6)), wave = noise(V(t*13,cos(turn)*1.3+5,sin(turn)*1.3))
-        let open = (under ? 0.75 : mix(mix(0.50,0.60,side)*(0.62+0.76*random.next()),0.12,ramp(0.80,1.0,t)))*(1+lock*0.26+wave*0.10)
-        let length = (under ? 0.0125 : mix(0.0290,0.0350,ramp(0.1,0.5,t)))*mix(0.60,1,ramp(0,0.22,t))*mix(0.90,1,side)*(0.60+0.52*random.next())
-        let aside = V(random.signed(),random.signed(),random.signed())*0.13+V(-sin(turn),0,cos(turn))*(lock*0.46+wave*0.30)
+        let lock = noise(V(t*30,cos(turn)*2.0,sin(turn)*2.0)), wave = noise(V(t*11,cos(turn)*1.3+5,sin(turn)*1.3))
+        // It lies close where it leaves the rump, stands out furthest half way and draws together at the end.
+        let open = (under ? 0.80 : mix(0.46,0.60,side)*(0.55+0.85*random.next()))*mix(0.40,1,ramp(0,0.20,t))*mix(1,0.22,ramp(0.80,1,t))*(1+lock*0.20)
+        let length = (under ? 0.0140 : mix(0.0260,0.0340,ramp(0.1,0.5,t)))*mix(0.62,1,ramp(0,0.22,t))*mix(0.90,1,side)*(0.62+0.50*random.next())
+        let aside = V(random.signed(),random.signed(),random.signed())*0.10+V(-sin(turn),0,cos(turn))*(lock*0.24+wave*0.24)
         let lean = unit(V(0,-1,0)+out*open+aside)
-        let place = V(root.x+cos(turn)*(under ? 0.0110 : 0.0090)*size*mix(1,0.35,ramp(0.7,1,t)),root.y-t*long,root.z+sin(turn)*(under ? 0.0085 : 0.0070)*size*mix(1,0.35,ramp(0.7,1,t)))
-        let shade = 1+lock*0.20+random.signed()*0.07
-        var end = mix(rgb(116,80,62),rgb(130,92,72),ramp(0.1,0.9,t))*(shade+wave*0.10)
+        let slim = size*mix(1,0.35,ramp(0.7,1,t))
+        let place = V(root.x+cos(turn)*0.0088*slim,root.y-t*long,root.z+sin(turn)*0.0069*slim)
+        let shade = 1+lock*0.13+wave*0.08+random.signed()*0.08
+        // Russet along the bone, sandy at the tips, so that the rim stands light against the bark.
+        var end = mix(rgb(134,88,62),rgb(152,104,74),ramp(0.1,0.9,t))*shade
         let pick = random.next()
-        if pick < 0.20 {end = mix(end,rgb(88,60,49)*shade,0.65)} else if pick > 0.80 {end = mix(end,rgb(186,154,128),0.35)}
-        let sector = Int(((turn/(2 * .pi)).truncatingRemainder(dividingBy:1)+1).truncatingRemainder(dividingBy:1)*Float(Rig.Tuft.sectors))
-        model.hairs[min(Rig.Tuft.sectors-1,sector)].append(Hair(root:place,normal:out,tip:lean*length,skin:tailSkin(t),
-            width:(under ? 0.00013 : 0.00010)*(0.75+0.5*random.next()),arch:length*(0.10+0.09*random.next())*mix(0.6,1,side),
-            colour:rgb(82,52,38)*(0.86+0.28*random.next()),end:end,open:mix(0.6,1,ramp(0,0.2,t)),order:-t+(under ? -0.04 : 0)))
+        if pick < 0.16 {end = mix(end,rgb(88,60,49)*shade,0.45)} else if pick > 0.70 {end = mix(end,rgb(196,154,116),0.40)}
+        if under {end = mix(end,rgb(96,62,46),0.5)}
+        model.hairs[Rig.Tuft.tail.rawValue].append(Hair(root:place,normal:out,tip:lean*length,skin:tailSkin(t),
+            width:(under ? 0.0021 : 0.0026)*(0.70+0.6*random.next()),arch:length*(0.09+0.09*random.next())*mix(0.6,1,side),
+            colour:rgb(84,52,38)*(0.88+0.24*random.next()),end:tinted(end),open:mix(0.7,1,ramp(0,0.2,t))))
     }
 
     // MARK: Tufts and whiskers
@@ -944,7 +968,7 @@ func build() -> Model {
         let base = Rig.earRoot(s), tip = Rig.earTip(s), way = unit(tip-base), lean = V(s*0.62,0,0.78)
         let front = unit(lean-way*simd_dot(lean,way)), across = simd_cross(way,front)
         // The tuft: a brush of long dark hair that goes on in the line of the ear.
-        for _ in 0..<2600 {
+        for _ in 0..<170 {
             let back = random.next()*13, before = random.next() < 0.40, edge = max(0.6,earWide(earLong-back)*0.80), wide = edge*random.signed()
             let at = tip-way*(back+0.5)+across*wide+front*(0.04*wide*wide-(before ? 0.5 : 2.0)+random.signed()*0.4)
             let reach = back*0.85+(3+15*random.next()*random.next()+4*random.next())*(1-0.35*abs(wide)/6)
@@ -952,11 +976,11 @@ func build() -> Model {
             let goal = tip+way*(reach-back)+across*(wide*0.55+random.signed()*2.2)+front*(random.signed()*1.8-2.6)+V(s*1.6,0,-1.0)
             let shade = 0.86+0.28*random.next(), pale = random.next()
             model.hairs[Rig.Tuft.head.rawValue].append(Hair(root:Rig.body(fromHead:at),normal:Rig.body(headWay:way),
-                tip:Rig.body(headWay:goal-at)*Rig.unit,skin:.one(Rig.ears+i),width:0.00008,arch:0.0008,
+                tip:Rig.body(headWay:goal-at)*Rig.unit,skin:.one(Rig.ears+i),width:0.00085,arch:0.0008,
                 colour:rgb(74,48,36)*shade,end:mix(rgb(66,46,37),rgb(136,92,64),pale*pale)*shade,open:0.9,order:-150-back))
         }
         // The rim: russet hair that stands out from the edge all the way up and runs into the tuft.
-        for _ in 0..<4600 {
+        for _ in 0..<320 {
             let y = 1.5+(earLong-1.5)*random.next(), t = y/earLong, edge: Float = random.next() < 0.5 ? -1 : 1
             let wide = edge*earWide(y)*(0.80+0.20*random.next())
             let at = base+way*y+across*wide+front*(0.06*wide*wide-1.1+random.signed()*1.0)
@@ -966,7 +990,7 @@ func build() -> Model {
             let lie = unit(way*(0.80+0.15*t)+across*(edge*(over ? -0.55 : 0.62-0.30*t)+random.signed()*0.22)+front*(over ? 0.55 : random.signed()*0.30-0.15))
             let shade = 0.84+0.32*random.next()
             model.hairs[Rig.Tuft.head.rawValue].append(Hair(root:Rig.body(fromHead:at),normal:Rig.body(headWay:over ? front : across*edge),
-                tip:Rig.body(headWay:lie)*long*Rig.unit,skin:Skin(a:Rig.head,b:Rig.ears+i,w:ramp(0,10,y)),width:0.00008,arch:0.0004,
+                tip:Rig.body(headWay:lie)*long*Rig.unit,skin:Skin(a:Rig.head,b:Rig.ears+i,w:ramp(0,10,y)),width:0.00080,arch:0.0004,
                 colour:rgb(92,58,42)*shade,end:mix(rgb(156,98,66),rgb(120,82,62),t)*shade,open:0.9,order:-140))
         }
         // Whiskers: four rows on the pad, a few over the eye and on the cheek. Black, stiff, fine.

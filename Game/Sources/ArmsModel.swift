@@ -133,7 +133,8 @@ struct ArmPose {
         let beside = V(chest.z,0,-chest.x)*side
         // In a narrow gap the other hand may stand right under the chin. This shoulder makes room for it.
         let other = Climb.wrap((side < 0 ? f.right : f.left).x-body)*Course.radius*side
-        let apart = 0.034+0.5*(max(0,other+0.0105)+max(0,other+0.0155))
+        // At full reach it opens outwards, or the upper arm would run down the edge of the picture as a post.
+        let apart = 0.034+0.018*reaching+0.5*(max(0,other+0.0105)+max(0,other+0.0155))
         var root = chest*(f.feedback.y+0.037)+axis*(eye.y-0.046)+beside*apart
         var pole = beside*1.45-axis*0.30+chest*0.26
         var air = f.skyShift.w

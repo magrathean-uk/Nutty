@@ -904,7 +904,7 @@ final class Renderer {
         foliage = try FoliageModel(kit)
         farWood = try FarWoodModel(kit)
         bodyShade = try BodyShade(kit)
-        let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel",blended:true))
+        let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
 

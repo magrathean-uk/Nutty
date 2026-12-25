@@ -156,11 +156,22 @@ inline float3 armTint(float3 base,constant Frame& f) {
     return base*(1.f-.36f*f.weather.y);
 }
 inline float3 armFinish(float3 lit,constant Frame& f) {
-    if(f.skylight.w>0.f) {
-        lit*=1.f+.70f*f.skylight.w*f.skylight.w;
-        lit=mix(lit,dot(lit,float3(.21f,.72f,.07f))*float3(.78f,.98f,1.42f),.60f*f.skylight.w);
-    }
+    float grey=dot(lit,float3(.21f,.72f,.07f));
+    if(f.skylight.w>0.f)
+        lit=mix(lit,grey*float3(.80f,.98f,1.36f),.82f*f.skylight.w)*(1.f+.70f*f.skylight.w*f.skylight.w);
+    // Full sun on fur this close must not bleach it: what is brightest is held back and keeps its colour.
+    constexpr float knee=.13f;
+    float over=max(0.f,grey-knee);
+    lit*=(min(grey,knee)+over/(1.f+3.2f*over))/max(grey,1e-5f);
     return finishLight(lit,f.ground.w);
+}
+// The moon alone gives an arm no shape. What looks up takes more of the night sky than what looks down,
+// and the outline catches a cold edge.
+inline float3 armNight(float3 lit,float3 N,float3 V,constant Frame& f) {
+    float night=f.skylight.w;
+    if(night<=0.f)return lit;
+    float up=saturate(.5f+.5f*dot(N,normalize(f.upY.xyz-f.look.xyz*.25f))), edge=1.f-saturate(abs(dot(N,V)));
+    return lit*mix(1.f,.38f+1.05f*up*up,night)+float3(.010f,.016f,.024f)*(edge*edge*edge*night);
 }
 // `Paws.dye` in Paws.swift. `inner` is 1 on the pale inner side.
 // Soft lighter and darker places, a few millimetres wide, by the place in the resting arm. Coat and tufts
@@ -255,7 +266,7 @@ fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& f [[buffe
     FurPlace h={T,out,V,t,deep*mix(.62f,1.f,float(i.open)),float(i.open)*mix(.60f,1.f,tone),own,.45f};
     float3 lit=furLight(h,base,i.world,l,f);
     if(wet>0.f)lit+=f.skylight.xyz*(wet*.030f*pow(saturate(1.f-abs(dot(T,normalize(V+f.upY.xyz)))),18.f)*t*tone);
-    return half4(half3(armFinish(lit,f)),1);
+    return half4(half3(armFinish(armNight(lit,N,V,f),f)),1);
 }
 
 // MARK: Tufts
@@ -312,7 +323,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     float3 lit=furLight(h,base,c.p,l,f);
     // Water on the coat holds a cold line of sky.
     if(f.weather.y>0.f)lit+=f.skylight.xyz*(f.weather.y*.07f*pow(saturate(1.f-abs(dot(c.lock.way,normalize(c.view+f.upY.xyz)))),18.f)*step(.62f,c.lock.own)*t);
-    o.colour=half3(lit);
+    o.colour=half3(armNight(lit,N,c.view,f));
     return o;
 }
 fragment half4 armHairPixel(ArmHairRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
