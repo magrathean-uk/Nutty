@@ -127,7 +127,7 @@ jobs:
       - name: Start, pause, resume, hit a branch and climb again
         run: |
           set -o pipefail
-          xcodebuild test -project Game/Nutty.xcodeproj -scheme Nutty -destination "id=$id" \
+          xcodebuild test -project Game/Nutty.xcodeproj -scheme Nutty -configuration Release -destination "id=$id" \
             -derivedDataPath "$RUNNER_TEMP/phone" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
 
   keyboard:
