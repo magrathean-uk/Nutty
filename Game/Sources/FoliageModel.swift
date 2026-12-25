@@ -94,7 +94,7 @@ struct LeafMesh {
         self.pieces = pieces
         kept = goes
         // The outlines go in front, as one draw takes one buffer. Leaves.h skips them.
-        let table = grove.bark.course.birch ? BirchLeaf.table+BirchLeaf.outlines : LeafShape.table+LeafShape.outlines
+        let table = grove.bark.course.kind.rawValue >= TreeKind.birch.rawValue ? BirchLeaf.table+BirchLeaf.outlines : LeafShape.table+LeafShape.outlines
         let shapes = stride(from:0,to:table.count,by:3).map { i -> OakVertex in
             var v = OakVertex(.zero,.zero,.zero)
             (v.position,v.normal,v.uvAux) = (table[i],table[i+1],table[i+2])
@@ -225,7 +225,7 @@ final class FoliageModel: ScenePart {
             }
         }
         for (i,(level,parts)) in zip(levels,groups).enumerated() {
-            send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y>>4 == TreeKind.birch.rawValue ? birch[i] : level.pipeline)
+            send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y>>4 >= TreeKind.birch.rawValue ? birch[i] : level.pipeline)
         }
         e.pipeline(colour)
     }

@@ -1017,7 +1017,7 @@ struct SceneKit {
             guard let f = library.makeFunction(name: name) else { throw Renderer.Failure.noShader }
             desc.fragmentFunction = f
             desc.rasterSampleCount = samples
-            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel","birchSolidPixel","curlPixel"].contains(name)
+            desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel","birchSolidPixel","cherrySolidPixel","curlPixel"].contains(name)
             desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
             desc.colorAttachments[0].pixelFormat = Lens.sceneFormat
             if blended {
@@ -1154,10 +1154,10 @@ final class OakModel: @unchecked Sendable {
         return strips.buffers+[mossBuffer,radialSamples]+wood.buffers+crown+life.buffers+robins.buffers+bramble.buffers+twigs.buffers
     }
 
-    fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
+    fileprivate func moss(near height: Float, behind: Bool) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
         let last = bedStarts.count-1
-        let first = bedStarts[max(0,min(last,Int((height-0.16)*128)))]
-        let end = bedStarts[max(0,min(last,Int((height+0.86)*128)))]
+        let first = bedStarts[max(0,min(last,Int((height-(behind ? 0.8 : 0.16))*128)))]
+        let end = bedStarts[max(0,min(last,Int((height+1.7)*128)))]
         return end > first ? (mossBuffer,first*MemoryLayout<MossBeds.Shoot>.stride,end-first) : nil
     }
 }
@@ -1243,11 +1243,12 @@ final class Renderer {
     let bee: BeeModel
     private let kinds: KindModel
     private let birch: BirchModel
+    private let rinds: RindModel
     private let heavens: SkyModel
     private let snow: SnowModel
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor,heavens,snow]}
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1376,6 +1377,7 @@ final class Renderer {
         birch = try BirchModel(kit)
         heavens = try SkyModel(kit)
         snow = try SnowModel(kit)
+        rinds = try RindModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
         visitor = try VisitorModel(kit,like:squirrel)
@@ -1643,8 +1645,8 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
-    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 36 and 37 the traced maps.
-    static let textureSlots = 38
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks.
+    static let textureSlots = 42
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:dapple,9:cloudNoise]) {$1}
@@ -1653,7 +1655,7 @@ final class Renderer {
     /// A simulator knows only the slots 0 to 30. See HIGH in Common.h.
     private static func place(_ slot: Int) -> Int? {
         #if targetEnvironment(simulator)
-        return slot < 22 ? slot : slot < 31 ? nil : slot-9
+        return slot < 22 ? slot : slot < 31 || slot > 39 ? nil : slot-9
         #else
         return slot
         #endif
@@ -2036,7 +2038,7 @@ final class Renderer {
             }
         }
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
-        if draws("moss"), let moss = standing(pose).own.moss(near:arrived ? Crossing.landingHeight : pose.height) {
+        if draws("moss"), let moss = standing(pose).own.moss(near:arrived ? Crossing.landingHeight : pose.height,behind:pose.chase > 0) {
             encoder.pipeline(plants)
             encoder.mesh(moss.buffer, offset: moss.offset, place: .on(1), wind: nil)
             encoder.draw(.triangleStrip, count: 4, instances: moss.count)

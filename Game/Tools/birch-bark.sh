@@ -1,6 +1,7 @@
 #!/bin/bash
 # The bark of the birch. $1 is the folder that receives BirchPaper.ktx, BirchForm.ktx and BirchMarks.ktx.
 # KEEP names a folder where the piece of the scan, once unpacked, stays for the next go. PREVIEW=1 stops at the PNGs.
+# CHERRY=1 makes only CherrySkin.ktx, the bark of the wild cherry on the form of the birch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MAGICK_THREAD_LIMIT=4
@@ -18,6 +19,12 @@ if [[ ! -s $keep/slopes.rgb ]]; then
 fi
 clang++ -O3 -std=c++23 Tools/BirchBark.cpp -o "$t/bark"
 "$t/bark" "$keep/scan.rgb" "$keep/slopes.rgb" "$t"
+if [[ -n ${CHERRY:-} ]]; then
+  magick -size 4096x4096 -depth 8 "rgba:$t/CherrySkin.rgba" -filter Box -resize 50% -define png:compression-level=1 "PNG32:$t/CherrySkin.png"
+  [[ -z ${KEEP:-} ]] || cp "$t/CherrySkin.png" "$keep/"
+  QUALITY="${QUALITY:-Highest}" Tools/texture.sh 6x6 cutout "$t/CherrySkin.png" "$1/CherrySkin.ktx"
+  exit
+fi
 magick -size 4096x4096 -depth 8 "rgba:$t/BirchPaper.rgba" -define png:compression-level=1 "PNG32:$t/BirchPaper.png" &
 magick -size 4096x4096 -depth 8 "rgba:$t/BirchForm.rgba" -define png:compression-level=1 "PNG32:$t/BirchForm.png" &
 magick -size 1024x6144 -depth 8 "rgba:$t/BirchMarks.rgba" -define png:compression-level=1 "PNG32:$t/BirchMarks.png" &

@@ -419,9 +419,9 @@ fragment half4 icePixel(IcePoint i [[stage_in]],constant Frame& f [[buffer(1)]])
 
 // MARK: In the air
 
-// Falling flakes, then powder that slides off a limb, then the breath of the squirrel, then what drips in the thaw.
+// Falling snowflakes, then powder that slides off a limb, then the breath of the squirrel, then what drips in the thaw.
 // Winter.swift counts them.
-constant uint flakes=2600, powder=150, breaths=7, drips=70;
+constant uint snowflakes=2600, powder=150, breaths=7, drips=70;
 struct Flake { float4 clip [[position]]; float2 at; half4 tone [[flat]]; half2 shape [[flat]]; };
 vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint n [[instance_id]]) {
     Flake o={};
@@ -431,8 +431,8 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
     float3 eye=f.eyeTime.xyz, L=f.light.xyz, p, went=float3(0);
     float alpha, radius, ragged=1.f;
     float4 h=chance(n,21), k=chance(n,22);
-    if(n<flakes) {
-        float amount=saturate(f.falls.y*float(flakes)-float(n));
+    if(n<snowflakes) {
+        float amount=saturate(f.falls.y*float(snowflakes)-float(n));
         if(amount<=0.f)return o;
         // Most of them far enough off to be small, and every fifth close to the eye.
         bool close=n%5==0;
@@ -450,9 +450,9 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
         radius=(.0048f+.0085f*k.y*k.y)*(close ? .55f : 1.f);
         // What a short exposure makes of it: the eye goes by at up to five metres in a second.
         went=(fall-float3(0,(1.5f+3.5f*f.focus.w)*step(.01f,f.focus.w),0))/170.f;
-    } else if(n<flakes+powder) {
+    } else if(n<snowflakes+powder) {
         // Now and then a limb lets go of its load. Dust hangs in the light and the clumps fall through it.
-        uint group=(n-flakes)/50, one=(n-flakes)%50;
+        uint group=(n-snowflakes)/50, one=(n-snowflakes)%50;
         if(seasonSnow(f)<.25f)return o;
         float pace=6.5f+1.7f*float(group), beat=t/pace+.37f*float(group), age=fract(beat)*pace;
         if(age>3.2f)return o;
@@ -472,9 +472,9 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
         alpha=(clump ? .95f : .085f*exp(-.55f*age))*smoothstep(0.f,.12f,age)*(1.f-smoothstep(2.4f,3.2f,age));
         if(clump)went=float3(0,-min(4.f,sink*age*.6f)/75.f,0);
         ragged=clump ? 1.f : 0.f;
-    } else if(n>=flakes+powder+breaths) {
+    } else if(n>=snowflakes+powder+breaths) {
         // In the thaw every edge drips, each at a place and a pace of its own.
-        float amount=saturate(seasonThaw(f)*float(drips)*1.2f-float(n-flakes-powder-breaths));
+        float amount=saturate(seasonThaw(f)*float(drips)*1.2f-float(n-snowflakes-powder-breaths));
         if(amount<=0.f)return o;
         float pace=.9f+1.6f*k.x, beat=t/pace+k.y, age=fract(beat)*pace;
         // A column of the wood that repeats every nine metres, so a drip keeps its edge as the eye goes by.
@@ -488,7 +488,7 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
         // Breath in the cold, from behind the squirrel only.
         float cold=max(seasonFrost(f),.7f*seasonSnow(f))*(1.f-.6f*seasonThaw(f));
         if(f.floor.w<=0.f || cold<=.05f)return o;
-        uint one=n-flakes-powder;
+        uint one=n-snowflakes-powder;
         float beat=t/.52f+float(one)/float(breaths)*4.f, age=fract(beat*.25f)*4.f*.52f;
         // Its nose on the straight trunk, from there out to where the tree has bent.
         float3 R=float3(sin(f.feedback.x),0,cos(f.feedback.x));
@@ -517,9 +517,9 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
     alpha*=max(share,min(1.f,share*5.f)*.62f);
     // The way ahead stays readable: in the middle nothing that is close and wide.
     float2 s=at/float2(f.rightX.w,f.upY.w);
-    alpha*=mix(1.f,smoothstep(.40f,.95f,length(s)),smoothstep(1.6f,.7f,far)*step(float(n),float(flakes)));
+    alpha*=mix(1.f,smoothstep(.40f,.95f,length(s)),smoothstep(1.6f,.7f,far)*step(float(n),float(snowflakes)));
     // One soft puff close to the lens would be a disc and no longer dust.
-    if(ragged<=0.f && n<flakes+powder)alpha*=smoothstep(1.1f,2.4f,far);
+    if(ragged<=0.f && n<snowflakes+powder)alpha*=smoothstep(1.1f,2.4f,far);
     if(alpha<=.004f)return o;
     float2 way=run>1e-6f ? along/run : float2(0,1), across=float2(way.y,-way.x);
     o.clip=seen(at+along+way*(q.y*(drawn+run))+across*(q.x*drawn),z,f);
@@ -527,8 +527,8 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
     o.shape=half2(half((drawn+run)/drawn),half(ragged*(1.f-smoothstep(1.3f,3.f,wide/max(sharp,1e-6f)))));
     // Lit from behind they glow. One looks up at their shaded side, so before a white sky they are grey.
     float back=saturate(dot(d/far,L)), b4=back*back*back*back;
-    float3 light=mix(f.ground.xyz,f.skylight.xyz,n<flakes ? .30f : .75f)*.72f+f.sun.xyz*(.03f+.07f*(1.f-back)+.50f*b4);
-    if(n<flakes) {
+    float3 light=mix(f.ground.xyz,f.skylight.xyz,n<snowflakes ? .30f : .75f)*.72f+f.sun.xyz*(.03f+.07f*(1.f-back)+.50f*b4);
+    if(n<snowflakes) {
         // The film is set for the bark. There a flake is white, but with the open sky behind it a dark speck.
         float beyond=abs(eye.z*d.x-eye.x*d.z)/max(1e-3f,length(d.xz));
         light*=mix(1.35f,.42f,smoothstep(.30f,.60f,beyond)*smoothstep(-.1f,.45f,d.y/far)*(1.f-f.skylight.w));

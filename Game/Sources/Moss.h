@@ -42,7 +42,7 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
     float3 R=leant(lean,normalize(float3(own.x,0,own.z)));
     float distance2=dot(delta,delta);
     MossPoint out={};
-    if(distance2>.7f || dot(delta,R)>.023f){
+    if(distance2>3.0f || dot(delta,R)>.023f){
         out.clip=float4(0,0,-1,1);
         return out;
     }
@@ -58,7 +58,8 @@ vertex MossPoint sprigVertex(device const Sprig* data [[buffer(0)]],constant Fra
     // Leave the stem base pinned and fold the tip against the grain.
     stem-=R*dot(stem,R)*pressure*.91f;
     stem.y-=pressure*length(axis)*.58f;
-    float fade=1-smoothstep(.21f,.69f,distance2);
+    // A shoot is some 4 mm long. It begins where that is less than 4 pixels of a phone and has a metre to grow.
+    float fade=1-smoothstep(.70f,1.72f,sqrt(distance2));
     float3 p=root+fade*(stem*q.y+across*(u+wind*q.y));
     float3 d=p-f.eyeTime.xyz;
     float z=dot(d,f.look.xyz);

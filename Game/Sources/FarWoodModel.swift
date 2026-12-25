@@ -264,10 +264,10 @@ final class FarWoodModel: ScenePart {
                        share: Float = 0, rooted: Bool = false) -> Placement {
         // Every oak turns in its own time, some early and some late, and a few never lose all their green.
         let own = Float((p.oak.number*37+11)%17)/17
-        let turned = Weather.turned(frame.weather.z,own:own)
+        let turned = p.oak.kind == .pine ? 0 : Weather.turned(frame.weather.z,own:own)
         return Placement(origin:F4(p.foot,veil),
                          spin:F4(p.oak.turn+Float(p.number&1)*2.1,p.oak.size,p.foot.y+far.shift.y,p.oak.girth),
-                         part:[UInt32(p.oak.number),rooted ? 1 : 0,0,share.bitPattern],tone:F4(own,p.above,turned,p.distance))
+                         part:[UInt32(p.oak.number),(rooted ? 1 : 0) | p.oak.kind.rawValue<<4,0,share.bitPattern],tone:F4(own,p.above,turned,p.distance))
     }
 
     /// `sky` draws the sky, which belongs between the solid wood and the soft.

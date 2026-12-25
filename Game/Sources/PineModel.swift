@@ -15,8 +15,10 @@ final class KindModel: ScenePart {
     var buffers: [MTLBuffer] {needles.buffers}
 
     init(_ kit: SceneKit) throws {
+        let smooth = Look(open:try kit.pipeline("sceneVertex","cherryPixel"),whole:try kit.pipeline("sceneVertex","cherrySolidPixel"))
         looks = [.pine:Look(open:try kit.pipeline("sceneVertex","pinePixel"),whole:try kit.pipeline("sceneVertex","pineSolidPixel")),
-                 .birch:Look(open:try kit.pipeline("sceneVertex","birchPixel"),whole:try kit.pipeline("sceneVertex","birchSolidPixel"))]
+                 .birch:Look(open:try kit.pipeline("sceneVertex","birchPixel"),whole:try kit.pipeline("sceneVertex","birchSolidPixel")),
+                 .cherry:smooth,.beech:smooth]
         textures = try [22:kit.texture("PinePlates"),23:kit.texture("PineForm"),
                         24:kit.texture("PinePaper"),25:kit.texture("PinePaperForm")]
         needles = try NeedleModel(kit)

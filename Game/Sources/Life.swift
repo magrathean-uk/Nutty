@@ -186,6 +186,7 @@ struct Life {
         var taken = [Float]()
         let flesh: [Kind] = [.tails,.bracket,.shelves,.tails]
         var next = Int(random.next()*4)
+        let stormy = course.habit.torn > 0
         // The first one comes early in the climb, so that every tree has a face from the start.
         var low: Float = 0
         while low < course.length-8 {
@@ -196,7 +197,8 @@ struct Life {
                 next += 1
                 taken.append(height(i))
             }
-            low += between(34,52)
+            // Rot follows a storm: there they stand twice as close.
+            low += between(34,52)*(stormy ? 0.45 : 1)
         }
         for k in 0..<3 {
             let i = min(all-1,Int(random.next()*Float(all)))

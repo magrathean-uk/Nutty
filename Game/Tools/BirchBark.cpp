@@ -1,5 +1,5 @@
 // The bark of the silver birch. BirchBark SCAN.rgb SLOPES.rgb OUT : reads one closed piece of the cherry scan and
-// writes BirchPaper.rgba, BirchForm.rgba and BirchMarks.rgba.
+// writes BirchPaper.rgba, BirchForm.rgba, BirchMarks.rgba and, for the wild cherry on the same form, CherrySkin.rgba.
 // There is no free scan of birch. Cherry has the same bark in another colour: papery layers and corky pores drawn out
 // across the trunk. Its scan gives where the pores lie, their crumbs and the fine lines of the paper. The colour, the
 // long pores and the torn edges of the layers are put on it here.
@@ -209,6 +209,25 @@ int main(int argc,char** argv){
     }});
     F fibre=blur(light,22,0),wave=blur(light,40,9);
     F wide1=blur(h,4,4),wide2=blur(h,14,14);
+    {   // The cherry keeps the colours of the scan, without its broad light and shade. Its pores are cork, rust
+        // brown and raised, and where a layer has come off the skin under it is new and red.
+        vector<uint8_t> skin(n*4);
+        rows(N,[&](int y){for(int x=0;x<N;x++){size_t i=size_t(y)*N+x;
+            float u=(x+.5f)/N,v=(y+.5f)/N,k=powf(.086f/(low[i]+.004f),.86f),l=light[i]*k;
+            float C[3]={c[0][i]*k*1.10f,c[1][i]*k*.97f,c[2][i]*k*.96f};
+            auto to=[&](float r,float g,float b,float w){C[0]+=(r-C[0])*w;C[1]+=(g-C[1])*w;C[2]+=(b-C[2])*w;};
+            float rust=sat(.75f*dark[i]+.45f*pore[i]*(1-dark[i])),bright=.55f+5.2f*l;
+            // Level bands of grey film between bands that shine red.
+            float film=step(.40f,.64f,cloud(u,v,2,26,711,4));
+            to(l*1.72f,l*.80f,l*.60f,.62f*(1-film)*(1-rust));
+            to(.128f,.047f,.028f,.55f*bare[i]*(1-rust));
+            to(.235f*bright,.122f*bright,.066f*bright,.70f*rust);
+            for(int q=0;q<3;q++)skin[4*i+q]=coded8(enc(C[q]));
+            // Never quite nothing: a point that counts as clear would turn black when the picture is made smaller.
+            skin[4*i+3]=coded8(max(.04f,rust));
+        }});
+        save(out+"CherrySkin.rgba",skin);
+    }
     vector<uint8_t> one(n*4),two(n*4);
     double mean[3]={},cover=0;
     rows(N,[&](int y){for(int x=0;x<N;x++){size_t i=size_t(y)*N+x;

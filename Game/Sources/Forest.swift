@@ -60,6 +60,7 @@ struct Forest: Equatable, Sendable {
         course.top = .broken
         course.seed = parts[0].seed
         course.barkTurn = parts[0].barkTurn
+        course.stand = TreeKind.stand(wood:seed,tree:number)
         course.ground = number == 0 ? 0.5 : 6
         course.warm = parts[0].warm
         course.tempo = tempo

@@ -108,7 +108,7 @@ inline FarPoint farPlace(Vertex a,uint i,device const FarShape* shapes,constant 
         // line between its neighbours.
         constexpr float side=6.2831853f/14.f, joint=.5f;
         uint k=i%15, j=i/15;
-        float angle=float(k)*side, bend=at.part.y>0 ? 0.f : farPlain(at.tone.w);
+        float angle=float(k)*side, bend=(at.part.y&1u)>0 ? 0.f : farPlain(at.tone.w);
         p=farTrunk(angle,y,floor,f,at);
         if(bend>0.f && ((k|j)&1)) {
             float da=(k&1) ? side : 0.f, dy=(j&1) ? joint : 0.f;
@@ -201,11 +201,35 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<
     N=normalize(N+T*slope.x+B*slope.y);
     float3 base=bark.sample(farSoft,i.uv).rgb*mix(float3(.90f,.88f,.86f),float3(1.55f,1.45f,1.34f),at.tone.x);
     base*=mix(.28f,1.25f,smoothstep(.34f,.60f,g.z));
+    // The upper bits say what kind of tree it is, as for the trees that are climbed. See TreeKind.
+    const uint kind=at.part.y>>4;
+    float bare=1.f;
+    if(kind==1u) {
+        // Orange paper, grey where old sheets still hold.
+        float l=dot(base,float3(.24f,.65f,.11f)), old=noise.sample(soft,float2(i.uv.x*.11f,i.height*.012f)+.3f,level(1)).r;
+        base=mix(l*float3(2.30f,1.24f,.84f),l*float3(1.36f,1.10f,.90f),smoothstep(.40f,.62f,old))+float3(.030f,.013f,.006f);
+        bare=.25f;
+    } else if(kind==2u) {
+        // White paper with black lips across it, and black where it broke open.
+        float lips=grain.sample(farSoft,float2(i.uv.y*5.f,i.uv.x*.7f+.2f)).z, broke=noise.sample(soft,float2(i.uv.x*.21f,i.height*.031f),level(0)).r;
+        float black=max(smoothstep(.40f,.30f,lips),smoothstep(.60f,.70f,broke+.35f*(.5f-g.z)));
+        base=mix(float3(.44f,.42f,.385f)*(.78f+.35f*g.z),float3(.055f,.047f,.040f),.88f*black);
+        bare=.12f;
+    } else if(kind==3u) {
+        float level1=noise.sample(soft,float2(i.uv.x*.03f,i.height*.11f)+.6f,level(0)).r, l=dot(base,float3(.24f,.65f,.11f));
+        base=mix(l*float3(1.75f,.98f,.78f),l*float3(1.5f,1.36f,1.25f),smoothstep(.4f,.6f,level1));
+        bare=.35f;
+    } else if(kind==4u) {
+        // Smooth and grey, with green where the damp lies.
+        float level1=noise.sample(soft,float2(i.uv.x*.05f,i.height*.021f)+.6f,level(0)).r;
+        base=mix(float3(.185f,.186f,.170f),float3(.105f,.118f,.078f),smoothstep(.4f,.62f,level1))*(.80f+.35f*g.z);
+        bare=.5f;
+    }
     // Moss keeps to the damp side and to the lower trunk, and lies on the backs of limbs.
     float patch=noise.sample(soft,farWander(float3(i.uv.x*4.f,i.height,at.tone.x*40.f))*.021f,level(0)).r;
     float low=exp(-.35f*max(0.f,p.y-f.eyeTime.y+f.floor.x));
     float moss=smoothstep(.42f,.75f,patch*.7f+.35f*low+.25f*dot(N,float3(-.4f,.5f,-.75f)));
-    base=mix(base,float3(.075f,.105f,.025f)*(.5f+g.z),.75f*moss);
+    base=mix(base,float3(.075f,.105f,.025f)*(.5f+g.z),.75f*moss*bare);
     base=mix(base,base*float3(.52f,.5f,.5f),.55f*f.weather.y);
     if(f.bark.y+f.bark.z>0.f) {
         // Snow on the backs of limbs, and driven against the weather side of the trunks.
@@ -288,6 +312,12 @@ vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant 
         hue*=cell<18.f ? .75f : .35f;
     }
     float turned=at.tone.z*(low ? .35f : 1.f);
+    if(!low) {
+        // The crowns of the other kinds: dark and blue, light and yellow, and red in autumn.
+        const uint kind=at.part.y>>4;
+        float3 tint=kind==1u ? float3(.52f,.66f,.86f) : kind==2u ? float3(1.16f,1.12f,.92f) : kind==3u ? mix(float3(.92f,.98f,1.05f),float3(1.12f,.48f,.60f),turned) : float3(1.f);
+        l.sun*=tint;l.sky*=tint;
+    }
     float glow=1.f+.9f*pow(saturate(dot(way,sunWay(f))),6.f)*f.sun.w*(1.f-f.skylight.w);
     FarLight sun{l.sun,float3(0)}, sky{float3(0),l.sky};
     o.sun=half3(farNight(farLeaf(1.f,0.f,sun,0.f,hue,turned,f),1.f,f)*f.ground.w);

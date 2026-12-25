@@ -10,6 +10,7 @@
 #include "Birch.h"
 #include "Snow.h"
 #include "Crown.h"
+#include "Cherry.h"
 #include "Rain.h"
 #include "Shade.h"
 #include "Life.h"
@@ -133,7 +134,8 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
 template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,texture2d<float> bare,
-    texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,bool solid) {
+    texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,
+    texture2d_array<float> rinds,texture2d_array<float> rindForms,texture2d<float> growths,bool solid) {
     constexpr bool birch=KIND==2;
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
@@ -188,8 +190,9 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,detail,bare},PaperBark{bare,cushion,bark});
-    else if(wood) barkSurface<KIND==2 ? 0 : KIND>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
+    } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,detail,bare,rinds,rindForms,growths},PaperBark{bare,cushion,bark});
+    else if(wood && KIND==3) cherrySurface(s,i,spot,f,at.spin,bark,DenseBark{plates,form,cushion,detail,bare,rinds,rindForms,growths});
+    else if(wood) barkSurface<(KIND==1 ? 1 : 0)>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare,rinds,rindForms,growths});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     if(wood)s.normal=leant(lean,s.normal);
@@ -197,7 +200,7 @@ template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant
     if(f.weather.y>0.f) {
         float wet=f.weather.y;
         Wetness w;
-        if(wood && birch) birchWet(w,s);
+        if(wood && (birch || KIND==3)) birchWet(w,s);
         else if(wood) barkWet(s,w,i,spot,f,grain,detail);
         else if(i.kind==2.f || i.kind==5.f) armWet(s,w,i,f,coat);
         else if(find) w=Wetness{.12f,.1f,1.4f};
@@ -307,8 +310,9 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
     texture2d<float> bare [[texture(12)]],
     texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],
-    texture2d<float> crown [[texture(3)]]) {
-    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,false);
+    texture2d<float> crown [[texture(3)]],
+    texture2d_array<float> rinds [[texture(HIGH(38))]],texture2d_array<float> rindForms [[texture(HIGH(39))]],texture2d<float> growths [[texture(HIGH(40))]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,rinds,rindForms,growths,false);
 }
 fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
@@ -318,8 +322,9 @@ fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
     texture2d<float> bare [[texture(12)]],
     texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],
-    texture2d<float> crown [[texture(3)]]) {
-    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,true);
+    texture2d<float> crown [[texture(3)]],
+    texture2d_array<float> rinds [[texture(HIGH(38))]],texture2d_array<float> rindForms [[texture(HIGH(39))]],texture2d<float> growths [[texture(HIGH(40))]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,rinds,rindForms,growths,true);
 }
 
 #include "Kinds.h"

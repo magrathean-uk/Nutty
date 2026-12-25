@@ -87,6 +87,8 @@ struct Tissue { float3 top, under, through; float rough; };
 inline float3 birchHang(float4 weight,float low,constant Frame& f);
 inline Tissue birchTissue(float3 scan,float vein,float rim,float own,float turn,float2 spot);
 inline float3 birchTwig(float own,float2 at,float cone);
+// The leaves of the wild cherry and of the beech, in Cherry.h.
+inline Tissue cherryTissue(float3 scan,float vein,float rim,float own,float turn,bool beech);
 
 // `scan` is the atlas, `relief` its veins and the distance from the rim. `turn` is how far the
 // leaf has gone into autumn, 0 to 1.
@@ -504,7 +506,8 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         open*=1.f-.3f*near*r.z*(dot(N,V)>0 ? 1.f : .3f);
         lit=mix(plain,lit,near);
     }
-    Tissue t=at.part.y>>4==2 && i.kind.x<.5h ? birchTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)))
+    Tissue t=at.part.y>>4>=3 && i.kind.x<.5h ? cherryTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,at.part.y>>4==4)
+        : at.part.y>>4==2 && i.kind.x<.5h ? birchTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)))
         : tissue(colour.rgb,r.z,r.w,i.kind.x>.5h,i.kind.y,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)),worn);
     // Each tree has a green of its own, out of the number that its bark colour is.
     if(i.kind.x<.5h) {

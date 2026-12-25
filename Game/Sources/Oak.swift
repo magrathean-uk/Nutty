@@ -54,8 +54,14 @@ struct Habit {
     /// Which way the crown leans, to the open side, and how far its limbs reach there and fall short behind.
     var open: Float = 0, lean: Float = 0
 
-    /// What barkSurface in Bark.h needs to know. It travels in `Placement.spin`, which trees do not use.
-    var shown: SIMD4<Float> {SIMD4(grain,plates,moss,crust)}
+    /// Which kind of plates it wears, and a number of its own, 0 to 1, that moves all that changes up the trunk.
+    var rind = Rind.old, own: Float = 0
+    /// Hollows where a limb rotted away, for every hundred metres.
+    var hollows: Float = 0
+
+    /// What barkSurface in Bark.h needs to know. It travels in `Placement.spin`, which trees do not use. The
+    /// second number holds three: tiles, eight times the kind of plates, and the number of its own, halved.
+    var shown: SIMD4<Float> {SIMD4(grain,plates+Float(8*rind.rawValue)+0.498*own,moss,crust)}
 
     init(_ seed: UInt32) {
         // The old oak of the practice run stays as it is.
@@ -87,18 +93,22 @@ struct Habit {
         let more = random.next()
         if scar == 0 && more < 0.10 {scar = 0.020}
         if burrs == 0 && more > 0.86 {burrs = 1.2}
+        rind = Rind.of(seed,mark)
+        own = 0.02+0.97*Float((seed &* 0x9e3779b1)>>12)/1048576
     }
 }
 extension Course {
     var habit: Habit {
         if kind == .pine {return Habit(pine:self)}
         if kind == .birch {return BirchTree.habit(seed)}
+        if kind == .cherry || kind == .beech {return Habit(smooth:self)}
         var own = Habit(seed)
         // The practice oak and the first tree of a run keep the crowns they have. One oak in five after them
         // has been through a storm, and one in five stands at an edge with its crown to one side.
         guard top == .broken, ground > 1 else {return own}
         switch (seed ^ (seed >> 11))%5 {
-        case 1: own.torn = 0.42; own.twigs += 3
+        case 1: (own.torn,own.hollows) = (0.42,7); own.twigs += 3
+        case 2: own.hollows = 4
         case 3: (own.open,own.lean) = (Float(seed%628)*0.01,0.34)
         default: break
         }
@@ -167,6 +177,8 @@ struct Bark {
         var scar: [SIMD3<Float>] = []
         /// Burrs: angle, height, radius. The shader gives them their knobs.
         var burrs: [SIMD3<Float>] = []
+        /// Hollows: angle, height, radius.
+        var hollows: [SIMD3<Float>] = []
     }
     let habit: Habit
 
@@ -260,6 +272,17 @@ struct Bark {
             figure.burrs.sort {$0.y < $1.y}
         }
 
+        if habit.hollows > 0 {
+            // From a chance of its own, so that all else stays where it was.
+            var chance = CanopySeed(seed:(course.seed ^ 0x5bd1e995) &* 0x85ebca6b)
+            _ = chance.next()
+            for i in 0..<Int((habit.hollows*course.length/100).rounded(.up)) {
+                let y = (Float(i)+0.15+0.7*chance.next())*100/habit.hollows, a = (chance.next()-0.5)*turn, size = 0.034+0.030*chance.next()
+                let clear = boughs.allSatisfy {abs($0.height-y) > 0.75 || gap($0,a,y) > 0.42}
+                    && !figure.scar.contains {abs($0.x-y) < 3} && y < course.length-1
+                if clear && y > 0.6 {figure.hollows.append(SIMD3(a,y,size))}
+            }
+        }
         // A birch has an outline of its own. See Birch.swift.
         if course.birch {figure = Figure();figure.wound.y = -1000}
         let columns = Grove.trunkColumns, rows = grid.rows+1
@@ -324,6 +347,20 @@ struct Bark {
             if d < 1.25 {most = max(most,1-d*0.8)}
         }
         return most <= 0 ? 0 : min(1,most*1.6)*open(theta,height)
+    }
+    /// What the shader is told of burrs and hollows in one number. Up to `lip` it is a burr. Round a hollow the bark
+    /// has rolled in as over a burr, and from there to 1 lies the hole. `hollowed` in Bark.h has the same number.
+    static let lip: Float = 0.62
+    var holes: [SIMD3<Float>] {figure.hollows}
+    func swollen(_ near: ArraySlice<SIMD3<Float>>, _ theta: Float, _ height: Float) -> Float {
+        var most = near.isEmpty ? 0 : Self.lip*burr(near,theta,height)
+        for h in figure.hollows where abs(height-h.y) < 0.36 {
+            // Taller than wide, and pointed above, as a limb leaves it.
+            let up = (height-h.y)/(h.z*(height > h.y ? 1.9 : 1.45)), x = (theta-h.x).remainder(dividingBy:turn)*Course.radius/h.z
+            let d = hypotf(x*(1+0.12*sin(5*up+h.y)),up)
+            if d < 1.9 {most = max(most,d < 1 ? Self.lip+(1-Self.lip)*min(1,(1-d)/0.5) : Self.lip*(1-(d-1)/0.9))}
+        }
+        return most
     }
     func burrs(near height: Float) -> ArraySlice<SIMD3<Float>> {
         guard let first = figure.burrs.firstIndex(where:{$0.y > height-0.35}) else {return []}
@@ -767,7 +804,7 @@ struct Grove {
             switch course.kind {
             case .pine: pineLimb(limb,i,first:i < course.limbs.count)
             case .birch: birchLimb(limb,long:i < course.limbs.count)
-            case .oak: bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
+            case .oak, .cherry, .beech: bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
             }
             tuftEnds.append(tufts.count)
             limbRanges.append((wood:wood.indices.count,leaves:leaves.indices.count))
@@ -811,7 +848,7 @@ struct Grove {
                     // can separate the projected edges by a fraction of a pixel.
                     let u = Float(k)/Float(cols), a = k==cols ? -Float.pi : (u-0.5)*turn
                     // Like the blend of a limb, a burr has the first quarter above the whole number to itself.
-                    var burr = burrs.isEmpty ? 0 : 0.25*bark.burr(burrs,a,y), struck = struck
+                    var burr = burrs.isEmpty && bark.holes.isEmpty ? 0 : 0.25*bark.swollen(burrs,a,y), struck = struck
                     // A birch has neither burrs nor scars. There the same places say how black it is and where a brow lies.
                     if bark.course.birch {(burr,struck) = (0.25*BirchTree.black(bark.course,a,y),SIMD2(0.1*BirchTree.brow(limbs,a,y),0))}
                     out.initializeElement(at:j*(cols+1)+k,to:OakVertex(bark.point(a,y),bark.normal(a,y),

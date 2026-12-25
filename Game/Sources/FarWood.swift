@@ -20,12 +20,18 @@ enum FarOaks {
         let number: Int
         /// Slim, and bowed towards some gap in the crown that has long closed. FarWood.h knows them by their number.
         var young: Bool {number >= FarOaks.old}
+        /// Dressed as one of the kinds that are climbed. Its form is that of the oaks.
+        let kind: TreeKind
     }
     /// How many of the ring are old. The young ones come after them.
     static let old = 19
 
     /// The first stands behind the next tree of a leap, and far enough behind it that its limbs keep clear of
     /// the squirrel when it lands there, for the wood does not move with it.
+    ///
+    /// Pines stand with pines and birches with birches, as they do where the wood is climbed. The ring is the
+    /// same place on every tree, so its kinds never change.
+    private static let kinds: [Int:TreeKind] = [3:.pine,11:.pine,12:.pine,7:.birch,8:.birch,17:.birch,5:.cherry,13:.beech]
     static let ring: [Oak] = {
         var random = CanopySeed(seed:0x51f0a6c3)
         var list = (0..<old).map { i in
@@ -35,7 +41,7 @@ enum FarOaks {
             let far = near ? 11.4+1.8*random.next() : 14.5+5*random.next()
             let old = random.next()
             return Oak(x:sin(a)*far,z:cos(a)*far,girth:0.21+0.25*old*old,size:near ? 0.80+0.14*random.next() : 0.86+0.26*random.next(),
-                       turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i)
+                       turn:2 * .pi*random.next(),offset:storey*random.next(),top:3+9*random.next(),number:i,kind:kinds[i] ?? .oak)
         }
         // A wood sows itself. Between the old ones stand three young trees, wherever there was light for them, and
         // they keep as clear of the next trunk as the others do.
@@ -43,7 +49,7 @@ enum FarOaks {
             let a = 2*Float.pi*random.next(), far = 10.6+5*random.next(), x = sin(a)*far, z = cos(a)*far
             let girth = 0.055+0.05*random.next(), size = 0.44+0.14*random.next(), turn = 2*Float.pi*random.next(), offset = storey*random.next(), top = -2+5*random.next()
             guard !list.contains(where:{hypotf($0.x-x,$0.z-z) < ($0.young ? 3 : 1.9)}) else {continue}
-            list.append(Oak(x:x,z:z,girth:girth,size:size,turn:turn,offset:offset,top:top,number:list.count))
+            list.append(Oak(x:x,z:z,girth:girth,size:size,turn:turn,offset:offset,top:top,number:list.count,kind:.oak))
         }
         return list
     }()

@@ -120,6 +120,9 @@ struct TrunkLine: Sendable {
         case .pine: Way(apart:22...38,aside:1.2...2.1,lean:0.19,round:3,kinked:0.12)
         // Slim and quick to give way: more turns, and none of them wide.
         case .birch: Way(apart:11...19,aside:0.9...1.9,lean:0.23,round:2,kinked:0.2)
+        // A cherry forks early and leans out for light. A beech is a smooth, heavy column.
+        case .cherry: Way(apart:12...21,aside:1.0...1.9,lean:0.225,round:2,kinked:0.35)
+        case .beech: Way(apart:20...34,aside:0.9...1.6,lean:0.17,round:2,kinked:0.1)
         }
     }
 

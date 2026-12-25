@@ -11,7 +11,7 @@ private let turn = Float.pi*2
 /// To add one: a case here with its share in `of`, its `Habit`, its limbs in `Grove.init`, pixel functions
 /// with a KIND of their own in Kinds.h, and a line in `KindModel`.
 enum TreeKind: UInt32, CaseIterable, Sendable {
-    case oak = 0, pine = 1, birch = 2
+    case oak = 0, pine = 1, birch = 2, cherry = 3, beech = 4
 
     /// The practice oak and the first tree of every run stay oaks. They alone stand on the floor of the wood.
     /// All others draw their kind from their own seed, which comes from that of the wood and their number.
@@ -25,11 +25,39 @@ enum TreeKind: UInt32, CaseIterable, Sendable {
         var x = course.seed ^ 0x3c6ef372
         x = (x ^ (x >> 16)) &* 0x7feb352d
         x = (x ^ (x >> 15)) &* 0x846ca68b
-        let drawn = Float((x ^ (x >> 16)) >> 8)/16777216
-        return drawn < pines ? .pine : drawn < pines+birches ? .birch : .oak
+        let drawn = Float((x ^ (x >> 16)) >> 8)/16777216, share = shares[course.stand%shares.count]
+        var sum: Float = 0
+        for (kind,part) in share {
+            sum += part
+            if drawn < sum {return kind}
+        }
+        return .oak
         #endif
     }
-    static let pines: Float = 0.28, birches: Float = 0.22
+    /// A wood is no lucky dip. Trees of a kind stand together for a stretch, where the ground or the light suits
+    /// them: oaks most, then pines on sand, birches where a gap let the light in, and a cherry now and then.
+    private static let shares: [[(TreeKind,Float)]] = [
+        [(.cherry,0.10),(.beech,0.12),(.birch,0.07),(.pine,0.03)],
+        [(.pine,0.76),(.birch,0.12)],
+        [(.birch,0.62),(.cherry,0.14)]
+    ]
+    /// Which of these stretches tree `number` stands in, 0 to 2. Each is three to six trees long.
+    static func stand(wood: UInt32, tree number: Int) -> Int {
+        var end = 0, n: UInt32 = 0, last = 0
+        while true {
+            var x = (wood &+ n &* 0x9e3779b9) ^ 0x2545f491
+            x = (x ^ (x >> 16)) &* 0x7feb352d
+            x = (x ^ (x >> 15)) &* 0x846ca68b
+            x ^= x >> 16
+            let drawn = Int(x%100)
+            // Never the same twice, so that a stretch of pines ends.
+            var kind = drawn < 44 ? 0 : drawn < 74 ? 1 : 2
+            if n > 0 && kind == last {kind = kind == 0 ? 1+Int(x>>8 & 1) : 0}
+            end += 3+Int((x >> 10)%4)
+            if number < end {return kind}
+            (last,n) = (kind,n+1)
+        }
+    }
     /// NUTTY_KIND=pine dresses every tree after the first as one kind, to compare two in one place.
     private static let forced: TreeKind? = {
         guard let name = ProcessInfo.processInfo.environment["NUTTY_KIND"] else {return nil}

@@ -4,9 +4,9 @@
 using namespace metal;
 
 // A simulator knows only the pictures 0 to 30. There the wood is all oaks, and what has its place further up moves
-// into those of the pine and the birch. `Renderer.place` does the same on the other side.
+// into those of the pine and the birch, and the lichens borrow the clouds. `Renderer.place` does the same on the other side.
 #ifdef __APPLE_EMBEDDED_SIMULATOR__
-#define HIGH(N) (N-9)
+#define HIGH(N) ((N)<40 ? (N)-9 : 9)
 #else
 #define HIGH(N) N
 #endif

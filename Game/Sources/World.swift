@@ -88,6 +88,8 @@ struct Course: Equatable, Sendable {
     var top = Top.crown
     /// Turns the bark round the trunk in radians, so that two trees do not show the same scars.
     var barkTurn: Float = 0
+    /// What sort of stretch of the wood it stands in. See TreeKind.
+    var stand = 0
     /// Picks the shapes of the outer boughs, the twigs and the trees around.
     var seed: UInt32 = 0
     /// How far the forest floor lies below the foot. A run starts just above it, and a leap ends
