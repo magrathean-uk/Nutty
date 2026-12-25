@@ -7,4 +7,4 @@ printf 'Sources/%s.swift ' \
   SquirrelWaiting ChaseView MenuView Weather Season Ascent Forest Renderer Clusters \
   ArmsModel BodyShade Dapple Tracing Lens WoodModel RindModel BirchModel \
   FoliageModel PineModel FarWoodModel SkyModel Winter Life LifeModel MartenRig \
-  Visitor VisitorModel Robin RobinBody RobinModel Bee BeeModel
+  Visitor VisitorModel Robin RobinBody RobinModel Bee BeeModel RecorderMarks

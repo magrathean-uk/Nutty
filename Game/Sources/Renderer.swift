@@ -1800,6 +1800,7 @@ final class Renderer {
         trace(pose,frame:&frame,into:command)
         traced += 1
         command.encodeSignalEvent(event,value:traced)
+        Watch.ahead(command)
         command.commit()
         return traced
     }
@@ -2325,6 +2326,8 @@ final class Renderer {
         if classicShadow == nil { classicShadow = shadow }
         var frame = uniforms(pose, aspect: aspect)
         trace(pose,frame:&frame,into:command)
+        let marks = ClassicMarks.now(device)
+        marks?.begin(command)
         let radii = radii(pose), both = Self.pair(frame)
         func bind(_ encoder: MTLRenderCommandEncoder) {
             encoder.setVertexBytes(both, length: Self.frames, index: 1)
@@ -2340,6 +2343,7 @@ final class Renderer {
         shadowCount?.begin()
         if let shadowCount {depth.visibilityResultBuffer = shadowCount.seen}
         #endif
+        marks?.measure(depth,"shadow",whole:true)
         guard let sun = command.makeRenderCommandEncoder(descriptor:depth) else { throw Failure.encoding }
         sun.label = "Contact and limb shadow"
         sun.setRenderPipelineState(shade)
@@ -2372,6 +2376,7 @@ final class Renderer {
         count?.begin()
         if let count {colour.visibilityResultBuffer = count.seen}
         #endif
+        marks?.measure(colour,"scene",whole:true)
         guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(both,length:Self.frames,index:1)
@@ -2410,7 +2415,8 @@ final class Renderer {
                 (slot.startOfFragmentSampleIndex,slot.endOfFragmentSampleIndex) = (MTLCounterDontSample,9)
             }
             #else
-            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame)
+            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame,
+                            begin:{marks?.measure($0,"lens")},finish:{marks?.measure($0,"film")})
             #endif
         }
         return command

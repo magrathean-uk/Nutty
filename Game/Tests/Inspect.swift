@@ -175,8 +175,8 @@ struct Inspect {
         }
         if let places = ProcessInfo.processInfo.environment["AT"] {
             // Any places at all, as "tree,height,angle,metres climbed,behind" with a semicolon
-            // between them. The metres set the hour and the weather. Behind is 0 or 1.
-            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7)
+            // between them. The metres set the hour and the weather. Behind is 0 or 1. TEMPO is easy, standard or hard.
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7,tempo:Tempo(rawValue:ProcessInfo.processInfo.environment["TEMPO"] ?? "") ?? .standard)
             views = try places.split(separator:";").map { place in
                 let v = place.split(separator:",").compactMap {Float($0.trimmingCharacters(in:.whitespaces))}
                 precondition(v.count == 5,"AT takes five numbers for each place")

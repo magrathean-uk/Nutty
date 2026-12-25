@@ -6,5 +6,7 @@
 	<true/>
 	<key>LSSupportsGameMode</key>
 	<true/>
+	<key>NuttyDiagnostics</key>
+	<string>$(NUTTY_DIAGNOSTICS)</string>
 </dict>
 </plist>

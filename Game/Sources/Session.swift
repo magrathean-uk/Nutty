@@ -335,12 +335,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     #endif
     private func remark(_ what: String) {
+        recorder?.note(what)
         #if !PRESENTATION_TEST
         if rehearsing {return}
         log?.note(what,at:CACurrentMediaTime())
         #endif
     }
     private(set) var requestedRate: Int?
+    /// Nil in every build for the store. See Recorder.swift.
+    private let recorder = Recorder.live
     private var depthTarget: MTLTexture?
 
     private func installLink(_ canvas: MTKView) {
@@ -540,6 +543,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         canvas.clearColor = MTLClearColorMake(0.025,0.042,0.029,1)
         canvas.isPaused = true
         canvas.delegate = self
+        recorder?.watch(self,canvas)
         #if targetEnvironment(simulator)
         // A hosted simulator has no graphics chip and needs a second for one full picture. The tests that
         // press buttons ask for a small one.
@@ -935,8 +939,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             let start = CACurrentMediaTime()
             let course = known ?? Forest(seed:seed,tempo:tempo).tree(number)
             if known == nil {DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}}
+            let laid = CACurrentMediaTime()
             let model = Result {try OakModel(device,bark:Bark(bark,course:course,began:began/3))}
             let end = CACurrentMediaTime()
+            Recorder.grown(number,course,laid:laid-start,built:end-laid)
             DispatchQueue.main.async {
                 // A tree that comes after the landing is late, but it has to be drawn.
                 guard let self, self.run.seed == seed, [self.run.tree,self.run.tree+1].contains(number) else {return}
@@ -1076,6 +1082,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
 
     func setActive(_ active: Bool) {
+        recorder?.active(active)
         #if os(macOS) && !PRESENTATION_TEST
         if capture?.unfocusedTrial == true { return }
         #endif
@@ -1103,6 +1110,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
 
     /// What only an endless run has. Contacts are played with the bark they touched.
     private func hear(_ news: [RunEvent]) {
+        recorder?.note(news)
         for (cue,side) in run.cues(news) {audio.play(cue,side:side)}
         for event in news {
             switch event {
@@ -1262,6 +1270,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #else
         let now = ticker.map {slots.moment(opened:$0.timestamp,closes:$0.targetTimestamp,now:began)} ?? began
         #endif
+        recorder?.begin(at:began,drawn:now)
+        defer {recorder?.end()}
         #if !PRESENTATION_TEST
         if let capture {direct(capture,in:view,at:now)}
         #endif
@@ -1309,6 +1319,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     demand = control
                 }
                 #endif
+                recorder?.steer = demand
                 let news = run.step(steer:demand)
                 let events = news.compactMap {if case .contact(let contact) = $0 {contact} else {nil}}
                 #if !PRESENTATION_TEST
@@ -1367,6 +1378,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         let audit = capture?.running == true ? capture : nil
         let asked = audit == nil ? 0 : CACurrentMediaTime()
         #endif
+        Watch.lap(.rules)
         let pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable
         if let offered = update?.drawable {
             guard let layerPass = targets(offered,on:view) else {
@@ -1385,6 +1397,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if !PRESENTATION_TEST
         let waited = audit == nil ? 0 : CACurrentMediaTime()-asked
         #endif
+        Watch.lap(.drawable)
         let rawBlend = phase == .climbing ? Float(min(debt*120,1)) : 1
         let blend: Float
         if let update, phase == .climbing {
@@ -1486,10 +1499,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             // CAMetalDisplayLink supplies its own presentation target.
             // The room above white changes with the light in the room, so it is asked for each time.
             render.lens?.room = drawable.texture.pixelFormat == WideLight.format ? WideLight.room(view) : 1
+            recorder?.place(pose,run,render,drawable,rate:requestedRate ?? 60)
             let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
                 displayLink: update != nil, rate: requestedRate ?? 60,
                 limitDuration: paced && fastDisplay && requestedRate != 120, completion: completion)
             busySince = nil
+            recorder?.handed(at:submitted)
             // It may have found that another rate holds.
             setCadence()
             #if PRESENTATION_TEST

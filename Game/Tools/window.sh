@@ -14,5 +14,5 @@ Tools/mac-shaders.sh "$p" "$root/Resources"
 flags=(-D PRESENTATION_TEST)
 if [[ ${KEYBOARD_TEST:-0} == 1 ]]; then flags+=(-D KEYBOARD_TEST); fi
 xcrun swiftc -O -swift-version 6 -j 3 "${flags[@]}" -parse-as-library \
-  $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,RunLog,Rehearsal,Records,Goals,Coats,Options}.swift Tests/Window.swift -o "$root/MacOS/Window"
+  $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio,YearSounds}.swift Sources/{Recorder,RecorderJournal,RecorderFilm,RecorderCamera,RecorderHands,SampleRun,RunRecord,RunLog,Rehearsal,Records,Goals,Coats,Options}.swift Tests/Window.swift -o "$root/MacOS/Window"
 "$root/MacOS/Window"
