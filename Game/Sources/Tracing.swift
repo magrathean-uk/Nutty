@@ -354,29 +354,3 @@ final class ContactTracer {
         t.endEncoding()
     }
 }
-
-/// Light brighter than white paper, on a screen that can show it. The picture is then kept in 16-bit float
-/// and only the sun, glints and the gaps in the crown go up there. It takes more memory, more power and the
-/// smaller picture of MetalFX for a hot phone, so the player has to switch it on: "Bright highlights" in
-/// Options, or NUTTY_WIDE=1. Every pipeline is made for it, so it holds from the next start of the game.
-enum WideLight {
-    static let key = "brightHighlights"
-    static let on: Bool = {
-        let env = ProcessInfo.processInfo.environment
-        if let asked = env["NUTTY_WIDE"] {return asked == "1"}
-        return env["AUDIT_SECONDS"] == nil && UserDefaults.standard.bool(forKey:key)
-    }()
-    /// Times as bright as white. The screen itself holds back what it cannot show just then.
-    static let room: Float = 2.5
-    /// Tells the layer of the game what is in its pictures.
-    static func dress(_ layer: CAMetalLayer) {
-        #if !os(tvOS)
-        guard on else {return}
-        layer.colorspace = CGColorSpace(name:CGColorSpace.extendedLinearSRGB)
-        if #available(iOS 26, macOS 26, *) {
-            layer.preferredDynamicRange = .high
-            layer.contentsHeadroom = CGFloat(room)
-        } else {layer.wantsExtendedDynamicRangeContent = true}
-        #endif
-    }
-}

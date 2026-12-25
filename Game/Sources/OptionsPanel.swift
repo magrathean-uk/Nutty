@@ -113,6 +113,10 @@ struct OptionsPanel: View {
                     line
                 }
                 choice(.view,"View",$session.behind,[("Its eyes",false),("Behind",true)])
+                if session.brightDisplay {
+                    line
+                    row(.bright) {Toggle("HDR",isOn:$session.brightHighlights).tint(accent)}
+                }
                 if session.steeringChoice {
                     line
                     choice(.steering,"Steering",$session.dragOnly,[("Tilt",false),("Drag",true)])

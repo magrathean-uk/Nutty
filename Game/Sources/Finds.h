@@ -156,7 +156,7 @@ vertex FindGlow findGlowVertex(constant Frame& f [[buffer(1)]],constant Place& a
     float dim=max(f.skylight.w,.45f*f.weather.x), t=f.eyeTime.w;
     // Red for the berry, straw for the seeds, amber for the resin, and least for an acorn, of which there are many.
     float3 tone=at.part.y==0 ? float3(.95f,.62f,.26f)*.55f : at.part.y==1 ? float3(1.f,.42f,.24f) : at.part.y==2 ? float3(1.f,.80f,.38f)*.85f : float3(1.f,.50f,.10f)*1.3f;
-    o.tone=half3(tone*(mix(.075f,.060f,dim)*close));
+    o.tone=half3(tone*(mix(.075f,.060f,dim)*close*(f.laid.w<0.f ? .5f : 1.f)));
     float beat=.5f+.5f*sin(t*2.1f+at.spin.z*2.4f);
     beat*=beat;
     o.glint=half(beat*beat*(.9f+1.6f*smoothstep(1.f,5.f,z)));

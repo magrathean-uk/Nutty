@@ -314,7 +314,7 @@ fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffe
     // Twigs are grey-brown, whether the blades are green or gold.
     c*=mix(mix(half3(1.5h,.80h,2.2h),half3(.60h,1.05h,2.4h),half(at.tone.z)),half3(1),s.b);
     c=c*i.air.a+i.air.rgb;
-    return half4(farFinish(c),a);
+    return half4(f.laid.w<0.f ? max(c,0.h) : farFinish(c),a);
 }
 
 // The wood behind the ring: one long picture on three rounds of trees, each further off and paler,

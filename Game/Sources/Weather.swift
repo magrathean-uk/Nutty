@@ -111,7 +111,9 @@ struct Showers {
     private static let leaves = 56
     /// Dust in the air of a fast run.
     private static let dust = 64
-    let rain, fall, air, glow, find, puff: MTLRenderPipelineState
+    /// Dust that glitters in a ray of the sun. See Lens.h.
+    private static let glints = 240
+    let rain, fall, air, glow, find, puff, glint: MTLRenderPipelineState
     /// Rain is hidden by wood but hides nothing.
     private let glass: MTLDepthStencilState
 
@@ -126,7 +128,7 @@ struct Showers {
             desc.rasterSampleCount = samples
             desc.depthAttachmentPixelFormat = .depth32Float
             let colour = desc.colorAttachments[0]!
-            colour.pixelFormat = Renderer.colourFormat
+            colour.pixelFormat = Lens.sceneFormat
             if blended {
                 colour.isBlendingEnabled = true
                 colour.sourceRGBBlendFactor = .one
@@ -143,6 +145,7 @@ struct Showers {
         glow = try pipeline("glare","glare",blended:true)
         find = try pipeline("findGlow","findGlow",blended:true)
         puff = try pipeline("dust","dust",blended:true)
+        glint = try pipeline("glint","glint",blended:true)
         let ds = MTLDepthStencilDescriptor()
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = false
@@ -151,12 +154,16 @@ struct Showers {
     }
 
     /// Leaves first, while the depth of the wood is still being written.
-    func draw(_ e: some ForestDrawing, sky: F4, rush: Float, sunward: Float) {
+    func draw(_ e: some ForestDrawing, sky: F4, rush: Float, sunward: Float, haze: Float) {
         if sky.w > 0 {
             e.pipeline(fall)
             e.draw(.triangleStrip,count:4,instances:Self.leaves)
         }
-        if sky.x > 0 || rush > 0.15 || sunward > 0.55 {e.depth(glass)}
+        if sky.x > 0 || rush > 0.15 || sunward > 0.55 || haze > 0.1 {e.depth(glass)}
+        if haze > 0.1 {
+            e.pipeline(glint)
+            e.draw(.triangleStrip,count:4,instances:Self.glints)
+        }
         if sunward > 0.55 {
             e.pipeline(glow)
             e.draw(.triangleStrip,count:4,instances:1)

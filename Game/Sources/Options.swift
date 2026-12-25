@@ -4,7 +4,7 @@ import Foundation
 /// controller, which have no pointer. A finger, VoiceOver and the Apple TV remote reach the same views.
 enum Control: Hashable {
     case start, practise, options
-    case pace, view, steering, rate, counter, coats, records, back
+    case pace, view, bright, steering, rate, counter, coats, records, back
     case coat(Coat)
     case erase, keep, eraseNow
 }
@@ -61,7 +61,7 @@ extension Session {
         switch page {
         case nil: return [.start]+(canPractise ? [.practise] : [])+[.options]
         case .all:
-            return (paceChoice ? [.pace] : [])+[.view]+(steeringChoice ? [.steering] : [])+(fastDisplay ? [.rate] : [])
+            return (paceChoice ? [.pace] : [])+[.view]+(brightDisplay ? [.bright] : [])+(steeringChoice ? [.steering] : [])+(fastDisplay ? [.rate] : [])
                 + (counterChoice ? [.counter] : [])+[.coats,.records,.back]
         case .coats: return Coat.allCases.map(Control.coat)+[.back]
         case .records: return (asking ? [.keep,.eraseNow] : records.isEmpty ? [] : [.erase])+[.back]
@@ -100,6 +100,7 @@ extension Session {
             let all = Tempo.allCases
             tempo = all[min(all.count-1,max(0,all.firstIndex(of:tempo)!+way))]
         case .view: behind = way > 0
+        case .bright: brightHighlights = way > 0
         case .steering: dragOnly = way > 0
         case .rate: highRate = way > 0
         case .counter: telemetry = way > 0
@@ -116,6 +117,7 @@ extension Session {
             let all = Tempo.allCases
             tempo = all[(all.firstIndex(of:tempo)!+1)%all.count]
         case .view: behind.toggle()
+        case .bright: brightHighlights.toggle()
         case .steering: dragOnly.toggle()
         case .rate: highRate.toggle()
         case .counter: telemetry.toggle()

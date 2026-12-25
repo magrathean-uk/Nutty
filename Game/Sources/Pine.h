@@ -62,11 +62,6 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     if(root.y<f.eyeTime.y-f.floor.x)return o;
     // None on the lens, and none between the eye and the squirrel.
     float left=at.origin.w*smoothstep(.16f,.42f,far);
-    if(f.clear.w>0.f && far<1.7f) {
-        float3 way=f.clear.xyz-f.eyeTime.xyz;
-        float s=dot(-toEye,way)/dot(way,way), off=length(-toEye-way*saturate(s));
-        left*=1.f-f.clear.w*(1.f-smoothstep(.18f,.36f,off))*(1.f-smoothstep(.95f,1.25f,s));
-    }
     if(left<=.02f)return o;
     float4 q=float4(t.turn);
     if(at.grow.x>0)q=turnedBy(leaning(lean),q);

@@ -89,7 +89,7 @@ extension ForestFrame {
             (q.x,q.y,q.z) = (q.x+home.0.w,q.y+home.1.w,q.z+home.2.w)
             return q
         }
-        (f.eyeTime,f.focus,f.clear) = (place(eyeTime),place(focus),place(clear))
+        (f.eyeTime,f.focus) = (place(eyeTime),place(focus))
         (f.rightX,f.upY,f.look,f.light,f.zenith) = (way(rightX),way(upY),way(look),way(light),way(zenith))
         f.home = Self.straight
         return f

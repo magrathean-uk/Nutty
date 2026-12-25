@@ -149,12 +149,20 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #endif
         }
     }
-    /// Light brighter than white. See WideLight in Tracing.swift.
+    /// Light brighter than white, on a screen that can show it. See WideLight in Lens.swift.
     @Published var brightHighlights = Choice.brightHighlights.saved {
         didSet {
             keep(.brightHighlights,brightHighlights)
-            warning = brightHighlights == WideLight.on ? nil : "Bright highlights change the next time Nutty starts."
+            dressView()
         }
+    }
+    @Published private(set) var brightDisplay = false
+    /// Gives the view the pictures it can show. It holds from the next frame.
+    private func dressView() {
+        guard let view else {return}
+        let possible = WideLight.possible(view), wide = possible && brightHighlights
+        if brightDisplay != possible {brightDisplay = possible}
+        if (view.colorPixelFormat == WideLight.format) != wide {WideLight.dress(view,wide)}
     }
     /// See the climb from behind the squirrel instead of through its eyes.
     @Published var behind = Choice.behind.saved { didSet { keep(.behind,behind) } }
@@ -183,6 +191,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             // As fast as the phone holds, until the player switches it off.
             if self == .highRate && UserDefaults.standard.object(forKey:rawValue) == nil {return true}
             #endif
+            // A screen that can do more than white does it, until the player switches it off.
+            if self == .brightHighlights && UserDefaults.standard.object(forKey:rawValue) == nil {return true}
             return UserDefaults.standard.bool(forKey:rawValue)
         }
     }
@@ -516,7 +526,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
         guard let gpu = canvas.device else {failure = "Metal is unavailable on this device.";return}
         canvas.colorPixelFormat = Renderer.colourFormat
-        if let layer = canvas.layer as? CAMetalLayer {WideLight.dress(layer)}
+        dressView()
         #if !targetEnvironment(simulator)
         if gpu.supportsFamily(.apple7) {
             canvas.depthStencilStorageMode = .memoryless
@@ -526,8 +536,6 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         canvas.clearColor = MTLClearColorMake(0.025,0.042,0.029,1)
         canvas.isPaused = true
         canvas.delegate = self
-        // The glare reads the finished picture.
-        canvas.framebufferOnly = !WideLight.on
         #if targetEnvironment(simulator)
         // A hosted simulator has no graphics chip and needs a second for one full picture. The tests that
         // press buttons ask for a small one.
@@ -681,6 +689,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #else
         let rate = 60
         #endif
+        // Another screen may have no room above white.
+        dressView()
         guard fastDisplay != (rate >= 120) else {return}
         fastDisplay.toggle()
         setCadence()
@@ -1461,6 +1471,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             }
             #endif
             // CAMetalDisplayLink supplies its own presentation target.
+            // The room above white changes with the light in the room, so it is asked for each time.
+            render.lens?.room = drawable.texture.pixelFormat == WideLight.format ? WideLight.room(view) : 1
             let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
                 displayLink: update != nil, rate: requestedRate ?? 60,
                 limitDuration: paced && fastDisplay && requestedRate != 120, completion: completion)

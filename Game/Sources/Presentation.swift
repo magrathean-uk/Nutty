@@ -114,6 +114,33 @@ struct RayPolicy {
     mutating func move() {step += (goal-step).signum()}
 }
 
+/// How much of the camera's finery is there: the rays of the sun in the air, what is soft because it is near, and the
+/// breath of movement at the rim. They go with the rays under the animal, before the samples, and nobody sees them
+/// go, for it takes four seconds. Film, exposure and glow always stay.
+struct LensPolicy {
+    private(set) var plenty: Float = 1, goal: Float = 1
+    private(set) var patience = 15
+    private var bad = 0, good = 0, age = 0, risen = false
+
+    mutating func second(frames: Int, late: Int, load: Double, hot: Bool) {
+        age += 1
+        if !hot && frames < 20 {return}
+        bad = late*10 > frames ? bad+1 : 0
+        good = !hot && late*50 <= frames && load < 0.65 ? good+1 : 0
+        if goal > 0 && (hot || bad >= 2) {
+            if risen && age < 120 {patience = min(1800,patience*2)}
+            (goal,bad,good,age) = (0,0,0,0)
+        } else if goal < 1 && good >= patience {
+            (goal,bad,good,age,risen) = (1,0,0,0,true)
+        }
+    }
+    /// Asked for each frame.
+    mutating func move(_ seconds: Double) {
+        let step = Float(min(0.1,max(0,seconds)))/4
+        plenty = plenty < goal ? min(goal,plenty+step) : max(goal,plenty-step)
+    }
+}
+
 /// How often a second a phone with a fast display shows a new picture. At 5 m/s a squirrel's length goes by
 /// in three sixtieths, so more pictures are a real gain, but only when every one of them comes in time. An
 /// uneven 120 looks worse than an even 60. So it begins at 60, goes to 80 or 120 once the graphics chip
@@ -178,7 +205,9 @@ extension Renderer {
             return made
         }
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = try surface(Self.colourFormat)
+        // The screen may take either of the two, and both have an end of the camera's own.
+        let screens = try (lens == nil ? [Self.colourFormat] : [WideLight.plain,WideLight.format]).map(surface)
+        pass.colorAttachments[0].texture = screens[0]
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.depthAttachment.texture = try surface(.depth32Float)
@@ -194,6 +223,7 @@ extension Renderer {
             (p.wood,p.climbed,p.menu,p.perch,p.rush) = (7,Float(climbed),menu,menu,1-menu)
             p.broken = course.boughs.isEmpty ? [] : [(0,0.2)]
             p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.shaded)
+            pass.colorAttachments[0].texture = screens[height == 4 ? screens.count-1 : 0]
             let command = try encode(p,into:pass,aspect:Float(size.width)/Float(size.height))
             command.commit()
             command.waitUntilCompleted()
@@ -255,7 +285,7 @@ final class Presentation {
     private let requireModern: Bool
     /// Only a phone or a Mac at play steps down. Whoever names a number of samples gets that number.
     private let mayStep: Bool
-    private var sampling = SamplePolicy(), rays = RayPolicy(), raysMoved = 0.0
+    private var sampling = SamplePolicy(), rays = RayPolicy(), raysMoved = 0.0, finery = LensPolicy(), fineryMoved = 0.0
     /// Only where the display follows the game and nobody has asked for one rate.
     private let mayHurry: Bool
     private var pace = RatePolicy()
@@ -371,6 +401,7 @@ final class Presentation {
             if past < 1.5 {
                 let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
                 rays.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
+                finery.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
                 sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
                 if mayHurry && rate >= 60 {
                     pace.second(frames:seen.frames,late:seen.late,time:seen.usual,samples:scene.sampling,
@@ -379,6 +410,9 @@ final class Presentation {
             }
             secondBegan = now
         }
+        finery.move(now-fineryMoved)
+        fineryMoved = now
+        scene.lens?.plenty = finery.plenty
         if now-raysMoved > 0.25 {
             raysMoved = now
             rays.move()

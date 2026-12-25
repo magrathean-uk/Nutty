@@ -64,8 +64,9 @@ final class Metal4Drawing: ModernDrawing {
         let frame: MTLBuffer
         let attachments: MTLResidencySet
         let places: PlaceList
-        /// One for each pass of the glare.
-        let glare: [MTL4ArgumentTable]
+        /// For the passes of the camera, one after the other. The encoder takes what is in it at each draw.
+        let view: MTL4ArgumentTable
+        let lens: MTLBuffer
         var scaling: ScaledImage?
         var destination: MTLTexture?
         var depth: MTLTexture?
@@ -79,15 +80,19 @@ final class Metal4Drawing: ModernDrawing {
             attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
             places = try PlaceList(device)
             let one = MTL4ArgumentTableDescriptor()
-            (one.maxTextureBindCount, one.maxBufferBindCount) = (1, 1)
-            glare = try (0..<(WideLight.on ? 4 : 0)).map { _ in try device.makeArgumentTable(descriptor: one) }
+            (one.maxTextureBindCount, one.maxBufferBindCount) = (9, 2)
+            view = try device.makeArgumentTable(descriptor: one)
             guard let allocator = device.makeCommandAllocator(),
                   let command = device.makeCommandBuffer(),
-                  let frame = device.makeBuffer(length: Renderer.frames, options: .storageModeShared)
+                  let frame = device.makeBuffer(length: Renderer.frames, options: .storageModeShared),
+                  let lens = device.makeBuffer(length: MemoryLayout<LensFrame>.stride, options: .storageModeShared)
             else { throw Renderer.Failure.noBuffer }
             self.allocator = allocator
             self.command = command
             self.frame = frame
+            self.lens = lens
+            view.setAddress(lens.gpuAddress, index: 0)
+            view.setAddress(frame.gpuAddress, index: 1)
         }
     }
 
@@ -106,6 +111,8 @@ final class Metal4Drawing: ModernDrawing {
     private var trees: [(model: OakModel, set: MTLResidencySet, unusedFor: Int)] = []
     private let shadowMap: MTLTexture
     private var backedDepth: MTLTexture?
+    /// Pictures of the camera for a size of the screen that is no more.
+    private var retired: [(textures: [MTLTexture], age: Int)] = []
     private var effects: Effects?
     private var currentScale: ScaledImage?
 
@@ -132,6 +139,7 @@ final class Metal4Drawing: ModernDrawing {
         for (_, texture) in textures { resident.addAllocation(texture) }
         for slot in slots {
             resident.addAllocation(slot.frame)
+            resident.addAllocation(slot.lens)
             resident.addAllocation(slot.places.buffer)
             for (index, texture) in textures {
                 slot.table.setTexture(texture.gpuResourceID, index: index)
@@ -183,8 +191,11 @@ final class Metal4Drawing: ModernDrawing {
         let image = selectImage(target: target, enabled: scaled)
         // Resizing can replace currentScale while older work is still queued.
         slot.scaling = image
-        let colourTarget = image?.colour ?? target
-        let depthTarget = try image?.depth ?? sceneDepth(depth)
+        let output = image?.colour ?? target
+        // With the camera the wood goes into its picture of light and only the last of its passes into the output.
+        let light = try scene.lens.map { try own($0, output) }
+        let colourTarget = light?.scene ?? output
+        let depthTarget = try light?.depth ?? image?.depth ?? sceneDepth(depth)
         let command = slot.command
         slot.allocator.reset()
         command.beginCommandBuffer(allocator: slot.allocator)
@@ -245,7 +256,12 @@ final class Metal4Drawing: ModernDrawing {
             }
             view.depthAttachment.clearDepth = 1
             view.depthAttachment.loadAction = .clear
-            view.depthAttachment.storeAction = .dontCare
+            view.depthAttachment.storeAction = light == nil ? .dontCare : .store
+            if let light, view.depthAttachment.texture !== light.depth {
+                view.depthAttachment.resolveTexture = light.depth
+                view.depthAttachment.depthResolveFilter = .min
+                view.depthAttachment.storeAction = .multisampleResolve
+            }
             let oak = try drawing(slot, view, "Up the oak")
             // Fragment shading, and the fur at its vertices, sample the depth written by the sun pass.
             // With MetalFX, also wait for the previous scaler to finish
@@ -253,10 +269,17 @@ final class Metal4Drawing: ModernDrawing {
             oak.encoder.barrier(afterQueueStages: image == nil ? .fragment : .all,
                                 beforeStages: [.vertex, .fragment], visibilityOptions: .device)
             scene.drawColour(oak, pose: pose, frame: frame)
-            if let image { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
+            if let state = scene.lens?.resolve(samples: scene.sampling) {
+                oak.encoder.setRenderPipelineState(state)
+                oak.encoder.dispatchThreadsPerTile(MTLSize(width: oak.encoder.tileWidth, height: oak.encoder.tileHeight, depth: 1))
+            }
+            if let image, light == nil { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
             oak.encoder.endEncoding()
+            if let lens = scene.lens {
+                scene.look(pose, frame, height: output.height)
+                try develop(lens, into: output, slot, then: image?.fence)
+            }
             if let image { try image.present(on: command, target: target) }
-            else if let glare = scene.glare { try lay(glare, over: target, slot) }
         } catch {
             command.endCommandBuffer()
             throw error
@@ -312,27 +335,38 @@ final class Metal4Drawing: ModernDrawing {
         return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places, twins: scene.twins)
     }
 
-    /// The passes of Glare.swift. Each waits for the one before it.
-    private func lay(_ glare: Glare, over target: MTLTexture, _ slot: Slot) throws {
-        guard target.usage.contains(.shaderRead), let small = glare.prepare(target) else { return }
-        if small.fresh {
-            for texture in small.all { resident.addAllocation(texture) }
-            resident.commit()
-        }
-        for (i, step) in glare.steps(target).enumerated() {
+    /// The pictures of the camera. Old ones stay with the residency set until no frame can still use them.
+    private func own(_ lens: Lens, _ output: MTLTexture) throws -> (scene: MTLTexture, depth: MTLTexture) {
+        let there = try lens.prepare(output.width, output.height)
+        for i in retired.indices { retired[i].age += 1 }
+        for old in retired where old.age > slots.count { for texture in old.textures { resident.removeAllocation(texture) } }
+        let gone = retired.contains { $0.age > slots.count }
+        retired.removeAll { $0.age > slots.count }
+        if !there.old.isEmpty { retired.append((there.old, 0)) }
+        for texture in there.fresh { resident.addAllocation(texture) }
+        if gone || !there.fresh.isEmpty { resident.commit() }
+        return (there.scene, there.depth)
+    }
+
+    /// The passes of Lens.swift. Each waits for the one before it.
+    private func develop(_ lens: Lens, into output: MTLTexture, _ slot: Slot, then fence: MTLFence?) throws {
+        slot.lens.contents().storeBytes(of: lens.frame, as: LensFrame.self)
+        let steps = lens.steps(output, shadow: shadowMap, dapple: scene.shadeOfLeaves, crown: scene.shadeOfWood)
+        for (i, step) in steps.enumerated() {
             let pass = MTL4RenderPassDescriptor()
-            pass.colorAttachments[0].texture = step.to
-            pass.colorAttachments[0].loadAction = step.to === target ? .load : .dontCare
-            pass.colorAttachments[0].storeAction = .store
+            for (k, texture) in step.into.enumerated() {
+                pass.colorAttachments[k].texture = texture
+                pass.colorAttachments[k].loadAction = .dontCare
+                pass.colorAttachments[k].storeAction = .store
+            }
             guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
-            encoder.label = "Glare"
-            encoder.barrier(afterQueueStages: .fragment, beforeStages: .fragment, visibilityOptions: .device)
-            let table = slot.glare[i]
-            table.setTexture(step.from.gpuResourceID, index: 0)
-            table.setAddress(step.way.gpuAddress, index: 0)
-            encoder.setArgumentTable(table, stages: .fragment)
+            encoder.label = "Lens " + step.name
+            encoder.barrier(afterQueueStages: [.fragment, .tile], beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+            for (index, texture) in step.from { slot.view.setTexture(texture.gpuResourceID, index: index) }
+            encoder.setArgumentTable(slot.view, stages: [.vertex, .fragment])
             encoder.setRenderPipelineState(step.state)
             encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
+            if let fence, i == steps.count - 1 { encoder.updateFence(fence, afterEncoderStages: .fragment) }
             encoder.endEncoding()
         }
     }

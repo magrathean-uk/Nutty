@@ -17,7 +17,7 @@
 #include "Pine.h"
 #include "Visitor.h"
 #include "Dust.h"
-#include "Glare.h"
+#include "Lens.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.

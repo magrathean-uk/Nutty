@@ -1015,7 +1015,7 @@ struct SceneKit {
             desc.rasterSampleCount = samples
             desc.isAlphaToCoverageEnabled = samples > 1 && !["skyPixel","solidPixel","strandPixel","birchSolidPixel","curlPixel"].contains(name)
             desc.isAlphaToOneEnabled = desc.isAlphaToCoverageEnabled
-            desc.colorAttachments[0].pixelFormat = Renderer.colourFormat
+            desc.colorAttachments[0].pixelFormat = Lens.sceneFormat
             if blended {
                 (desc.isAlphaToCoverageEnabled,desc.isAlphaToOneEnabled) = (false,false)
                 let a = desc.colorAttachments[0]!
@@ -1228,8 +1228,8 @@ final class Renderer {
     private let bodyShade: BodyShade
     /// Rays under the animal, where the chip has the hardware for them.
     private let contact: ContactTracer?
-    /// Only where the player asked for light above white.
-    let glare: Glare?
+    /// Everything between the light of the wood and the screen.
+    let lens: Lens?
     /// White maps for a chip that has not.
     private let blank: MTLTexture
     private let life: LifeModel
@@ -1357,7 +1357,7 @@ final class Renderer {
         robin = try RobinModel(kit)
         bee = try BeeModel(kit)
         contact = ContactTracer(library)
-        glare = Glare(library)
+        lens = try Lens(library)
         arms.ownShade = contact == nil
         let none = MTLTextureDescriptor()
         (none.textureType,none.arrayLength,none.pixelFormat) = (.type2DArray,3,.r8Unorm)
@@ -1589,7 +1589,7 @@ final class Renderer {
             desc.storageMode = .memoryless
             return device.makeTexture(descriptor:desc)
         }
-        guard let colour = temporary(Self.colourFormat), let depth = temporary(.depth32Float) else {throw Failure.noBuffer}
+        guard let colour = temporary(Lens.sceneFormat), let depth = temporary(.depth32Float) else {throw Failure.noBuffer}
         layered[sampling] = (colour,depth)
         return (colour,depth)
     }
@@ -1607,6 +1607,11 @@ final class Renderer {
         ms.depthAttachment.loadAction = .clear
         ms.depthAttachment.storeAction = .dontCare
         ms.depthAttachment.clearDepth = 1
+        if pass.depthAttachment.storeAction == .store, let depth = pass.depthAttachment.texture {
+            ms.depthAttachment.resolveTexture = depth
+            ms.depthAttachment.depthResolveFilter = .min
+            ms.depthAttachment.storeAction = .multisampleResolve
+        }
         return ms
     }
 
@@ -1623,11 +1628,11 @@ final class Renderer {
     }
 
     /// Buffers that stay for as long as the renderer. Trees bring their own.
-    var sceneBuffers: [MTLBuffer] {([chips]+finds).flatMap(\.buffers)+squirrel.buffers+partsOfScene.flatMap(\.buffers)+(glare?.buffers ?? [])}
+    var sceneBuffers: [MTLBuffer] {([chips]+finds).flatMap(\.buffers)+squirrel.buffers+partsOfScene.flatMap(\.buffers)}
     var radialSamples: MTLBuffer {trees[0].radialSamples}
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
-    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (glare?.pipelines ?? []) }
+    var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
     /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 36 and 37 the traced maps.
     static let textureSlots = 38
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
@@ -1710,8 +1715,15 @@ final class Renderer {
         var frame = parameters(pose,aspect:aspect)
         grow(&frame,pose)
         frame.weather = pose.sky
-        frame.laid.w = WideLight.on ? WideLight.room : 1
+        if lens != nil {
+            // The light itself comes right before the camera sees it.
+            let light = pose.light.balanced(rain:frame.weather.x)
+            (frame.sun,frame.skylight,frame.ground) = (light.sun,light.skylight,light.ground)
+        }
         frame.air = pose.air
+        // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
+        // -1 is the haze that shows the rays of the sun.
+        frame.laid.w = lens == nil ? 1 : -1-Lens.haze(pose,weather:frame.weather,air:frame.air,sun:frame.sun.w,night:frame.skylight.w)
         let flight = flight(pose), arrived = flight?.arrived == true, landing = pose.crossing?.leap.landing
         let place = arrived ? (landing?.angle ?? pose.angle,landing?.height ?? pose.height) : (pose.angle,pose.height)
         // In the air it stands in the open.
@@ -2026,7 +2038,17 @@ final class Renderer {
         drawPuffs(encoder,pose:pose)
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
-        if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward)}
+        if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward, haze: -1-frame.laid.w)}
+    }
+
+    /// The camera needs the leaves' own shade for the rays in the air, and where the animal is.
+    var shadeOfLeaves: MTLTexture {dapple}
+    var shadeOfWood: MTLTexture {textures[3]!}
+    func look(_ pose: ViewPose, _ frame: ForestFrame, height: Int) {
+        guard let lens else {return}
+        let body = Squirrel.Body(pose,flight:flight(pose),bark:standing(pose).own.bark), eye = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z)
+        let chest = body.origin+body.back*0.03, paws = eye+SIMD3(frame.look.x,frame.look.y,frame.look.z)*0.2
+        lens.see(pose,frame,chest:simd_mix(paws,chest,SIMD3(repeating:Self.shown(pose))),height:height,samples:sampling)
     }
 
     /// Offscreen captures and the interactive view share the same two passes.
@@ -2065,7 +2087,21 @@ final class Renderer {
         #endif
         if draws("shadow") {drawWorld(sunward, pose: pose, frame: frame, near: true)}
         sun.endEncoding()
-        let colour = try antialiased(pass)
+        let output = pass.colorAttachments[0].texture
+        let scenePass = try lens.map {lens in
+            guard let output else {throw Failure.encoding}
+            let there = try lens.prepare(output.width,output.height), into = MTLRenderPassDescriptor()
+            into.colorAttachments[0].texture = there.scene
+            into.colorAttachments[0].clearColor = pass.colorAttachments[0].clearColor
+            into.colorAttachments[0].loadAction = .clear
+            into.colorAttachments[0].storeAction = .store
+            into.depthAttachment.texture = there.depth
+            into.depthAttachment.loadAction = .clear
+            into.depthAttachment.storeAction = .store
+            into.depthAttachment.clearDepth = 1
+            return into
+        } ?? pass
+        let colour = try antialiased(scenePass)
         #if PROFILE_SCENE
         measure(colour,at:4)
         count?.begin()
@@ -2085,8 +2121,27 @@ final class Renderer {
         drawing.count = count
         #endif
         drawColour(drawing, pose: pose, frame: frame)
+        if let state = lens?.resolve(samples:sampling) {
+            render.setRenderPipelineState(state)
+            render.dispatchThreadsPerTile(MTLSize(width:render.tileWidth,height:render.tileHeight,depth:1))
+        }
         render.endEncoding()
-        if let target = pass.colorAttachments[0].texture {glare?.encode(command,over:target)}
+        if let lens, let output {
+            look(pose,frame,height:output.height)
+            #if PROFILE_SCENE
+            // The whole of the camera counts as one stage, from its first pass to its last.
+            try lens.encode(command,output,shadow:shadow,dapple:dapple,crown:shadeOfWood,forest:&frame) { [stageCounters] pass,first,last in
+                guard first || last, let stageCounters, let slot = pass.sampleBufferAttachments[0] else {return}
+                slot.sampleBuffer = stageCounters
+                slot.startOfVertexSampleIndex = first ? 8 : MTLCounterDontSample
+                slot.endOfVertexSampleIndex = MTLCounterDontSample
+                slot.startOfFragmentSampleIndex = MTLCounterDontSample
+                slot.endOfFragmentSampleIndex = last ? 9 : MTLCounterDontSample
+            }
+            #else
+            try lens.encode(command,output,shadow:shadow,dapple:dapple,crown:shadeOfWood,forest:&frame)
+            #endif
+        }
         return command
     }
 }

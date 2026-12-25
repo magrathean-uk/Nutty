@@ -13,7 +13,9 @@ struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", beside, menu}
     private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
-    private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]
+    private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]+(Lens.on ? ["camera"] : [])
+    /// Two marks to each of them.
+    private static let marks = (stages.count-1)*2
     private struct Key: Hashable {let view: View, variant: String}
 
     static func main() throws {
@@ -53,7 +55,7 @@ struct CostChecks {
         let descriptor = MTLCounterSampleBufferDescriptor()
         descriptor.counterSet = clock
         descriptor.storageMode = .shared
-        descriptor.sampleCount = 8
+        descriptor.sampleCount = marks
         let counters = try device.makeCounterSampleBuffer(descriptor:descriptor)
         renderer.stageCounters = counters
         let pass = MTLRenderPassDescriptor()
@@ -129,8 +131,8 @@ struct CostChecks {
                 cmd.commit()
                 cmd.waitUntilCompleted()
                 if let error = cmd.error {throw error}
-                guard let data = try counters.resolveCounterRange(0..<8), data.count == 64 else {throw Failure.invalid}
-                let t = data.withUnsafeBytes { p in (0..<8).map { p.loadUnaligned(fromByteOffset:$0*8,as:UInt64.self) } }
+                guard let data = try counters.resolveCounterRange(0..<marks), data.count == marks*8 else {throw Failure.invalid}
+                let t = data.withUnsafeBytes { p in (0..<marks).map { p.loadUnaligned(fromByteOffset:$0*8,as:UInt64.self) } }
                 guard cmd.gpuEndTime > cmd.gpuStartTime else {throw Failure.invalid}
                 return ((cmd.gpuEndTime-cmd.gpuStartTime)*1000,t)
             }
@@ -242,7 +244,7 @@ struct CostChecks {
                         if variant.isEmpty {
                             // With a part left out, a stage may have nothing to do and leaves no mark.
                             guard now.ticks.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
-                                  (0..<4).allSatisfy({ now.ticks[2*$0+1] >= now.ticks[2*$0] }) else {throw Failure.invalid}
+                                  (0..<marks/2).allSatisfy({ now.ticks[2*$0+1] >= now.ticks[2*$0] }) else {throw Failure.invalid}
                         }
                         if i == best.count {best.append(now)} else if now.ms < best[i].ms {best[i] = now}
                     }
@@ -277,7 +279,7 @@ struct CostChecks {
         var csv = "view,place," + stages.map {$0+"_ms"}.joined(separator:",") + "\n"
         for view in views {
             let rows = quickest[Key(view:view,variant:"")]!
-            let columns = rows.map { r in [r.ms]+(0..<4).map {Double(r.ticks[2*$0+1]-r.ticks[2*$0])*tick} }
+            let columns = rows.map { r in [r.ms]+(0..<marks/2).map {Double(r.ticks[2*$0+1]-r.ticks[2*$0])*tick} }
             for (i,row) in columns.enumerated() {csv += "\(view.rawValue),\(i)," + row.map {String($0)}.joined(separator:",") + "\n"}
             print(view.rawValue.padding(toLength:12,withPad:" ",startingAt:0),stages.indices.map { j in
                 let list = columns.map {$0[j]}

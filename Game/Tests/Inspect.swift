@@ -459,10 +459,19 @@ struct Inspect {
                 if let error = cmd.error {throw error}
                 let ms = (cmd.gpuEndTime-cmd.gpuStartTime)*1000
                 if i>=views.count { samples.append(ms); return }
+                if let from = renderer.lens?.exposureNow, let one = gpu.makeBuffer(length:16,options:.storageModeShared),
+                   let copy = from.device.makeCommandQueue()?.makeCommandBuffer(), let blit = copy.makeBlitCommandEncoder() {
+                    blit.copy(from:from,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(),sourceSize:MTLSize(width:1,height:1,depth:1),
+                              to:one,destinationOffset:0,destinationBytesPerRow:16,destinationBytesPerImage:16)
+                    blit.endEncoding()
+                    copy.commit()
+                    copy.waitUntilCompleted()
+                    print(String(format:"exposure %+.2f",one.contents().load(as:Float.self)),terminator:" ")
+                }
                 print(gpu.name, "pose",i,"height",pose.height,"angle",pose.angle,"GPU ms",ms)
                 var bytes=Data(count:width*height*4)
                 if WideLight.on {
-                    // White and all above it is white here. What is of use is the glare round it.
+                    // White and all above it is white here. How much goes above it, and where, is written beside it.
                     var wide=[Float16](repeating:0,count:width*height*4)
                     target.getBytes(&wide,bytesPerRow:width*8,from:MTLRegionMake2D(0,0,width,height),mipmapLevel:0)
                     for k in 0..<width*height {
@@ -472,6 +481,9 @@ struct Inspect {
                         }
                         bytes[k*4+3]=255
                     }
+                    let most=(0..<width*height).map {k in max(Float(wide[k*4]),max(Float(wide[k*4+1]),Float(wide[k*4+2])))}, sorted=most.sorted()
+                    print("Above white",Float(most.filter {$0>1.02}.count)/Float(most.count),"brightest",sorted.last!,"99 of 100 below",sorted[sorted.count*99/100])
+                    try most.withUnsafeBytes {Data($0)}.write(to:folder.appendingPathComponent("bright-\(i).f32"))
                 } else {bytes.withUnsafeMutableBytes { ptr in
                     target.getBytes(ptr.baseAddress!,bytesPerRow:width*4,from:MTLRegionMake2D(0,0,width,height),mipmapLevel:0)
                 }}

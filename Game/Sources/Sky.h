@@ -167,7 +167,7 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
     float disc=day*(1.f-f.air.y)*saturate((high+.8f)*.8f);
     if(disc>0.f && c>.99f) {
         float away=sqrt(max(0.f,2.f-2.f*c));
-        sky+=haze.rgb*(disc*(26.f*(1.f-smoothstep(.0062f,.0062f+max(.0016f,1.5f*pixel),away))+1.1f*exp(-away*75.f)));
+        sky+=haze.rgb*(disc*(26.f*(1.f-smoothstep(.0062f,.0062f+max(.0016f,1.5f*pixel),away))+1.1f*exp(-away*75.f)+(f.laid.w<0.f ? 4.f*exp(-away*170.f) : 0.f)));
     }
     if(moonUp>0.f) {
         float3 L=f.light.xyz;

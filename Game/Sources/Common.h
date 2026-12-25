@@ -157,6 +157,8 @@ inline float moonSide(float3 N,constant Frame& f) {
 // would be blown out goes up there: the sun, glints, gaps in the crown. The rest stays exactly as it is.
 inline float3 finishLightIn(float3 c,float exposure,float room) {
     c=max(c*exposure,0.0f);
+    // The camera of Lens.h takes the light as it is and has a film of its own. No sample may outshine a whole patch.
+    if(room<0.f)return min(c,96.f);
     // Each colour goes over the shoulder by itself and would turn pale there. This gives back what is lost.
     c=max(mix(float3(dot(c,float3(.25f,.65f,.10f))),c,1.10f),0.f);
     float3 seen=saturate(c*(2.51f*c+.052f)/(c*(2.50f*c+.62f)+.142f));
