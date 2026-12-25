@@ -88,7 +88,8 @@ struct Tilt {
     /// The demand for one reading. The times have to rise.
     mutating func read(x: Double, y: Double, at time: Double, idle: Bool) -> Float {
         let dt = last.map {time-$0} ?? 0.01
-        if dt > 0.10 {recent.removeAll(keepingCapacity:true)}
+        // A busy phone drops readings. That is no reason to forget how it was held before.
+        if dt > 0.5 {recent.removeAll(keepingCapacity:true)}
         last = time
         if let wait {
             settled = time+wait

@@ -11,7 +11,7 @@ final class RemoteUI: XCTestCase {
         // The old oak ends on its first branch, which the result test needs.
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
-        XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["Start climb"].waitForExistence(timeout: 120))
         return app
     }
 

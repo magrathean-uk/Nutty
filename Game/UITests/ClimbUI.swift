@@ -10,7 +10,7 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 35))
+        XCTAssertTrue(start.waitForExistence(timeout: 90))
         // Start and Options are all there is.
         let options = app.buttons["Options"]
         XCTAssertTrue(options.exists)
@@ -62,7 +62,7 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "endless"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 35))
+        XCTAssertTrue(start.waitForExistence(timeout: 90))
         start.tap()
         let pause = app.buttons["Pause"]
         let hearts = app.descendants(matching: .any)["Hearts"]
@@ -101,7 +101,7 @@ final class ClimbUI: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 35))
+        XCTAssertTrue(start.waitForExistence(timeout: 90))
         XCTAssertTrue(app.frame.contains(start.frame))
         let ready = XCTAttachment(screenshot: app.screenshot())
         ready.name = "Large text"

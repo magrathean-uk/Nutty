@@ -179,6 +179,21 @@ struct TiltChecks {
         turned(&input,14,151,190)
         precondition(input.reading(at:1.903)!.demand > 0.9)
 
+        // A busy phone hands over its readings in clumps, with a fifth of a second between them. Resting in
+        // another grip, not far from the last one, is still a new neutral for a retry.
+        input = MotionSteering()
+        turned(&input,3,0,100)
+        input.begin(at:1.003)
+        turned(&input,3,101,120)
+        input.stop()
+        for clump in 0..<8 {
+            let from = 121+clump*22
+            turned(&input,-6.2,from,from+3)
+        }
+        input.begin(at:2.79)
+        turned(&input,-6.2,280,310)
+        precondition(input.reading(at:3.103)!.demand == 0)
+
         // A start before the sensor has said a word. The hold of its first moments is neutral.
         input = MotionSteering()
         input.begin(at:0)
