@@ -104,6 +104,32 @@ jobs:
           xcodebuild test -project Game/Nutty.xcodeproj -scheme NuttyTV -configuration Release -destination "id=$id" \
             -derivedDataPath "$RUNNER_TEMP/tv" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
 
+  touch:
+    name: Press the iPhone buttons
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Game
+      - name: Install the Metal compiler
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          found=[d['udid'] for os,devices in sorted(json.load(sys.stdin)['devices'].items())
+                 if 'iOS-27' in os for d in devices if d['name'].startswith('iPhone 17')]
+          print(found[-1])")
+          echo "id=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
+      - name: Start, pause, resume, hit a branch and climb again
+        run: |
+          set -o pipefail
+          xcodebuild test -project Game/Nutty.xcodeproj -scheme Nutty -destination "id=$id" \
+            -derivedDataPath "$RUNNER_TEMP/phone" 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCC|FAIL)|xcodebuild:"
+
   keyboard:
     name: Play on a Mac
     runs-on: xcode-27
