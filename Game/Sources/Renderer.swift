@@ -1557,9 +1557,17 @@ final class Renderer {
     /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 36 and 37 the traced maps.
     static let textureSlots = 38
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
-        // Slot 4 is the table of the sky's colours, 26 the clouds and 27 the moon.
+        // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:dapple,9:cloudNoise]) {$1}
-        return ([own,laps]+partsOfScene.map(\.textures)).flatMap {$0.map {(slot:$0.key,texture:$0.value)}}
+        return ([own,laps]+partsOfScene.map(\.textures)).flatMap {$0.compactMap {one in Self.place(one.key).map {(slot:$0,texture:one.value)}}}
+    }
+    /// A simulator knows only the slots 0 to 30. See HIGH in Common.h.
+    private static func place(_ slot: Int) -> Int? {
+        #if targetEnvironment(simulator)
+        return slot < 22 ? slot : slot < 31 ? nil : slot-9
+        #else
+        return slot
+        #endif
     }
     /// The maps of the picture that was traced last. They change from one picture to the next.
     var laps: [Int:MTLTexture] {contact?.textures ?? [36:blank,37:blank]}

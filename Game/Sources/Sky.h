@@ -214,8 +214,8 @@ inline float3 floorTile(float2 at,float fine,texture2d<float> sky) {
 }
 fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
                         texture2d<float> sky [[texture(3)]],texture2d<float> pattern [[texture(9)]],
-                        texture3d<float> air [[texture(4)]],texture2d<float> clouds [[texture(31)]],
-                        texture2d<float> moon [[texture(32)]]) {
+                        texture3d<float> air [[texture(4)]],texture2d<float> clouds [[texture(HIGH(31))]],
+                        texture2d<float> moon [[texture(HIGH(32))]]) {
     float ground=0;
     float3 d=skyRay(i.uv,f), env=0;
     // The angle of a pixel, for whatever must not be finer than one.

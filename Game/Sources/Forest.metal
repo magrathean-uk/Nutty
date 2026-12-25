@@ -277,7 +277,7 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
     texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
     texture2d<float> bare [[texture(12)]],
-    texture2d_array<float> lapSky [[texture(36)]],texture2d_array<float> lapSun [[texture(37)]],
+    texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],
     texture2d<float> crown [[texture(3)]]) {
     return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,false);
 }
@@ -288,7 +288,7 @@ fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
     texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
     texture2d<float> bare [[texture(12)]],
-    texture2d_array<float> lapSky [[texture(36)]],texture2d_array<float> lapSun [[texture(37)]],
+    texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]],
     texture2d<float> crown [[texture(3)]]) {
     return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,true);
 }

@@ -17,12 +17,17 @@ enum TreeKind: UInt32, CaseIterable, Sendable {
     /// All others draw their kind from their own seed, which comes from that of the wood and their number.
     static func of(_ course: Course) -> TreeKind {
         guard course.top == .broken, course.ground > 1 else {return .oak}
+        #if targetEnvironment(simulator)
+        // It has no room for the pictures of the others. See HIGH in Common.h.
+        return .oak
+        #else
         if let forced {return forced}
         var x = course.seed ^ 0x3c6ef372
         x = (x ^ (x >> 16)) &* 0x7feb352d
         x = (x ^ (x >> 15)) &* 0x846ca68b
         let drawn = Float((x ^ (x >> 16)) >> 8)/16777216
         return drawn < pines ? .pine : drawn < pines+birches ? .birch : .oak
+        #endif
     }
     static let pines: Float = 0.28, birches: Float = 0.22
     /// NUTTY_KIND=pine dresses every tree after the first as one kind, to compare two in one place.

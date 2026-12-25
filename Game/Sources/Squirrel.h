@@ -100,7 +100,7 @@ struct StrandRaster {
 vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& f [[buffer(1)]],
                                  constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                  texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                 texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(36)]],
+                                 texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
                                  uint i [[vertex_id]],uint instance [[instance_id]]) {
     StrandRaster o;
     o.clip=float4(0,0,-1,1);
@@ -222,7 +222,7 @@ inline float4 squirrelCoat(texture2d<float> coat,float3 rest,float3 n,float3 way
 vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
                                      constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
                                      texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                     texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(36)]],
+                                     texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
                                      uint i [[vertex_id]]) {
     Vertex v=vertices[i];
     SquirrelBone m=squirrelBone(v.uv.x,rig);

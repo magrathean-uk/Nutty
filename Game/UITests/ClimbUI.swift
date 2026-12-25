@@ -3,6 +3,11 @@ import XCTest
 final class ClimbUI: XCTestCase {
     /// A hosted simulator has no real graphics chip and takes minutes to build the shaders. Here it is 7 s.
     private static let loading: TimeInterval = 240
+    /// What stands on the screen, for a log that has no pictures.
+    @MainActor
+    private static func shown(_ app: XCUIApplication) -> String {
+        "On screen: \((app.buttons.allElementsBoundByIndex+app.staticTexts.allElementsBoundByIndex).map(\.label)), state \(app.state.rawValue)"
+    }
 
     @MainActor
     func testColdStartPauseHitRetry() {
@@ -14,7 +19,7 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading),Self.shown(app))
         // Start and Options are all there is.
         let options = app.buttons["Options"]
         XCTAssertTrue(options.waitForExistence(timeout: 10))
@@ -67,7 +72,7 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "endless"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading),Self.shown(app))
         start.tap()
         let pause = app.buttons["Pause"]
         let hearts = app.descendants(matching: .any)["Hearts"]
@@ -107,7 +112,7 @@ final class ClimbUI: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading),Self.shown(app))
         XCTAssertTrue(app.frame.contains(start.frame))
         let ready = XCTAttachment(screenshot: app.screenshot())
         ready.name = "Large text"

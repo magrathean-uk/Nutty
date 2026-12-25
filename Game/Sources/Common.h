@@ -3,6 +3,14 @@
 #include <metal_stdlib>
 using namespace metal;
 
+// A simulator knows only the pictures 0 to 30. There the wood is all oaks, and what has its place further up moves
+// into those of the pine and the birch. `Renderer.place` does the same on the other side.
+#ifdef __APPLE_EMBEDDED_SIMULATOR__
+#define HIGH(N) (N-9)
+#else
+#define HIGH(N) N
+#endif
+
 struct Vertex { float4 p, n, uv; };
 struct Frame {
     float4 eyeTime, rightX, upY, look, light;
