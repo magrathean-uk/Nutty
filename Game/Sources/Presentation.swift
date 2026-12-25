@@ -215,7 +215,8 @@ final class Presentation {
         guard let output = pass.colorAttachments[0].texture else { throw Renderer.Failure.encoding }
         guard failure == nil else { throw Renderer.Failure.encoding }
         let told: GPUCompletion?
-        if mayStep && displayLink {
+        // Tests draw without a drawable, and keep the samples they ask for.
+        if mayStep && drawable != nil {
             chooseSamples(pose,rate:rate)
             let tally = tally, period = 1/Double(max(1,rate))
             told = { result in

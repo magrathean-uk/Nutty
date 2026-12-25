@@ -295,10 +295,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var listenedAt = 0.0
     private func updateMotion() {
         steering.stop()
-        listen()
+        askSensor()
     }
     /// Asks the sensor for readings, or asks again. Steering goes on meanwhile.
-    private func listen() {
+    private func askSensor() {
         generation += 1
         let current = generation
         listenedAt = CACurrentMediaTime()
@@ -781,9 +781,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             }
         }
         let silent = steering.silent(at:now)
-        if silent != sensorSilent {sensorSilent = silent}
+        if silent != sensorSilent {
+            sensorSilent = silent
+            // The surface for the finger is gone before the finger is, and would never report its end.
+            if !silent {hand.drag(nil,at:now)}
+        }
         #if os(iOS)
-        if silent && now-listenedAt > MotionSteering.patience {listen()}
+        if silent && now-listenedAt > MotionSteering.patience {askSensor()}
         #endif
         if let pad {
             // tvOS sends Select and Menu through the focus system. Polling A
