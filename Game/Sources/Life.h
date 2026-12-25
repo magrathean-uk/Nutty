@@ -21,6 +21,7 @@ inline float3 lifeLight(float3 base,float3 N,float3 V,float3 p,float3 own,float 
     float NoH=saturate(dot(N,H)), a=rough*rough, a2=a*a, d=a2/(3.14159f*pow(NoH*NoH*(a2-1.f)+1.f,2.f));
     c+=sun*(max(0.f,NoL)*d*.05f*ao/(4.f*max(.2f,dot(N,V))));
     float edge=pow(1.f-saturate(dot(N,V)),5.f), up=saturate(.5f+.6f*reflect(-V,N).y);
+    c+=fireLight(p,N,V,base,rough,f)*ao;
     return c+f.skylight.rgb*(ao*up*(.02f+.20f*edge)*(1.f-.8f*rough+.5f*wet));
 }
 // Trees that come into view arrive grain by grain, and nothing is seen through the forest floor.
@@ -28,7 +29,7 @@ inline bool lifeGone(float4 clip,float3 p,constant Frame& f,constant Place& at) 
     float grain=fract(52.9829189f*fract(dot(clip.xy,float2(.06711056f,.00583715f))));
     if(at.origin.w<=grain)return true;
     float3 d=f.eyeTime.xyz-p;
-    if(f.look.w>0.f && dot(d,d)>2.2f && grain<f.look.w*1.6f)return true;
+    if(f.look.w>0.f && dot(d,d)>2.2f && stageThere(f)<=0.f)return true;
     return p.y<f.eyeTime.y-f.floor.x;
 }
 
@@ -221,6 +222,7 @@ inline half4 frondPixel(bool close,Frond i,constant Frame& f,constant Place& at,
     c=max(c-tint*((sheen-sheen/(1.f+7.f*sheen))/max(f.ground.w,.001f)),c*.22f);
     float most=max(c.r,max(c.g,c.b))*f.ground.w;
     if(most>.55f)c*=(.55f+.30f*(1.f-exp(-(most-.55f)*1.1f)))/most;
+    c+=fireLeaf(p,N,t.top,t.through,f);
     return half4(half3(finishLight(lifeAir(c,p,f),f.ground.w)),half(cover));
 }
 #define FROND_PIXEL(NAME,CLOSE) \

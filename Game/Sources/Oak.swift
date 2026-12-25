@@ -26,6 +26,10 @@ struct TrunkGrid {
     }
 }
 
+/// One big limb: its first corner in the mesh of the wood, and its rings. For the rough outline in
+/// Rim.swift. It stands here because some tests build the trees without that file.
+struct RimStem {let first, sides, rings, limb: Int}
+
 /// What a player would call a tree by: the one with the scar, the mossy one, the silver one. It
 /// comes from the seed alone and changes no rule of the climb.
 struct Habit {
@@ -145,6 +149,24 @@ struct Bark {
     let course: Course
     let grid: TrunkGrid
     private let boughs: [Limb]
+    /// The limbs that anything at a height may ask for, a quarter of a metre at a time, so that a tall tree does not go
+    /// through all of its limbs for every corner. In the order of `boughs`.
+    private let about: [Limb], abouts: [Int32]
+    private static let shelf: Float = 4, reach: Float = 1.2
+    private static func shelves(_ boughs: [Limb], _ grid: TrunkGrid) -> ([Limb],[Int32]) {
+        var list = [Limb](), starts = [Int32(0)]
+        for k in 0...Int((grid.height+1)*shelf) {
+            let low = grid.base+Float(k)/shelf
+            list += boughs.filter {$0.height > low-reach && $0.height < low+1/shelf+reach}
+            starts.append(Int32(list.count))
+        }
+        return (list,starts)
+    }
+    /// Where they stand in `about`.
+    private func beside(_ height: Float) -> Range<Int> {
+        let k = max(0,min(abouts.count-2,Int((height-grid.base)*Self.shelf)))
+        return Int(abouts[k])..<Int(abouts[k+1])
+    }
     /// The radius and the open sky at every vertex of the drawn trunk, worked out once on all
     /// cores. Between vertices the bark is read from here, so claws, moss and eye meet the wood
     /// that is drawn.
@@ -195,6 +217,7 @@ struct Bark {
         line = TrunkLine.of(course)
         grid = TrunkGrid(course)
         boughs = course.boughs
+        (about,abouts) = Self.shelves(boughs,grid)
         shape()
     }
 
@@ -205,6 +228,7 @@ struct Bark {
         habit = Habit(0)
         grid = TrunkGrid(.practice)
         boughs = Course.practice.boughs
+        (about,abouts) = Self.shelves(boughs,grid)
         func read(_ name: String) -> [UInt8] {
             guard let url = bundle.url(forResource: name, withExtension: "bin"),
                   let bytes = try? Data(contentsOf: url), bytes.count == 256 * 2304 else {return []}
@@ -240,21 +264,24 @@ struct Bark {
                   between(0.070,0.088),figure.ribs.z*0.25+between(-0.07,0.07))
         }
         // Burls and the wound sit on open bark, most of them where the climb can see them.
+        let lay = course.figured
         func open(_ low: Float, _ high: Float) -> SIMD2<Float> {
             var best = SIMD2<Float>(0,low), room: Float = -1
             for _ in 0..<24 where room < 0.45 {
                 let a = between(-1.5,1.5), y = between(low,high)
                 var clear: Float = 1
-                for limb in boughs {clear = min(clear,gap(limb,a,y))}
+                for limb in lay.boughs {clear = min(clear,gap(limb,a,y))}
                 for other in figure.burls {clear = min(clear,hypot((a-other.x)*Course.radius,y-other.y)-0.3)}
                 if clear > room {room = clear;best = SIMD2(a,y)}
             }
             return best
         }
-        let burls = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(max(0,course.length-18)/15)
+        // A slow machine gives up on the types of this in one line.
+        let more: Float = max(0,lay.length-18)/15
+        let burls: Int = course.seed == 0 ? 1 : 1+Int(random.next()*2)+2*Int(more)
         for i in 0..<burls {
             let low = 9+7*Float(i-1)
-            let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,course.length-1.5))
+            let at = i == 0 ? open(4.6,6.6) : open(low,min(low+6,lay.length-1.5))
             figure.burls.append(SIMD4(at.x,at.y,share*between(0.030,0.038),either()))
         }
         let at = open(1.2,2.8)
@@ -275,6 +302,11 @@ struct Bark {
                 if random.next() < 0.6 {figure.burrs.append(SIMD3(a+between(0.35,0.6),y+between(-0.2,0.25),size*0.7))}
             }
             figure.burrs.sort {$0.y < $1.y}
+        }
+        // Laid out by the limbs of another oak, one may have come under a limb of this one.
+        if lay != course {
+            let clear = figure.burls.filter {burl in boughs.allSatisfy {gap($0,burl.x,burl.y) >= 0.25}}
+            figure.burls = clear
         }
 
         if habit.hollows > 0 {
@@ -428,7 +460,84 @@ struct Bark {
     private func carved(_ theta: Float, _ height: Float) -> Float {
         let detail = (sample(heightField,theta,height) / 255 - 0.5) * (course.birch ? BirchTree.relief(course,height) : 0.036*habit.relief)
         let rib = course.birch ? 0 : sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
-        return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height)
+        return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height) + uneven(theta,height) + web(theta,height)
+    }
+
+    // MARK: The joint of a limb
+
+    /// One and the same oval, 1 on the outline that the rules know, more outside of it.
+    private static func oval(_ limb: Limb, _ theta: Float, _ height: Float) -> (x: Float, y: Float, d: Float) {
+        let x = (theta-limb.angle).remainder(dividingBy:turn)/limb.halfWidth, y = (height-limb.height)/limb.radius
+        return (x,y,hypotf(x,y))
+    }
+    /// Wood that a trunk lays down round the foot of a limb, over the collar that is in `form`. The web is wider above
+    /// than at the sides and widest below. On the outline it is `most` high, and nothing where a body may pass by.
+    /// `form` does not know it, so the eye does not ride over it.
+    static let most: Float = 0.012
+    func web(_ theta: Float, _ height: Float) -> Float {
+        var out: Float = 0
+        for i in beside(height) where abs(height-about[i].height) < 0.62 {
+            let limb = about[i], (_,y,d) = Self.oval(limb,theta,height)
+            guard d > 0.55 && d < 2.3 else {continue}
+            let up = y/d
+            if d < 1 {out = max(out,Self.most*BirchTree.smooth(0.55,1,d));continue}
+            let wide = 0.50+(up > 0 ? 0.40 : 0.80)*up*up, t = min(1,(d-1)/wide)
+            out = max(out,Self.most*(1-t)*(1-t))
+        }
+        let seam = ridge(theta,height)
+        return seam.there <= 0 ? out : out+Joint.of(course.kind).high*seam.there*exp(-seam.off*seam.off*Joint.steep)
+    }
+    /// The line of bark that is pushed up where trunk and limb grow against each other: over the limb, and down both
+    /// sides of it like a moustache. How much of one is there, and how far off its crest this is, in units of
+    /// `Joint.span`, above 0 over it.
+    func ridge(_ theta: Float, _ height: Float) -> (there: Float, off: Float) {
+        let kind = Joint.of(course.kind)
+        var best = (there:Float(0),off:Float(1))
+        for i in beside(height) where abs(height-about[i].height) < 0.62 {
+            let limb = about[i], a = limb.halfWidth*Course.radius, own = limb.angle*5+limb.height
+            let x = (theta-limb.angle).remainder(dividingBy:turn)*Course.radius, y = height-limb.height
+            let reach = a*(kind.reach+0.12*sin(own)), along = abs(x)/reach
+            guard along < 1 else {continue}
+            // It keeps a finger's breadth off the outline over the limb and then falls away from it.
+            let lean = 0.07*x*sin(own*1.7)/a
+            let line = limb.radius+kind.lift+lean*limb.radius-kind.fall*limb.radius*powf(along,kind.bow)+kind.stray*(sin(x*37+own)+0.6*sin(x*83+2*own))
+            let slope = kind.fall*limb.radius*kind.bow*powf(max(0.02,along),kind.bow-1)/reach
+            let off = (y-line)/(1+slope*slope).squareRoot()/Joint.span
+            guard abs(off) < 1 else {continue}
+            let there = (1-ease(0.55,1,along))*(1-ease(0.70,1,abs(off)))
+            if there > best.there {best = (there,off)}
+        }
+        return best
+    }
+    /// How far the furrows of the trunk give way to a limb, in radians round it: they part over it and run round its foot
+    /// like water round a post. The chart of the bark is laid out by this, on the trunk and on the web alike.
+    func flow(_ theta: Float, _ height: Float) -> Float {
+        var out: Float = 0
+        let much = Joint.of(course.kind).flow
+        for i in beside(height) where abs(height-about[i].height) < 0.56 {
+            let limb = about[i], (x,_,d) = Self.oval(limb,theta,height)
+            guard d < 3 else {continue}
+            // Inside the oval they keep the way that they have on its rim, or the chart would fold over.
+            let near = max(1,d)
+            out -= much*x*limb.halfWidth/(near*near)*(1-BirchTree.smooth(1.5,3,d))
+        }
+        return out
+    }
+
+    /// Swellings and hollows from a hand to a forearm long, which no trunk is without. Paws and claws feel them, for they
+    /// are in the radius. The eye does not ride over them, so they are no part of `form`. Near a limb there are none.
+    private func uneven(_ theta: Float, _ height: Float) -> Float {
+        let much: Float = switch course.kind {
+        case .oak: course.seed == 0 ? 0.7 : 1
+        case .pine, .birch: 0.6
+        case .cherry, .beech: 1.15
+        }
+        let own = Float(course.seed%89)*0.37
+        let long = 0.0075*sin(11.3*height+2*theta+own+1.1*sin(3.1*height+theta))
+        let short = 0.0055*sin(19.7*height-3*theta+2*own+0.9*sin(2*theta+5.1*height))+0.0035*sin(33*height+5*theta+3*own+sin(7.3*height))
+        let some = 0.6+0.4*sin(0.9*height+theta+own)
+        guard abs(long+short) > 0.0004 else {return 0}
+        return much*some*(long+short)*open(theta,height)
     }
 
     /// A crown thins out above the finish. A broken trunk is as thick at the top as it was climbed.
@@ -446,7 +555,8 @@ struct Bark {
     /// away from them the figure of the trunk, held to 44 mm either way.
     private func form(_ theta: Float, _ height: Float) -> Float {
         var collar: Float = 0
-        for limb in boughs where abs(height - limb.height) < 0.65 {
+        for i in beside(height) where abs(height - about[i].height) < 0.65 {
+            let limb = about[i]
             let dy = (height - limb.height) / (limb.radius * 1.46)
             let t = 2 * sin((theta - limb.angle) * 0.5) / limb.halfWidth
             let d = t * t + dy * dy
@@ -490,7 +600,8 @@ struct Bark {
     /// 0 within 12 cm of a limb's outline, where the shape that was tested stays, and 1 well away.
     private func open(_ theta: Float, _ height: Float) -> Float {
         var free: Float = 1
-        for limb in boughs where abs(height - limb.height) < 0.75 {
+        for i in beside(height) where abs(height - about[i].height) < 0.75 {
+            let limb = about[i]
             free *= ease(0.12, 0.46, gap(limb,theta,height))
         }
         return free
@@ -560,7 +671,8 @@ struct Bark {
             return t*t*(3-2*t)
         }
         var shape: Float = 0, limit: Float = 0.0176
-        for limb in boughs where abs(height - limb.height) < 1.15 {
+        for i in beside(height) where abs(height - about[i].height) < 1.15 {
+            let limb = about[i]
             let turned = (theta - limb.angle).remainder(dividingBy: turn)
             let x = turned * Course.radius, y = height - limb.height, below = -y
             let a = limb.halfWidth * Course.radius
@@ -593,13 +705,20 @@ struct Bark {
 
     func shade(_ a: Float, _ y: Float) -> Float {
         var occlusion: Float = 1
-        for limb in boughs where abs(y - limb.height) < 0.7 {
+        for i in beside(y) where abs(y - about[i].height) < 0.7 {
+            let limb = about[i]
             let x = 2 * sin((a-limb.angle)/2)/limb.halfWidth
             let h = (y - limb.height + 0.055) / limb.radius
-            occlusion *= 1 - 0.56 * exp(-0.65 * (x*x + h*h))
+            occlusion *= 1 - 0.46 * exp(-0.65 * (x*x + h*h))
+            // Little light finds its way into the upper angle.
+            let above = (y-limb.height)/limb.radius-0.98
+            occlusion *= 1 - 0.42 * exp(-above*above*9 - 0.9*x*x)
         }
         return occlusion * drawn(a,y).y
     }
+
+    /// Whether a limb is near enough to change anything there.
+    func jointed(_ height: Float) -> Bool {beside(height).contains {abs(height-about[$0].height) < 0.62}}
 
     /// The share of the sky that the figure of the trunk leaves open. Less reaches into the
     /// hollows, the gutters beside the folds, the curled grain and the old wound.
@@ -618,6 +737,27 @@ struct Bark {
     func point(_ theta: Float, _ y: Float) -> SIMD3<Float> {
         Course.radial(theta) * radius(theta, y) + SIMD3(0, y, 0)
     }
+}
+
+/// How trunk and limb grow together in each kind of tree. Bark.h draws the ridge, and `crotch` there has the same span.
+struct Joint {
+    /// How far the furrows give way, how high the ridge stands, how far it reaches to each side in shares of the limb's
+    /// half width, how far over the limb it lies, how far its ends fall and how suddenly, and how much it strays.
+    let flow, high, reach, lift, fall, bow, stray: Float
+    /// The number on a corner runs from -1 to 1 over twice so many metres.
+    static let span: Float = 0.055, steep: Float = 9
+    /// The girth of a limb beyond its foot, in shares of the one that the rules have there. The difference is the web.
+    static let slim: Float = 0.80
+    static func of(_ kind: TreeKind) -> Joint {
+        switch kind {
+        case .oak: Joint(flow:0.55,high:0.007,reach:1.35,lift:0.020,fall:0.75,bow:2.2,stray:0.0028)
+        case .pine: Joint(flow:0.50,high:0.005,reach:1.15,lift:0.018,fall:0.50,bow:2.2,stray:0.0026)
+        case .birch: Joint(flow:0.35,high:0.005,reach:1.60,lift:0.022,fall:1.30,bow:1.7,stray:0.0018)
+        case .cherry: Joint(flow:0.40,high:0.006,reach:1.40,lift:0.018,fall:0.85,bow:1.9,stray:0.0018)
+        case .beech: Joint(flow:0.35,high:0.004,reach:1.95,lift:0.018,fall:1.55,bow:1.45,stray:0.0012)
+        }
+    }
+    static func girth(_ ring: Int) -> Float {slim+(1-slim)*BirchTree.smooth(7,16,Float(ring))}
 }
 
 struct CanopySeed {
@@ -784,6 +924,8 @@ struct Grove {
     private(set) var trunkTop: Int
     /// Where each limb with its twigs and leaves ends in the index lists, for a limb that breaks.
     private(set) var limbRanges = [(wood:Int,leaves:Int)]()
+    /// The rings of the big limbs: the first corner, the sides and how many. A limb wears its rim over them, see Rim.swift.
+    private(set) var stems = [RimStem]()
     /// The limbs that a storm has broken off.
     private(set) var torn = [Limb]()
     /// Where the needles of each limb end in the list.
@@ -845,7 +987,7 @@ struct Grove {
                 // The scar goes to the shader as a direction from the axis, as long as it is wide. Round the
                 // trunk it is the same everywhere, so no seam can cut it.
                 let wept = course.kind == .pine
-                let scar = bark.scar(y), struck = scar.y*SIMD2(sin(scar.x),cos(scar.x)), burrs = bark.burrs(near:y)
+                let scar = bark.scar(y), burrs = bark.burrs(near:y), jointed = bark.jointed(y)
                 let limbs = bark.course.birch ? bark.course.boughs.filter {abs($0.height-y) < 0.8} : []
                 for k in 0...cols {
                     // Keep two UV values at the join but give them identical
@@ -853,12 +995,24 @@ struct Grove {
                     // can separate the projected edges by a fraction of a pixel.
                     let u = Float(k)/Float(cols), a = k==cols ? -Float.pi : (u-0.5)*turn
                     // Like the blend of a limb, a burr has the first quarter above the whole number to itself.
-                    var burr = burrs.isEmpty && bark.holes.isEmpty ? 0 : 0.25*bark.swollen(burrs,a,y), struck = struck
+                    var burr = burrs.isEmpty && bark.holes.isEmpty ? 0 : 0.25*bark.swollen(burrs,a,y)
+                    // No further round than a scar can ever be seen. The rest of the trunk need not ask for it.
+                    let far = abs((a-scar.x).remainder(dividingBy:turn)) > 0.9
+                    var struck: SIMD2<Float> = far ? .zero : scar.y*SIMD2(sin(scar.x),cos(scar.x))
+                    if wept {struck = SIMD2(0.1*bark.resin(a,y),0)}
+                    // The ridge over a limb: how much of it there is, below 0, and how far off its crest. On an oak it
+                    // points into the trunk and along it, for outwards is the way of a scar.
+                    let seam = jointed ? bark.ridge(a,y) : (there:0,off:1)
+                    if seam.there > 0 {
+                        struck = course.kind == .oak ? -0.1*seam.there*SIMD2(sin(a),cos(a))+0.1*seam.off*SIMD2(cos(a),-sin(a))
+                                                     : 0.1*SIMD2(-seam.there,seam.off)
+                    }
+                    let lies = jointed ? bark.flow(a,y)/turn : 0
                     // A birch has neither burrs nor scars. There the same places say how black it is and where a brow lies.
                     if bark.course.birch {(burr,struck) = (0.25*BirchTree.black(bark.course,a,y),SIMD2(0.1*BirchTree.brow(limbs,a,y),0))}
                     out.initializeElement(at:j*(cols+1)+k,to:OakVertex(bark.point(a,y),bark.normal(a,y),
-                        [u+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],material:burr,occlusion:bark.shade(a,y),
-                                                                          aux:wept ? SIMD2(0.1*bark.resin(a,y),0) : struck))
+                        [u+lies+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],material:burr,occlusion:bark.shade(a,y),
+                                                                          aux:struck))
                 }
             }
             filled = (cols+1)*(rows+1)
@@ -989,6 +1143,8 @@ struct Grove {
         var e = simd_normalize(simd_cross(direction,abs(direction.y) < 0.9 ? up : V(1,0,0)))
         let u0 = random.next()
         let start = wood.vertices.count
+        var widths = widths
+        if collar != nil {for j in widths.indices {widths[j] *= Joint.girth(j)}}
         let count = collar != nil ? Self.extraRings : 0
         if count > 0 {
             woodWind.append(contentsOf:repeatElement(.zero,count:count*(sides+1)))
@@ -1029,6 +1185,7 @@ struct Grove {
             }
         }
         if let collar = collar { join(collar,at:start) }
+        if collar != nil {stems.append(RimStem(first:start,sides:sides,rings:points.count+count,limb:limbRanges.count))}
         for j in 0..<(points.count+count-1) {
             for k in 0..<sides {
                 let m = UInt32(start+j*(sides+1)+k), b = m + UInt32(sides+1)
@@ -1044,59 +1201,66 @@ struct Grove {
     /// A stem of this radius carries one tile of the close bark at its true size.
     static let tileRadius: Float = 0.15
     private static let extraRings = shoulderEnd - 4
+    /// How far the skin of a limb lies on the bark at its foot, and how far out the trunk's bark is mixed in, in metres.
+    private static let lap: Float = 0.0015, webWide: Float = 0.13
 
     private mutating func join(_ limb: Limb, at base: Int) {
         let sides = Self.collarSides, row = sides + 1
         let bend = Self.bendEnd, end = Self.shoulderEnd
-        let radial = Course.radial(limb.angle)
         func index(_ j: Int, _ k: Int) -> Int { base + j * row + k }
         func point(_ j: Int, _ k: Int) -> V {
             let vertex = wood.vertices[index(j,k)].position
             return V(vertex.x,vertex.y,vertex.z)
         }
 
-        // Start from a radial wall. That keeps the intersection fixed even at
-        // a ridge or a furrow where the scan differs from the average radius.
+        // The first ring lies in the trunk and the second on it, both on the oval of the rules. So the line where
+        // the two meshes cross stays there, whatever ridge or furrow the trunk has. From there on one skin goes on over
+        // the web: it leaves the bark as steeply as the bark comes up to it, and bends over into the limb.
         for k in 0...sides {
             let angle = Float(k % sides) * turn / Float(sides)
             let c = cos(angle), s = sin(angle)
             let da = -c * limb.halfWidth, dy = -s * limb.radius
+            func on(_ share: Float, _ off: Float) -> V {
+                let theta = limb.angle+da*share, y = limb.height+dy*share
+                return Course.radial(theta)*(bark.radius(theta,y)+off)+up*y
+            }
             let theta = limb.angle + da, y = limb.height + dy
-            let sector = Course.radial(theta)
             let length = hypot(da*Course.radius,dy)
-            let surface = bark.radius(theta,y)
-            var path = [sector * (surface - 0.026) + up*y]
-            for j in 1...bend {
-                let phi = Float(j - 1) * (Float.pi/2) / Float(bend - 1)
-                let q = 1 - 0.18 * sin(phi)
-                let a = limb.angle + da * q, h = limb.height + dy * q
-                let radius = bark.radius(a,h) + 0.0045 + limb.radius * 0.255 * (1 - cos(phi))
-                path.append(Course.radial(a) * radius + up*h)
-            }
-            // A cubic bridge starts along the root and matches the tangent of
-            // the existing tapered tube. Interpolating the ring centres alone
-            // would leave a crease on the lower, concave side of the branch.
-            let p0 = path[bend], p3 = point(end,k)
-            let arm = simd_distance(p0,p3) / 3
-            let p1 = p0 + simd_normalize(sector+radial)*arm
-            let p2 = p3 - simd_normalize(point(end+1,k)-p3)*arm
-            for j in (bend+1)...end {
-                let t = Float(j-bend)/Float(end-bend), u = 1-t
-                let start = p0*(u*u*u) + p1*(3*t*u*u)
-                path.append(start + p2*(3*t*t*u) + p3*(t*t*t))
-            }
-            // Shape the root itself. The first two rows stay put: they cross the bark
-            // on the collision ellipse. The last two carry the tangent into the tube.
-            let outward = Course.tangent(limb.angle) * -c - up*s
+            var path = [on(1,-0.026),on(1,Self.lap)]
+            // How the bark rises to the foot, taken over a finger's breadth, or a single plate would tip the web over.
+            let rise = simd_normalize(on(1.02,0)-on(1.30,0))
+            let p0 = path[1], p3 = point(end,k), span = simd_distance(p0,p3)
+            let along = simd_normalize(point(end+1,k)-p3)
             let under = max(0,s), over = max(0,-s)
-            for j in 2..<(end-1) {
-                let t = Float(j-1)/Float(end-1)
-                let swell = sin(Float.pi * Float(j-1)/Float(end-2))
-                let flute = 0.010 * cos(angle*7 + limb.height) * (0.35 + 0.65*under)
-                let keel = 0.027 * under*under
-                let fold = (Float(j) - 3.4) / 1.1
-                let ridge = 0.013 * over*over * exp(-fold*fold) * (1 + 0.3*sin(angle*23))
-                path[j] += simd_normalize(sector*(1-t) + outward*t) * (swell*(flute+keel) + ridge)
+            // The bend lies close to the trunk at the sides. Below, where a limb is carried, it reaches further out.
+            let p1 = p0+rise*(0.040+0.012*over+0.016*under), p2 = p3-along*(span*(0.62-0.10*under))
+            let outward = Course.tangent(limb.angle) * -c - up*s
+            for j in 2...end {
+                // Rings lie close where the skin bends.
+                let x = Float(j-1)/Float(end-1), t = x*(0.62+0.38*x), u = 1-t
+                var p = p0*(u*u*u)
+                p += p1*(3*t*u*u)
+                p += p2*(3*t*t*u)
+                p += p3*(t*t*t)
+                if j < end {
+                    // Strands of wood run out along the lower side, and it is never quite even.
+                    let swell = sin(Float.pi*min(1,t*1.1))*(1-t)
+                    let strand = 0.007*cos(angle*7+limb.height)*(0.3+0.7*under)+0.004*sin(angle*3+limb.angle*9)
+                    p += outward*(swell*(strand+0.012*under*under))
+                    // A limb goes up and aside, but as high as an animal is over the bark it stays over its foot.
+                    let theta = atan2(p.x,p.z), out = hypotf(p.x,p.z)
+                    let x = (theta-limb.angle).remainder(dividingBy:turn), h = p.y-limb.height, d = hypotf(x/limb.halfWidth,h/limb.radius)
+                    let low = 1-BirchTree.smooth(0.085,0.16,out-bark.radius(theta,p.y))
+                    let most = 1-0.03*min(1,Float(j-1)/4)
+                    if d > most && low > 0 {
+                        let share = 1+(most/d-1)*low
+                        p = Course.radial(limb.angle+x*share)*out+up*(limb.height+h*share)
+                    }
+                    // Never back into the trunk.
+                    let r = hypotf(p.x,p.z), floor = bark.radius(atan2(p.x,p.z),p.y)+Self.lap+0.0012*Float(j-1)
+                    if r < floor && j <= bend {p += V(p.x,0,p.z)*((floor-r)/r)}
+                }
+                path.append(p)
             }
             var arc = [Float](repeating:0,count:path.count)
             for j in 2...end {arc[j] = arc[j-1] + simd_distance(path[j-1],path[j])}
@@ -1107,16 +1271,15 @@ struct Grove {
             let n = bark.normal(theta,y)
             let occlusion = bark.shade(theta,y)
             for j in 0..<end {
-                // Draw both surfaces in the same trunk UV at the root. Move
-                // along the curved surface in metres, avoiding radial streaks.
-                let fall = min(1,max(0,(arc[j]-0.018)/0.057))
-                let weight = 1 - fall*fall*(3-2*fall)
-                let q = max(0.28, 1-arc[j]/length)
-                let rootUV = SIMD2<Float>(0.5+(limb.angle+da*q+bark.course.barkTurn)/turn,1-Bark.scan(limb.height+dy*q)/18)
-                let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])*Self.tileRadius/(limb.radius*18))
-                let ao = 1-(1-occlusion)*weight
+                // The bark of the trunk goes on over the web and gives way to that of the limb plate by plate. It is
+                // drawn in as evenly along the skin as round it, so nothing is pulled into streaks.
+                let weight = 1-min(1,max(0,(arc[j]-0.012)/Self.webWide))
+                let q = exp(-max(arc[j],-0.026)/length), a = limb.angle+da*q, h = limb.height+dy*q
+                let rootUV = SIMD2<Float>(0.5+(a+bark.flow(a,h)+bark.course.barkTurn)/turn,1-Bark.scan(h)/18)
+                let tubeUV = SIMD2<Float>(last.x,last.y + (arc[end]-arc[j])*Self.tileRadius/(limb.radius*Joint.slim*18))
+                let deep = weight*weight*(3-2*weight)
                 wood.vertices[index(j,k)] = OakVertex(path[j],n,tubeUV,material:1+0.25*weight,
-                                                        occlusion:ao,aux:rootUV)
+                                                      occlusion:1-(1-occlusion)*deep,aux:weight > 0 ? rootUV : SIMD2(last.z,0))
             }
         }
         // The two seam vertices share a normal. Preserve the trunk shading at
@@ -1128,10 +1291,63 @@ struct Grove {
                 let surface = simd_normalize(simd_cross(du,dv))
                 let a = wood.vertices[index(1,k)].normal
                 let root = V(a.x,a.y,a.z)
-                let mix = min(1,Float(j-1)*0.42)
+                let mix = min(1,Float(j-1)*0.30)
                 let normal = simd_normalize(root+(surface-root)*mix)
                 let id = index(j,k)
                 wood.vertices[id].normal = SIMD4(normal,wood.vertices[id].normal.w)
+            }
+        }
+        // The light goes round the bend in even steps from ring to ring.
+        for k in 0...sides {
+            let steep = (1...end).map {j -> V in let n = wood.vertices[index(j,k)].normal;return V(n.x,n.y,n.z)}
+            for j in 2..<end {
+                let normal = simd_normalize(steep[j-2]+steep[j-1]+steep[j])
+                wood.vertices[index(j,k)].normal = SIMD4(normal,wood.vertices[index(j,k)].normal.w)
+            }
+        }
+    }
+
+    /// The rays give trunk and limbs their light apart, the trunk only at every few corners, and some of those lie inside
+    /// a limb. Here the two are made one: round each limb the trunk takes on what the foot of the limb was given, and the
+    /// foot what other limbs keep from the trunk. Both lists are packed as in Tracing.h.
+    func weldLight(trunk: UnsafeMutablePointer<UInt32>, limbs: UnsafeMutablePointer<UInt32>) {
+        let columns = Self.trunkColumns, course = bark.course
+        func mixed(_ a: UInt32, _ b: UInt32, _ t: Float) -> UInt32 {
+            var out: UInt32 = 0
+            for shift in stride(from:UInt32(0),to:32,by:8) {
+                let x = Float(a>>shift & 255), y = Float(b>>shift & 255)
+                out |= UInt32((x+(y-x)*t).rounded())<<shift
+            }
+            return out
+        }
+        let sun: UInt32 = 0xff00_0000
+        for stem in stems {
+            let limb = course.boughs[stem.limb], row = stem.sides+1, foot = stem.first+row
+            func corner(_ theta: Float, _ height: Float) -> Int {
+                let j = max(0,min(trunkTop,Int(((height-bark.grid.base)*TrunkGrid.perMetre).rounded())))
+                let k = Int(((theta/turn+0.5)*Float(columns)).rounded())
+                return j*(columns+1)+((k%columns)+columns)%columns
+            }
+            for k in 0..<row {
+                // Rays that set out from the trunk right at the foot start in the limb itself and find no sun.
+                let p = wood.vertices[foot+k].position, aside = (atan2(p.x,p.z)-limb.angle).remainder(dividingBy:turn)*1.5
+                let far = trunk[corner(limb.angle+aside,limb.height+(p.y-limb.height)*1.5)] & sun
+                for j in 0..<Self.shoulderEnd {
+                    let i = foot+(j-1)*row+k, share = (wood.vertices[i].position.w-1)*4
+                    limbs[i] = limbs[i] & ~sun | mixed(limbs[i],far,share) & sun
+                }
+            }
+            let low = Int((limb.height-2.1*limb.radius-bark.grid.base)*TrunkGrid.perMetre), high = Int((limb.height+2.1*limb.radius-bark.grid.base)*TrunkGrid.perMetre)+1
+            for j in max(0,low)...max(0,min(trunkTop,high)) {
+                let y = (Float(j)/TrunkGrid.perMetre+bark.grid.base-limb.height)/limb.radius
+                for k in 0...columns {
+                    let x = ((Float(k)/Float(columns)-0.5)*turn-limb.angle).remainder(dividingBy:turn)/limb.halfWidth, d = hypotf(x,y)
+                    guard d < 2 else {continue}
+                    // The foot goes round as `join` has it.
+                    let round = (atan2(-y,-x)/turn+1)*Float(stem.sides), a = Int(round), i = j*(columns+1)+k
+                    let edge = mixed(limbs[foot+a%stem.sides],limbs[foot+(a+1)%stem.sides],round-Float(a))
+                    trunk[i] = trunk[i] & sun | mixed(trunk[i],edge,1-BirchTree.smooth(1.05,2,d)) & ~sun
+                }
             }
         }
     }

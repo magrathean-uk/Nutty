@@ -27,7 +27,7 @@ struct Learner {
     private var settled = false
     /// Goes on turning when the ice ends and the turn would stop short, as anybody would who looks.
     let corrects: Bool
-    init(reaction: Int = WeatherChecks.tempo.patience, corrects: Bool = true) {(self.reaction,self.corrects) = (reaction,corrects)}
+    init(reaction: Int, corrects: Bool = true) {(self.reaction,self.corrects) = (reaction,corrects)}
 
     /// How far a turn runs on after letting go, by the slipperiness in tenths.
     private static let coasts: [[(rate: Float, angle: Float)]] = (0...10).map {tenth in
@@ -263,12 +263,12 @@ struct WeatherChecks {
                         func climb(_ steer: (Climb) -> Float) -> (Climb,scrapes: Int) {
                             var climb = Forest.Entry(course,angle:angle,rate:0,ground:number == 0).climb, scrapes = 0
                             while climb.phase == .climbing {
-                                climb.footing = Footing(slick:slick,push:push*Footing.gale*Footing.open(climb))
+                                climb.footing = Footing(slick:slick,push:push*Footing.gale*tempo.bite*Footing.open(climb))
                                 if climb.step(steer:steer(climb)).contains(.scrape) {scrapes += 1}
                             }
                             return (climb,scrapes)
                         }
-                        var late = Learner()
+                        var late = Learner(reaction:course.drive.patience)
                         let (end,scrapes) = climb {late.steer($0)}
                         // Who lets go early because of the ice, after waiting to the last moment, comes to the
                         // edge a little later. That may cost a graze here, but never a heart.
@@ -277,7 +277,7 @@ struct WeatherChecks {
                         if scrapes > 0 {f.grazed += 1}
                         f.expect(end.phase == .summit,"\(place): the careful one is hit at row \(end.passed)")
                         // The plain driver of the wood itself, as late as the rules allow, gets through untouched.
-                        var plain = Forest.Driver(reaction:WeatherChecks.tempo.patience)
+                        var plain = Forest.Driver(reaction:course.drive.patience)
                         let (over,touches) = climb {plain.steer($0)}
                         f.runs += 1
                         f.expect(over.phase == .summit && touches == 0,"\(place): the late one is touched")
@@ -289,17 +289,19 @@ struct WeatherChecks {
 
     /// Runs as they are played: trees, patches, gusts and leaps in the weather that belongs to them.
     static func whole(_ seed: UInt32, careful: Bool, _ f: inout Findings) {
-        var run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), late = Learner(), plain = Forest.Driver(reaction:WeatherChecks.tempo.patience), tree = 0
+        var run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), late = Learner(reaction:tempo.drive(0).patience), plain = Forest.Driver(reaction:tempo.drive(0).patience), tree = 0
         run.start()
-        var checked = -1
+        var checked = -1, calm = 0
         while run.tree < 5 && run.phase == .climbing {
             if checked != run.tree {
                 checked = run.tree
                 places(run,&f)
             }
-            if run.tree != tree {tree = run.tree; late = Learner(); plain = Forest.Driver(reaction:WeatherChecks.tempo.patience)}
+            if run.tree != tree {tree = run.tree; late = Learner(reaction:tempo.drive(tree).patience); plain = Forest.Driver(reaction:tempo.drive(tree).patience)}
             let flying = run.crossing != nil
-            let before = run.skid, fast = run.climb.speed > Climb.Pace.full*tempo.speed+0.05
+            // A row that came into sight in a boost was met at the pace of the boost, even if that ran out a moment before.
+            calm = run.climb.speed > Climb.Pace.full*tempo.drive(run.tree).speed+0.05 ? 0 : calm+1
+            let before = run.skid, fast = calm < 120
             let steer = flying || run.slip != nil ? 0 : careful ? late.steer(run.climb) : plain.steer(run.climb)
             for event in run.step(steer:steer) {
                 // At the pace of a boost the latest reaction that the rules allow is too late on dry bark as

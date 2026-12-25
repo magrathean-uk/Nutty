@@ -49,44 +49,21 @@ struct Blaze: Equatable, Sendable {
 }
 
 /// How fast the player wants the endless run to be. A wood is grown for one of these and proved at it.
-/// `standard` is the climb as it always was, to the last bit.
+/// `easy` is the same all the way. The other two ask a little more with every tree, see `Drive`.
 enum Tempo: String, CaseIterable, Codable, Sendable {
     case easy, standard, hard
-    /// A share of the usual speed.
-    var speed: Float {
-        switch self {
-        case .easy: 0.8
-        case .standard: 1
-        case .hard: 1.15
-        }
-    }
-    /// How much further apart its rows stand, for the speed at which they are met.
-    var gaps: Float {
-        switch self {
-        case .easy: 1.15
-        case .standard: 1
-        case .hard: 0.925
-        }
-    }
-    /// How far below a row it comes into view, times `Forest.room`. It goes with the gaps, so that a
-    /// row is still never seen before the one below it is left behind.
-    var sight: Float {
-        switch self {
-        case .easy: 2.95
-        case .standard: 2.6
-        case .hard: 2.35
-        }
-    }
-    /// Seconds from a row coming into view to the latest turn that must still work.
-    var warning: Float {
-        switch self {
-        case .easy: 1.3
-        case .standard: 1.1
-        case .hard: 0.9
-        }
-    }
-    /// The same in ticks, with a little to spare.
-    var patience: Int {Int(warning*120)+1}
+    /// Hearts at the start of a run, and the most that one can have.
+    var hearts: Int {self == .hard ? 2 : 3}
+    /// What an acorn counts.
+    var worth: Int {self == .hard ? 2 : 1}
+    /// Metres of the ramp that a square hit costs.
+    var fall: Float {self == .hard ? 34 : 20}
+    /// A winged seed: how much faster, and for how many ticks. It is over before the row after next can be seen.
+    /// At full speed the usual one gives 6.25 m/s for two seconds, or for 1.7 where the rows are close.
+    var boost: Float {self == .hard ? 1.32 : 1.25}
+    func boostTicks(_ drive: Drive) -> Int {self == .hard ? 174 : drive.rows > 4 ? 200 : 240}
+    /// How much worse wet bark, ice and gusts are than usual.
+    var bite: Float {self == .hard ? 1.4 : 1}
     /// How far the rows of a stretch have gone from easy ones, 0, to the hardest, 1.
     func demand(_ stretch: Int) -> Float {
         switch self {
@@ -94,6 +71,33 @@ enum Tempo: String, CaseIterable, Codable, Sendable {
         case .standard: min(1,Float(stretch-1)/10)
         case .hard: min(1,Float(stretch+4)/10)
         }
+    }
+}
+
+/// What one tree asks of the player. Lengths are shares of `Forest.room`, which grows with the speed.
+struct Drive: Equatable, Sendable {
+    /// A share of the usual speed.
+    var speed: Float
+    /// How far apart its rows stand, against the usual woods.
+    var gaps: Float
+    /// How far below a row it is in view at least, and at most. A row is never counted as seen before the one below it
+    /// is left behind.
+    var near, sight: Float
+    /// Seconds from a row coming into view to the latest turn that must still work.
+    var warning: Float
+    /// How many of its rows force a turn, how many have their way through on the far side of a wall of two limbs,
+    /// and how much narrower the ways through are. All 0 in the usual woods.
+    var ask: Float = 0, wall: Float = 0, tight: Float = 0
+    /// Rows to a stretch.
+    var rows = 4
+    /// The same warning in ticks, with a little to spare.
+    var patience: Int {Int(warning*120)+1}
+
+    static let easy = Drive(speed:0.8,gaps:1.15,near:2.95,sight:2.95,warning:1.3)
+    static let usual = Drive(speed:1,gaps:1,near:2.6,sight:2.6,warning:1.1)
+    init(speed: Float, gaps: Float, near: Float, sight: Float, warning: Float, ask: Float = 0, wall: Float = 0, tight: Float = 0, rows: Int = 4) {
+        (self.speed,self.gaps,self.near,self.sight,self.warning) = (speed,gaps,near,sight,warning)
+        (self.ask,self.wall,self.tight,self.rows) = (ask,wall,tight,rows)
     }
 }
 
@@ -135,6 +139,10 @@ struct Course: Equatable, Sendable {
     var warm: Float = 0
     /// The pace for which its rows were laid out, and at which it is climbed.
     var tempo = Tempo.standard
+    /// Its number in the run, which says how much it asks for.
+    var stage = 0
+    /// `tempo.drive(stage)`, kept here because every tick of a climb asks for it.
+    var drive = Drive.usual
     /// A second place on which a leap to this tree may end, if it has one. See `Dare` in Ascent.swift.
     var perch: Perch?
     /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.

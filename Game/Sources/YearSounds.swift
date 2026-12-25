@@ -413,6 +413,9 @@ struct YearLife {
     /// A new run. Its breath is still that of the last one.
     mutating func forget() { (singer, tree, birdWait, taken) = (nil, nil, 3, clock) }
 
+    /// It has other things to do than to pant or to chatter.
+    mutating func hold() { (breathWait, chatterWait) = (max(breathWait, 0.2), max(chatterWait, 6)) }
+
     /// One of `count` takes that has not been heard for a minute. Nil if there is none: silence is better than an echo.
     mutating func take(_ kind: Kind, of count: Int, _ random: inout Noise) -> Int? {
         let first = random.index(count), base = kind.rawValue * 100

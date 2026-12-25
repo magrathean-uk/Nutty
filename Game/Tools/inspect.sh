@@ -6,7 +6,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 root="$p/Inspect.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
-cp Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 if [[ ${DETAIL_2K:-0} == 1 ]]; then
   clang++ -O2 -std=c++23 Tools/first-mip.cpp -o "$p/strip"
   "$p/strip" Assets/Detail.ktx "$p/Detail.ktx"
@@ -54,7 +54,7 @@ elif [[ ${2:-} == --grips ]]; then
   xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library $(Tools/scene.sh) \
     Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
-  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift \
+  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift \
     Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect,VisitorViews}.swift -o "$root/MacOS/Inspect"
 fi
 if [[ ${2:-} == --study ]]; then

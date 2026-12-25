@@ -27,7 +27,9 @@
 		0A5658B9780A507B301BC61C /* SquirrelRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358B415EC8D717E03AB2E72A /* SquirrelRig.swift */; };
 		0B6412D1FE9EAEFDED4E6A0C /* Ascent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77739C295B52645B4733AA9 /* Ascent.swift */; };
 		0C2D492F5BA9664111A29E30 /* TVIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D5EC799879EFA3EB89A0EBF8 /* TVIcons.xcassets */; };
+		0C2E088863312187BB695060 /* Rim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F283A6779C777E444BD9A41 /* Rim.swift */; };
 		0C4066DE13A4F515B9B2F64B /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
+		0CA7658E8E8E0D4E301779DF /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94A8F8ABB09E8D297EF9E67 /* Recorder.swift */; };
 		0D0183745AF7786226D66567 /* RobinModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 902CC95B9A253FD11F059EF7 /* RobinModel.swift */; };
 		0D070AAE1732CAC8F759E77A /* grip3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BD6E598179562FAB06DA2730 /* grip3.wav */; };
 		0D43B154EE29DA444B494C5E /* Marten.bin in Resources */ = {isa = PBXBuildFile; fileRef = 093B7C2171846E8AFE9F36AE /* Marten.bin */; };
@@ -37,6 +39,7 @@
 		0EE540D4E8B4883CC7197574 /* RingWood.bin in Resources */ = {isa = PBXBuildFile; fileRef = DFF04D5B126907AAD2252B6A /* RingWood.bin */; };
 		0F030BB6031329FAA91E1F33 /* SquirrelRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358B415EC8D717E03AB2E72A /* SquirrelRig.swift */; };
 		0F6DE1F78C11A88BC1D74263 /* ArmsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C16BAF928FD4EE644C29DD /* ArmsModel.swift */; };
+		110B5456F449681AB7F802CB /* RecorderFilm.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E0F8C93411D81A7A81D24 /* RecorderFilm.swift */; };
 		1220066F5F50057E6A4FA0F4 /* claws.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6E337BE43592DB58FF3FE9A3 /* claws.wav */; };
 		127B95D4C1FFEEAE19D34CF9 /* Birch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F80A6539346C7CEB83CB3CE /* Birch.swift */; };
 		12ADF889FC0A367D0831ADDD /* Lens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937C54F0E027498C23182A91 /* Lens.swift */; };
@@ -44,6 +47,7 @@
 		136875AC8C9182C59B74769D /* BirchRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 3770C947494460C8C756A1ED /* BirchRelief.ktx */; };
 		15B7B6BADEDEEA05FAB975C4 /* RunRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3D87391F46400361BC873B /* RunRecord.swift */; };
 		15C9C032CE92368CD9FA936E /* RobinBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982414AB0D9FD1C8A5A560E7 /* RobinBody.swift */; };
+		164C1928E089318287F3BDD9 /* RecorderMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AA5AF9A1EF6919E32273CB /* RecorderMarks.swift */; };
 		16ABEB3367228DF49B674B17 /* PineModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C0AB94434688AEB3FEE7BA /* PineModel.swift */; };
 		16CBAA9A98F1AB521AF3FF71 /* FarSprays.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 10420C0240EA0E2D577466F4 /* FarSprays.ktx */; };
 		17BE1098A70EDF93201F7BE7 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
@@ -67,6 +71,8 @@
 		2326205DF679CB1ABEC251C9 /* FarStrip.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 5FB8F2F9A2088F652284F9B6 /* FarStrip.ktx */; };
 		2367B499F36385D8326B04C4 /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		237CD50375F1EC125B5D1A88 /* FarWoodModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7B777A2984EB7C87305824 /* FarWoodModel.swift */; };
+		23851E745CC172EC23563AF1 /* RecorderJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189C85B5ACFD8ADDD5D237A6 /* RecorderJournal.swift */; };
+		246F5B007209A1930CA7495F /* RecorderCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BD9495973326F989FFEBD17 /* RecorderCamera.swift */; };
 		24E421EAAF41B66B54E9F12B /* Goals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF0291825E37A768DB574C0 /* Goals.swift */; };
 		25507D5EC750838067336340 /* BirchMarks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 2554E3EF6C26FBC230F06B67 /* BirchMarks.ktx */; };
 		259BDE32852547C8871AAD2F /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
@@ -84,6 +90,7 @@
 		2D0E8932DFC283AB176DA1BE /* needles.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2F9DA65B1E3F1A059C6FBA25 /* needles.wav */; };
 		2E9FB28805B8DFF36AE4D9EA /* Rehearsal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB4B5904A0A4B56A0E3015 /* Rehearsal.swift */; };
 		2F81B6BE6CED6DE80DC5FF65 /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
+		3062EC7E949471CDB0EAC7E9 /* RecorderHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF8AEA41671318D2F3F7CED0 /* RecorderHands.swift */; };
 		31277C2420803054D363B3AC /* leaves.wav in Resources */ = {isa = PBXBuildFile; fileRef = B421082AB6498B519E70BE10 /* leaves.wav */; };
 		312CD2BECA73379F206D78CE /* Voices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF61BF9DE2168811534CB49E /* Voices.swift */; };
 		327851A52B09681806F8EA94 /* Ascent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77739C295B52645B4733AA9 /* Ascent.swift */; };
@@ -107,6 +114,7 @@
 		3B0A4A18FC532B7797BAF4A2 /* Ropes.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 3995DC5C680547708FDCEEFE /* Ropes.ktx */; };
 		3C210A2272D73E2252281F87 /* RunRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3D87391F46400361BC873B /* RunRecord.swift */; };
 		3D48B542B7E9E061EC6B53B6 /* Detail.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 44BE2D2183FE797EB81D496C /* Detail.ktx */; };
+		3DDB3C5F6764CE46F50324D2 /* IceForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 6B2BFABECC1807D474E25BE2 /* IceForm.ktx */; };
 		3EE2C1EAB991FED100363F31 /* ChaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B3CE2A31F0103C42796988 /* ChaseView.swift */; };
 		3EEA05F5D03852B93689DA62 /* birds.wav in Resources */ = {isa = PBXBuildFile; fileRef = 687D8669E3246F95A8C9D5B3 /* birds.wav */; };
 		3EED8973D2D0BC163760D856 /* grip4.wav in Resources */ = {isa = PBXBuildFile; fileRef = B5BA43B668405F5815E73AAD /* grip4.wav */; };
@@ -121,6 +129,7 @@
 		45DFB5199703A62FE7535045 /* Squirrel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0A2EFE7ECAB710B0BF34F0 /* Squirrel.swift */; };
 		4669B659425412270B6169F8 /* RobinModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 902CC95B9A253FD11F059EF7 /* RobinModel.swift */; };
 		468CE4399AA5A7E2901350BC /* WoodModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62928AE6FB50990423CCFD25 /* WoodModel.swift */; };
+		46A4013B90E0BEE51022F384 /* Embers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C9BE6337461277EB425255 /* Embers.swift */; };
 		46CC4AE32546B2542D4DCBAA /* Moon.bin in Resources */ = {isa = PBXBuildFile; fileRef = 6F3BDACAB7AB46495874175D /* Moon.bin */; };
 		470290065F60191EB19F6E7D /* Moon.bin in Resources */ = {isa = PBXBuildFile; fileRef = 6F3BDACAB7AB46495874175D /* Moon.bin */; };
 		4764E096FD5C86CC5306A64E /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
@@ -128,6 +137,7 @@
 		47DD9F5AB70B7B4FE6C9C078 /* RingWood.bin in Resources */ = {isa = PBXBuildFile; fileRef = DFF04D5B126907AAD2252B6A /* RingWood.bin */; };
 		488A42B49C9A17BCB49F46CB /* FarWoodModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7B777A2984EB7C87305824 /* FarWoodModel.swift */; };
 		48FB08FBEDCCD53E1326D01E /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
+		494F296228EC2C36973D74B4 /* Rim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F283A6779C777E444BD9A41 /* Rim.swift */; };
 		4955301A539B8C0494500C7C /* Canopy.ktx in Resources */ = {isa = PBXBuildFile; fileRef = A88C025BEC553C654B4498CD /* Canopy.ktx */; };
 		49774BAF9761BC3A830637A4 /* RunRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3D87391F46400361BC873B /* RunRecord.swift */; };
 		49D2020CB2E422CA4EECD5EB /* forest.wav in Resources */ = {isa = PBXBuildFile; fileRef = C67FAA23E48277077F3E14F2 /* forest.wav */; };
@@ -183,16 +193,20 @@
 		676920B9A916ED8894D45DD9 /* Forest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56BD7A83BA4D4295F05E5B97 /* Forest.swift */; };
 		679F3EB853D37DC7985FD0C3 /* BeeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B78414EDA8AD20DC1ACE51A3 /* BeeModel.swift */; };
 		6816C3DF474320AED85B25AA /* birds.wav in Resources */ = {isa = PBXBuildFile; fileRef = 687D8669E3246F95A8C9D5B3 /* birds.wav */; };
+		682B21BB675BD812BB9F8D11 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94A8F8ABB09E8D297EF9E67 /* Recorder.swift */; };
 		68621E77AA62763345821137 /* RingWood.bin in Resources */ = {isa = PBXBuildFile; fileRef = DFF04D5B126907AAD2252B6A /* RingWood.bin */; };
 		6881E408928D82D0E89B1936 /* FoliageModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10EEA71C737644EBE786FEC /* FoliageModel.swift */; };
 		688743E6F0F574087155EEB5 /* MartenRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665721C0379C5A070F97E16E /* MartenRig.swift */; };
+		69DB5ED2127A8208EA70FDF7 /* RecorderHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF8AEA41671318D2F3F7CED0 /* RecorderHands.swift */; };
 		6A139302D5A290BDA90EF9AF /* BirchColour.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 80F3BD0F4D067A350723DC89 /* BirchColour.ktx */; };
 		6AFB6C201348C4A145E343C9 /* Net.ktx in Resources */ = {isa = PBXBuildFile; fileRef = F77240F1B29A489003798FAD /* Net.ktx */; };
 		6B0FA409CBDEC42BCCCC63D9 /* Thrift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185890781668A807E645BD93 /* Thrift.swift */; };
 		6C190B70DC5BCC55C51569A7 /* creak.wav in Resources */ = {isa = PBXBuildFile; fileRef = C5BA48BE2C135FB40BACAA26 /* creak.wav */; };
+		6C7FF6A98E3750D93DE8FB79 /* RecorderCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BD9495973326F989FFEBD17 /* RecorderCamera.swift */; };
 		6CC2E222C21FC370D4D10064 /* FarWood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0796FB3129A14712408EAAC7 /* FarWood.swift */; };
 		6CE13D6C84F5BC651746C17F /* FrameCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88406EA93E5F2AABC9B95264 /* FrameCapture.swift */; };
 		6CF4F2983859C038021AACCE /* Forest.metal in Sources */ = {isa = PBXBuildFile; fileRef = EDCF4FBD42F608B8CA60B423 /* Forest.metal */; };
+		6D2C8E4D8CEEC25B5EA95A0A /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94A8F8ABB09E8D297EF9E67 /* Recorder.swift */; };
 		6D5D7092AD44A0C478092C45 /* robin.wav in Resources */ = {isa = PBXBuildFile; fileRef = 329340B5E0E791FA5DFB7DD2 /* robin.wav */; };
 		6DDB65663351C6F5BB180F01 /* RobinBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982414AB0D9FD1C8A5A560E7 /* RobinBody.swift */; };
 		6E29027229BF9EF98D91A7EA /* Bee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF02828DACEDB0B58972CC3 /* Bee.swift */; };
@@ -206,6 +220,7 @@
 		7273AE580FEBC429D8353D34 /* LifeRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 0242299BC29AAF4BD63C8A0E /* LifeRelief.ktx */; };
 		72E987B77E33F0CB2D7C6C8E /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
 		736D13A19E55404DCE002643 /* snow.wav in Resources */ = {isa = PBXBuildFile; fileRef = 822FA70927D31B8A1BE1C01D /* snow.wav */; };
+		7407B89A608AC2BEBC449ECC /* RecorderCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BD9495973326F989FFEBD17 /* RecorderCamera.swift */; };
 		76606416DBAC16B20A2AF434 /* FarFloor.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 1E891B2E68C9C4A41C5E60B2 /* FarFloor.ktx */; };
 		76A12C156A04B127E121E8BF /* robin.wav in Resources */ = {isa = PBXBuildFile; fileRef = 329340B5E0E791FA5DFB7DD2 /* robin.wav */; };
 		76D31FC9899B603D475CBB34 /* VisitorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160AF1291FF64759B4150160 /* VisitorModel.swift */; };
@@ -217,8 +232,8 @@
 		7BAF5B37364ADDA03DE4C11E /* Squirrel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0A2EFE7ECAB710B0BF34F0 /* Squirrel.swift */; };
 		7BC333021910CD354F62EE48 /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
 		7C6D6175DAFC012E50979E9E /* LeafRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 05E08A79ADFD523EAADD26A1 /* LeafRelief.ktx */; };
+		7CE90A456C69F99526CA7F27 /* Embers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C9BE6337461277EB425255 /* Embers.swift */; };
 		7DEE058E029EC01E69DBAC20 /* YearSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED45F0806596D94C01687DE /* YearSounds.swift */; };
-		7E0E2C8A59C1BFA7F9E1CF83 /* dawn.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6FFAD0BD63A63948A7AB81EE /* dawn.wav */; };
 		7E2C72B35EB8926039943BB2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
 		7F2AA30F8737505B01BB993D /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		821B354411A1C95F59EF55BA /* Visitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25DFBDE6982902553438BD65 /* Visitor.swift */; };
@@ -240,7 +255,6 @@
 		8ACF6CDFC6B1F7CD7CA008DA /* Form.ktx in Resources */ = {isa = PBXBuildFile; fileRef = D59064B1A9E94C5065F2A7FE /* Form.ktx */; };
 		8C7C9A07461C05A5F93DEF67 /* AuditDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27FB87F0795998A8E0EF1E57 /* AuditDriver.swift */; };
 		8D1584A9A172B643131A9D07 /* CherrySkin.ktx in Resources */ = {isa = PBXBuildFile; fileRef = EBAF5E98CE9A30149065BCBA /* CherrySkin.ktx */; };
-		8D6BC1450400872EBDC7C29E /* dawn.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6FFAD0BD63A63948A7AB81EE /* dawn.wav */; };
 		8E330F49353E0827F6920037 /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		8FACE13E63609A055636D645 /* Blocks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 305DD0B2C9179932B1D78D49 /* Blocks.ktx */; };
 		90E1133EE9A306FA13F16A39 /* FarSprays.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 10420C0240EA0E2D577466F4 /* FarSprays.ktx */; };
@@ -249,20 +263,25 @@
 		934842758EDFDC5D7DEDF1A7 /* RopesForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 4AD7C7E87326AA25684647A9 /* RopesForm.ktx */; };
 		935C287E3FEDCF7078CE5117 /* SquirrelRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358B415EC8D717E03AB2E72A /* SquirrelRig.swift */; };
 		93F74DCA0C9ADAFDD379766F /* Squirrel.bin in Resources */ = {isa = PBXBuildFile; fileRef = C58CB1BE6FB2048F240D779A /* Squirrel.bin */; };
+		94245335D1B34AD80347E27C /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B89B7C77E179FEAF58CEFF8D /* Stage.swift */; };
 		9568F06442187169FC79BE55 /* Ropes.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 3995DC5C680547708FDCEEFE /* Ropes.ktx */; };
 		956A13507742CD09826D03A6 /* Daylight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60BAD6AB17388A6030D7B2E5 /* Daylight.swift */; };
 		9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DFEA24947CB87181B6236BC6 /* Icons.xcassets */; };
 		961051DF820F1D6D2CF3A44E /* HandSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B4506A3BF968615CCAA81 /* HandSteering.swift */; };
+		96B29A7C51780B8293D4FBB0 /* Rim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F283A6779C777E444BD9A41 /* Rim.swift */; };
 		977FC09661443B17519D9EF6 /* BirchRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 3770C947494460C8C756A1ED /* BirchRelief.ktx */; };
 		97C385A0A853F717610482F5 /* Foliage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA103E5F710D93646DDDDBF6 /* Foliage.swift */; };
 		97E1CFCBB063E31762E7702A /* SquirrelWaiting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F9F328F877956DE28E2216 /* SquirrelWaiting.swift */; };
+		98580DB1CEDC75B57BE57EDD /* MossMat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = FA7C1C60E86839B5BEE18FEB /* MossMat.ktx */; };
 		98747AD4D318D087E7BB2B35 /* Thrift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185890781668A807E645BD93 /* Thrift.swift */; };
 		98CF74C446D72182F2AAEE8C /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
 		98FD69B2A33E0F1854023AF9 /* snow.wav in Resources */ = {isa = PBXBuildFile; fileRef = 822FA70927D31B8A1BE1C01D /* snow.wav */; };
+		9A4A8AD3F76F519E2BFB60C6 /* dawn.m4a in Resources */ = {isa = PBXBuildFile; fileRef = CAA3B35899E070F786A76798 /* dawn.m4a */; };
 		9A5754254E75C6739CDB2310 /* LifeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A664CC1D5FC7BB11B87924F /* LifeModel.swift */; };
 		9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
 		9C0A14B8C125CC5A4ED5F0C1 /* LifeColour.ktx in Resources */ = {isa = PBXBuildFile; fileRef = A008AA603B6508EA6773F235 /* LifeColour.ktx */; };
 		9CA47928234CED8342D6EAA8 /* Air.bin in Resources */ = {isa = PBXBuildFile; fileRef = 9421D6191C2CF1FAE58C246E /* Air.bin */; };
+		9CB9636AA4F63A1FA7D64C99 /* RecorderFilm.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E0F8C93411D81A7A81D24 /* RecorderFilm.swift */; };
 		9D0E30FC73027B40EB554C1C /* Coat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = E4DD2269FEB64B6DB16DE233 /* Coat.ktx */; };
 		9E415C7AA8DA80A3B9B1AE49 /* FarWood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0796FB3129A14712408EAAC7 /* FarWood.swift */; };
 		9EB3E17ABA14DB888675A54A /* bee.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2C192224A48C92DCEE8512A8 /* bee.wav */; };
@@ -281,6 +300,7 @@
 		A32BA1E04E08A1D765D503DB /* TrunkLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2D7D4AB3CFC3F63339DB87 /* TrunkLine.swift */; };
 		A4651BA290720523978BE9B6 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
 		A4DA8A3230976C633AADA1EF /* BirchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6651B1AF7F4351975CF95A17 /* BirchModel.swift */; };
+		A54FFCFDDB46757D189648A4 /* Fire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1586138E80B13B53530386C9 /* Fire.swift */; };
 		A589F6B98D0641A8C90ED3C1 /* Growths.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 9394B39F6214CE8D405A279B /* Growths.ktx */; };
 		A6EDD7E57E62224744A09D44 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
 		A7430609E92D564A38F0A8E5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
@@ -293,6 +313,7 @@
 		AB7E75F7FF2F96CCA5B58151 /* Options.swift in Sources */ = {isa = PBXBuildFile; fileRef = AECE154B673780AF4F00CB16 /* Options.swift */; };
 		ABD9C33C7DD4655505E56A09 /* Cushion.ktx in Resources */ = {isa = PBXBuildFile; fileRef = A04DC81D05BE99A440B1A126 /* Cushion.ktx */; };
 		AC0759569C4507ED0D92FBC9 /* Paws.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9B8C1487A608AC64BDAD1 /* Paws.swift */; };
+		AC35303D45C049A80B9D968D /* Fire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1586138E80B13B53530386C9 /* Fire.swift */; };
 		AC77F575E67B2624EA302B9F /* Weather.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F32ED476DBC19C8D3AA4A7 /* Weather.swift */; };
 		AD6A35B961CC5489B88FD011 /* Rehearsal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB4B5904A0A4B56A0E3015 /* Rehearsal.swift */; };
 		AD6A80A3C881AF3DEFC9AA45 /* Growths.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 9394B39F6214CE8D405A279B /* Growths.ktx */; };
@@ -301,18 +322,24 @@
 		AF4C2371C9D74C67B84F22C4 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
 		AFB0053750BE3ECC6EFBC7DA /* PinePaperForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = D933EF8C14E8F0446D456B4B /* PinePaperForm.ktx */; };
 		AFF05F307D27CB3DE2D335BD /* BirchPaper.ktx in Resources */ = {isa = PBXBuildFile; fileRef = B3E7371991793E88313BCD2C /* BirchPaper.ktx */; };
+		B03271BD981ADE8C2ADD8FC9 /* MossMat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = FA7C1C60E86839B5BEE18FEB /* MossMat.ktx */; };
 		B05982DE1315B42311DC698E /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		B0B6699BD238FCCF244BE6B1 /* SampleRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE43D436AED1192F67CCC98 /* SampleRun.swift */; };
 		B238ACDD16C04F4FDAB5AB19 /* ClimbUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36168EA168E470E1DD79834C /* ClimbUI.swift */; };
+		B265D8F9AE3D5C2A9070AE88 /* IceForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 6B2BFABECC1807D474E25BE2 /* IceForm.ktx */; };
 		B2C43F2F8DCEB66E6D17D8B4 /* grip2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7EEA9C5A8D3D108444BDC53A /* grip2.wav */; };
 		B42C40146B26873BCFF851D6 /* OptionsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C37F0A30D6A4C5A744B7E4B /* OptionsPanel.swift */; };
 		B4ACB59F33F1984E6E65E3F0 /* BodyShade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45E6AFD86F1C5BF44D0BB361 /* BodyShade.swift */; };
+		B5313244BBE403C7EEA8C0A5 /* Embers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C9BE6337461277EB425255 /* Embers.swift */; };
 		B56791433820893F80CC3D80 /* Marten.bin in Resources */ = {isa = PBXBuildFile; fileRef = 093B7C2171846E8AFE9F36AE /* Marten.bin */; };
+		B817C9D8EE84745BBFBDCE70 /* IceForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 6B2BFABECC1807D474E25BE2 /* IceForm.ktx */; };
 		B81AC0CA5735A59D2A0F5080 /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
 		B83490C9D731122D606EAE1F /* YoungForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 27098664C950781380404984 /* YoungForm.ktx */; };
 		B8FD543D4436AD39EC27A0ED /* Forest.metal in Sources */ = {isa = PBXBuildFile; fileRef = EDCF4FBD42F608B8CA60B423 /* Forest.metal */; };
 		B931569A0873A323719AE604 /* FarFloor.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 1E891B2E68C9C4A41C5E60B2 /* FarFloor.ktx */; };
+		B947D386B21BB3DA0E2D5458 /* RecorderJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189C85B5ACFD8ADDD5D237A6 /* RecorderJournal.swift */; };
 		B990BB03228BD114BB6F3567 /* Robin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FEC686EA080E4E5AC7426B2 /* Robin.swift */; };
+		B9E2D8C9DFF5CB7AF0806C63 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B89B7C77E179FEAF58CEFF8D /* Stage.swift */; };
 		BA2AEC0C9B5E1253CDC18008 /* FlakesForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 6AECE2369D8950308B94F2AB /* FlakesForm.ktx */; };
 		BA4F7F1CC13AF25267A2EDC0 /* Growth.bin in Resources */ = {isa = PBXBuildFile; fileRef = 44B5368097FF042719DB332C /* Growth.bin */; };
 		BB19B61FE276876A6824561F /* Winter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7F9A2DC59C7271B49FF8D1 /* Winter.swift */; };
@@ -320,6 +347,7 @@
 		BB8B69BD928B01EEBC4DAC47 /* Daylight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60BAD6AB17388A6030D7B2E5 /* Daylight.swift */; };
 		BBC9B97A64DC5C740584264E /* Tilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */; };
 		BD1944D68B48ABC8DB4BF2CE /* LeafColour.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 903BB9BC0E6E5B7B758ADDBA /* LeafColour.ktx */; };
+		BD4359D062D434605540BB9A /* RecorderJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189C85B5ACFD8ADDD5D237A6 /* RecorderJournal.swift */; };
 		BF51CCC9F3DFFF757C8407AF /* needles.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2F9DA65B1E3F1A059C6FBA25 /* needles.wav */; };
 		BF9751A388FACA6070384167 /* SnowForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 7FD18EF0070CE2AEB63C4F40 /* SnowForm.ktx */; };
 		BFAB852883F9C62867994119 /* BodyShade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45E6AFD86F1C5BF44D0BB361 /* BodyShade.swift */; };
@@ -330,6 +358,8 @@
 		C3CB9ACC309568FAC05E422A /* LeafRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 05E08A79ADFD523EAADD26A1 /* LeafRelief.ktx */; };
 		C5352F1118E52493EF8230DE /* Season.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846F7F6F412828F995C3290D /* Season.swift */; };
 		C583F11FAE90B9C8F1EDF825 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F761F189CF6D3B992D16A0 /* Session.swift */; };
+		C5E233ED5C87CFB5A8C745D3 /* RecorderMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AA5AF9A1EF6919E32273CB /* RecorderMarks.swift */; };
+		C6E09A776C278C9A8D326883 /* RecorderMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AA5AF9A1EF6919E32273CB /* RecorderMarks.swift */; };
 		C75D9BC19FFFAC034128C37A /* Forest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56BD7A83BA4D4295F05E5B97 /* Forest.swift */; };
 		C7A13E4528509B84303EE178 /* BirchPaper.ktx in Resources */ = {isa = PBXBuildFile; fileRef = B3E7371991793E88313BCD2C /* BirchPaper.ktx */; };
 		C8A02F26EFF143EDC7EC5B2F /* crack.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8DA380F353CA75424070BBCD /* crack.wav */; };
@@ -350,6 +380,7 @@
 		D15D96472D36A9C9A56982A2 /* friction.wav in Resources */ = {isa = PBXBuildFile; fileRef = E2F56D5E7FE9FBD6726E8C02 /* friction.wav */; };
 		D23FB1DBCA0E5B532CD35476 /* FrameCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88406EA93E5F2AABC9B95264 /* FrameCapture.swift */; };
 		D36BB4539688FED43344D75D /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
+		D3E76C7C19B600F95254F673 /* RecorderFilm.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E0F8C93411D81A7A81D24 /* RecorderFilm.swift */; };
 		D42C62CB6FBBCAB8EF71F8B6 /* Dapple.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93323705A26F047B7C78D65 /* Dapple.swift */; };
 		D430CD3D6B76C46983D3EC3F /* Flight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D6AFF50D4CCB96DB3DB5285 /* Flight.swift */; };
 		D51C59750D71411452716B8C /* Clouds.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AD725FB1F3E045EA6CE83BA5 /* Clouds.ktx */; };
@@ -365,6 +396,7 @@
 		D950636AA00E68F44D6561EE /* LifeRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 0242299BC29AAF4BD63C8A0E /* LifeRelief.ktx */; };
 		D96102C5F965117A305D80D2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
 		DA2262FB00AB15B5701C0CA9 /* Lens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937C54F0E027498C23182A91 /* Lens.swift */; };
+		DA637A2520B75B57CC4EEAFD /* RecorderHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF8AEA41671318D2F3F7CED0 /* RecorderHands.swift */; };
 		DAC6A89CE52B6D82E78AE0F7 /* ArmsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C16BAF928FD4EE644C29DD /* ArmsModel.swift */; };
 		DAE0AE4704B2D564C1C91ED9 /* AcornShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CFF60F8AC735810978DD097 /* AcornShape.swift */; };
 		DB07E833E97538149ED757D9 /* Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18929312B6040708694AF49F /* Presentation.swift */; };
@@ -375,7 +407,9 @@
 		DBE023A3D0CE8D5CEDDB7B46 /* CherrySkin.ktx in Resources */ = {isa = PBXBuildFile; fileRef = EBAF5E98CE9A30149065BCBA /* CherrySkin.ktx */; };
 		DBFABD5681B9EA28435E31F0 /* grip1.wav in Resources */ = {isa = PBXBuildFile; fileRef = D2D5C212C2EA7FDF3D7352A1 /* grip1.wav */; };
 		DC0F8EF1D9A0B22107880576 /* FlakesForm.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 6AECE2369D8950308B94F2AB /* FlakesForm.ktx */; };
+		DDCEB3D7CF1B4CB0BE6BAF20 /* MossMat.ktx in Resources */ = {isa = PBXBuildFile; fileRef = FA7C1C60E86839B5BEE18FEB /* MossMat.ktx */; };
 		DDD63F5274DF33D26C38B5FB /* needles.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2F9DA65B1E3F1A059C6FBA25 /* needles.wav */; };
+		DE6C76582F5DD642D05B7136 /* dawn.m4a in Resources */ = {isa = PBXBuildFile; fileRef = CAA3B35899E070F786A76798 /* dawn.m4a */; };
 		DE7EBC0BFC5FC67A78E95E5C /* Rehearsal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB4B5904A0A4B56A0E3015 /* Rehearsal.swift */; };
 		DE8424A87AAAAF2DF0F4D993 /* Sprigs.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */; };
 		DE88D9C9A8438B7F2CB381FD /* MenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE51A8947F80C07FD4559F3C /* MenuView.swift */; };
@@ -388,9 +422,9 @@
 		E2C966C1F8300AC23CD63051 /* creak.wav in Resources */ = {isa = PBXBuildFile; fileRef = C5BA48BE2C135FB40BACAA26 /* creak.wav */; };
 		E31AC962EDA0E49C73BF7E65 /* bee.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2C192224A48C92DCEE8512A8 /* bee.wav */; };
 		E3E6BAC8381BB3A03E675902 /* snow.wav in Resources */ = {isa = PBXBuildFile; fileRef = 822FA70927D31B8A1BE1C01D /* snow.wav */; };
+		E62F8A700FCEEB1F7741FC6A /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B89B7C77E179FEAF58CEFF8D /* Stage.swift */; };
 		E6FFCBC0D7852B3035C4B372 /* BirchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6651B1AF7F4351975CF95A17 /* BirchModel.swift */; };
 		E7531D880702B9CEDEFB499A /* FarWoodModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7B777A2984EB7C87305824 /* FarWoodModel.swift */; };
-		E788ADDB45F2D75E904D57D2 /* dawn.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6FFAD0BD63A63948A7AB81EE /* dawn.wav */; };
 		E78C60A3909AA52201C75E1F /* MartenRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665721C0379C5A070F97E16E /* MartenRig.swift */; };
 		E7B7FA9BE3531D67F76CD126 /* Pine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91227FF70D75429C3CFAF9A5 /* Pine.swift */; };
 		EA2A416EC78B34B899DF4D23 /* Thrift.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185890781668A807E645BD93 /* Thrift.swift */; };
@@ -415,6 +449,7 @@
 		F46AE867628B3589B39A8528 /* Lens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937C54F0E027498C23182A91 /* Lens.swift */; };
 		F496FC9127047ED77DE3F1E0 /* Plates.ktx in Resources */ = {isa = PBXBuildFile; fileRef = FEDC9AE95DFAD6E7A34225E6 /* Plates.ktx */; };
 		F50544EE1231221764826982 /* Bee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF02828DACEDB0B58972CC3 /* Bee.swift */; };
+		F53B72D5D8D46047054A1F48 /* dawn.m4a in Resources */ = {isa = PBXBuildFile; fileRef = CAA3B35899E070F786A76798 /* dawn.m4a */; };
 		F6645A2DA2CD590C218B5B5F /* Climb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427AB8C85655B80B4F267E47 /* Climb.swift */; };
 		F74F8DF04AAF83490D6ADF1B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1882EA41221AF6DA76167A43 /* PrivacyInfo.xcprivacy */; };
 		F7AAB8421EDF50067ACD025E /* SquirrelWaiting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F9F328F877956DE28E2216 /* SquirrelWaiting.swift */; };
@@ -424,6 +459,7 @@
 		F9799DB232F7AA627C194243 /* FoliageModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10EEA71C737644EBE786FEC /* FoliageModel.swift */; };
 		F9A5168E672DFE1A0E7CE0C7 /* Air.bin in Resources */ = {isa = PBXBuildFile; fileRef = 9421D6191C2CF1FAE58C246E /* Air.bin */; };
 		F9D124F418FBFD8909310810 /* FindModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14E8E751270865B6BDF9BEE /* FindModels.swift */; };
+		FA1BB530B713BFC9979F7C39 /* Fire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1586138E80B13B53530386C9 /* Fire.swift */; };
 		FD2B3144026E3360C1898F84 /* RindModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F54839D75F850FFBD7FA01B5 /* RindModel.swift */; };
 		FD3666AFB0F47C1611E07B4E /* WoodlandAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */; };
 		FE051C63C656F569D211CDD1 /* Winter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7F9A2DC59C7271B49FF8D1 /* Winter.swift */; };
@@ -462,20 +498,25 @@
 		0B153489D4F704171D3622DE /* RunLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunLog.swift; sourceTree = "<group>"; };
 		0BD2C6FA63AF76DAE3A3F915 /* Birch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Birch.h; sourceTree = "<group>"; };
 		0D3D87391F46400361BC873B /* RunRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRecord.swift; sourceTree = "<group>"; };
+		0F283A6779C777E444BD9A41 /* Rim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rim.swift; sourceTree = "<group>"; };
 		0F7F9A2DC59C7271B49FF8D1 /* Winter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Winter.swift; sourceTree = "<group>"; };
 		10420C0240EA0E2D577466F4 /* FarSprays.ktx */ = {isa = PBXFileReference; path = FarSprays.ktx; sourceTree = "<group>"; };
 		1308DFDFBA8419525DCD4CE1 /* Clusters.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Clusters.h; sourceTree = "<group>"; };
+		1586138E80B13B53530386C9 /* Fire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fire.swift; sourceTree = "<group>"; };
 		160AF1291FF64759B4150160 /* VisitorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitorModel.swift; sourceTree = "<group>"; };
 		1761994DB932752334D0A995 /* Dust.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Dust.h; sourceTree = "<group>"; };
 		185890781668A807E645BD93 /* Thrift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Thrift.swift; sourceTree = "<group>"; };
 		1882EA41221AF6DA76167A43 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		18929312B6040708694AF49F /* Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presentation.swift; sourceTree = "<group>"; };
+		189C85B5ACFD8ADDD5D237A6 /* RecorderJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderJournal.swift; sourceTree = "<group>"; };
 		1A664CC1D5FC7BB11B87924F /* LifeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeModel.swift; sourceTree = "<group>"; };
+		1BD9495973326F989FFEBD17 /* RecorderCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderCamera.swift; sourceTree = "<group>"; };
 		1C37F0A30D6A4C5A744B7E4B /* OptionsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionsPanel.swift; sourceTree = "<group>"; };
 		1E891B2E68C9C4A41C5E60B2 /* FarFloor.ktx */ = {isa = PBXFileReference; path = FarFloor.ktx; sourceTree = "<group>"; };
 		1F47C9EA8ED1E23F7392BCD7 /* Metal4Drawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metal4Drawing.swift; sourceTree = "<group>"; };
 		23775AE7CA9ED803BB355247 /* NuttyMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NuttyMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		23A0CA8CD27CA91FB0064998 /* Grain.ktx */ = {isa = PBXFileReference; path = Grain.ktx; sourceTree = "<group>"; };
+		244A95C685EDACFDA978B321 /* Stage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Stage.h; sourceTree = "<group>"; };
 		24B3CE2A31F0103C42796988 /* ChaseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChaseView.swift; sourceTree = "<group>"; };
 		2554E3EF6C26FBC230F06B67 /* BirchMarks.ktx */ = {isa = PBXFileReference; path = BirchMarks.ktx; sourceTree = "<group>"; };
 		25DFBDE6982902553438BD65 /* Visitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visitor.swift; sourceTree = "<group>"; };
@@ -489,6 +530,7 @@
 		2F9DA65B1E3F1A059C6FBA25 /* needles.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = needles.wav; sourceTree = "<group>"; };
 		305DD0B2C9179932B1D78D49 /* Blocks.ktx */ = {isa = PBXFileReference; path = Blocks.ktx; sourceTree = "<group>"; };
 		329340B5E0E791FA5DFB7DD2 /* robin.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = robin.wav; sourceTree = "<group>"; };
+		3458ED1DE99126488775D7CD /* Fire.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Fire.h; sourceTree = "<group>"; };
 		34C0AB94434688AEB3FEE7BA /* PineModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PineModel.swift; sourceTree = "<group>"; };
 		358B415EC8D717E03AB2E72A /* SquirrelRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SquirrelRig.swift; sourceTree = "<group>"; };
 		36168EA168E470E1DD79834C /* ClimbUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClimbUI.swift; sourceTree = "<group>"; };
@@ -508,6 +550,7 @@
 		4BEF5298E8EB5E70A5D934D5 /* Life.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Life.h; sourceTree = "<group>"; };
 		56BD7A83BA4D4295F05E5B97 /* Forest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forest.swift; sourceTree = "<group>"; };
 		58C3F63D5F9CB607022A324D /* Robin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Robin.h; sourceTree = "<group>"; };
+		594EB361077AA972567E9456 /* Rim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Rim.h; sourceTree = "<group>"; };
 		5AF02828DACEDB0B58972CC3 /* Bee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bee.swift; sourceTree = "<group>"; };
 		5BDE46965A84197EFC2BF478 /* Clusters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clusters.swift; sourceTree = "<group>"; };
 		5C77E2052503ACCB640277CE /* World.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
@@ -524,11 +567,11 @@
 		68720A697512849A2B7FFACA /* FrameAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameAudit.swift; sourceTree = "<group>"; };
 		687D8669E3246F95A8C9D5B3 /* birds.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = birds.wav; sourceTree = "<group>"; };
 		6AECE2369D8950308B94F2AB /* FlakesForm.ktx */ = {isa = PBXFileReference; path = FlakesForm.ktx; sourceTree = "<group>"; };
+		6B2BFABECC1807D474E25BE2 /* IceForm.ktx */ = {isa = PBXFileReference; path = IceForm.ktx; sourceTree = "<group>"; };
 		6DAB4B5904A0A4B56A0E3015 /* Rehearsal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rehearsal.swift; sourceTree = "<group>"; };
 		6E337BE43592DB58FF3FE9A3 /* claws.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = claws.wav; sourceTree = "<group>"; };
 		6E377AD02CCCF8D3270DE29D /* FarOaks.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = FarOaks.bin; sourceTree = "<group>"; };
 		6F3BDACAB7AB46495874175D /* Moon.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = Moon.bin; sourceTree = "<group>"; };
-		6FFAD0BD63A63948A7AB81EE /* dawn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = dawn.wav; sourceTree = "<group>"; };
 		74B958258D2BBBA2A7569279 /* Arms.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Arms.h; sourceTree = "<group>"; };
 		75ACC8F054E58FF0C8F8D472 /* Finds.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Finds.h; sourceTree = "<group>"; };
 		785006D96FE6F3C43258EA30 /* Veils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Veils.h; sourceTree = "<group>"; };
@@ -558,6 +601,7 @@
 		93AEFF8036F89D560D61A94F /* PinePlates.ktx */ = {isa = PBXFileReference; path = PinePlates.ktx; sourceTree = "<group>"; };
 		9421D6191C2CF1FAE58C246E /* Air.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = Air.bin; sourceTree = "<group>"; };
 		97AD1E4F157A6F06625DC887 /* Snow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Snow.h; sourceTree = "<group>"; };
+		97C9BE6337461277EB425255 /* Embers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Embers.swift; sourceTree = "<group>"; };
 		981C0C5CC3B09F5844AA7D38 /* NuttyTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuttyTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		982414AB0D9FD1C8A5A560E7 /* RobinBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobinBody.swift; sourceTree = "<group>"; };
 		9850A8A6DE499F18A2FDFB27 /* Cherry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cherry.swift; sourceTree = "<group>"; };
@@ -584,6 +628,7 @@
 		B45EFCEAC9A47B503F9F9B2C /* NuttyTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = NuttyTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B5BA43B668405F5815E73AAD /* grip4.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip4.wav; sourceTree = "<group>"; };
 		B78414EDA8AD20DC1ACE51A3 /* BeeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeModel.swift; sourceTree = "<group>"; };
+		B89B7C77E179FEAF58CEFF8D /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
 		B93323705A26F047B7C78D65 /* Dapple.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dapple.swift; sourceTree = "<group>"; };
 		BC7E0E1EF075A824FDE8D9BA /* WoodlandAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WoodlandAudio.swift; sourceTree = "<group>"; };
 		BD6E598179562FAB06DA2730 /* grip3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grip3.wav; sourceTree = "<group>"; };
@@ -598,6 +643,7 @@
 		C67FAA23E48277077F3E14F2 /* forest.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = forest.wav; sourceTree = "<group>"; };
 		C8F9B8C1487A608AC64BDAD1 /* Paws.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paws.swift; sourceTree = "<group>"; };
 		CA6B627FF331D8A1DEE9B32A /* Tracing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Tracing.h; sourceTree = "<group>"; };
+		CAA3B35899E070F786A76798 /* dawn.m4a */ = {isa = PBXFileReference; path = dawn.m4a; sourceTree = "<group>"; };
 		CBBB704F2977B711AA2FBB33 /* SkyModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyModel.swift; sourceTree = "<group>"; };
 		CBF2760C1469064E64E05031 /* Nutty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nutty.swift; sourceTree = "<group>"; };
 		D0930870216A7367B48F55EA /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
@@ -620,17 +666,23 @@
 		E77739C295B52645B4733AA9 /* Ascent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ascent.swift; sourceTree = "<group>"; };
 		E824178F124D0BAE3CC0B0FB /* Bark.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bark.h; sourceTree = "<group>"; };
 		E8E005736EA1FC89450A927B /* BareWood.ktx */ = {isa = PBXFileReference; path = BareWood.ktx; sourceTree = "<group>"; };
+		E94A8F8ABB09E8D297EF9E67 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		EA103E5F710D93646DDDDBF6 /* Foliage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Foliage.swift; sourceTree = "<group>"; };
 		EBAF5E98CE9A30149065BCBA /* CherrySkin.ktx */ = {isa = PBXFileReference; path = CherrySkin.ktx; sourceTree = "<group>"; };
+		ED53E4DDE6613E88EF1D71E7 /* Slick.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Slick.h; sourceTree = "<group>"; };
 		EDCF4FBD42F608B8CA60B423 /* Forest.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Forest.metal; sourceTree = "<group>"; };
+		F0AA5AF9A1EF6919E32273CB /* RecorderMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderMarks.swift; sourceTree = "<group>"; };
 		F54839D75F850FFBD7FA01B5 /* RindModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RindModel.swift; sourceTree = "<group>"; };
 		F77240F1B29A489003798FAD /* Net.ktx */ = {isa = PBXFileReference; path = Net.ktx; sourceTree = "<group>"; };
+		F83E0F8C93411D81A7A81D24 /* RecorderFilm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderFilm.swift; sourceTree = "<group>"; };
 		FA3F4C114EB2FFFE79D82043 /* Moss.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Moss.h; sourceTree = "<group>"; };
+		FA7C1C60E86839B5BEE18FEB /* MossMat.ktx */ = {isa = PBXFileReference; path = MossMat.ktx; sourceTree = "<group>"; };
 		FCA06BFBF8D1973B3834F124 /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
 		FCB4F7A0D94774A44664A714 /* FarWood.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FarWood.h; sourceTree = "<group>"; };
 		FDBEBE40207AB39CF05B32ED /* BirchForm.ktx */ = {isa = PBXFileReference; path = BirchForm.ktx; sourceTree = "<group>"; };
 		FEDC9AE95DFAD6E7A34225E6 /* Plates.ktx */ = {isa = PBXFileReference; path = Plates.ktx; sourceTree = "<group>"; };
 		FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoseTiming.swift; sourceTree = "<group>"; };
+		FF8AEA41671318D2F3F7CED0 /* RecorderHands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderHands.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -679,7 +731,7 @@
 				8DA380F353CA75424070BBCD /* crack.wav */,
 				C5BA48BE2C135FB40BACAA26 /* creak.wav */,
 				A04DC81D05BE99A440B1A126 /* Cushion.ktx */,
-				6FFAD0BD63A63948A7AB81EE /* dawn.wav */,
+				CAA3B35899E070F786A76798 /* dawn.m4a */,
 				44BE2D2183FE797EB81D496C /* Detail.ktx */,
 				1E891B2E68C9C4A41C5E60B2 /* FarFloor.ktx */,
 				6E377AD02CCCF8D3270DE29D /* FarOaks.bin */,
@@ -698,6 +750,7 @@
 				44B5368097FF042719DB332C /* Growth.bin */,
 				9394B39F6214CE8D405A279B /* Growths.ktx */,
 				C3FC738F09F16FF6B0BBAB81 /* Height.bin */,
+				6B2BFABECC1807D474E25BE2 /* IceForm.ktx */,
 				903BB9BC0E6E5B7B758ADDBA /* LeafColour.ktx */,
 				05E08A79ADFD523EAADD26A1 /* LeafRelief.ktx */,
 				B421082AB6498B519E70BE10 /* leaves.wav */,
@@ -706,6 +759,7 @@
 				AA4C377BF5FEC554D971952A /* Locks.ktx */,
 				093B7C2171846E8AFE9F36AE /* Marten.bin */,
 				6F3BDACAB7AB46495874175D /* Moon.bin */,
+				FA7C1C60E86839B5BEE18FEB /* MossMat.ktx */,
 				2F9DA65B1E3F1A059C6FBA25 /* needles.wav */,
 				F77240F1B29A489003798FAD /* Net.ktx */,
 				A30D0EC62DEB508FA85763FB /* NetForm.ktx */,
@@ -757,11 +811,14 @@
 				B93323705A26F047B7C78D65 /* Dapple.swift */,
 				60BAD6AB17388A6030D7B2E5 /* Daylight.swift */,
 				1761994DB932752334D0A995 /* Dust.h */,
+				97C9BE6337461277EB425255 /* Embers.swift */,
 				FCB4F7A0D94774A44664A714 /* FarWood.h */,
 				0796FB3129A14712408EAAC7 /* FarWood.swift */,
 				7D7B777A2984EB7C87305824 /* FarWoodModel.swift */,
 				B14E8E751270865B6BDF9BEE /* FindModels.swift */,
 				75ACC8F054E58FF0C8F8D472 /* Finds.h */,
+				3458ED1DE99126488775D7CD /* Fire.h */,
+				1586138E80B13B53530386C9 /* Fire.swift */,
 				8D6AFF50D4CCB96DB3DB5285 /* Flight.swift */,
 				EA103E5F710D93646DDDDBF6 /* Foliage.swift */,
 				A10EEA71C737644EBE786FEC /* FoliageModel.swift */,
@@ -794,10 +851,18 @@
 				FF73E4390F2FA8DE1853BFB2 /* PoseTiming.swift */,
 				18929312B6040708694AF49F /* Presentation.swift */,
 				27F15564872EC086CDE8E21A /* Rain.h */,
+				E94A8F8ABB09E8D297EF9E67 /* Recorder.swift */,
+				1BD9495973326F989FFEBD17 /* RecorderCamera.swift */,
+				F83E0F8C93411D81A7A81D24 /* RecorderFilm.swift */,
+				FF8AEA41671318D2F3F7CED0 /* RecorderHands.swift */,
+				189C85B5ACFD8ADDD5D237A6 /* RecorderJournal.swift */,
+				F0AA5AF9A1EF6919E32273CB /* RecorderMarks.swift */,
 				FCA06BFBF8D1973B3834F124 /* Records.swift */,
 				6DAB4B5904A0A4B56A0E3015 /* Rehearsal.swift */,
 				D0930870216A7367B48F55EA /* Renderer.swift */,
 				D68CDDCA2BFE0A013533741B /* ResultView.swift */,
+				594EB361077AA972567E9456 /* Rim.h */,
+				0F283A6779C777E444BD9A41 /* Rim.swift */,
 				F54839D75F850FFBD7FA01B5 /* RindModel.swift */,
 				58C3F63D5F9CB607022A324D /* Robin.h */,
 				3FEC686EA080E4E5AC7426B2 /* Robin.swift */,
@@ -812,12 +877,15 @@
 				3AD892013692D0044B994E63 /* Singe.h */,
 				7D352443EA2F3B1A22CFCB17 /* Sky.h */,
 				CBBB704F2977B711AA2FBB33 /* SkyModel.swift */,
+				ED53E4DDE6613E88EF1D71E7 /* Slick.h */,
 				97AD1E4F157A6F06625DC887 /* Snow.h */,
 				8D9B90D1CFA043C713BFD851 /* Spring.h */,
 				055DA177892F528D1617D91E /* Squirrel.h */,
 				BF0A2EFE7ECAB710B0BF34F0 /* Squirrel.swift */,
 				358B415EC8D717E03AB2E72A /* SquirrelRig.swift */,
 				67F9F328F877956DE28E2216 /* SquirrelWaiting.swift */,
+				244A95C685EDACFDA978B321 /* Stage.h */,
+				B89B7C77E179FEAF58CEFF8D /* Stage.swift */,
 				185890781668A807E645BD93 /* Thrift.swift */,
 				8F89BFAB20D3EE6C78C0DEAD /* Tilt.swift */,
 				CA6B627FF331D8A1DEE9B32A /* Tracing.h */,
@@ -1027,6 +1095,7 @@
 				328F16676B75E74265F4C8E2 /* Growth.bin in Resources */,
 				AD6A80A3C881AF3DEFC9AA45 /* Growths.ktx in Resources */,
 				D96102C5F965117A305D80D2 /* Height.bin in Resources */,
+				3DDB3C5F6764CE46F50324D2 /* IceForm.ktx in Resources */,
 				9584DC1D46B2E7ECD4C145FC /* Icons.xcassets in Resources */,
 				83A7EDC9438922E7DC8A0AA5 /* LeafColour.ktx in Resources */,
 				7C6D6175DAFC012E50979E9E /* LeafRelief.ktx in Resources */,
@@ -1035,6 +1104,7 @@
 				7F2AA30F8737505B01BB993D /* Locks.ktx in Resources */,
 				B56791433820893F80CC3D80 /* Marten.bin in Resources */,
 				46CC4AE32546B2542D4DCBAA /* Moon.bin in Resources */,
+				B03271BD981ADE8C2ADD8FC9 /* MossMat.ktx in Resources */,
 				E020CF9214513363C9982F64 /* Net.ktx in Resources */,
 				34A2A29B45C552E2877C94D0 /* NetForm.ktx in Resources */,
 				3285D9C77F3490D2095137EF /* PineForm.ktx in Resources */,
@@ -1056,7 +1126,7 @@
 				FFCB40854AC5353679022291 /* claws.wav in Resources */,
 				C8A02F26EFF143EDC7EC5B2F /* crack.wav in Resources */,
 				E2C966C1F8300AC23CD63051 /* creak.wav in Resources */,
-				7E0E2C8A59C1BFA7F9E1CF83 /* dawn.wav in Resources */,
+				DE6C76582F5DD642D05B7136 /* dawn.m4a in Resources */,
 				49D2020CB2E422CA4EECD5EB /* forest.wav in Resources */,
 				A4651BA290720523978BE9B6 /* friction.wav in Resources */,
 				A185BD7083624D060230A3A7 /* grip1.wav in Resources */,
@@ -1101,6 +1171,7 @@
 				09CA74D85F3A26325FECD698 /* Growth.bin in Resources */,
 				86F505A4166A4A0CE63E2A54 /* Growths.ktx in Resources */,
 				7E2C72B35EB8926039943BB2 /* Height.bin in Resources */,
+				B817C9D8EE84745BBFBDCE70 /* IceForm.ktx in Resources */,
 				BD1944D68B48ABC8DB4BF2CE /* LeafColour.ktx in Resources */,
 				C3CB9ACC309568FAC05E422A /* LeafRelief.ktx in Resources */,
 				0A0A5FEB5584952955330B68 /* LifeColour.ktx in Resources */,
@@ -1108,6 +1179,7 @@
 				8E330F49353E0827F6920037 /* Locks.ktx in Resources */,
 				9F1222AE137B24218A5C993B /* Marten.bin in Resources */,
 				470290065F60191EB19F6E7D /* Moon.bin in Resources */,
+				98580DB1CEDC75B57BE57EDD /* MossMat.ktx in Resources */,
 				0880ADF0BE780D392097A591 /* Net.ktx in Resources */,
 				450084432DD876B29BDE278B /* NetForm.ktx in Resources */,
 				5C483B6D032C4C45933D9579 /* PineForm.ktx in Resources */,
@@ -1130,7 +1202,7 @@
 				1220066F5F50057E6A4FA0F4 /* claws.wav in Resources */,
 				9BC9CFE7548B7725E28E3686 /* crack.wav in Resources */,
 				ECA7E55097948429DBD8E277 /* creak.wav in Resources */,
-				8D6BC1450400872EBDC7C29E /* dawn.wav in Resources */,
+				F53B72D5D8D46047054A1F48 /* dawn.m4a in Resources */,
 				2F81B6BE6CED6DE80DC5FF65 /* forest.wav in Resources */,
 				D15D96472D36A9C9A56982A2 /* friction.wav in Resources */,
 				06B008336CBC6B09D8118C68 /* grip1.wav in Resources */,
@@ -1175,6 +1247,7 @@
 				BA4F7F1CC13AF25267A2EDC0 /* Growth.bin in Resources */,
 				A589F6B98D0641A8C90ED3C1 /* Growths.ktx in Resources */,
 				528E41DB5C97281BE9D35B91 /* Height.bin in Resources */,
+				B265D8F9AE3D5C2A9070AE88 /* IceForm.ktx in Resources */,
 				339847544EF0578C1045234F /* Icons.xcassets in Resources */,
 				C2F76AF58540F3FF3D7A9278 /* LeafColour.ktx in Resources */,
 				D5E61E8A0B564F54D2E16362 /* LeafRelief.ktx in Resources */,
@@ -1183,6 +1256,7 @@
 				2367B499F36385D8326B04C4 /* Locks.ktx in Resources */,
 				0D43B154EE29DA444B494C5E /* Marten.bin in Resources */,
 				76DA7A817CF9D0B181373005 /* Moon.bin in Resources */,
+				DDCEB3D7CF1B4CB0BE6BAF20 /* MossMat.ktx in Resources */,
 				6AFB6C201348C4A145E343C9 /* Net.ktx in Resources */,
 				EB58A0ED05236D2B1E22E695 /* NetForm.ktx in Resources */,
 				2C7EED0B0C25349D49876ACE /* PineForm.ktx in Resources */,
@@ -1204,7 +1278,7 @@
 				052306EFA80277868ADD806C /* claws.wav in Resources */,
 				72E987B77E33F0CB2D7C6C8E /* crack.wav in Resources */,
 				6C190B70DC5BCC55C51569A7 /* creak.wav in Resources */,
-				E788ADDB45F2D75E904D57D2 /* dawn.wav in Resources */,
+				9A4A8AD3F76F519E2BFB60C6 /* dawn.m4a in Resources */,
 				A068AE7203DA4DCDBA2C9677 /* forest.wav in Resources */,
 				FECAA678D872235EA00B1CC0 /* friction.wav in Resources */,
 				DBFABD5681B9EA28435E31F0 /* grip1.wav in Resources */,
@@ -1243,6 +1317,7 @@
 				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
+				"$(SRCROOT)/Sources/Fire.h",
 				"$(SRCROOT)/Sources/Fur.h",
 				"$(SRCROOT)/Sources/Kinds.h",
 				"$(SRCROOT)/Sources/Leaves.h",
@@ -1251,13 +1326,16 @@
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Pine.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Rim.h",
 				"$(SRCROOT)/Sources/Robin.h",
 				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Singe.h",
 				"$(SRCROOT)/Sources/Sky.h",
+				"$(SRCROOT)/Sources/Slick.h",
 				"$(SRCROOT)/Sources/Snow.h",
 				"$(SRCROOT)/Sources/Spring.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
+				"$(SRCROOT)/Sources/Stage.h",
 				"$(SRCROOT)/Sources/Tracing.h",
 				"$(SRCROOT)/Sources/Veils.h",
 				"$(SRCROOT)/Sources/Visitor.h",
@@ -1295,6 +1373,7 @@
 				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
+				"$(SRCROOT)/Sources/Fire.h",
 				"$(SRCROOT)/Sources/Fur.h",
 				"$(SRCROOT)/Sources/Kinds.h",
 				"$(SRCROOT)/Sources/Leaves.h",
@@ -1303,13 +1382,16 @@
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Pine.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Rim.h",
 				"$(SRCROOT)/Sources/Robin.h",
 				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Singe.h",
 				"$(SRCROOT)/Sources/Sky.h",
+				"$(SRCROOT)/Sources/Slick.h",
 				"$(SRCROOT)/Sources/Snow.h",
 				"$(SRCROOT)/Sources/Spring.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
+				"$(SRCROOT)/Sources/Stage.h",
 				"$(SRCROOT)/Sources/Tracing.h",
 				"$(SRCROOT)/Sources/Veils.h",
 				"$(SRCROOT)/Sources/Visitor.h",
@@ -1347,6 +1429,7 @@
 				"$(SRCROOT)/Sources/Dust.h",
 				"$(SRCROOT)/Sources/FarWood.h",
 				"$(SRCROOT)/Sources/Finds.h",
+				"$(SRCROOT)/Sources/Fire.h",
 				"$(SRCROOT)/Sources/Fur.h",
 				"$(SRCROOT)/Sources/Kinds.h",
 				"$(SRCROOT)/Sources/Leaves.h",
@@ -1355,13 +1438,16 @@
 				"$(SRCROOT)/Sources/Moss.h",
 				"$(SRCROOT)/Sources/Pine.h",
 				"$(SRCROOT)/Sources/Rain.h",
+				"$(SRCROOT)/Sources/Rim.h",
 				"$(SRCROOT)/Sources/Robin.h",
 				"$(SRCROOT)/Sources/Shade.h",
 				"$(SRCROOT)/Sources/Singe.h",
 				"$(SRCROOT)/Sources/Sky.h",
+				"$(SRCROOT)/Sources/Slick.h",
 				"$(SRCROOT)/Sources/Snow.h",
 				"$(SRCROOT)/Sources/Spring.h",
 				"$(SRCROOT)/Sources/Squirrel.h",
+				"$(SRCROOT)/Sources/Stage.h",
 				"$(SRCROOT)/Sources/Tracing.h",
 				"$(SRCROOT)/Sources/Veils.h",
 				"$(SRCROOT)/Sources/Visitor.h",
@@ -1408,9 +1494,11 @@
 				CCD0D592C451758C26727C59 /* Coats.swift in Sources */,
 				D42C62CB6FBBCAB8EF71F8B6 /* Dapple.swift in Sources */,
 				956A13507742CD09826D03A6 /* Daylight.swift in Sources */,
+				46A4013B90E0BEE51022F384 /* Embers.swift in Sources */,
 				5FB773030723CC8E3C3797B7 /* FarWood.swift in Sources */,
 				237CD50375F1EC125B5D1A88 /* FarWoodModel.swift in Sources */,
 				3428920D4AA73B7CA03D7F23 /* FindModels.swift in Sources */,
+				A54FFCFDDB46757D189648A4 /* Fire.swift in Sources */,
 				CEA0C5F716F9A8BF41AD666A /* Flight.swift in Sources */,
 				03B2435192D0AB2E6FFCF54A /* Foliage.swift in Sources */,
 				F858302FB925796AA98E9B6C /* FoliageModel.swift in Sources */,
@@ -1435,10 +1523,17 @@
 				BFEFC8096689F9304C704D5F /* PineModel.swift in Sources */,
 				014A5887283B669CA6CF6946 /* PoseTiming.swift in Sources */,
 				A6EDD7E57E62224744A09D44 /* Presentation.swift in Sources */,
+				6D2C8E4D8CEEC25B5EA95A0A /* Recorder.swift in Sources */,
+				7407B89A608AC2BEBC449ECC /* RecorderCamera.swift in Sources */,
+				D3E76C7C19B600F95254F673 /* RecorderFilm.swift in Sources */,
+				DA637A2520B75B57CC4EEAFD /* RecorderHands.swift in Sources */,
+				BD4359D062D434605540BB9A /* RecorderJournal.swift in Sources */,
+				164C1928E089318287F3BDD9 /* RecorderMarks.swift in Sources */,
 				5EDFEC648F798CC79758EA4A /* Records.swift in Sources */,
 				AD6A35B961CC5489B88FD011 /* Rehearsal.swift in Sources */,
 				56FFBE5B829FC91B5BEBA2C2 /* Renderer.swift in Sources */,
 				23103FD6EF1F88059C7EF162 /* ResultView.swift in Sources */,
+				96B29A7C51780B8293D4FBB0 /* Rim.swift in Sources */,
 				5A133AB9F78729C221E050BC /* RindModel.swift in Sources */,
 				521A3DC12B6EA352DFDA02C6 /* Robin.swift in Sources */,
 				6DDB65663351C6F5BB180F01 /* RobinBody.swift in Sources */,
@@ -1452,6 +1547,7 @@
 				7BAF5B37364ADDA03DE4C11E /* Squirrel.swift in Sources */,
 				0A5658B9780A507B301BC61C /* SquirrelRig.swift in Sources */,
 				F7AAB8421EDF50067ACD025E /* SquirrelWaiting.swift in Sources */,
+				E62F8A700FCEEB1F7741FC6A /* Stage.swift in Sources */,
 				EA2A416EC78B34B899DF4D23 /* Thrift.swift in Sources */,
 				BBC9B97A64DC5C740584264E /* Tilt.swift in Sources */,
 				792BF4913EE7C214481E9238 /* Tracing.swift in Sources */,
@@ -1489,9 +1585,11 @@
 				A0B3BD5ECA531E85E7595A5E /* Coats.swift in Sources */,
 				42F2C8C424B99F5BE8439106 /* Dapple.swift in Sources */,
 				BB8B69BD928B01EEBC4DAC47 /* Daylight.swift in Sources */,
+				B5313244BBE403C7EEA8C0A5 /* Embers.swift in Sources */,
 				6CC2E222C21FC370D4D10064 /* FarWood.swift in Sources */,
 				E7531D880702B9CEDEFB499A /* FarWoodModel.swift in Sources */,
 				F9D124F418FBFD8909310810 /* FindModels.swift in Sources */,
+				FA1BB530B713BFC9979F7C39 /* Fire.swift in Sources */,
 				D430CD3D6B76C46983D3EC3F /* Flight.swift in Sources */,
 				F176853AC09DA3E949F81D63 /* Foliage.swift in Sources */,
 				F9799DB232F7AA627C194243 /* FoliageModel.swift in Sources */,
@@ -1516,10 +1614,17 @@
 				16ABEB3367228DF49B674B17 /* PineModel.swift in Sources */,
 				651D0E33D4E91A54F4E1EFC9 /* PoseTiming.swift in Sources */,
 				AF4C2371C9D74C67B84F22C4 /* Presentation.swift in Sources */,
+				682B21BB675BD812BB9F8D11 /* Recorder.swift in Sources */,
+				6C7FF6A98E3750D93DE8FB79 /* RecorderCamera.swift in Sources */,
+				9CB9636AA4F63A1FA7D64C99 /* RecorderFilm.swift in Sources */,
+				69DB5ED2127A8208EA70FDF7 /* RecorderHands.swift in Sources */,
+				23851E745CC172EC23563AF1 /* RecorderJournal.swift in Sources */,
+				C6E09A776C278C9A8D326883 /* RecorderMarks.swift in Sources */,
 				579D80D498F3E24F8DDA602D /* Records.swift in Sources */,
 				DE7EBC0BFC5FC67A78E95E5C /* Rehearsal.swift in Sources */,
 				3338A452ACFD10164202AE01 /* Renderer.swift in Sources */,
 				4B28C596C7668C80A4D87348 /* ResultView.swift in Sources */,
+				0C2E088863312187BB695060 /* Rim.swift in Sources */,
 				4DB64E5367BEBB2CA28A9F3D /* RindModel.swift in Sources */,
 				B990BB03228BD114BB6F3567 /* Robin.swift in Sources */,
 				15C9C032CE92368CD9FA936E /* RobinBody.swift in Sources */,
@@ -1533,6 +1638,7 @@
 				34AD0E6F9A845249B3B4A0BC /* Squirrel.swift in Sources */,
 				0F030BB6031329FAA91E1F33 /* SquirrelRig.swift in Sources */,
 				97E1CFCBB063E31762E7702A /* SquirrelWaiting.swift in Sources */,
+				94245335D1B34AD80347E27C /* Stage.swift in Sources */,
 				6B0FA409CBDEC42BCCCC63D9 /* Thrift.swift in Sources */,
 				60F53F08B83DE75A14718D91 /* Tilt.swift in Sources */,
 				65D1AACDBCECF62658A9D617 /* Tracing.swift in Sources */,
@@ -1578,9 +1684,11 @@
 				D5CE28E948FBB6F0C21862A3 /* Coats.swift in Sources */,
 				273DE4D77B8B279A67001502 /* Dapple.swift in Sources */,
 				42B080EEECD256598BF2DA17 /* Daylight.swift in Sources */,
+				7CE90A456C69F99526CA7F27 /* Embers.swift in Sources */,
 				9E415C7AA8DA80A3B9B1AE49 /* FarWood.swift in Sources */,
 				488A42B49C9A17BCB49F46CB /* FarWoodModel.swift in Sources */,
 				0E912410408F66A71E36262F /* FindModels.swift in Sources */,
+				AC35303D45C049A80B9D968D /* Fire.swift in Sources */,
 				F2649FB32AC601A37006966B /* Flight.swift in Sources */,
 				97C385A0A853F717610482F5 /* Foliage.swift in Sources */,
 				6881E408928D82D0E89B1936 /* FoliageModel.swift in Sources */,
@@ -1605,10 +1713,17 @@
 				26376403EFAC1F20EE6B1AFB /* PineModel.swift in Sources */,
 				C9DA7A79DDF3E6FC8C09D434 /* PoseTiming.swift in Sources */,
 				DB07E833E97538149ED757D9 /* Presentation.swift in Sources */,
+				0CA7658E8E8E0D4E301779DF /* Recorder.swift in Sources */,
+				246F5B007209A1930CA7495F /* RecorderCamera.swift in Sources */,
+				110B5456F449681AB7F802CB /* RecorderFilm.swift in Sources */,
+				3062EC7E949471CDB0EAC7E9 /* RecorderHands.swift in Sources */,
+				B947D386B21BB3DA0E2D5458 /* RecorderJournal.swift in Sources */,
+				C5E233ED5C87CFB5A8C745D3 /* RecorderMarks.swift in Sources */,
 				59F57689C9E736DB5EDBB7C7 /* Records.swift in Sources */,
 				2E9FB28805B8DFF36AE4D9EA /* Rehearsal.swift in Sources */,
 				6551FA2BC18AA8CD8F15BB60 /* Renderer.swift in Sources */,
 				4450C6CEA9AFD1095BC9D320 /* ResultView.swift in Sources */,
+				494F296228EC2C36973D74B4 /* Rim.swift in Sources */,
 				FD2B3144026E3360C1898F84 /* RindModel.swift in Sources */,
 				D5538B22F66827E3A5BFA1AC /* Robin.swift in Sources */,
 				39EEB66B712B800C9A553481 /* RobinBody.swift in Sources */,
@@ -1622,6 +1737,7 @@
 				45DFB5199703A62FE7535045 /* Squirrel.swift in Sources */,
 				935C287E3FEDCF7078CE5117 /* SquirrelRig.swift in Sources */,
 				CA15170EF3D13C8A21559371 /* SquirrelWaiting.swift in Sources */,
+				B9E2D8C9DFF5CB7AF0806C63 /* Stage.swift in Sources */,
 				98747AD4D318D087E7BB2B35 /* Thrift.swift in Sources */,
 				F8F7994DD73A1F3DECC7618C /* Tilt.swift in Sources */,
 				1D94EAE806BE230C52018E78 /* Tracing.swift in Sources */,

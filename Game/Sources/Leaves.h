@@ -298,6 +298,8 @@ inline Held held(uint id,device const Vertex* list,constant Frame& f,constant Pl
     }
     float stays=leafStays(l.slot,rank);
     if(stays<=0.f)return h;
+    // One right at the lens would fill the picture. It draws back to its stalk while the eye goes by.
+    if(far<.34f)l.length*=smoothstep(.10f,.34f,far);
     if(l.cell<48)l.length*=stays*leafGain(rank)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
     h.l=l;h.weight=weight;h.still=still;h.foot=foot;h.toEye=toEye;h.far=far;h.rank=rank;h.autumn=autumn;h.there=true;h.birch=birch;
     return h;
@@ -533,7 +535,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
     #endif
     float3 p=i.world, d=f.eyeTime.xyz-p;
     float there=at.origin.w;
-    if(f.look.w>0.f && dot(d,d)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+    if(f.look.w>0.f && dot(d,d)>2.2f)there=min(there,stageThere(f));
     there=grained(i.clip.xy,there,f);
     if(there<=0.f)discard_fragment();
     cover*=there;
@@ -596,6 +598,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         t.top=mix(t.top,float3(.55f,.60f,.64f),rime);t.under=mix(t.under,float3(.50f,.55f,.59f),rime);
     }
     c=leafLit(t,N,V,lit,open,wet,f);
+    if(f.flame.w>0.f)c+=fireLeaf(p,N,t.top,t.through,f);
     return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),half(cover));
 }
 #define LEAF_PIXEL(NAME,CLOSE) \
@@ -635,7 +638,8 @@ vertex Mote fallVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],uint
     p+=float3(sin(swing),.35f*sin(2.f*swing),cos(.83f*swing))*.13f+bearing*(.3f*gust);
     float3 d=p-eye;
     float z=dot(d,f.look.xyz), far=length(d), radius=length(homeward(p,f).xz);
-    if(z<.15f)return o;
+    // On the start screen one would hang there as sharp as a print before a wood that is out of focus.
+    if(z<.15f || stageThere(f)<=0.f)return o;
     // Never close across the middle of the view.
     float2 s=onView(d,f)/float2(f.rightX.w,f.upY.w);
     float middle=(1.f-smoothstep(.45f,.8f,abs(s.x)))*(1.f-smoothstep(.3f,.65f,s.y));

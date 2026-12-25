@@ -12,26 +12,6 @@ vertex Sky skyVertex(uint i [[vertex_id]]) {
 inline float3 skyRay(float2 screen,constant Frame& f) {
     return normalize(f.look.xyz + screen.x*f.rightX.xyz*f.rightX.w + screen.y*f.upY.xyz*f.upY.w);
 }
-// The photograph shows a round clearing with a level floor, taken 1.5 m above it. Heights are
-// squeezed as the eye rises, but the floor keeps its true place below. `ground` is the distance
-// to it along the ray, or 0 where the ray ends in the trees.
-inline float3 crownRay(float3 d,constant Frame& f,thread float& ground) {
-    float3 o = float3(f.eyeTime.x+f.skyShift.x,f.floor.y-1.5f,f.eyeTime.z+f.skyShift.z);
-    float3 v = d.y<0.f ? normalize(float3(d.x,d.y*f.floor.y/f.floor.x,d.z)) : d;
-    float along = dot(v,o);
-    float distance = sqrt(max(0.f,along*along+36.f*36.f-dot(o,o)))-along;
-    float3 p = o+v*distance;
-    ground = 0;
-    if(p.y<-1.5f && v.y<0.f) {
-        ground = f.floor.x/-d.y;
-        return normalize(o+v*(f.floor.y/-v.y));
-    }
-    float wave = dot(p,float3(-.29f,.16f,-.12f));
-    float t = f.eyeTime.w*1.13f;
-    float sway = sin(t+wave)*.108f+sin(2.f*t+p.z*.44f)*.037f;
-    p.xz += float2(sway,.35f*sway+.031f*sin(2.f*t+p.x*.38f))*smoothstep(-1.5f,2.f,p.y);
-    return normalize(p);
-}
 // MARK: The sky
 
 // What the air scatters, from the table of Tools/air.py. Across lies the turn from the sun, down the look
@@ -209,83 +189,21 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
 inline float2 panorama(float3 dir) {
     return float2(atan2(dir.z,dir.x)*0.15915494f+0.5f,acos(clamp(dir.y,-1.f,1.f))*0.31830989f);
 }
-// The floor in front of the camera, 2.2 to 6.8 m away, as a tile that mirrors into the next.
-inline float3 floorTile(float2 at,float fine,texture2d<float> sky) {
-    float2 m=abs(fract(at)*2.f-1.f);
-    return sky.sample(soft,panorama(normalize(float3(mix(-2.3f,2.3f,m.x),-1.5f,mix(2.2f,6.8f,m.y)))),level(fine)).rgb;
-}
-fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
-                        texture2d<float> sky [[texture(3)]],texture2d<float> pattern [[texture(9)]],
+fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> pattern [[texture(9)]],
                         texture3d<float> air [[texture(4)]],texture2d<float> clouds [[texture(HIGH(31))]],
                         texture2d<float> moon [[texture(HIGH(32))]]) {
-    float ground=0;
-    float3 d=skyRay(i.uv,f), env=0;
+    float3 d=skyRay(i.uv,f);
     // The angle of a pixel, for whatever must not be finer than one.
     float slant=dot(d,f.look.xyz), pixel=abs(dfdy(i.uv.y))*f.upY.w*slant*sqrt(slant);
-    // In play the wood and the floor of FarWood.h hide all that lies below the eye.
-    if(f.look.w<=0.f && d.y<-.005f)return half4(0,0,0,1);
-    // The photograph is only for the start screen. In play the wood of FarWood.h stands in front.
-    float photo=saturate(f.look.w*3.f);
-    if(photo>0.f) {
-        float3 dir=crownRay(d,f,ground);
-        env=sky.sample(soft,panorama(dir),level(max(0.f,2.4f*f.look.w-.88f))).rgb;
-        if(f.look.w>0.f) {
-            // Behind the squirrel on the start screen the wood is out of focus: two rings of taps
-            // on the disc of a wide lens.
-            float3 a=normalize(cross(dir,float3(.13f,.98f,.15f))), b=cross(dir,a);
-            for(uint k=0;k<8;k++) {
-                float turn=2.3999632f*float(k)+.4f, reach=(k<3 ? .017f : .036f)*f.look.w;
-                env+=sky.sample(soft,panorama(normalize(dir+(a*cos(turn)+b*sin(turn))*reach)),level(1.8f)).rgb;
-            }
-            env/=9.f;
-            env=mix(env,mix(float3(dot(env,float3(.30f,.60f,.10f))),env,.62f)*float3(1.16f,1.f,.80f),f.look.w);
-        }
-        if(ground>0.f && f.floor.x>1.5f) {
-            // From above, the photograph only has a grazing view of the floor further out. Lay the
-            // well seen patch in front of the camera there instead, mirrored from tile to tile.
-            float2 at=f.eyeTime.xz+f.skyShift.xz+d.xz*ground;
-            float fine=max(0.f,log2(ground*.06f));
-            float3 near=floorTile(at*.108f+float2(.21f,.37f),fine,sky);
-            // A second lay of it, turned and larger, breaks up the mirror images.
-            float2 turned=float2(at.x*.809f-at.y*.588f,at.x*.588f+at.y*.809f);
-            near=mix(near,floorTile(turned*.071f+.4f,fine,sky),smoothstep(.40f,.62f,pattern.sample(soft,at*.037f,level(0)).r));
-            near*=.36f+.86f*pattern.sample(soft,at*.019f+.3f,level(1)).r;
-            env=mix(env,near,smoothstep(1.5f,5.f,f.floor.x)*smoothstep(2.5f,6.f,length(at)));
-        }
-    }
-    // The photograph is of a day. The hour is told by grading it and by the sky behind it.
-    float warm=warmth(f.sun.xyz), night=f.skylight.w, low=1.f-saturate(d.y);
-    float3 dSun=f.sun.xyz-noonSun, dSky=f.skylight.xyz-noonSky;
-    // The distant leaves take the colour of the sun and of the sky.
-    float3 wood=env*float3(.65f,.82f,.52f)*max(1.f+dSun*.14f+dSky*.50f,0.f);
-    wood*=mix(float3(1),float3(1.22f,.90f,.58f),warm);
-    float open=mix(1.f,smoothstep(.53f,.98f,min(env.r,env.b)),photo);
-    if(night>0.f && photo>0.f) {
-        // Moonlit leaves lose their green. Mist gathers between the far trunks.
-        float lum=dot(env,float3(.21f,.72f,.07f));
-        float3 pale=float3(.004f,.009f,.020f)+lum*float3(.035f,.068f,.120f)
-                    +float3(.008f,.018f,.034f)*smoothstep(.45f,1.f,low);
-        wood=mix(wood,pale,night);
-    }
-    float3 skyc=0;
-    if(open>0.f) {
-        skyc=heaven(d,pixel,f,air,clouds,moon,pattern);
-        // Fog and falling snow hang before the sky as they do before the trees, thickest along the ground.
-        float thick=min(1.f,f.falls.z+.85f*f.falls.y);
-        if(thick>0.f)skyc=mix(skyc,airColour(d,40.f,f),1.f-exp(-2.6f*thick/max(.35f,d.y)));
-    }
-    float3 c=mix(wood,skyc,open);
-    if(photo>0.f && d.y<0.f) {
-        // Roots shade the floor where they enter it.
-        if(ground>0.f) {
-            float2 at=f.eyeTime.xz+d.xz*ground;
-            c*=1.f-.7f*exp(-2.6f*max(0.f,length(at)-.42f))*(1.f-smoothstep(4.f,12.f,f.floor.x));
-        }
-        // From high up the wood goes down into mist.
-        float away=ground>0.f ? ground : 36.f;
-        float depth=smoothstep(3.f,10.f,f.floor.x)*smoothstep(0.f,.4f,-d.y);
-        c=mix(c,deepMist(f),depth*(1.f-exp(-.007f*away)));
-    }
+    // The wood and the floor of FarWood.h hide all that lies below the eye.
+    if(d.y<-.005f)return half4(0,0,0,1);
+    float3 c=heaven(d,pixel,f,air,clouds,moon,pattern);
+    // Fog and falling snow hang before the sky as they do before the trees, thickest along the ground.
+    float thick=min(1.f,f.falls.z+.85f*f.falls.y);
+    if(thick>0.f)c=mix(c,airColour(d,40.f,f),1.f-exp(-2.6f*thick/max(.35f,d.y)));
+    // Out there on the start screen one looks towards the sun, low and level. A film that is right for the animal is
+    // far too slow for that sky, and it is pale and dazzling between the leaves.
+    c*=1.f+(f.look.w*(1.f-f.skylight.w)*(1.f-.6f*f.air.y)*mix(.35f,1.f,f.trees.x))*float3(3.9f,2.2f,.75f);
     // A grain finer than one step of the screen, or the clear sky shows as bands.
     float grain=fract(52.9829189f*fract(dot(i.p.xy,float2(.06711056f,.00583715f))))-.5f;
     // One step of it is wider in the light than in the dark.

@@ -32,7 +32,7 @@ struct FlightChecks {
                 for (turn,turning) in Self.turns {
                     let landing = Float(seed)*1.3+Float(number)*0.7
                     // Off the edge at the first pace, at full speed and boosted.
-                    for speed in [Climb.Pace.first,Climb.Pace.full,Climb.Pace.full*Ascent.boostPace] {
+                    for speed in [Climb.Pace.first,Climb.Pace.full,Climb.Pace.full*Tempo.standard.boost] {
                     for bold: Float in turning == 0 ? [0,1,-1] : [0] {
                     var leap = Crossing(launch:.init(height:old.length,angle:landing+turn),
                                         landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed,turning:turning)
@@ -75,7 +75,7 @@ struct FlightChecks {
             let old = forest.tree(0), new = forest.tree(1)
             let from = Bark(bark,course:old), to = Bark(bark,course:new)
             for (turn,turning) in turns {
-                for speed in [Climb.Pace.first,Climb.Pace.full*Ascent.boostPace] {
+                for speed in [Climb.Pace.first,Climb.Pace.full*Tempo.standard.boost] {
                     camera(from,to,launch:Float(seed)*1.3+turn,landing:Float(seed)*1.3,speed:speed,turning:turning)
                     // The bolder landing to either side, held to the end or let go early, in the middle and late.
                     for side: Float in seed % 2 == 0 ? [1] : [-1] {

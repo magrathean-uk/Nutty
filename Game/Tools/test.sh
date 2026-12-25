@@ -48,6 +48,8 @@ growth() {
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/WeatherChecks.swift -o "$p/weather"
     "$p/weather"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/SpeedChecks.swift -o "$p/speed"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/PlayerChecks.swift -o "$p/players"
+    "$p/players" 60 900
     # The two do not need each other.
     "$p/speed" > "$p/firm.log" & firm=$!
     "$p/speed" 200 weather > "$p/weathered.log" & weathered=$!
@@ -64,21 +66,21 @@ trees() {
     "$p/plant" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library $(Tools/scene.sh) Sources/AuditDriver.swift Tests/FlightChecks.swift -o "$p/flight"
     "$p/flight" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/SurfaceChecks.swift -o "$p/surface"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/PineChecks.swift -o "$p/pine"
     "$p/pine" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Life,Cherry,Daylight}.swift Tests/LifeChecks.swift -o "$p/life"
     "$p/life" "$PWD/Assets"
     cp Assets/{Height,Growth}.bin "$p/"
-    xcrun swiftc -swift-version 6 -O -D CHECK_COLLARS Sources/{World,Climb,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/{TrunkSlice,CollarChecks,LeafChecks}.swift -o "$p/collars"
+    xcrun swiftc -swift-version 6 -O -D CHECK_COLLARS Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/{TrunkSlice,CollarChecks,LeafChecks}.swift -o "$p/collars"
     "$p/collars"
     Tools/inspect.sh "$p" --grips
 }
 
 # Runs by itself, because the engine check is paced against the wall clock.
 sound() {
-    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,NearChecks,GraphChecks,YearChecks}.swift -o "$p/sound"
+    xcrun swiftc -O -swift-version 6 -j 2 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,SoundChecks,NearChecks,GraphChecks,YearChecks}.swift -o "$p/sound"
     "$p/sound" "$PWD/Assets"
 }
 

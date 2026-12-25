@@ -518,6 +518,51 @@ inline void burred(thread Wood& w,float share,float turn,float y,float pixel,flo
         w.roughness=mix(w.roughness,.96f,in);
     }
 }
+// MARK: The joint of a limb
+
+// Two barks grow into one another over a web. `share` is how much of the trunk there is, evenly from 1 at the foot to 0 at
+// the end of the web. The plates that stand higher win the seam, so it follows the furrows and is no soft smear. Only
+// where webbed() lies between 0 and 1 are both barks read.
+inline float webbed(float rim) {return smoothstep(.58f,.94f,rim);}
+inline float webWon(float foot,float trunkHigh,float limbHigh) {
+    return foot>=1.f ? 1.f : smoothstep(.36f,.64f,foot+(trunkHigh-limbHigh)*2.2f*foot*(1.f-foot));
+}
+// The ridge that is pushed up in the upper angle and hangs down on both sides. Joint in Oak.swift has its shape: `there` is
+// how much of it stands here and `off` how far over its crest this is, in spans of 55 mm. `broad` is half its breadth in
+// metres, `at` metres round and up the trunk, `green` how much moss sits on it.
+inline void crotched(thread Wood& w,DenseBark dense,float there,float off,float broad,float3 skin,float green,float2 at,float2 dx,float2 dy,float3 N,float3 B) {
+    if(there<=.02f)return;
+    float4 g=float4(dense.grain.sample(soft,at*3.7f,gradient2d(dx*3.7f,dy*3.7f)));
+    float4 fine=float4(dense.grain.sample(soft,at.yx*14.3f+.37f,gradient2d(dx.yx*14.3f,dy.yx*14.3f)));
+    float pixel=length(float2(dx.y,dy.y)), crumb=g.z-.5f;
+    // It is pushed up in lumps, thick here and thin there, and frays along its rims.
+    float lump=.55f*sin(at.x*61.f+2.f*sin(at.x*23.f))+.45f*sin(at.x*143.f+at.y*40.f);
+    // An even wave looks like a rope here, so the scan does it.
+    float fray=2.6f*(fine.z-.5f);
+    float o=off*.055f+broad*(.95f*crumb+.34f*fray+.95f*(w.high-.6f)), wide=broad*(1.f+.34f*lump)*(.35f+.65f*there);
+    float share=smoothstep(.03f,.34f,there+.35f*crumb+.08f*lump);
+    float crest=share*(1.f-smoothstep(.55f*wide,1.05f*wide+pixel,abs(o)));
+    // Dirt and shade lie along both sides of it.
+    float beside=share*exp(-(abs(o)-1.25f*wide)*(abs(o)-1.25f*wide)/(.16f*broad*broad+pixel*pixel));
+    // Finer wrinkles run beside it, each fainter than the last.
+    float away=abs(o)/broad, line=smoothstep(.45f,.95f,sin(away*4.1f+1.7f*lump+1.4f*fray))*(1.f-smoothstep(.12f*broad,.45f*broad,pixel));
+    line*=share*smoothstep(1.3f,1.9f,away)*(1.f-smoothstep(1.9f,min(6.f,.046f/broad),away));
+    w.colour*=1.f-.42f*line;
+    w.normal=normalize(w.normal+B*(.22f*line*sign(o)));
+    w.colour*=1.f-.34f*beside;
+    w.dark*=1.f-.36f*beside;
+    // Old leaves turn to earth over it, and there moss starts.
+    float held=share*smoothstep(0.f,.5f*broad,o)*(1.f-smoothstep(1.4f*broad,3.0f*broad+.006f,o+1.2f*broad*crumb));
+    w.colour=mix(w.colour,float3(.034f,.050f,.013f)*(.4f+1.4f*g.z),green*held*smoothstep(.42f,.60f,.5f*(g.z+fine.z)+.10f*lump));
+    if(crest<=0.f)return;
+    // The bark itself goes on through it, crushed and cracked across.
+    float crack=smoothstep(.26f,.50f,g.w)*(.60f+.40f*smoothstep(-.6f,.1f,fray+.5f*lump));
+    float3 n=normalize(N-B*(.50f*clamp(o/wide,-1.f,1.f))+1.15f*(w.normal-N)+B*(1.5f*(g.y-.5f))+normalize(cross(B,N))*(1.5f*(g.x-.5f)+.22f*fray));
+    w.colour=mix(w.colour,mix(w.colour*.60f,skin,.55f)*(.25f+1.5f*g.z)*(.40f+.60f*crack),.92f*crest);
+    w.normal=normalize(mix(w.normal,n,crest));
+    w.dark*=mix(1.f,.55f+.45f*crack,crest);
+    w.roughness=mix(w.roughness,.93f,crest);
+}
 // The close bark on the trunk at `turn` rounds and height `y`. `habit` is Habit.shown in Oak.swift:
 // how far the grain leans, tiles round the trunk, moss and crusts.
 inline Lie trunkLie(float turn,float y,float2 turns,float2 ys,float4 habit,float liking) {
@@ -676,7 +721,7 @@ template<int KIND,int LESS=0,bool MARKS=true> inline void barkSurface(thread Sur
     // Moss keeps to the side that the noon sun never reaches, at every hour. MossBeds knows it too.
     float shaded=mossSide(own.xz);
     // At its foot a limb wears the bark of the trunk. Only the seam between needs both.
-    float foot=i.kind<.5f ? 0.f : smoothstep(.40f,.62f,i.rim);
+    float foot=i.kind<.5f ? 0.f : webbed(i.rim);
     float liking=clamp(mossy(tone)+habit.z,0.f,1.6f);
     // The green of an oak is what grows on it. Its bark itself is never greener than brown.
     float light=dot(tone,float3(.24f,.65f,.11f));
@@ -705,6 +750,8 @@ template<int KIND,int LESS=0,bool MARKS=true> inline void barkSurface(thread Sur
         lie.damp=shaded;
         w=KIND==1 ? pineTrunk<LESS>(grain,dense,paper,lie,i.uv.x,own.y,papered,N,V,lamp,range) : sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
         if(KIND==1 && i.uv.z>.02f)resined(w,dense.grain,i.uv.z*10.f,float2(i.uv.x*1.885f,-own.y),float2(at.tx.x*1.885f,-at.dx.y),float2(at.ty.x*1.885f,-at.dy.y),N);
+        if(KIND==1 && i.uv.z<-.002f)crotched(w,dense,-10.f*i.uv.z,10.f*i.uv.w,.0115f,float3(.085f,.054f,.039f),.25f,
+                                           float2(i.uv.x*1.885f,own.y),float2(at.tx.x*1.885f,at.dx.y),float2(at.ty.x*1.885f,at.dy.y),N,-up);
         float2 swell=float2(dfdx(i.rim),dfdy(i.rim));
         if(MARKS && KIND==0 && i.rim>.01f) {
             float3 r1=cross(at.dy,N), r2=cross(N,at.dx);
@@ -716,7 +763,12 @@ template<int KIND,int LESS=0,bool MARKS=true> inline void barkSurface(thread Sur
         float bare=length(i.uv.zw);
         if(MARKS && KIND==0 && bare>.001f) {
             float2 middle=i.uv.zw/bare;
-            if(dot(own.xz,middle)>0.f) {
+            // What points into the trunk is the ridge over a limb.
+            float2 outward=normalize(own.xz);
+            float there=-10.f*dot(i.uv.zw,outward);
+            if(there>0.f)crotched(w,dense,there,10.f*dot(i.uv.zw,around.xz),.0125f,float3(.070f,.054f,.040f),.85f*saturate(liking*1.3f-.1f),
+                                  float2(i.uv.x*1.885f,own.y),float2(at.tx.x*1.885f,at.dx.y),float2(at.ty.x*1.885f,at.dy.y),N,-up);
+            else if(dot(own.xz,middle)>0.f) {
                 float2 over=float2(middle.y,-middle.x);
                 scarred(w,dense,dot(own.xz,over),own.y,bare,float2(dot(at.dx.xz,over),at.dx.y),
                         float2(dot(at.dy.xz,over),at.dy.y),N,around,V,lamp,f.skylight.w);
@@ -780,10 +832,9 @@ template<int KIND,int LESS=0,bool MARKS=true> inline void barkSurface(thread Sur
         if(KIND!=0)lie.pick=patchAt(i.uv.z,y,at.dx,at.dy);
         lie.uv=i.uv.zw; lie.ux=at.rx; lie.uy=at.ry;
         // Moss thins out before the seam, or it would end there in a line.
-        lie.damp=shaded-.95f*(1.f-smoothstep(.45f,1.f,i.rim));
+        lie.damp=shaded-.95f*(1.f-smoothstep(.30f,.85f,i.rim));
         Wood root=KIND==1 ? pineTrunk<LESS>(grain,dense,paper,lie,i.uv.z,y,papered,N,V,lamp,range) : sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
-        // The plates that stand more open win the seam, so that it follows the furrows.
-        float mixIn=foot>=1.f ? 1.f : smoothstep(.25f,.75f,foot+(root.dark-w.dark)*1.2f*foot*(1.f-foot));
+        float mixIn=webWon(foot,root.high,w.high);
         w.colour=mix(w.colour,root.colour,mixIn);
         w.normal=normalize(mix(w.normal,root.normal,mixIn));
         w.dark=mix(w.dark,root.dark,mixIn);

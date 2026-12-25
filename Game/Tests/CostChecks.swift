@@ -12,7 +12,7 @@ import Foundation
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", beside, menu}
-    private static let parts = ["snow","twigs","shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact"]
+    private static let parts = ["snow","twigs","shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow","contact","finds","fire"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]+(Lens.on ? ["camera"] : [])
     /// Two marks to each of them.
     private static let marks = (stages.count-1)*2
@@ -119,8 +119,11 @@ struct CostChecks {
                     return p
                 }
             case .menu:
+                // The wood behind it is drawn afresh in each of these pictures. MENU_PACE=0.0167 has them follow one
+                // another as on the screen, where that is so in one of three.
+                let pace = Float(ProcessInfo.processInfo.environment["MENU_PACE"] ?? "") ?? 0.4
                 return (0..<12).map { i in
-                    var p = ViewPose(height:0,angle:0,stride:0,time:Float(i)*0.4)
+                    var p = ViewPose(height:0,angle:0,stride:0,time:Float(i)*pace)
                     p.course = Forest.opening
                     p.boughs = p.course.boughs
                     p.light = Daylight(hour:9.5)
@@ -135,7 +138,11 @@ struct CostChecks {
         var busy = [View:[Double]]()
         /// Command time in milliseconds and the eight marks of the counter.
         func render(_ pose: ViewPose) throws -> (ms: Double, ticks: [UInt64]) {
-            try autoreleasepool {
+            var pose = pose
+            // COST_BLAZE=2.5 has the squirrel burn, COST_FIREBALL=1 lays a clot of burning resin a metre ahead.
+            if let t = Float(ProcessInfo.processInfo.environment["COST_BLAZE"] ?? "") {pose.blaze = .at(since:t,left:Blaze.burns-t,out:nil)}
+            if let d = Float(ProcessInfo.processInfo.environment["COST_FIREBALL"] ?? "") {pose.finds.append(Find(id:990,kind:.fireball,height:pose.height+d,angle:pose.angle+0.1))}
+            return try autoreleasepool {
                 let before = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(w)/Float(h))
                 encoding = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-before)/1e6

@@ -22,15 +22,10 @@ struct AscentChecks {
             print("\(checks - failures)/\(checks) checks passed")
             exit(failures == 0 ? 0 : 1)
         }
-        bold(woods: 12, trees: 9)
-        practice()
-        replay()
-        hearts()
-        boost()
-        fireball()
-        finds()
-        crossings()
-        cost()
+        // All of them, or those that are named: they do not need one another and may run side by side.
+        let parts: [(String, () -> Void)] = [("leaps", {bold(woods: 12, trees: 9)}), ("practice", practice), ("replay", replay),
+            ("hearts", hearts), ("boost", boost), ("fireball", fireball), ("rare", rare), ("finds", finds), ("crossings", crossings), ("cost", cost)]
+        for (name, part) in parts where words.isEmpty || words.contains(name) {part()}
         print("\(checks - failures)/\(checks) checks passed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -235,7 +230,7 @@ struct AscentChecks {
         expect(fastest <= 6.25 && fastest > 6.24, "boost reaches 1.25 times and no more: \(fastest)")
         expect(events.filter {$0 == .boost(true)}.count == 1 && events.filter {$0 == .boost(false)}.count == 1,
                "a second pickup refreshes the one boost")
-        expect(lasted > Ascent.boostTicks && lasted < 2 * Ascent.boostTicks && run.climb.speed == 5, "and then it ends")
+        expect(lasted > Tempo.standard.boostTicks(.usual) && lasted < 2 * Tempo.standard.boostTicks(.usual) && run.climb.speed == 5, "and then it ends")
 
         var hit = started(.endless, limbs: [ahead], finds: [find(0, .speed, 4)])
         var got: [RunEvent] = []
@@ -244,25 +239,162 @@ struct AscentChecks {
     }
 
     static func fireball() {
-        let second = Limb(height: 9, angle: 0, halfWidth: 0.5, radius: 0.15)
-        var run = started(.endless, limbs: [ahead, second], finds: [find(0, .fireball, 2), find(1, .fireball, 3)])
-        var events: [RunEvent] = []
-        var free = started(.endless, limbs: [])
-        while run.climb.height < 7 {events += run.step(steer: 0); _ = free.step(steer: 0)}
-        expect(run.acorns == 1, "a spare charge is worth an acorn")
-        expect(events.filter {$0 == .broke(0)}.count == 1 && !events.contains(.contact(.collision))
-               && !events.contains(.contact(.scrape)), "a charge goes through the limb")
-        expect(!run.charged && run.hearts == 3 && abs(run.climb.speed - free.climb.speed) < 1e-4 && abs(run.climb.height - free.climb.height) < 1e-4
-               && run.climb.angle == 0, "speed and line are kept")
-        expect(run.climb.boughs == [second], "the broken limb is gone for the paws too")
-        while run.slip == nil {events += run.step(steer: 0)}
-        expect(run.hearts == 2 && run.climb.boughs == [second], "a charge breaks exactly one limb")
+        let burns = Ascent.burnTicks
+        // Straight through a wall of limbs, for six seconds, a little faster than usual.
+        let row = (1...12).map {Limb(height: Float($0) * 4, angle: 0, halfWidth: 0.5, radius: 0.15)}
+        var run = started(.endless, limbs: row, finds: [find(0, .fireball, 2)], length: 200)
+        var events: [RunEvent] = [], caught = 0, out = 0, fastest: Float = 0, last = 0, smooth = true, seen = Blaze()
+        var acorns = 0, streak = 0
+        while run.climb.height < 60 && run.phase == .climbing && run.slip == nil {
+            let before = run, got = run.step(steer: 0)
+            events += got
+            if got.contains(.fire(true)) {caught = run.ticks}
+            if got.contains(.fire(false)) {out = run.ticks; last = run.breaks.count}
+            for event in got {if case .broke = event {streak += 1; acorns += streak}}
+            if run.burning > 0 {fastest = max(fastest, run.climb.speed / run.climb.fullPace)}
+            let now = run.blaze()
+            smooth = smooth && abs(now.heat - seen.heat) < 0.05 && abs(now.singe - seen.singe) < 0.01 && abs(now.embers - seen.embers) < 0.02
+            seen = now
+            expect(before.hearts == run.hearts || run.slip != nil, "a heart lost in the fire")
+        }
+        expect(out - caught == burns, "it burns for six seconds, \(out - caught) ticks")
+        expect(smooth, "the fire comes and goes without a jump")
+        expect(fastest > 1.08 && fastest <= Ascent.burnPace + 0.001, "a little faster than usual, \(fastest)")
+        expect(!events.contains(.contact(.scrape)) && streak == run.breaks.count && run.acorns == acorns && streak >= 5, "\(streak) limbs burnt, \(run.acorns) acorns")
+        expect(run.breaks.count >= last && run.hearts == 2, "after it a limb is a limb again")
+        expect(events.filter {$0 == .fire(true)}.count == 1 && events.filter {$0 == .fire(false)}.count == 1, "it says when it begins and ends")
 
-        let aside = Limb(height: 6, angle: 0.5 + Climb.Tuning.bodyHalfWidth - 0.06, halfWidth: 0.5, radius: 0.15)
-        var graze = started(.endless, limbs: [aside], finds: [find(0, .fireball, 2)])
-        var touched = false
-        while graze.climb.height < 7 {touched = graze.step(steer: 0).contains(.contact(.scrape)) || touched}
-        expect(touched && graze.charged, "a scrape leaves the charge alone")
+        // A graze burns too, and so does what the flames reach beside the shoulders. Further off nothing does.
+        for (gap, burnt) in [(-0.06 as Float, true), (0.2, true), (0.5, false)] {
+            let aside = Limb(height: 6, angle: 0.5 + Climb.Tuning.bodyHalfWidth + gap, halfWidth: 0.5, radius: 0.15)
+            var by = started(.endless, limbs: [aside], finds: [find(0, .fireball, 2)])
+            var touched = false
+            while by.climb.height < 7 {touched = by.step(steer: 0).contains(.contact(.scrape)) || touched}
+            expect(!touched && (by.breaks.count == 1) == burnt, "a limb \(gap) rad beside the shoulder")
+        }
+
+        // Another one while it burns starts the time again. The boost waits until the fire is out.
+        var twice = started(.endless, limbs: [], finds: [find(0, .fireball, 4), find(1, .speed, 6), find(2, .fireball, 12)], length: 200)
+        var fires: [(Int, Bool)] = [], boost: [Int] = []
+        while twice.climb.height < 90 {
+            for event in twice.step(steer: 0) {
+                if case .fire(let on) = event {fires.append((twice.ticks, on))}
+                if event == .boost(false) {boost.append(twice.ticks)}
+            }
+        }
+        expect(fires.map(\.1) == [true, false] && fires[1].0 - fires[0].0 > burns + 100, "a second one starts the six seconds again")
+        expect(boost.count == 1 && abs(boost[0] - fires[1].0 - Tempo.standard.boostTicks(.usual)) <= 1, "the boost waits for the fire to end")
+
+        // A fire that comes while the coat still heals leaves it as burnt as it was.
+        var again = started(.endless, limbs: [], finds: [find(0, .fireball, 4), find(1, .fireball, 62)], length: 200)
+        var coat: [Float] = [], relit = 0
+        while again.climb.height < 90 {
+            if again.step(steer: 0).contains(.fire(true)) {relit = coat.count}
+            coat.append(again.blaze().singe)
+        }
+        expect(relit > burns && coat[relit - 1] > 0.05 && coat[relit - 1] < 0.95, "the second fire comes while the coat heals, \(coat[max(1, relit) - 1])")
+        expect(zip(coat, coat.dropFirst()).allSatisfy {abs($0 - $1) < 0.01} && coat[relit...].prefix(burns).min()! >= coat[relit - 1] - 0.01, "the coat does not jump back")
+
+        // Ice, water and wind have no hold on it while it burns. Some woods begin in the frost.
+        let frosty = (1...4000 as ClosedRange<UInt32>).first {Season.counting(metres: 20, seed: $0).frost > 0.6} ?? 1
+        var icy = Course(length: 200, limbs: [], sideLimbs: [])
+        (icy.finds, icy.top) = ([find(0, .fireball, 40)], .broken)
+        var cold = Ascent(.endless, seed: frosty, first: icy, weather: true), firm = true, slid = false
+        cold.start()
+        while cold.climb.height < 150 && cold.phase == .climbing {
+            _ = cold.step(steer: cold.ticks / 60 % 2 == 0 ? 1 : -1)
+            if cold.burning > 0 {firm = firm && cold.climb.footing == .firm} else {slid = slid || cold.climb.footing != .firm}
+        }
+        expect(firm && slid, "frozen bark is firm in the fire, and only then")
+
+        // Over the edge it burns on, and on the next tree.
+        var over = started(.endless, seed: 5, limbs: [Limb(height: 6, angle: 3, halfWidth: 0.4, radius: 0.15)], finds: [find(0, .fireball, 13)])
+        var air = 0, ground = 0, started = 0, ended = 0
+        while ended == 0 && over.ticks < 5000 {
+            let got = over.step(steer: 0)
+            if got.contains(.fire(true)) {started = over.ticks}
+            if got.contains(.fire(false)) {ended = over.ticks}
+            if over.burning > 0 {if over.crossing != nil {air += 1} else if over.tree == 1 {ground += 1}}
+        }
+        expect(air >= Crossing.ticks - 1 && ground > 60 && ended - started == burns, "the fire goes on through a leap, \(air) and \(ground) ticks")
+
+        // Pauses do not count, and practice puts it out.
+        var paused = started2(over: ahead)
+        let left = paused.burning, look = paused.blaze()
+        paused.pause()
+        for _ in 0..<50 {_ = paused.step(steer: 0)}
+        expect(paused.burning == left && paused.blaze() == look, "a pause stops the fire")
+        paused.resume()
+        paused.rehearse(from: .init(height: 1, angle: 0), speed: 2, warm: 0)
+        expect(paused.burning == 0 && paused.blaze().heat == 0 && paused.blaze().singe == 1, "no fire in practice, but a coat that heals")
+        let burnt = paused.blaze().singe
+        for _ in 0..<500 {_ = paused.step(steer: 0)}
+        expect(paused.blaze().singe < burnt, "and it does heal")
+        // One that was missed on the way up lies there no more in practice: the branch is to be dodged, not burnt.
+        var missed = Self.started(.endless, limbs: [], finds: [find(0, .fireball, 4)], length: 200)
+        missed.rehearse(from: .init(height: 1, angle: 0), speed: 2, warm: 0)
+        for _ in 0..<500 {_ = missed.step(steer: 0)}
+        expect(missed.climb.height > 5 && missed.burning == 0 && missed.blaze().heat == 0, "a fireball that was missed lights nobody in practice")
+        mercy()
+    }
+    static func started2(over limb: Limb) -> Ascent {
+        var run = started(.endless, limbs: [limb], finds: [find(0, .fireball, 2)])
+        while run.climb.height < 5 {_ = run.step(steer: 0)}
+        return run
+    }
+    /// The end of the fire. Whoever pays no heed to any limb until the last second of it, and is then as late as the
+    /// pace allows, comes through with nothing touched, wherever in the wood it goes out.
+    static func mercy() {
+        var ends = 0, spared = 0
+        nonisolated(unsafe) var grown = [Course?](repeating: nil, count: 18)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: 18) { job in
+            let tree = Forest(seed: UInt32(job / 3 * 7919 + 3), tempo: Tempo.allCases[job % 3]).tree(job / 3 % 3 + 4)
+            lock.withLock {grown[job] = tree}
+        }
+        for (job, tempo) in Tempo.allCases.enumerated() {
+            for seed in 0..<6 {
+                let wood = UInt32(seed * 7919 + 3), course = grown[seed * 3 + job]!
+                for start in stride(from: 6 as Float, to: 90, by: 1.7) {
+                    var lit = course
+                    lit.finds = [find(0, .fireball, start)]
+                    var run = Ascent(.endless, seed: wood, first: lit)
+                    run.start()
+                    // It starts below the fire, at full pace, and holds the side on which it lies.
+                    run.rehearse(from: .init(height: start - 1, angle: 0), speed: Climb.Pace.full * course.drive.speed, warm: Climb.Pace.ramp, fires: true)
+                    while run.burning == 0 && run.phase == .climbing && run.climb.height < start + 1 {_ = run.step(steer: 0)}
+                    guard run.burning > 0, start + 1 + 7 * run.climb.fullPace < course.limbs.last!.height else {continue}
+                    var driver = Forest.Driver(reaction: course.drive.patience), clean = true, out = 0
+                    ends += 1
+                    while run.phase == .climbing && out < 360 && run.crossing == nil {
+                        if run.burning == 0 {out += 1}
+                        let count = run.breaks.count
+                        for event in run.step(steer: run.burning > 120 ? 0 : driver.steer(run.climb)) {
+                            if event == .contact(.scrape) || event == .contact(.collision) {clean = false}
+                        }
+                        if run.burning == 0 && run.breaks.count > count {spared += 1}
+                    }
+                    expect(clean, "\(tempo) wood \(wood): touched \(Float(out) / 120) s after a fire from \(start) m")
+                }
+            }
+        }
+        print("ends of a fire: \(ends), limbs burnt just after it: \(spared)")
+        expect(ends > 200 && spared > 10, "enough ends to judge by")
+    }
+
+    /// How often fire lies in the woods, and where.
+    static func rare() {
+        var gaps: [Int] = [], firsts: [Tempo: Set<Int>] = [:]
+        for seed in 0..<400 {
+            for tempo in Tempo.allCases {
+                let forest = Forest(seed: UInt32(seed * 104_729 + 1), tempo: tempo)
+                let trees = (0..<100 * Forest.stretches).filter {forest.special($0) == .fireball}.map {$0 / Forest.stretches}
+                firsts[tempo, default: []].insert(trees[0])
+                gaps += zip(trees, trees.dropFirst()).map {$1 - $0}
+            }
+        }
+        expect(firsts == [.easy: [2, 3], .standard: [2, 3], .hard: [1]], "the first fire is on the third or fourth tree, at hard on the second, \(firsts)")
+        expect(Set(gaps) == [6, 7, 8], "then one in six to eight trees, \(Set(gaps))")
     }
 
     static func finds() {
@@ -286,12 +418,20 @@ struct AscentChecks {
     }
 
     static func crossings() {
+        // Grown side by side first, and handed over when the last row is passed, as the run itself would grow them.
+        nonisolated(unsafe) var wood = [Course?](repeating: nil, count: 251)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: 251) { number in
+            let tree = Forest(seed: 9).tree(number)
+            lock.withLock {wood[number] = tree}
+        }
         var run = started(.endless, seed: 9)
         var sum = 0.0, high: Float = 0, entry: Float = 0, promised: Course?, angle: Float?, arrived: Float?
         var round: Float = 0
         var crossed = 0, ticks = 0, sound = true, drift = 0.0, airborne = 0, paused = false
         while crossed < 250 && run.phase == .climbing && ticks < 4_000_000 {
             let flying = run.crossing != nil, boosted = run.boostLeft
+            if !flying, run.next == nil, run.climb.passed == run.climb.course.limbs.count, run.tree < 250 {run.expect(wood[run.tree + 1]!, number: run.tree + 1)}
             if flying && airborne == 50 && !paused {
                 run.pause()
                 let frozen = run
@@ -303,7 +443,7 @@ struct AscentChecks {
             ticks += 1
             if flying {
                 airborne += 1
-                sound = sound && run.boostLeft == boosted && (events.isEmpty || events == [.landed])
+                sound = sound && run.boostLeft == boosted && events.filter {$0 != .fire(false)}.allSatisfy {$0 == .landed}
             } else {
                 high = max(high, run.climb.height)
             }
@@ -391,6 +531,13 @@ struct AscentChecks {
                     told.offered += 1
                     if dare.beyond.last?.kind == .heart {told.hearts += 1}
                     told.expect(run.tree >= Forest.boldest - 1, "\(name): a choice too early in the run")
+                    // Slippery bark is seen as long before as after a usual landing.
+                    if let next = run.next {
+                        let edge = Float(run.metres) + run.climb.course.length - run.climb.height
+                        for patch in Patch.all(on: next, seed: seed) where patch.height - patch.halfLength < dare.landing.height + Season.notice {
+                            told.expect(patch.slick(Season(metres: edge + patch.height, seed: seed)) < 0.06, "\(name): a slippery place too soon after the bolder landing")
+                        }
+                    }
                     leaps(run, dare, tempo, name, &told)
                 }
             }
@@ -436,14 +583,15 @@ struct AscentChecks {
         }
         // From either place a careful player gets past the first two rows with nothing lost, and so does a late one.
         for (run, bold) in [(all.run, true), (none.run, false)] {
-            var on = run, driver = Forest.Driver(reaction: tempo.patience), clean = true, boosted = 0
+            var on = run, driver = Forest.Driver(reaction: run.climb.course.drive.patience), clean = true, boosted = 0
             let end = run.climb.course.limbs[1].height + 0.4
             on.heed(false)
             while on.phase == .climbing && on.climb.height < end {
-                // A boost picked up on the way is no part of the landing, and a touch in it costs no heart.
+                // A boost picked up past the first row is no part of the landing, and a touch in it costs no heart.
+                told.expect(!bold || on.boostLeft == 0 || on.climb.height > run.climb.course.limbs[0].height, "\(name): a boost before the first row")
                 let steer = driver.steer(on.climb), touched = on.step(steer: steer).contains {$0 == .contact(.scrape) || $0 == .contact(.collision)}
                 if touched && on.climb.speed <= on.climb.fullPace * 1.001 && boosted == 0 {clean = false}
-                if on.boostLeft > 0 {boosted = 60} else {boosted = max(0, boosted - 1)}
+                if on.boostLeft > 0 && (!bold || on.climb.height > run.climb.course.limbs[0].height) {boosted = 60} else {boosted = max(0, boosted - 1)}
             }
             told.expect(clean && on.hearts == start.hearts, "\(name): the late driver touches a limb after the \(bold ? "bolder" : "usual") leap, at \(on.climb.height) from \(run.climb.angle)")
         }
@@ -461,7 +609,7 @@ struct AscentChecks {
         }
         while high - low > 1 {let middle = (low + high) / 2; if clears(middle) {low = middle} else {high = middle}}
         told.least = min(told.least, Float(low) / Climb.Tuning.ticksPerSecond)
-        told.expect(Float(low) / Climb.Tuning.ticksPerSecond >= tempo.warning, "\(name): only \(low) ticks to turn after the bolder leap")
+        told.expect(Float(low) / Climb.Tuning.ticksPerSecond >= all.run.climb.course.drive.warning, "\(name): only \(low) ticks to turn after the bolder leap")
         // The same wood and the same hand give the same run, stops or no stops.
         var one = start, two = start
         for tick in 0..<400 where one.phase == .climbing {

@@ -43,6 +43,8 @@ final class CrownVeils {
     let leaves, wood, needles: MTLRenderPipelineState
     private let sun: MTLComputePipelineState
     private let raw, samples: MTLTexture
+    /// Stands in for a layer in which nothing hangs.
+    private let bare: MTLTexture
     /// Slot 8 of the picture.
     let map: MTLTexture
 
@@ -83,6 +85,13 @@ final class CrownVeils {
         }
         raw = try texture(Self.size.wide,Self.size.high,"The crown as the sun sees it")
         samples = try texture(Self.size.wide,Self.size.high,"The crown, four samples",samples:4)
+        let plain = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:Self.size.wide,height:Self.size.high,mipmapped:false)
+        (plain.usage,plain.storageMode) = (.shaderRead,.shared)
+        guard let white = device.makeTexture(descriptor:plain) else {throw Renderer.Failure.noBuffer}
+        white.label = "A crown without leaves"
+        white.replace(region:MTLRegionMake2D(0,0,Self.size.wide,Self.size.high),mipmapLevel:0,
+                      withBytes:[UInt8](repeating:255,count:Self.size.wide*Self.size.high),bytesPerRow:Self.size.wide)
+        bare = white
         map = try texture(Self.size.wide,Self.size.high,"Light through the crown",deep:Self.slices)
         shades = (0..<2).map {set in Shade(layers:(0..<4).map {Layer(slice:set*4+$0)})}
         spare = Array(8..<(Self.slices-1))
@@ -107,8 +116,10 @@ final class CrownVeils {
         return SIMD2(p.x*light.z-p.z*light.x,c*c*p.y-light.y*(p.x*light.x+p.z*light.z))/c
     }
 
-    /// Before the picture that reads them. The first tree is the one that is climbed, the second may be missing.
-    func encode(_ command: MTLCommandBuffer, trees: [Tree], leaping: Bool, metres: Float, frame: inout ForestFrame) {
+    /// Before the picture that reads them. The first tree is the one that is climbed, the second may be missing. Says
+    /// whether a layer was painted.
+    func encode(_ command: MTLCommandBuffer, trees: [Tree], leaping: Bool, metres: Float, frame: inout ForestFrame) -> Bool {
+        var painted = false
         let light = V(frame.light.x,frame.light.y,frame.light.z), time = frame.eyeTime.w
         beat += 1
         // Which layer has its turn. The other tree stands five metres off and can wait longer.
@@ -139,6 +150,7 @@ final class CrownVeils {
                         layer = Layer(slice:spare.removeFirst(),light:light,height:height,time:time)
                         shades[set].layers[k] = layer
                         draw(command,tree,k,layer,frame)
+                        painted = true
                     }
                     // How far the twigs up the light have gone since then, at three heights.
                     func sway(_ up: Float) -> SIMD2<Float> {
@@ -163,6 +175,7 @@ final class CrownVeils {
             let up = SunPath.shift(metres:metres,began:tree.began,rise:rise,period:Self.period)-tree.foot.y*rise
             if i == 0 {frame.wood.x = up} else {frame.wood.y = up}
         }
+        return painted
     }
 
     private func draw(_ command: MTLCommandBuffer, _ tree: Tree, _ k: Int, _ layer: Layer, _ frame: ForestFrame) {
@@ -172,40 +185,67 @@ final class CrownVeils {
         let pass = MTLRenderPassDescriptor(), a = pass.colorAttachments[0]!
         (a.texture,a.resolveTexture,a.loadAction,a.storeAction) = (samples,raw,.clear,.multisampleResolve)
         a.clearColor = MTLClearColor(red:1,green:1,blue:1,alpha:1)
-        guard let e = command.makeRenderCommandEncoder(descriptor:pass) else {return}
-        e.label = "Crown, layer \(k)"
-        e.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
-        e.setVertexBytes(&job,length:MemoryLayout<Job>.stride,index:5)
+        // Near the foot of a tree and in a bare crown there may be nothing in a layer. Then no pass is begun at all: it is
+        // waste, and the driver of a virtual Mac does not bear a pass without a draw.
+        let opened = Opened {
+            guard let e = command.makeRenderCommandEncoder(descriptor:pass) else {return nil}
+            e.label = "Crown, layer \(k)"
+            e.setVertexBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
+            e.setVertexBytes(&job,length:MemoryLayout<Job>.stride,index:5)
+            return e
+        }
         let volume = ClipVolume(light:layer.light,about:V(tree.foot.x,layer.height+tree.foot.y,tree.foot.z),reach:Self.reach,
                                 from:Self.from[k]-0.1,to:Self.from[k+1]+0.1)
-        tree.draw(Drawing(encoder:e),volume)
-        e.endEncoding()
+        tree.draw(Drawing(pass:opened),volume)
+        opened.encoder?.endEncoding()
         guard let c = command.makeComputeCommandEncoder() else {return}
         c.label = "Sun through layer \(k)"
         c.setComputePipelineState(sun)
         c.setBytes(&job,length:MemoryLayout<Job>.stride,index:0)
-        c.setTexture(raw,index:0)
+        c.setTexture(opened.encoder == nil ? bare : raw,index:0)
         c.setTexture(map,index:1)
         c.dispatchThreads(MTLSize(width:raw.width,height:raw.height,depth:1),threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
         c.endEncoding()
     }
 
+    /// The pass of one layer, begun with its first draw.
+    fileprivate final class Opened {
+        private let begin: () -> MTLRenderCommandEncoder?
+        private(set) var encoder: MTLRenderCommandEncoder?
+        var state: MTLRenderPipelineState?
+        var set: (vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?)?
+        private var stands: MTLRenderPipelineState?
+        init(_ begin: @escaping () -> MTLRenderCommandEncoder?) {self.begin = begin}
+        /// The encoder with everything set that the next draw needs.
+        func ready() -> MTLRenderCommandEncoder? {
+            if encoder == nil {encoder = begin()}
+            guard let encoder else {return nil}
+            if let state, state !== stands {
+                encoder.setRenderPipelineState(state)
+                stands = state
+            }
+            if var one = set {
+                encoder.setVertexBuffer(one.vertices,offset:one.offset,index:0)
+                encoder.setVertexBytes(&one.place,length:MemoryLayout<Placement>.stride,index:2)
+                if let wind = one.wind {encoder.setVertexBuffer(wind,offset:0,index:4)}
+                set = nil
+            }
+            return encoder
+        }
+    }
     /// Draws into a layer. It has one pipeline for each kind of thing and no depth.
     struct Drawing: ForestDrawing {
-        let encoder: MTLRenderCommandEncoder
-        func pipeline(_ state: MTLRenderPipelineState) {encoder.setRenderPipelineState(state)}
+        fileprivate let pass: Opened
+        func pipeline(_ state: MTLRenderPipelineState) {pass.state = state}
         func depth(_ state: MTLDepthStencilState) {}
-        func mesh(_ vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?) {
-            var place = place
-            encoder.setVertexBuffer(vertices,offset:offset,index:0)
-            encoder.setVertexBytes(&place,length:MemoryLayout<Placement>.stride,index:2)
-            if let wind {encoder.setVertexBuffer(wind,offset:0,index:4)}
-        }
+        func mesh(_ vertices: MTLBuffer, offset: Int, place: Placement, wind: MTLBuffer?) {pass.set = (vertices,offset,place,wind)}
         func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
+            guard count > 0, instances > 0, let encoder = pass.ready() else {return}
             encoder.drawIndexedPrimitives(type:.triangle,indexCount:count,indexType:type,indexBuffer:buffer,indexBufferOffset:offset,
                                           instanceCount:instances,baseVertex:base,baseInstance:0)
         }
         func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+            guard count > 0, instances > 0, let encoder = pass.ready() else {return}
             encoder.drawPrimitives(type:type,vertexStart:0,vertexCount:count,instanceCount:instances)
         }
     }

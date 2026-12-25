@@ -168,7 +168,7 @@ final class RunRecord {
         func mix(_ value: Int) {hash = (hash ^ UInt64(truncatingIfNeeded:value)) &* 0x100000001b3}
         func fine(_ value: Float) {mix(Int((value*1000).rounded()))}
         let climb = run.climb
-        for value in [Int(run.seed),run.ticks,run.tree,run.hearts,run.acorns,run.charged ? 1 : 0,run.boostLeft,
+        for value in [Int(run.seed),run.ticks,run.tree,run.hearts,run.acorns,run.burning,run.burnt,run.boostLeft,
                       run.crossing?.tick ?? -1,run.slip?.tick ?? -1,climb.passed,climb.broken.count,
                       run.taken.count,run.taken.reduce(0) {$0 &+ ($1 &+ 1) &* ($1 &+ 1)}] {mix(value)}
         for value in [Float(run.metres),climb.height,climb.angle,climb.speed,climb.angularVelocity,climb.stride,climb.warm] {fine(value)}
@@ -185,6 +185,7 @@ final class RunRecord {
             case .recovered: "recovered"
             case .broke(let limb): "broke:\(limb)"
             case .boost(let on): on ? "boost:on" : "boost:off"
+            case .fire(let on): on ? "fire:on" : "fire:off"
             case .leapt: "leapt"
             case .landed: "landed"
             case .ended: "ended"

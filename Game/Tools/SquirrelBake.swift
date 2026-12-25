@@ -91,11 +91,12 @@ func inEye(_ p: V, _ s: Float) -> V {
     let g = Rig.gaze(s), up = unit(V(0,1,0)-g*g.y), side = simd_cross(up,g), d = p-Rig.eye(s)
     return V(simd_dot(d,side),simd_dot(d,up),simd_dot(d,g))
 }
+let lidW: Float = 3.5, lidH: Float = 3.1
 /// Below one inside the opening between the lids, a slight almond that points at the nose.
 func opening(_ q: V, _ s: Float) -> Float {
     let c: Float = cos(0.20), n = sin(0.20)*s
     let x = q.x*c-q.y*n, y = q.x*n+q.y*c
-    let wide: Float = 3.85, high: Float = 3.30
+    let wide: Float = lidW, high: Float = lidH
     return ((x/wide)*(x/wide)+(y/high)*(y/high)).squareRoot()
 }
 
@@ -106,10 +107,12 @@ func inEar(_ p: V, _ s: Float) -> V {
     let q = p-root
     return V(simd_dot(q,across),simd_dot(q,way),simd_dot(q,front))
 }
+let earW = V(6.0,5.6,1.45)
 let earLong: Float = simd_distance(Rig.earRoot(1),Rig.earTip(1))
 func earWide(_ y: Float) -> Float {
     let t = min(1,max(0,y/earLong))
-    return mix(4.8,6.0,ramp(0,0.38,t))*(max(0,1-pow(max(0,(t-0.38)/0.64),2.4))).squareRoot()
+    // Broad where it leaves the head, broadest a third of the way up, then drawn in to a blunt point.
+    return mix(earW.x,earW.y,ramp(0,0.34,t))*(max(0,1-pow(max(0,(t-0.30)/0.72),earW.z))).squareRoot()
 }
 func earDistance(_ p: V, _ s: Float) -> Float {
     let q = inEar(p,s), wide = max(0.3,earWide(q.y))
@@ -119,20 +122,23 @@ func earDistance(_ p: V, _ s: Float) -> Float {
     return smax(smax(sheet,(abs(q.x)-wide)*0.9,0.9),max(-3.5-q.y,q.y-earLong),0.9)
 }
 
+let crownC = V(0,0,-13.0), crownR = V(12.0,10.2,15.0), browC = V(0,-1.2,-1.0), browR = V(8.2,8.2,13.5)
+let snoutB = V(0,-7.8,15.8), snoutR = V(6.4,4.5,0), cheekC = V(7.6,-5.6,-9.0), cheekR = V(6.4,6.4,10.2)
+let padC = V(3.7,-10.0,12.8), padR = V(4.1,3.5,5.8), jawB = V(0,-13.0,10.6), jawR = V(5.8,3.0,0)
 /// Everything of the head but its ears, eyes and nose, without the coat.
 func skullDistance(_ p: V) -> Float {
     // The braincase and the long, all but straight line from the crown to the nose.
-    var d = ellipsoid(p,V(0,0.2,-13.0),V(11.6,10.2,15.0))
-    d = smin(d,ellipsoid(p,V(0,-1.2,-1.0),V(8.4,8.4,13.5)),6)
-    d = smin(d,cone(p,V(0,-3.8,5.0),V(0,-8.0,16.2),6.3,3.3),6)
+    var d = ellipsoid(p,crownC,crownR)
+    d = smin(d,ellipsoid(p,browC,browR),6)
+    d = smin(d,cone(p,V(0,-3.8,5.0),snoutB,snoutR.x,snoutR.y),6)
     for s: Float in [-1,1] {
         // Cheeks, widest behind and below the eyes.
-        d = smin(d,ellipsoid(p,V(s*7.6,-6.0,-8.2),V(6.9,6.4,10.2)),5)
+        d = smin(d,ellipsoid(p,V(s*cheekC.x,cheekC.y,cheekC.z),cheekR),5)
         // The pads that carry the whiskers.
-        d = smin(d,ellipsoid(p,V(s*2.6,-9.6,12.6),V(3.0,3.0,5.8)),3.2)
+        d = smin(d,ellipsoid(p,V(s*padC.x,padC.y,padC.z),padR),3.0)
     }
     // A short lower jaw, set well back.
-    return smin(d,cone(p,V(0,-11.4,-7.0),V(0,-12.6,10.2),6.0,2.3),4)
+    return smin(d,cone(p,V(0,-11.4,-7.0),jawB,jawR.x,jawR.y),3.4)
 }
 let mouthLine: [V] = [V(0,-11.7,18.6),V(1.8,-12.4,16.6),V(3.6,-12.5,12.8),V(4.9,-11.7,8.8),V(5.6,-10.4,6.2)]
 func mouthDistance(_ p: V) -> Float {
@@ -156,11 +162,15 @@ func headDistance(_ p: V) -> Float {
     }
     return smax(d,-(mouthDistance(p)-0.24),0.7)
 }
-func noseDistance(_ p: V) -> Float {
+/// The nose is drawn at one size and then made as broad as the muzzle asks: how much wider, higher and longer, and how far out.
+let noseBy = V(1.26,1.14,1.0), noseOut = V(0,0,0.10), noseCleft = V(0.40,0.28,0)
+func inNose(_ p: V) -> V {let c = V(0,-8.4,18.9);return (p-c-noseOut)/noseBy+c}
+func noseDistance(_ p: V) -> Float {noseShape(inNose(p))*noseBy.min()}
+func noseShape(_ p: V) -> Float {
     let q = V(abs(p.x),p.y,p.z)
     var d = ellipsoid(p,V(0,-7.7,18.9),V(2.1,1.25,1.8))
     d = smin(d,ellipsoid(q,V(1.55,-8.4,18.7),V(1.25,1.1,1.8)),1.3)
-    d = smin(d,cone(p,V(0,-8.8,19.6),V(0,-10.8,19.0),0.8,0.6),0.9)
+    d = smin(d,cone(p,V(0,-8.8,19.6),V(0,-10.8,19.0),noseCleft.x,noseCleft.y),0.9)
     // Commas: open to the front, drawn out to the sides.
     let nostril = min(cone(q,V(1.35,-8.65,21.3),V(1.75,-8.5,19.0),0.60,0.38),
                       cone(q,V(1.6,-8.45,20.6),V(3.2,-7.7,19.3),0.42,0.22))
@@ -579,6 +589,8 @@ let cream = rgb(216,194,166), creamRoot = rgb(152,128,106)
 let umber = rgb(66,42,31)
 let wristRoot = rgb(76,53,43), wristEnd = rgb(124,82,60)
 
+/// The hair in the hollow of the ear: its length, how far it stands and how thick it is.
+let earBack = V(0.0036,0.0080,0), hollowBy = V(0.0026,0.40,0.80), rimBy = V(3.0,6.0,0.35)
 func headCoat(_ p: V, _ n: V) -> Coat? {
     let ax = abs(p.x), s: Float = p.x < 0 ? -1 : 1
     let q = inEye(p,s), k = opening(q,s)
@@ -588,7 +600,7 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     if lips < 0.34 && p.z > 5 {return nil}
     if noseDistance(p) < 0.10 {return nil}
     // Nor may hair show through the nostrils.
-    let open = V(abs(p.x),p.y,p.z)
+    let nose = inNose(p), open = V(abs(nose.x),nose.y,nose.z)
     if cone(open,V(1.35,-8.65,21.3),V(1.70,-8.5,16.0),0.62,0.55) < 0 {return nil}
 
     let ear = inEar(p,s)
@@ -596,10 +608,10 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
         let t = ear.y/earLong, inside = simd_dot(n,unit(V(s*0.62,0,0.78))) > 0.2 && abs(ear.x) < earWide(ear.y)-0.9
         let way = unit(Rig.earTip(s)-Rig.earRoot(s)), out = unit(V(n.x,0,n.z))
         if inside {
-            return Coat(root:rgb(84,60,49),end:mix(rgb(138,104,82),rgb(104,74,58),ramp(0.45,1.0,t)),length:0.0048,flow:way+out*0.45,lift:0.46,width:0.00007,thick:1.5,lock:0.0018,hold:0.45,stray:0.2)
+            return Coat(root:rgb(84,60,49),end:mix(rgb(138,104,82),rgb(104,74,58),ramp(0.45,1.0,t)),length:hollowBy.x,flow:way+out*0.45,lift:hollowBy.y,width:0.00007,thick:hollowBy.z,lock:0.0018,hold:0.45,stray:0.2)
         }
         // Long dark hair up the back of the ear, longer and longer to the tuft.
-        return Coat(root:umber,end:mix(rgb(132,83,57),rgb(112,71,51),t),length:mix(0.0050,0.0130,ramp(0.35,1.0,t)),flow:way,
+        return Coat(root:umber,end:mix(rgb(132,83,57),rgb(112,71,51),t),length:mix(earBack.x,earBack.y,ramp(0.45,1.0,t)),flow:way,
                     lift:0.16,width:0.00012,thick:2.2,lock:0.0024,hold:0.5,stray:0.12,dark:0.35,pale:0.05)
     }
 
@@ -628,7 +640,7 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     let edge = noise(p*0.35)*1.5+noise(p*0.9)*0.8+noise(p*3.1)*1.6
     let under = ramp(-9.6,-17.0,p.y+edge-0.10*(p.z-4)*ramp(4,14,p.z)+ramp(6,12,ax)*0.8)
     end = mix(end,cream,under);root = mix(root,creamRoot,under)
-    length = mix(length,0.0046,under)
+    length = mix(length,chinBy.x,under)
     pale *= 1-under;dark *= 1-0.8*under
     // Paler wherever the cheek looks down, as on most wild animals: it takes the weight out of the shade there.
     let below = ramp(0.10,-0.60,n.y+noise(p*0.6)*0.12)*(1-under)
@@ -651,8 +663,8 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
     let fine = ramp(0.0050,0.0012,length)
     // Under the jaw it would lie straight into the throat. There it hangs down over the seam.
     let seam = ramp(0.0070,0.0005,trunkDistance(Rig.body(fromHead:p)))*under
-    length *= 1+1.2*seam
-    return Coat(root:root,end:end,length:length,flow:flow,lift:mix(0.26,0.32,fore)+1.7*seam,width:mix(0.000080,0.000060,fine),
+    length *= 1+chinBy.y*seam
+    return Coat(root:root,end:end,length:length,flow:flow,lift:mix(0.26,0.32,fore)+chinBy.z*seam,width:mix(0.000080,0.000060,fine),
                 thick:mix(2.7,2.3,fine),lock:mix(0.0018,0.0009,fine),hold:0.45,stray:mix(0.17,0.34,under),dark:dark,pale:pale)
 }
 
@@ -660,39 +672,49 @@ func headCoat(_ p: V, _ n: V) -> Coat? {
 
 func trunkDistance(_ p: V) -> Float {trunkShape(p)-(1.017-1)*0.020}
 /// One long drop: the neck runs on into the shoulders as wide as the head, and nothing is drawn in at the waist.
-let trunkPath: [(V,Float)] = [(V(0,-0.060,0.0435),0.0135),(V(0,-0.038,0.043),0.0220),(V(0,-0.008,0.0425),0.0224),
-                              (V(0,0.022,0.043),0.0215),(V(0,0.044,0.0445),0.0203),(V(0,0.067,0.0485),0.0180),(V(0,0.088,0.0530),0.0158)]
+let trunkPath: [(V,Float)] = {
+    let r: [Float] = [0.0150,0.0205,0.0198,0.0186,0.0172,0.0138,0.0102], z: [Float] = [0.0440,0.0438,0.0452,0.0450,0.0448,0.0466,0.0496]
+    return zip([-0.062,-0.038,-0.008,0.022,0.044,0.067,0.088] as [Float],zip(z,r)).map {(V(0,$0,$1.0),$1.1)}
+}()
+let flankSide = V(1.10,0.05,0), padAt = V(0.0128,0.041,0.0430), padBy = V(0.0098,0.0185,0.0145)
+let ridgeAt = V(0.0098,0.038,0.0545), ridgeBy = V(0.0050,0.0150,0.0080)
+let hipAt = V(0.0150,-0.0400,0.0430), hipBy = V(0.0125,0.0225,0.0170)
+let throatBy = V(0.0120,0.0100,0)
 func trunkShape(_ p: V) -> Float {
     let path = trunkPath
     // Rather deeper than wide. The thickness of the woolly undercoat is part of it.
     // Loose skin fills the flanks between ribs and haunches, or the stretched animal would look laced in.
-    let flank = ramp(-0.030,-0.004,p.y)*ramp(0.046,0.020,p.y), q = V(p.x*(1.08-0.15*flank),p.y,p.z)
+    let flank = ramp(-0.030,-0.004,p.y)*ramp(0.046,0.020,p.y), q = V(p.x*(flankSide.x-flankSide.y*flank),p.y,p.z)
     var d = Float.infinity
     for i in 1..<path.count {
         d = smin(d,cone(q,V(0,path[i-1].0.y,path[i-1].0.z),V(0,path[i].0.y,path[i].0.z),path[i-1].1,path[i].1),0.010)
     }
     // A full throat, so that no edge shows where the jaw meets the neck as the head turns and lifts.
-    d = smin(d,cone(p,V(0,0.066,0.040),V(0,0.092,0.0435),0.0132,0.0114),0.008)
+    d = smin(d,cone(p,V(0,0.066,0.040),V(0,0.092,0.0435),throatBy.x,throatBy.y),0.008)
     for s: Float in [-1,1] {
         // Shoulder blades and haunches.
-        d = smin(d,ellipsoid(p,V(s*0.0160,0.041,0.043),V(0.0112,0.0190,0.0150)),0.008)
-        d = smin(d,ellipsoid(p,V(s*0.0120,0.039,0.0535),V(0.0056,0.0150,0.0078)),0.007)
-        d = smin(d,ellipsoid(p,V(s*0.0155,-0.034,0.044),V(0.0125,0.0215,0.0165)),0.009)
+        d = smin(d,ellipsoid(p,V(s*padAt.x,padAt.y,padAt.z),padBy),0.008)
+        d = smin(d,ellipsoid(p,V(s*ridgeAt.x,ridgeAt.y,ridgeAt.z),ridgeBy),0.007)
+        d = smin(d,ellipsoid(p,V(s*hipAt.x,hipAt.y,hipAt.z),hipBy),0.010)
     }
     return d
 }
 
 /// 1 on the cream front, 0 on the russet. There is no line between them: across a centimetre
 /// cream hairs stand among russet ones, fewer and fewer, in uneven tongues.
+let bibBy = V(0.0165,0.0130,0.0045), bibEdge: Float = 0.0018, bibTurn = V(0.16,-0.24,0)
 func front(_ p: V, _ n: V) -> Float {
     let ragged = noise(p*85)*0.0042+noise(p*210)*0.0024
     let single = noise(p*2600)*0.0052
     // Wide on the chest and throat, narrower between the legs.
-    let half = mix(0.0185,0.0110,ramp(0.034,0.006,p.y))+0.0015*ramp(0.050,0.072,p.y)-0.0060*ramp(0.004,-0.030,p.y)
+    let half = mix(bibBy.x,bibBy.y,ramp(0.034,0.006,p.y))+0.0015*ramp(0.050,0.072,p.y)-bibBy.z*ramp(0.004,-0.030,p.y)
     // Round the throat it reaches higher, so that chest and jaw meet in one colour when the head turns.
     let throat = 0.18*ramp(0.050,0.070,p.y)
-    return ramp(0.0034,-0.0034,abs(p.x)-half+ragged+single)*ramp(0.02+throat,-0.50+throat,n.z+noise(p*160)*0.14+noise(p*2300)*0.20)
+    return ramp(bibEdge,-bibEdge,abs(p.x)-half+ragged+single)*ramp(bibTurn.x+throat,bibTurn.y+throat,n.z+noise(p*160)*0.14+noise(p*2300)*0.20)
 }
+/// How long the hair is on the shoulders, the rump, the nape, the belly and the throat.
+let furBy: [Float] = [0.0098,0.0125,0.0066,0.0084,0.0135]
+let chinBy = V(0.0044,1.5,0.45)
 func trunkCoat(_ p: V, _ n: V, bib: Float = 1) -> Coat? {
     let mottle = noise(p*95)*0.6+noise(p*240)*0.4
     // The rump looks backwards and not up, and is as russet as the back.
@@ -708,11 +730,11 @@ func trunkCoat(_ p: V, _ n: V, bib: Float = 1) -> Coat? {
     let light = front(p,n)*bib
     let root = mix(slate,creamRoot,light)
     end = mix(end,cream,light)
-    var length = mix(0.0106,0.0134,ramp(0.04,-0.05,p.y))*mix(0.86,1,back)
-    length = mix(length,0.0072,ramp(0.040,0.092,p.y))
-    length = mix(length,0.0080,light)
+    var length = mix(furBy[0],furBy[1],ramp(0.04,-0.05,p.y))*mix(0.86,1,back)
+    length = mix(length,furBy[2],ramp(0.040,0.092,p.y))
+    length = mix(length,furBy[3],light)
     // Longer and looser over the throat, to run on over the line of the jaw.
-    length = mix(length,0.0125,light*ramp(0.060,0.078,p.y))
+    length = mix(length,furBy[4],light*ramp(0.060,0.078,p.y))
     // Back along the body, falling away to the sides, whorled a little on the chest.
     var flow = V(p.x*7,-1,-0.18*(1-back))
     flow += V(noise(p*60),0,noise(p*60+V(4,2,7)))*0.28
@@ -746,27 +768,31 @@ func armDistance(_ p: V, _ s: Float) -> Float {
     let g: Float = 0.00135*ramp(1.95,1.2,along(p,armJoints(s)).at)
     return armShape(p,s)-g
 }
+/// Upper arm at the shoulder and the elbow, its muscle, then the forearm down to the wrist.
+let armR: [Float] = [0.0098,0.0066,0.0098,0.0090,0.0086,0.0058,0.0055,0.0055,0.0028]
 func armShape(_ p: V, _ s: Float) -> Float {
     let a = Rig.shoulder(s), b = Rig.elbow(s), c = Rig.wrist(s), up = unit(b-a), fore = unit(c-b)
-    var d = cone(p,a,b,0.0085,0.0072)
-    d = smin(d,ellipsoid(p,a+(b-a)*0.55,V(0.0105,0.0092,0.0085)),0.005)
+    var d = cone(p,a,b,armR[0],armR[1])
+    d = smin(d,ellipsoid(p,a+(b-a)*0.55,V(armR[2],armR[3],armR[4])),0.006)
     // Muscle below the elbow, sinew above the wrist.
-    d = smin(d,cone(p,b-up*0.001,b+fore*0.013,0.0070,0.0068),0.004)
-    return smin(d,cone(p,b+fore*0.010,c-fore*0.001,0.0068,0.0027),0.004)
+    d = smin(d,cone(p,b-up*0.001,b+fore*0.013,armR[5],armR[6]),0.005)
+    return smin(d,cone(p,b+fore*0.010,c-fore*0.001,armR[7],armR[8]),0.005)
 }
 func legDistance(_ p: V, _ s: Float) -> Float {
     let g: Float = 0.0004
     return legShape(p,s)-g
 }
+/// The thigh, its bulk, and the shank from the knee to the heel.
+let legR: [Float] = [0.0170,0.0118,0.0158,0.0215,0.0148,0.0102,0.0076,0.0042]
 func legShape(_ p: V, _ s: Float) -> Float {
     let a = Rig.hip(s), b = Rig.knee(s), c = Rig.ankle(s), e = Rig.ball(s), shin = unit(c-b)
-    var d = cone(p,a,b,0.0168,0.0108)
-    d = smin(d,ellipsoid(p,mix(a,b,0.45)+V(0,-0.005,0),V(0.0158,0.0208,0.0138)),0.010)
+    var d = cone(p,a,b,legR[0],legR[1])
+    d = smin(d,ellipsoid(p,mix(a,b,0.45)+V(0,-0.005,0),V(legR[2],legR[3],legR[4])),0.010)
     // The great muscle in front of the thigh and the one behind it, with a hollow between.
     d = smin(d,ellipsoid(p,mix(a,b,0.60)+V(s*0.0030,0.0060,0.0020),V(0.0105,0.0095,0.0115)),0.006)
     d = smin(d,ellipsoid(p,mix(a,b,0.52)+V(s*0.0010,-0.0125,0.0000),V(0.0115,0.0085,0.0105)),0.007)
-    d = smin(d,cone(p,b,b+shin*0.020,0.0105,0.0092),0.008)
-    d = smin(d,cone(p,b+shin*0.016,c,0.0088,0.0048),0.005)
+    d = smin(d,cone(p,b,b+shin*0.020,legR[5],legR[6]),0.008)
+    d = smin(d,cone(p,b+shin*0.016,c,legR[6],legR[7]),0.006)
     return smin(d,cone(p,c,e,0.0048,0.0046),0.003)
 }
 
@@ -818,9 +844,10 @@ func high(_ joints: [V], _ room: Float) -> V {joints.reduce(joints[0],simd_max)+
 
 func armJoints(_ s: Float) -> [V] {[Rig.shoulder(s),Rig.elbow(s),Rig.wrist(s)]}
 func legJoints(_ s: Float) -> [V] {[Rig.hip(s),Rig.knee(s),Rig.ankle(s),Rig.ball(s)]}
+let limbBlend = V(0.0230,0.0190,0)
 func bodyDistance(_ p: V) -> Float {
     let s: Float = p.x < 0 ? -1 : 1
-    return smin(smin(trunkDistance(p),armDistance(p,s),0.010*1.862),legDistance(p,s),0.0165)
+    return smin(smin(trunkDistance(p),armDistance(p,s),limbBlend.x),legDistance(p,s),limbBlend.y)
 }
 /// The limb nearest to a place, how far along it that lies, and how much it belongs to it
 /// rather than to the trunk.
@@ -868,6 +895,9 @@ func bodySkin(_ p: V) -> Skin {
     if own < 0.98 {return Skin(a:l.front ? Rig.chest : Rig.pelvis,b:first,w:own)}
     return l.front && l.at > 1.5 ? wristSkin(p,s,first) : share(l.at,l.front ? [0.74,1.26] : [0.74,1.26,2.0],first)
 }
+/// The pale inside of the limbs: where it begins and is whole, by the way the skin looks, and how far down it goes. Arm, leg.
+let innerBy: [Float] = [-0.35,-0.70,1.10,-0.45,-0.80,1.30]
+let furArm = V(0.0074,0.0030,0.0021), furLeg = V(0.0112,0.0034,0.75)
 func bodyCoat(_ p: V, _ n: V) -> Coat? {
     let l = limb(p), s: Float = p.x < 0 ? -1 : 1
     // The cream of the belly does not run on to the thigh.
@@ -885,18 +915,19 @@ func bodyCoat(_ p: V, _ n: V) -> Coat? {
     if l.share <= 0 {return full(c)}
     var other: Coat
     if l.front {
-        let j = armJoints(s), inner = ramp(-0.62,-0.95,n.z*0.95+noise(p*200)*0.12)*ramp(0.42,0.10,l.at)
-        other = limbCoat(p,n,light:inner,length:mix(mix(0.0078,0.0034,ramp(0.2,1.3,l.at)),0.0023,ramp(1.4,1.95,l.at)),
+        let j = armJoints(s), inner = ramp(innerBy[0],innerBy[1],n.z*0.95+noise(p*200)*0.10+noise(p*2300)*0.12)*ramp(innerBy[2],innerBy[2]-0.5,l.at)
+        other = limbCoat(p,n,light:inner,length:mix(mix(furArm.x,furArm.y,ramp(0.2,1.3,l.at)),furArm.z,ramp(1.4,1.95,l.at)),
                          flow:mix(unit(V(s*0.40*(1-ramp(0.0,0.6,n.z)),-0.85,-0.60+0.40*ramp(0.0,0.6,n.z))),unit(j[2]-j[1]),ramp(0.55,1.25,l.at)),dark:0.35*ramp(1.0,2.0,l.at))
         // It darkens towards the hand and meets it in one colour, or the wrist would wear a cuff.
-        let near = ramp(0.95,1.80,l.at)
+        let near = ramp(0.95,1.80,l.at)*(1-0.8*inner)
         other.end = mix(other.end,wristEnd,near);other.root = mix(other.root,wristRoot,near)
     } else {
         // Over the haunch it runs back and down as on the flank, then along the shank.
         let j = legJoints(s), shank = unit(j[2]-j[1]), foot = unit(j[3]-j[2])
+        let inner = ramp(innerBy[3],innerBy[4],n.z*0.95+noise(p*200)*0.10+noise(p*2300)*0.12)*ramp(innerBy[5],innerBy[5]-0.5,l.at)
         let way = l.at < 1.6 ? mix(unit(V(s*0.35,-0.95,-0.35)),shank,ramp(0.5,1.2,l.at)) : mix(shank,foot,ramp(1.75,2.15,l.at))
-        other = limbCoat(p,n,light:0,length:mix(0.0112,0.0038,ramp(0.9,2.2,l.at)),flow:way,dark:0.45*ramp(1.5,2.5,l.at))
-        other.end = mix(other.end,rgb(118,80,59),ramp(1.35,2.3,l.at)*0.8)
+        other = limbCoat(p,n,light:inner,length:mix(furLeg.x,furLeg.y,ramp(furLeg.z,2.1,l.at)),flow:way,dark:0.45*ramp(1.5,2.5,l.at))
+        other.end = mix(other.end,rgb(118,80,59),ramp(1.35,2.3,l.at)*0.8*(1-inner))
     }
     let k = l.share
     // Its colour changes over a longer way than its lie, or a line would show where the haunch begins.
@@ -910,6 +941,11 @@ func bodyCoat(_ p: V, _ n: V) -> Coat? {
     return full(c)
 }
 
+/// The brush: its share of the full width at the root, how flat it is parted, the length of its hair at the root and
+/// from the middle on, the share of that at the rump and on its back, and how far it stands out on its back and to the sides.
+let tailBy: [Float] = [0.55,0.46,0.0260,0.0400,0.62,0.66,0.26,0.80]
+/// Hairs of a tuft, how far they reach, and those of the rim.
+let tuftBy: [Float] = [800,3,12,4,1300]
 func build() -> Model {
     var model = Model()
     let still: @Sendable (V) -> V = {$0}
@@ -924,7 +960,7 @@ func build() -> Model {
         return .one(Rig.head)
     }
     for (step,seed) in [(Float(0.60),UInt64(0x5C1F_FE12)),(1.15,nil)] as [(Float,UInt64?)] {
-    let skull = surfaceNet(V(-27,-19,-33),V(27,36,26),step,headDistance)
+    let skull = surfaceNet(V(-32,-19,-35),V(32,40,26),step,headDistance)
     model.grow(skull,{_ in .head},field:headDistance,scale:1000,reach:3.5,place:toBody,way:wayOut,hidden:{p in
         // The neck takes over at the nape. Under the jaw the coat goes on, for when the head turns.
         trunkDistance(p) < -0.0160 && p.z > 0.052
@@ -934,7 +970,7 @@ func build() -> Model {
         return ear.y > 1 && skullDistance(p) > 1.2 ? -100-ear.y : p.z
     },skin:headSkin,seed:seed)
     }
-    let pad = surfaceNet(V(-5,-12.5,15),V(5,-4,24),0.20,noseDistance)
+    let pad = surfaceNet(V(-7,-13.5,14),V(7,-3,26),0.20,noseDistance)
     model.add(pad,to:.bare,kind:23,place:toBody,way:wayOut,open:{p,n in
         var shut: Float = 0
         for far: Float in [0.3,0.7,1.2] {shut += max(0,far-noseDistance(p+n*far))/far/3}
@@ -1009,7 +1045,7 @@ func build() -> Model {
     // MARK: Tail
     let long = Rig.tailStep*Float(Rig.tailBones), root = Rig.tailRoot
     /// Half the width of the brush and of its woolly core, `t` of the way along.
-    func full(_ t: Float) -> Float {mix(0.85,1,ramp(0,0.42,t))*mix(1,0.55,ramp(0.80,1.05,t))}
+    func full(_ t: Float) -> Float {mix(tailBy[0],1,ramp(0,0.42,t))*mix(1,0.55,ramp(0.80,1.05,t))}
     let wool: @Sendable (V) -> Float = {p in
         let t = (Rig.tailRoot.y-p.y)/(Rig.tailStep*Float(Rig.tailBones)), c = min(1,max(0,t))
         let size = mix(0.35,1,ramp(0,0.28,c))*mix(1,0.30,ramp(0.70,1.0,c))
@@ -1029,12 +1065,12 @@ func build() -> Model {
     for i in 0..<count {
         let t = min(1,pow((Float(i)+random.next())/Float(count),0.94)*1.02), under = random.next() < 0.30
         // Two rows more than a bottle brush: the hair is parted along the bone, above and below.
-        let spun = random.next()*2 * .pi, turn = atan2(sin(spun)*0.62,cos(spun))
+        let spun = random.next()*2 * .pi, turn = atan2(sin(spun)*tailBy[1],cos(spun))
         let side = abs(cos(turn)), out = V(cos(turn),0,sin(turn)), size = full(t)
         let lock = noise(V(t*46,cos(turn)*2.4,sin(turn)*2.4)), wave = noise(V(t*11,cos(turn)*1.3+5,sin(turn)*1.3))
         // It lies close where it leaves the rump, stands out furthest half way and draws together at the end.
-        let open = (under ? 0.70 : mix(0.30,0.74,side)*(0.60+0.75*random.next()))*mix(0.75,1,ramp(0,0.20,t))*mix(1,0.26,ramp(0.80,1,t))*(1+lock*0.20)
-        let length = (under ? 0.0140 : mix(0.0260,0.0370,ramp(0.1,0.6,t)))*mix(0.90,1,ramp(0,0.22,t))*mix(0.90,1,side)*(0.62+0.50*random.next())
+        let open = (under ? 0.70 : mix(tailBy[6],tailBy[7],side)*(0.60+0.75*random.next()))*mix(0.75,1,ramp(0,0.20,t))*mix(1,0.26,ramp(0.80,1,t))*(1+lock*0.20)
+        let length = (under ? 0.0140 : mix(tailBy[2],tailBy[3],ramp(0.1,0.6,t)))*mix(tailBy[4],1,ramp(0,0.30,t))*mix(tailBy[5],1,side)*(0.62+0.50*random.next())
         let aside = V(random.signed(),random.signed(),random.signed())*0.10+V(-sin(turn),0,cos(turn))*(lock*0.34+wave*0.26)
         let lean = unit(V(0,-1,0)+out*open+aside)
         let slim = size*mix(1,0.35,ramp(0.7,1,t))
@@ -1055,10 +1091,10 @@ func build() -> Model {
         let base = Rig.earRoot(s), tip = Rig.earTip(s), way = unit(tip-base), lean = V(s*0.62,0,0.78)
         let front = unit(lean-way*simd_dot(lean,way)), across = simd_cross(way,front)
         // The tuft: a brush of long dark hair that goes on in the line of the ear.
-        for _ in 0..<1500 {
+        for _ in 0..<Int(tuftBy[0]) {
             let back = random.next()*13, before = random.next() < 0.40, edge = max(0.6,earWide(earLong-back)*0.80), wide = edge*random.signed()
             let at = tip-way*(back+0.5)+across*wide+front*(0.04*wide*wide-(before ? 0.5 : 2.0)+random.signed()*0.4)
-            let reach = back*0.85+(6+19*random.next()*random.next()+6*random.next())*(1-0.35*abs(wide)/6)
+            let reach = back*0.85+(tuftBy[1]+tuftBy[2]*random.next()*random.next()+tuftBy[3]*random.next())*(1-0.35*abs(wide)/6)
             // Tips draw together, then the outermost part a little.
             let goal = tip+way*(reach-back)+across*(wide*0.55+random.signed()*2.2)+front*(random.signed()*1.8-2.6)+V(s*1.6,0,-1.0)
             let shade = 0.86+0.28*random.next(), pale = random.next()
@@ -1067,13 +1103,13 @@ func build() -> Model {
                 colour:rgb(74,48,36)*shade,end:mix(rgb(66,46,37),rgb(136,92,64),pale*pale)*shade,open:0.9,order:-150-back))
         }
         // The rim: russet hair that stands out from the edge all the way up and runs into the tuft.
-        for _ in 0..<2600 {
+        for _ in 0..<Int(tuftBy[4]) {
             let y = 1.5+(earLong-1.5)*random.next(), t = y/earLong, edge: Float = random.next() < 0.5 ? -1 : 1
             let wide = edge*earWide(y)*(0.80+0.20*random.next())
             let at = base+way*y+across*wide+front*(0.06*wide*wide-1.1+random.signed()*1.0)
-            let long = mix(3.4,8.5,ramp(0.15,1,t))*(0.6+0.7*random.next())
+            let long = mix(rimBy.x,rimBy.y,ramp(0.15,1,t))*(0.6+0.7*random.next())
             // Some of it leans in over the hollow and breaks the edge.
-            let over = random.next() < 0.45
+            let over = random.next() < rimBy.z
             let lie = unit(way*(0.80+0.15*t)+across*(edge*(over ? -0.55 : 0.62-0.30*t)+random.signed()*0.22)+front*(over ? 0.55 : random.signed()*0.30-0.15))
             let shade = 0.84+0.32*random.next()
             model.hairs[Rig.Tuft.head.rawValue].append(Hair(root:Rig.body(fromHead:at),normal:Rig.body(headWay:over ? front : across*edge),
@@ -1113,7 +1149,7 @@ func build() -> Model {
         let l = limb(p)
         return bodyDistance(p)-0.0025*(1-0.95*l.share*(l.front ? ramp(1.3,1.8,l.at) : ramp(1.4,2.0,l.at)))
     }),to:.shade,kind:20,skin:bodySkin)
-    model.add(surfaceNet(V(-30,-21,-36),V(30,34,28),2.4,{min(skullDistance($0)-1.2,min(earDistance($0,-1),earDistance($0,1))-0.9)}),to:.shade,kind:20,
+    model.add(surfaceNet(V(-34,-21,-38),V(34,38,28),2.4,{min(skullDistance($0)-1.2,min(earDistance($0,-1),earDistance($0,1))-0.9)}),to:.shade,kind:20,
               place:toBody,way:wayOut,skin:headSkin)
     for (i,s) in [Float(-1),1].enumerated() {
         for front in [true,false] {

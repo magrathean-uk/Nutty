@@ -116,7 +116,7 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
         slope+=(d.xy*2.f-1.f)*.26f*speck;
     }
     float3 n=normalize(N*sqrt(max(.05f,1.f-dot(slope,slope)))+T*slope.x+B*slope.y);
-    return Wood{base,n,ao,rough,sun};
+    return Wood{base,n,ao,rough,sun,g.z};
 }
 
 // What the body and the paws of the squirrel keep from the bark. barkSurface in Bark.h has the same.
@@ -151,7 +151,7 @@ inline void birchSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,fl
     float range=length(f.eyeTime.xyz-i.world);
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
     float shaded=mossSide(own.xz);
-    float foot=i.kind<.5f ? 1.f : smoothstep(.40f,.62f,i.rim);
+    float foot=i.kind<.5f ? 1.f : webbed(i.rim);
     float2 piece=float2(fract(habit.w*7.31f),habit.w);
     Wood w{};
     if(foot<1.f) {
@@ -193,14 +193,15 @@ inline void birchSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,fl
         lie.pick=patchAt(turn,y,at.dx,at.dy);
         lie.damp=shaded;
         float2 chart=float2(turn,-y/marksTall)+piece;
-        // On the trunk the mesh says how rugged it is and where a brow lies. The foot of a limb is all brow.
-        float black=trunk ? i.rim : 0.f, brow=trunk ? i.uv.z*10.f : .10f+.5f*(i.rim-.6f);
+        // On the trunk the mesh says how rugged it is and where a brow lies. On a limb it ends within a hand of the foot.
+        float black=trunk ? i.rim : 0.f, brow=trunk ? i.uv.z*10.f : clamp(1.5f*(i.rim-.90f)+.20f*N.y,-1.f,1.f);
         Wood root=birchWood(oak,birch,lie,chart,float2(turns.x,-ys.x/marksTall),float2(turns.y,-ys.y/marksTall),black,brow,N,V,L,range);
-        w.colour=mix(w.colour,root.colour,foot);
-        w.normal=normalize(mix(w.normal,root.normal,foot));
-        w.dark=mix(w.dark,root.dark,foot);
-        w.roughness=mix(w.roughness,root.roughness,foot);
-        w.sun=mix(w.sun,root.sun,foot);
+        float won=webWon(foot,root.high,w.high);
+        w.colour=mix(w.colour,root.colour,won);
+        w.normal=normalize(mix(w.normal,root.normal,won));
+        w.dark=mix(w.dark,root.dark,won);
+        w.roughness=mix(w.roughness,root.roughness,won);
+        w.sun=mix(w.sun,root.sun,won);
     }
     // Under a blue sky white bark goes cold sooner than any other. This keeps the chalk of it warm.
     s.base=w.colour*float3(.885f,.840f,.785f);
@@ -320,6 +321,7 @@ fragment half4 curlPixel(CurlPoint i [[stage_in]],constant Frame& f [[buffer(1)]
     // A few layers thin: with the sun behind it, it glows orange-brown.
     lit+=float3(.50f,.215f,.070f)*(.4f+.6f*c.g)*f.sun.rgb*(sun*max(0.f,-NoL)*.95f);
     lit=moonlit(lit,.45f,f);
+    lit+=fireLeaf(p,F,face,float3(.50f,.215f,.070f)*.6f,f);
     lit=lit*float(i.air.w)+float3(i.air.rgb);
     return half4(half3(finishLight(lit,f.ground.w)),1);
 }

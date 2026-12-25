@@ -185,8 +185,9 @@ struct SpeedChecks {
         return out
     }
 
-    /// TEMPO=easy or hard plays the other paces.
-    static let tempo = ProcessInfo.processInfo.environment["TEMPO"].flatMap(Tempo.init) ?? .standard
+    /// The easy pace is the one that must not become harder. How long people last at the others is a matter of
+    /// Tests/PlayerChecks.swift. TEMPO=standard or hard plays those here, without the bounds.
+    static let tempo = ProcessInfo.processInfo.environment["TEMPO"].flatMap(Tempo.init) ?? .easy
     static func wood(_ seed: UInt32) -> Wooded {
         var trees = [Forest.opening(tempo)], wood = Wooded()
         for player in Player.all {
@@ -240,13 +241,15 @@ struct SpeedChecks {
         print(String(format:"from landing to leap: least %.1f s, median %.1f s",legs.first ?? 0,legs.isEmpty ? 0 : legs[legs.count/2]))
         print(String(format:"longest run without steering %.1f s, holding a full turn right %.1f s, left %.1f s",held[0],held[1],held[2]))
         #if !OLD
-        if tempo == .standard {table()}
+        table()
         // Bounds with room for the luck of the woods. The models were at 99% and 0.13 in the old climb.
+        if tempo == .easy {
         expect(alive[1][0] >= 0.98 && alive[1][2] >= 0.95,"the middling player lasts")
         expect(alive[2][2] >= 0.985,"the good player lasts")
         expect(alive[0][0] >= 0.90,"the weak player gets through the first minute")
         expect(hits[2] < hits[1] && hits[1] < hits[0],"skill counts")
         expect((legs.first ?? 0) >= 25,"at least 25 s between two leaps")
+        }
         expect(held.allSatisfy {$0 < 60},"nobody lasts a minute without steering")
         #endif
         let took = began.duration(to:clock.now)

@@ -121,6 +121,8 @@ struct Life {
             solid.limbEnds.append(solid.mesh.indices.count)
             soft.limbEnds.append(soft.mesh.indices.count)
         }
+        // What grows near the ground is the same on every first tree, whatever its limbs have drawn.
+        if course.ground < 1 {random = CanopySeed(seed:course.seed ^ 0x3b1d)}
         if Self.hasIvy(course) {ivy(grove)}
         seeps(grove)
     }

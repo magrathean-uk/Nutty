@@ -3,19 +3,21 @@ import Foundation
 /// What one run has brought so far, told by its events. Goals and records are both read from it.
 struct RunTally: Equatable, Sendable {
     let tempo: Tempo
-    var metres = 0.0, trees = 1, acorns = 0, hearts = Ascent.fullHearts
+    var metres = 0.0, trees = 1, acorns = 0, hearts: Int
     /// Trails taken whole, as the trees they were on. A tree appears once for each.
     private(set) var trails: [Int] = []
     private(set) var hits = 0, found: [Find.Kind:Int] = [:], broken = 0
+    /// The most limbs that one fire took.
+    private(set) var burnt = 0
     /// The longest stretch without a square hit, metres, and trees climbed from end to end without one.
     private(set) var clean = 0.0, cleanTrees = 0
     /// The furthest tree that was reached with every heart.
     private(set) var whole = 1
     private var since = 0.0, treeClean = true
     /// What has already gone into the records, so that saving on the way counts nothing twice.
-    fileprivate(set) var banked = (metres:0.0,acorns:0,started:false)
+    fileprivate(set) var banked = (metres:0.0,acorns:0,broken:0,started:false)
 
-    init(_ tempo: Tempo = .standard) {self.tempo = tempo}
+    init(_ tempo: Tempo = .standard) {(self.tempo,hearts) = (tempo,tempo.hearts)}
 
     /// Straight after a tick, with whatever it brought.
     mutating func note(_ events: [RunEvent], in run: Ascent) {
@@ -23,7 +25,9 @@ struct RunTally: Equatable, Sendable {
             switch event {
             case .took(let find): found[find.kind,default:0] += 1
             case .trail: trails.append(run.tree)
-            case .broke: broken += 1
+            case .broke:
+                broken += 1
+                burnt = max(burnt,run.burnt)
             case .hurt:
                 hits += 1
                 treeClean = false
@@ -32,7 +36,7 @@ struct RunTally: Equatable, Sendable {
             case .leapt: if treeClean {cleanTrees += 1}
             case .landed:
                 treeClean = true
-                if run.hearts == Ascent.fullHearts {whole = run.tree+1}
+                if run.hearts == run.full {whole = run.tree+1}
             default: break
             }
         }
@@ -45,7 +49,7 @@ struct RunTally: Equatable, Sendable {
     }
     static func == (a: RunTally, b: RunTally) -> Bool {
         a.tempo == b.tempo && a.metres == b.metres && a.trees == b.trees && a.acorns == b.acorns && a.hearts == b.hearts
-            && a.trails == b.trails && a.hits == b.hits && a.found == b.found && a.broken == b.broken && a.clean == b.clean
+            && a.trails == b.trails && a.hits == b.hits && a.found == b.found && a.broken == b.broken && a.burnt == b.burnt && a.clean == b.clean
             && a.cleanTrees == b.cleanTrees && a.whole == b.whole && a.banked == b.banked
     }
 }
@@ -56,6 +60,8 @@ struct Records: Codable, Equatable, Sendable {
     private(set) var best: [String:Double] = [:]
     private(set) var mostTrees = 0, mostAcorns = 0, runs = 0, days = 0
     private(set) var metres = 0.0, clean = 0.0, acorns = 0
+    /// Branches burnt through in all.
+    private(set) var broken = 0
     /// Acorns that count towards coats. They are not lost with the records.
     private(set) var purse = 0
     /// The last day played, as year, month and day in one number.
@@ -84,7 +90,8 @@ struct Records: Codable, Equatable, Sendable {
         let more = max(0,tally.acorns-tally.banked.acorns)
         acorns += more
         purse += more
-        tally.banked = (max(tally.metres,tally.banked.metres),max(tally.acorns,tally.banked.acorns),true)
+        broken += max(0,tally.broken-tally.banked.broken)
+        tally.banked = (max(tally.metres,tally.banked.metres),max(tally.acorns,tally.banked.acorns),tally.broken,true)
         clean = max(clean,tally.clean)
         mostTrees = max(mostTrees,tally.trees)
         mostAcorns = max(mostAcorns,tally.acorns)
@@ -107,7 +114,7 @@ struct Records: Codable, Equatable, Sendable {
     // MARK: - On disk
 
     private enum CodingKeys: String, CodingKey {
-        case best, mostTrees, mostAcorns, runs, days, metres, clean, acorns, purse, lastDay, reached, goal, tries, saves
+        case best, mostTrees, mostAcorns, runs, days, metres, clean, acorns, broken, purse, lastDay, reached, goal, tries, saves
     }
     /// Whatever an older version did not write yet is as it would be at the start.
     init(from decoder: Decoder) throws {
@@ -117,11 +124,11 @@ struct Records: Codable, Equatable, Sendable {
         (mostTrees,mostAcorns) = (try value(.mostTrees,0),try value(.mostAcorns,0))
         (runs,days,lastDay) = (try value(.runs,0),try value(.days,0),try value(.lastDay,0))
         (metres,clean) = (try value(.metres,0),try value(.clean,0))
-        (acorns,purse) = (try value(.acorns,0),try value(.purse,0))
+        (acorns,purse,broken) = (try value(.acorns,0),try value(.purse,0),try value(.broken,0))
         reached = try value(.reached,[])
         goal = try box.decodeIfPresent(String.self,forKey:.goal)
         (tries,saves) = (try value(.tries,0),try value(.saves,0))
-        let counts = [mostTrees,mostAcorns,runs,days,lastDay,acorns,purse,tries,saves], lengths = [metres,clean]+best.values
+        let counts = [mostTrees,mostAcorns,runs,days,lastDay,acorns,broken,purse,tries,saves], lengths = [metres,clean]+best.values
         guard counts.allSatisfy({(0...2_000_000_000).contains($0)}), lengths.allSatisfy({$0.isFinite && $0 >= 0 && $0 < 1e10})
         else {throw DecodingError.dataCorrupted(.init(codingPath:[],debugDescription:"Records out of bounds"))}
     }

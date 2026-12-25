@@ -12,9 +12,9 @@ struct ChaseView {
 
     /// Seconds for a whole move between the two views.
     static let changeTime: Float = 0.6
-    /// From the chest: back down the trunk and out from the bark. From 45 degrees above its back the whole
+    /// From the chest: back down the trunk and out from the bark. From 42 degrees above its back the whole
     /// animal is seen, and not its brush alone. The chest lies about two thirds of the way down the screen.
-    static let back: Float = 0.42, out: Float = 0.42
+    static let back: Float = 0.43, out: Float = 0.39
     /// How far it looks down on the bark ahead. The more, the more of the back is seen and the less of the way.
     static let pitch: Float = 0.54
     /// The most that the back of the animal lies to the side, to a metre of depth. The rim is at 0.42.
@@ -32,6 +32,37 @@ struct ChaseView {
     /// and the first person paws leave as it does.
     static func shown(_ chase: Float) -> Float {ease((chase-0.15)/0.6)}
 
+    /// How far it keeps from the middle of a limb, in radians, how softly that sets in, and over what turn it changes from
+    /// one side to the other when the squirrel crosses above the limb.
+    private static let clear: Float = 0.84, soft: Float = 0.12, over: Float = 0.70
+    /// Metres below a limb from which it begins to make way, and above it until which it goes on. At 7.6 m/s, the hard
+    /// pace, that is a third of a second each way. A shorter way round is felt as a jolt.
+    private static let ahead: Float = 2.4, after: Float = 2.4
+    /// Seconds in which it comes back once a limb is burnt.
+    private static let healing: Float = 0.6
+
+    /// How far it turns round the trunk to pass the limbs, from the way that the squirrel took. Of two limbs in a row each
+    /// has its say, so between them it keeps to the middle.
+    private static func room(_ pose: ViewPose, height: Float, angle: Float) -> Float {
+        func ease(_ x: Float) -> Float {let v = min(1,max(0,x));return v*v*v*(v*(6*v-15)+10)}
+        var aside: Float = 0
+        func pass(_ limb: Limb, _ share: Float) {
+            let off = height-limb.height-0.16, near = 1-ease(abs(off)/(off < 0 ? ahead : after))
+            guard near > 0 else {return}
+            // A limb grows a little to one side, see Grove.
+            let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = clear-abs(away)
+            guard need > -soft else {return}
+            let more = need > soft ? need : (need+soft)*(need+soft)/(4*soft)
+            aside += copysign(more*ease(abs(away)/over)*near*share,away)
+        }
+        for limb in pose.boughs {pass(limb,1)}
+        // What has burnt is out of the way at once, but the camera must not jump into its place.
+        for hole in pose.broken where hole.age < healing && pose.course.boughs.indices.contains(hole.limb) {
+            pass(pose.course.boughs[hole.limb],1-ease(hole.age/healing))
+        }
+        return aside
+    }
+
     /// `eye`, `forward`, `up` and `right` are the first person view of the same pose.
     init(_ pose: ViewPose, flight: Flight?, bark: Bark, eye: V, forward: V, up: V, right: V) {
         let body = Squirrel.Body(pose,flight:flight,bark:bark)
@@ -46,7 +77,9 @@ struct ChaseView {
         var ride: Float = 0
         if flight == nil && pose.menu == 0 {
             let h = pose.height, a = pose.angle
-            let mean = (bark.stance(a,h-0.16)+bark.stance(a,h-0.08)+bark.stance(a,h)+bark.stance(a,h+0.08)+bark.stance(a,h+0.16))/5
+            // At full speed a hump goes by in a few pictures, so it is the mean of nearly a metre, heaviest in the middle.
+            var mean: Float = 0
+            for k in -6...6 {mean += Float(7-abs(k))/49*bark.stance(a,h+0.075*Float(k))}
             ride = (mean-bark.stance(a,h))*Self.ease((pose.course.length-h)/0.6)*Self.ease((h-(pose.touchdown?.hold.height ?? Crossing.landingHeight))/0.6)
         }
         var place = far+body.back*ride
@@ -69,16 +102,7 @@ struct ChaseView {
         // It keeps a little more room from a limb than the squirrel did, whose shoulder may brush it.
         var aside: Float = 0
         if flight == nil && pose.menu == 0 {
-            let height = place.y, angle = pose.angle+lag
-            for limb in pose.boughs {
-                let along = (height-limb.height-0.06)/1.20
-                guard abs(along) < 1 else {continue}
-                // A limb grows a little to one side, see Grove.
-                let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = 0.75-abs(away), soft: Float = 0.12
-                guard need > -soft else {continue}
-                let more = need > soft ? need : (need+soft)*(need+soft)/(4*soft), near = (1-along*along)*(1-along*along)
-                aside += copysign(more*Self.ease(abs(away)/0.25)*near,away)
-            }
+            aside = Self.room(pose,height:place.y,angle:pose.angle+lag)
         }
         if lag+aside != 0 {
             let round = simd_quatf(angle:lag+aside,axis:V(0,1,0))

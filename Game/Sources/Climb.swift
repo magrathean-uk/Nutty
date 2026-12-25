@@ -47,6 +47,8 @@ struct Climb: Equatable, Sendable {
         static let scrapeDepth: Float = 0.10          // radians of overlap a shoulder can shrug off
         static let scrapeSpeedKept: Float = 0.45
 
+        static let flame: Float = 0.10 / Course.radius   // how far beyond the shoulders the fire takes a limb, radians
+
         static let strideLength: Float = 0.42         // m per left/right pair
         static let leanResponse: Float = 12           // 1/s, how soon a reaching paw follows the turn
     }
@@ -66,10 +68,11 @@ struct Climb: Equatable, Sendable {
         static let first: Float = 2.75, full: Float = 5   // m/s
         /// Full speed after this many metres, 14.8 s into a clean run.
         static let ramp: Float = 56
-        /// A square hit sets the ramp back this far. It takes about four seconds to make good.
-        static let fall: Float = 20
+        /// A square hit sets the ramp back by `Tempo.fall`. It takes about four seconds to make good, six at `hard`.
         /// Back up to the pace after a landing, a slip or a brush: at most this hard, and eased out.
         static let gain: Float = 5, response: Float = 6, settling: Float = 0.5
+        /// The unit of length in the wood, see `Forest.room`.
+        static func room(_ warm: Float, speed: Float) -> Float {1+0.9*(Self.speed(warm)*speed/Tuning.climbSpeed-1)}
         /// `warm` is how far up the ramp the squirrel is.
         static func speed(_ warm: Float) -> Float {
             let t = min(1,max(0,warm/ramp))
@@ -320,8 +323,8 @@ struct Climb: Equatable, Sendable {
 
     /// How fast to climb, as a multiple of the usual speed. Changes are taken up gradually.
     var pace: Float = 1
-    /// The next square hit breaks the limb instead of ending the climb.
-    var charged = false
+    /// The squirrel is a ball of fire. Whatever limb it meets gives way, and speed and line are kept.
+    var burning = false
     /// The bark under the claws and the wind at this tick.
     var footing = Footing.firm
     /// The trunk goes on in the next tree, so reaching the top reports `.finish` without halting.
@@ -345,6 +348,8 @@ struct Climb: Equatable, Sendable {
     var strideLength: Float {legs == .quick ? Gait.length(speed) : Tuning.strideLength}
     /// Indices into `course.boughs`. Each limb scrapes at most once.
     private var scraped: Set<Int> = []
+    /// Between these two heights the body meets no limb, so there is nothing to look for. Most of the bark is like that.
+    private var open = SIMD2<Float>.zero
     let course: Course
     private var limbs: [Limb] {course.limbs}
 
@@ -420,7 +425,7 @@ struct Climb: Equatable, Sendable {
     }
 
     /// How fast this tree is climbed as warm as the squirrel is now, without a boost.
-    var fullPace: Float { Pace.speed(warm) * course.tempo.speed }
+    var fullPace: Float { Pace.speed(warm) * course.drive.speed }
 
     /// Back on a lower place of the same tree, for practice. What a fireball broke stays broken.
     mutating func again(from place: Hold, speed: Float, warm: Float) {
@@ -434,7 +439,7 @@ struct Climb: Equatable, Sendable {
     mutating func catchHold() {
         guard phase == .impact else { return }
         phase = .climbing
-        warm = max(0, warm - Pace.fall)
+        warm = max(0, warm - course.tempo.fall)
         if let hit { scraped.remove(hit) }
     }
 
@@ -442,8 +447,8 @@ struct Climb: Equatable, Sendable {
     mutating func skid() {
         guard phase == .climbing else { return }
         contactSide = angularVelocity < 0 ? -1 : 1
-        blow = Blow(time: elapsed, side: contactSide, lostSpeed: speed * (1 - Footing.kept), fatal: false)
-        speed *= Footing.kept
+        blow = Blow(time: elapsed, side: contactSide, lostSpeed: speed * (1 - course.tempo.kept), fatal: false)
+        speed *= course.tempo.kept
     }
 
     /// Runs without its strides, for proving a tree. The path of the body is the same.
@@ -451,6 +456,14 @@ struct Climb: Equatable, Sendable {
 
     /// About to start from the ground at this angle.
     mutating func stand(at place: Float) {angle = place}
+
+    /// Goes on from where another climb is, on a trunk of its own, for proving a tree. Nothing was touched so far.
+    mutating func take(_ other: Climb) {
+        (phase,height,angle,speed,angularVelocity) = (other.phase,other.height,other.angle,other.speed,other.angularVelocity)
+        (lean,warm,ticks,open) = (other.lean,other.warm,other.ticks,.zero)
+        barefoot()
+        passed = limbs.prefix { $0.height + $0.radius < height - Tuning.bodyHalfLength }.count
+    }
 
     /// Already running at the pace of the place and turning steadily, for proving a tree from there.
     mutating func run(from place: Hold, steer: Float) {
@@ -530,15 +543,15 @@ struct Climb: Equatable, Sendable {
         while true {
             let rise = min(speed * Tuning.dt * left, course.length - height)
             let swing = angularVelocity * Tuning.dt * left
-            let touch = firstTouch(rise: rise, swing: swing)
+            if height <= open.x || height + rise >= open.y {open = opening()}
+            let touch = height > open.x && height + rise < open.y ? nil : firstTouch(rise: rise, swing: swing)
             let part = touch.map { Float($0.time) } ?? 1
             height += rise * part
             angle += swing * part
             guard let touch else { return contacts }
 
             contactSide = touch.side
-            if touch.fatal && charged {
-                // The limb gives way; speed and line are kept.
+            if burning {
                 shatter(touch.index)
                 left *= 1 - part
                 continue
@@ -562,8 +575,21 @@ struct Climb: Equatable, Sendable {
         }
     }
 
+    /// The heights round this one at which no limb stands, or nothing at all beside a limb.
+    private func opening() -> SIMD2<Float> {
+        // A hair more than the test itself takes, for that is worked out more finely.
+        var low = -Float.infinity, high = Float.infinity
+        let reach = Tuning.bodyHalfLength + 0.001
+        for limb in grown {
+            let extent = limb.radius + reach
+            if limb.height + extent <= height {low = max(low, limb.height + extent)}
+            else if limb.height - extent > height {high = min(high, limb.height - extent)}
+            else {return [.infinity, -.infinity]}
+        }
+        return [low, high]
+    }
+
     private mutating func shatter(_ index: Int) {
-        charged = false
         broken.append(index)
         boughs = grown.indices.filter { !broken.contains($0) }.map { grown[$0] }
     }
@@ -685,7 +711,7 @@ struct Climb: Equatable, Sendable {
     /// body and one step's turn, since only the nearest copy round the trunk is tested.
     private func firstTouch(rise: Float, swing: Float) -> Touch? {
         let dx = Double(swing), dy = Double(rise)
-        let wide = Double(Tuning.bodyHalfWidth), long = Double(Tuning.bodyHalfLength)
+        let wide = Double(Tuning.bodyHalfWidth + (burning ? Tuning.flame : 0)), long = Double(Tuning.bodyHalfLength)
         var first: Touch?
         for (index, limb) in grown.enumerated() where !broken.contains(index) {
             let halfWidth = Double(limb.halfWidth), radius = Double(limb.radius)
@@ -722,4 +748,40 @@ struct Climb: Equatable, Sendable {
 
     /// Nearest equivalent angle in -π...π.
     static func wrap(_ angle: Float) -> Float { remainderf(angle, 2 * .pi) }
+}
+
+// The part of the paces that needs the climb. World.swift stands by itself.
+extension Tempo {
+    /// What a slip of the claws leaves of the speed.
+    var kept: Float {self == .hard ? 0.58 : Footing.kept}
+    /// What tree `number` asks for. The pace changes only from one tree to the next, in the leap, where nobody sees it.
+    func drive(_ number: Int) -> Drive {
+        switch self {
+        case .easy: .easy
+        // The first oak is the one on which everybody learns, and stays as it was.
+        case .standard: number == 0 ? .usual : .grown(number)
+        case .hard: .hard(number)
+        }
+    }
+}
+
+extension Drive {
+    /// Seconds for the turn itself, when one comes in dead on the middle of a limb.
+    static let turn: Float = 0.44
+
+    /// From 1.25 times the usual speed to 1.36 on the second tree, where the first fire lies, 1.7 on the third, and slowly on.
+    static func hard(_ number: Int) -> Drive {
+        let t: Float = number < 2 ? Float(number)/4 : 1, late = min(1,max(0,Float(number)-2)/6)
+        return Drive(speed:1.25+0.45*t+0.15*late,warning:0.55-0.13*t,ask:0.55+0.30*t,wall:0.12+0.16*t,tight:0.5+0.5*t)
+    }
+    /// The usual woods after the first oak: hardly faster at first, but their rows come sooner one after the other.
+    static func grown(_ number: Int) -> Drive {
+        let t = min(1,Float(number-1)/4), late = min(1,max(0,Float(number)-5)/15)
+        return Drive(speed:1.06+0.14*t+0.15*late,warning:0.73-0.20*t-0.03*late,ask:0.48+0.17*t,wall:0.05+0.08*t,tight:0.3+0.3*t)
+    }
+    /// A row is in view for the warning and the turn, and the next one stands just so far on that it is not seen before.
+    fileprivate init(speed: Float, warning: Float, ask: Float, wall: Float, tight: Float) {
+        let metres = (warning+Self.turn)*speed*Climb.Pace.full, room = Climb.Pace.room(Climb.Pace.ramp,speed:speed), near = metres/room
+        self.init(speed:speed,gaps:(near+0.42/room)/3.4*1.04,near:near,sight:near*1.05,warning:warning,ask:ask,wall:wall,tight:tight,rows:5)
+    }
 }

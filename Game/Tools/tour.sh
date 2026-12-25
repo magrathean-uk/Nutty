@@ -12,7 +12,7 @@ finish() { [[ -z $phone ]] || { xcrun simctl shutdown "$phone" || true; xcrun si
 trap finish EXIT
 app="$p/Tour.app" id=dev.nutty.tour
 mkdir -p "$app"
-cp Assets/{*.ktx,*.bin,*.wav} "$app/"
+cp Assets/{*.ktx,*.bin,*.wav,*.m4a} "$app/"
 cat >"$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Tour</string><key>CFBundleIdentifier</key><string>$id</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1</string><key>CFBundleVersion</key><string>1</string><key>MinimumOSVersion</key><string>17.0</string><key>UIDeviceFamily</key><array><integer>1</integer></array><key>UILaunchScreen</key><dict/><key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array><key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array></dict></plist>

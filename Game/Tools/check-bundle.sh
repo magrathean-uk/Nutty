@@ -36,6 +36,12 @@ for app in "$@"; do
       exit 1
     fi
   done
+  # The black box of Recorder.swift belongs on our own phones and nowhere else. A build for the store must not have it.
+  box=$(plutil -extract NuttyDiagnostics raw "$root/Info.plist" 2>/dev/null || true)
+  if [[ -n $box && $box != "${NUTTY_DIAGNOSTICS:-}" ]]; then
+    echo "$platform has the black box on ($box). Say NUTTY_DIAGNOSTICS=$box in front if that is meant." >&2
+    exit 1
+  fi
   count=0
   for path in "$base"/*; do
     file="${path##*/}"

@@ -104,6 +104,7 @@ extension ForestFrame {
         }
         (f.eyeTime,f.focus) = (place(eyeTime),place(focus))
         (f.rightX,f.upY,f.look,f.light,f.zenith) = (way(rightX),way(upY),way(look),way(light),way(zenith))
+        f.flame = F4(SIMD3(place(flame).x,place(flame).y,place(flame).z),flame.w)
         f.home = Self.straight
         return f
     }

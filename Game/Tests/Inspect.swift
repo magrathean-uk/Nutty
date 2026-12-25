@@ -166,17 +166,38 @@ struct Inspect {
             }
             renderer.keep([Forest.opening],adding:try OakModel(gpu,bark:Bark(renderer.bark,course:Forest.opening)))
             views = [0,1.7,3.1,4.6].map(start)
-            for i in 1...8 {
-                var p = start(4.6+Float(i)/8*MenuView.glide)
-                (p.menu,p.perch) = MenuView.moving(Float(i)/8)
-                p.chase = ChaseView.changing(1,towards:0,seconds:max(0,Float(i)/8-0.6)*MenuView.glide)
+            let set = ProcessInfo.processInfo.environment
+            // MENU_AT="wood,metres,hour;..." is the start screen of other woods, seasons and hours instead. The metres
+            // are those of `climbed`.
+            if let places = set["MENU_AT"] {
+                views = places.split(separator:";").map { place in
+                    let v = place.split(separator:",").compactMap {Float($0)}
+                    var p = start(3)
+                    (p.wood,p.climbed) = (UInt32(v[0]),v[1])
+                    p.light = Daylight(hour:v[2]).under(rain:p.shaded)
+                    print("Start screen at",v[2],"h, year",p.season.year,"snow",p.season.snow)
+                    return p
+                }
+            }
+            // MENU_STEPS says in how many steps the way into the climb is shown, MENU_BEHIND=1 that it ends behind the
+            // squirrel, MENU_TIMES="0,0.016" gives other moments of waiting.
+            if let times = set["MENU_TIMES"] {views = times.split(separator:",").compactMap {Float($0)}.map(start)}
+            let steps = Int(set["MENU_STEPS"] ?? "") ?? (set["MENU_AT"] == nil && set["MENU_TIMES"] == nil ? 8 : 0)
+            for i in 0..<steps {
+                // MENU_PART="0.18,0.25" shows only that part of the way.
+                let part = (set["MENU_PART"] ?? "0,1").split(separator:",").compactMap {Float($0)}
+                let along = part[0]+(part[1]-part[0])*Float(i+1)/Float(steps)
+                var p = start(4.6+along*MenuView.glide)
+                if let first = views.first {(p.wood,p.climbed,p.light) = (first.wood,first.climbed,first.light)}
+                (p.menu,p.perch) = MenuView.moving(along)
+                p.chase = set["MENU_BEHIND"] == "1" ? 1 : ChaseView.changing(1,towards:0,seconds:max(0,along-0.6)*MenuView.glide)
                 views.append(p)
             }
         }
         if let places = ProcessInfo.processInfo.environment["AT"] {
             // Any places at all, as "tree,height,angle,metres climbed,behind" with a semicolon
-            // between them. The metres set the hour and the weather. Behind is 0 or 1.
-            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7)
+            // between them. The metres set the hour and the weather. Behind is 0 or 1. TEMPO is easy, standard or hard.
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7,tempo:Tempo(rawValue:ProcessInfo.processInfo.environment["TEMPO"] ?? "") ?? .standard)
             views = try places.split(separator:";").map { place in
                 let v = place.split(separator:",").compactMap {Float($0.trimmingCharacters(in:.whitespaces))}
                 precondition(v.count == 5,"AT takes five numbers for each place")
@@ -196,6 +217,41 @@ struct Inspect {
                         renderer.keep([next]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:next,began:v[3]+(course.length-v[1])/3)))
                     }
                     p.next = (next,0.2,1)
+                }
+                return p
+            }
+        }
+        if let runs = ProcessInfo.processInfo.environment["RUNS"] {
+            // Moments of real runs, steered by the audit driver, as "pace,seed,since,seconds,behind;...": so many seconds
+            // since the start, since the first `fire`, or, as `row`, just when the next row after them comes into view.
+            views = try runs.split(separator:";").map { moment in
+                let v = moment.split(separator:",").map(String.init), tempo = Tempo(rawValue:v[0])!, wait = Float(v[3])!
+                var seed = UInt32(v[1])!, run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), last = run, fire: Int?
+                run.start()
+                while true {
+                    if run.phase != .climbing {
+                        // A run that ended before its fire: the next wood.
+                        guard v[2] == "fire" && seed < UInt32(v[1])!+20 else {break}
+                        seed += 1
+                        (run,fire) = (Ascent(.endless,seed:seed,tempo:tempo,weather:true),nil)
+                        run.start()
+                    }
+                    if run.next == nil {run.expect(Forest(seed:run.seed,tempo:tempo).tree(run.tree+1),number:run.tree+1)}
+                    last = run
+                    let events = run.step(steer:AuditDriver.steer(run,lapses:false)), climb = run.climb
+                    if fire == nil && events.contains(.fire(true)) {fire = run.ticks}
+                    guard Float(run.ticks-(v[2] == "fire" ? fire ?? 9_999_999 : 0))/120 >= wait else {continue}
+                    if v[2] != "row" {break}
+                    let row = climb.passed
+                    if run.crossing == nil, row < climb.course.limbs.count, last.climb.height < climb.course.limbs[row].height-climb.course.sight(row),
+                       climb.height >= climb.course.limbs[row].height-climb.course.sight(row) {break}
+                }
+                var p = ViewPose(from:last,to:run,blend:1)
+                p.chase = Float(v[4])!
+                let climb = run.climb, row = min(climb.passed,climb.course.limbs.count-1)
+                print("run",moment,"seed",seed,"tree",run.tree,"height",climb.height,"speed",climb.speed,"row in",climb.course.limbs[row].height-climb.height,"m, blaze",p.blaze,"burnt",run.burnt,"acorns",run.acorns)
+                for course in [p.course]+(p.next.map {[$0.course]} ?? []) where renderer.model(course) == nil {
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
                 }
                 return p
             }
@@ -415,6 +471,40 @@ struct Inspect {
                 views.append(p)
             }
         }
+        if let joints = ProcessInfo.processInfo.environment["JOINTS"] {
+            // The feet of limbs, "tree,limb,metres below,radians aside,metres climbed,behind;...", as a run sees them. With
+            // CLOSE=1 a camera of its own stands "tree,limb,metres off,radians round from it,radians below it,metres climbed".
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7), orbit = ProcessInfo.processInfo.environment["CLOSE"] == "1"
+            if joints == "list" {
+                for k in 0..<24 {
+                    let c = forest.tree(k)
+                    print("Tree",k,c.kind,"length",c.length,"limbs",c.boughs.count,k < 14 ? c.boughs.enumerated().prefix(9).map {"\($0.offset): \($0.element.height) \($0.element.angle) \($0.element.halfWidth) \($0.element.radius)"}.joined(separator:" | ") : "")
+                }
+                return
+            }
+            views = []
+            for joint in joints.split(separator:";") {
+                let v = joint.split(separator:",").compactMap {Float($0.trimmingCharacters(in:.whitespaces))}
+                precondition(v.count == 6,"JOINTS takes six numbers for each place")
+                let course = forest.tree(Int(v[0])), limb = course.boughs[Int(v[1])], metres = orbit ? v[5] : v[4]
+                let height = max(0.3,limb.height-(orbit ? 3 : v[2])), angle = limb.angle+(orbit ? 0 : v[3])
+                if renderer.model(course) == nil {
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course,began:metres-limb.height/3)))
+                }
+                var p = ViewPose(height:height,angle:angle,stride:height/0.42,time:metres/1.5)
+                (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,orbit ? 1 : v[5])
+                (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,metres)
+                p.light = Daylight(hour:Daylight.hour(metres:metres)).under(rain:p.shaded)
+                print("Joint",views.count,course.kind,limb,"season",p.sky)
+                views.append(p)
+                if orbit {
+                    let look = Course.radial(limb.angle)*(Course.radius+0.04)+SIMD3(0,limb.height,0)
+                    let from = Course.radial(limb.angle+v[3])*cos(v[4])-SIMD3(0,sin(v[4]),0), forward = -simd_normalize(from)
+                    let right = simd_normalize(simd_cross(forward,SIMD3(0,1,0)))
+                    cameras.append(MenuView(eye:look+from*v[2],forward:forward,up:simd_cross(right,forward),right:right,fov:0.62))
+                }
+            }
+        }
         if let pass = ProcessInfo.processInfo.environment["PASS_VIEWS"] {
             // Close past a limb from behind at 5 m/s, as "tree,limb,side": 18 sixtieths of a second. The side is
             // -1 or 1 where the body just clears the wood.
@@ -433,15 +523,26 @@ struct Inspect {
         if let count = Int(ProcessInfo.processInfo.environment["RUN_VIEWS"] ?? "") {
             func setting(_ name: String, _ other: Double) -> Double {Double(ProcessInfo.processInfo.environment[name] ?? "") ?? other}
             let seed = UInt32(setting("SEED",7)), step = Int(setting("RUN_STEP",6)), from = setting("RUN_FROM",0), to = setting("RUN_TO",1e9)
-            var run = Ascent(.endless,seed:seed), last = run, frame = 0
+            // RUN_FIRE=1 counts the seconds from the first time that it catches fire, RUN_FIRE=2 from the second.
+            let env = ProcessInfo.processInfo.environment, wanted = Int(env["RUN_FIRE"] ?? "") ?? 0
+            let tempo = Tempo(rawValue:env["TEMPO"] ?? "") ?? .standard
+            var run = Ascent(.endless,seed:seed,tempo:tempo), last = run, frame = 0, fires = 0, lit = 0, holes = 0, alight = false
             views = []
             numbers = []
             run.start()
             while run.tree < count && run.phase == .climbing {
                 // As in the app, the next tree is laid out before this one is reached.
-                if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
+                if run.next == nil {run.expect(Forest(seed:seed,tempo:tempo).tree(run.tree+1),number:run.tree+1)}
                 for _ in 0..<2 {last = run;_ = run.step(steer:AuditDriver.steer(run))}
-                let now = Double(frame)/60
+                if run.blaze().heat > 0 && !alight {
+                    (fires,lit) = (fires+1,frame)
+                    print("FIRE",fires,"second",Double(frame)/60,"tree",run.tree,"height",run.climb.height)
+                }
+                alight = run.blaze().heat > 0
+                if run.breaks.count > holes {print("BROKEN limb",run.breaks.last!.limb,"second",Double(frame)/60,"after",Double(frame-lit)/60)}
+                holes = run.breaks.count
+                if wanted > 0 && fires >= wanted && Double(frame-lit)/60 > to {break}
+                let now = wanted > 0 ? fires == wanted ? Double(frame-lit)/60 : -1e9 : Double(frame)/60
                 if frame.isMultiple(of:step), now >= from, now < to {
                     var p = ViewPose(from:last,to:run,blend:1)
                     p.chase = Float(setting("RUN_CHASE",1))
@@ -569,6 +670,21 @@ struct Inspect {
                     }
                 }
                 if behind {pose.chase = 1}
+                // PACE=7 has the animal of a still run that fast.
+                if let pace = Float(ProcessInfo.processInfo.environment["PACE"] ?? "") {(pose.speed,pose.bounding,pose.rush) = (pace,1,1)}
+                // FIREBALL="metres ahead,radians aside" lays a clot of burning resin there. BURST="seconds,limb" has the fireball
+                // go through a limb so long ago, the nearest one ahead or the one that many further on.
+                if let v = ProcessInfo.processInfo.environment["FIREBALL"]?.split(separator:",").compactMap({Float($0)}), v.count == 2 {
+                    pose.finds.append(Find(id:990,kind:.fireball,height:pose.height+v[0],angle:pose.angle+v[1]))
+                }
+                if let v = ProcessInfo.processInfo.environment["BURST"]?.split(separator:",").compactMap({Float($0)}), v.count == 2 {
+                    // With -1 it is the limb that stands most in the way.
+                    let front = pose.boughs.indices.filter {(0.1...2.5).contains(pose.boughs[$0].height-pose.height)}.min {
+                        abs(Climb.wrap(pose.boughs[$0].angle-pose.angle)) < abs(Climb.wrap(pose.boughs[$1].angle-pose.angle))}
+                    if v[1] < 0, let front {pose.broken = [(front,v[0])]}
+                    let ahead = v[1] < 0 ? [] : pose.boughs.indices.filter {pose.boughs[$0].height > pose.height+0.1}.sorted {pose.boughs[$0].height < pose.boughs[$1].height}
+                    if v[1] >= 0, ahead.count > Int(v[1]) {pose.broken = [(ahead[Int(v[1])],v[0])]}
+                }
                 // Seconds since a fireball caught, and past the end of the fire while the coat grows again.
                 if !blazes.isEmpty {
                     let t = blazes[(i % views.count)/places]

@@ -92,6 +92,12 @@ extension ViewPose {
         age > 0 && age < 0.6 ? SIMD4(0,-0.55,-0.10,1.1)*(17*age*age*exp(-18*age)) : .zero
     }
 
+    /// A limb that bursts against the fire gives the head a push of some millimetres, and it is over in a fifth of a second.
+    static func burst(_ age: Float) -> SIMD4<Float> {
+        guard age > 0 && age < 0.4 else {return .zero}
+        return SIMD4(0,-0.007,0.004,0.016)*(age*34*exp(1-34*age))*min(1,(0.4-age)*10)
+    }
+
     /// Part way through one simulation step, `blend` in 0...1.
     init(from previous: Climb, to run: Climb, blend: Float, tail: Float = 0, reduced: Bool = false) {
         func between(_ a: Float, _ b: Float) -> Float { a + (b - a) * blend }
@@ -149,6 +155,7 @@ extension ViewPose {
             last.tick += 1
             crossing = (crossing?.leap ?? air,min(1,last.shown(blend)))
             time += blend*Climb.Tuning.dt
+            blaze = run.blaze(blend)
             return
         }
         self.init(from:same ? previous.climb : run.climb,to:run.climb,blend:blend,tail:tail,reduced:reduced)
@@ -162,7 +169,9 @@ extension ViewPose {
             let old = SIMD2(previous.sway.back,previous.sway.over), new = SIMD2(run.sway.back,run.sway.over)
             sway = old+(new-old)*blend
         }
+        blaze = run.blaze(blend)
         broken = run.breaks.map {($0.limb,max(0,ticks-Float($0.tick))/second)}
+        if !reduced {for hole in broken where hole.age < 0.4 {reaction += Self.burst(hole.age)}}
         // It stands there from the start of the climb.
         if let course = run.next, let angle = run.crossingAngle {next = (course,angle,1)}
         // The tick that leaves the bark is a piece of the climb up to the edge and a piece of the leap after it.
@@ -550,7 +559,7 @@ final class SceneCount {
 }
 #endif
 
-private struct MetalDrawing: ForestDrawing {
+struct MetalDrawing: ForestDrawing {
     let encoder: MTLRenderCommandEncoder
     var twins: PipelineTwins?
     #if PROFILE_SCENE
@@ -576,6 +585,7 @@ private struct MetalDrawing: ForestDrawing {
         }
     }
     func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
+        guard count > 0, instances > 0 else {return}
         #if PROFILE_SCENE
         self.count?.add(count/3*instances)
         #endif
@@ -584,6 +594,7 @@ private struct MetalDrawing: ForestDrawing {
                                       instanceCount: instances, baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        guard count > 0, instances > 0 else {return}
         #if PROFILE_SCENE
         self.count?.add((type == .triangle ? count/3 : count-2)*instances)
         #endif
@@ -681,6 +692,8 @@ private struct TrunkStrips {
     /// the others need not look for either.
     private static let block = 24
     private let marked:[Bool]
+    /// The fine strips along the outline. See Rim.swift.
+    fileprivate let rim: RimStrip
 
     /// `top` is the last row of wood. A broken trunk ends there.
     init(_ device: MTLDevice, _ radii: [Float], vertices grid: [OakVertex], bark: Bark, top: Int) throws {
@@ -703,7 +716,7 @@ private struct TrunkStrips {
         }
         // Nothing above the rim is ever drawn.
         let count = min(grid.count,(top+1)*strideCount)
-        guard let v = device.makeBuffer(length:count*MemoryLayout<TrunkVertex>.stride),
+        guard let v = device.makeBuffer(length:count*MemoryLayout<TrunkVertex>.stride+count),
               let buf = device.makeBuffer(bytes:order,length:order.count*MemoryLayout<UInt16>.stride) else {
             throw Renderer.Failure.noBuffer
         }
@@ -720,6 +733,7 @@ private struct TrunkStrips {
             }
         }
         self.marked = marked
+        rim = RimStrip(bark:bark,top:top,count:count,into:v)
         guard let glow = device.makeBuffer(length:(count+4)*4) else {throw Renderer.Failure.noBuffer}
         glow.contents().bindMemory(to:UInt32.self,capacity:count+4).initialize(repeating:LightTracer.open,count:count+4)
         memset(glow.contents(),0,16)
@@ -769,6 +783,7 @@ private struct TrunkStrips {
     func whole(_ e: some ForestDrawing, _ all: MTLBuffer, span: Range<Int>, place: Placement) {
         var packed = place
         packed.part.y |= 1
+        packed.part.w = rim.corners
         e.mesh(vertices, offset: 0, place: packed, wind: nil)
         e.indexed(all, count: span.count, type: .uint32, offset: span.lowerBound*4, base: 0)
     }
@@ -784,6 +799,7 @@ private struct TrunkStrips {
         var packed = place
         packed.part.y |= 1
         packed.part.z = 4
+        packed.part.w = shadow ? 0 : rim.corners
         e.mesh(vertices, offset: 0, place: packed, wind: light)
         let lowerEye = self.base + Float(bottom)/TrunkGrid.perMetre
         let eye = eye-F4(place.origin.x,place.origin.y,place.origin.z,0), foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
@@ -1216,6 +1232,7 @@ final class OakModel: @unchecked Sendable {
     let wood: GpuMesh
     fileprivate let leaves: LeafMesh?, needles: NeedleMesh?
     let twigs: Twigs
+    fileprivate let limbs: RimLimbs
     fileprivate let life: LifeMesh
     let robins: RobinPerches
     let bramble: Bramble
@@ -1265,6 +1282,7 @@ final class OakModel: @unchecked Sendable {
         #endif
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood),coarser:true)
+        limbs = RimLimbs(grove)
         leaves = grove.leaves.vertices.isEmpty ? nil : try LeafMesh(device, grove)
         needles = try NeedleMesh(device, grove)
         twigs = try Twigs(device, grove)
@@ -1273,6 +1291,8 @@ final class OakModel: @unchecked Sendable {
                                corners:grove.wood.vertices.count,triangles:grove.wood.indices.count/3,leaves:grove.leaves.vertices,sun:bark.sun,
                                low:bark.grid.base,high:bark.course.length),
                          trunk:(strips.light,4),limbs:(sway,wood.lightStart))
+            // At the foot of a limb the two are one skin, and the light goes over it without a step.
+            grove.weldLight(trunk:strips.light.contents().assumingMemoryBound(to:UInt32.self)+4,limbs:sway.contents().assumingMemoryBound(to:UInt32.self)+wood.lightStart)
         }
         life = try LifeMesh(device, grove)
         robins = try RobinPerches(device, grove)
@@ -1287,7 +1307,7 @@ final class OakModel: @unchecked Sendable {
     }
 
     /// The trunk as something that hides, from the thinnest place of its wood. `below` the eye it is drawn for so many metres.
-    func post(below: Float) -> TrunkPost {TrunkPost(core:core-0.006,low:-below,top:bark.course.length-0.6)}
+    func post(below: Float) -> TrunkPost {TrunkPost(core:core-0.006-(Rim.on ? Rim.room : 0),low:-below,top:bark.course.length-0.6)}
     private let core: Float
 
     fileprivate func moss(near height: Float, behind: Bool) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
@@ -1305,7 +1325,7 @@ final class Renderer {
     /// 14 m of light way in steps of a quarter of a millimetre.
     static let shadowFormat: MTLPixelFormat = .depth16Unorm
     let device: MTLDevice
-    private let queue: MTLCommandQueue
+    let queue: MTLCommandQueue
     #if PROFILE_SCENE
     var stageCounters: MTLCounterSampleBuffer?
     /// Parts of the picture that Tests/CostChecks.swift leaves out, to see what each one costs.
@@ -1383,11 +1403,16 @@ final class Renderer {
     private let kinds: KindModel
     private let birch: BirchModel
     private let rinds: RindModel
+    /// Flames, their sparks and what they leave. See Fire.swift.
+    private let fire: FireModel
     private let heavens: SkyModel
     private let snow: SnowModel
+    private let rim: RimModel
+    /// What stands behind the start screen. Without the camera there is none, and the wood is drawn as ever.
+    private let stage: StageModel?
     /// Crowns whose twigs wait for the sky behind them.
     private var bareCrowns: [(twigs: Twigs, place: Placement, volume: ClipVolume?, gone: [Int])] = []
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow]}
+    private var partsOfScene: [any ScenePart] {[findLight,arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,rinds,visitor,heavens,snow,rim,fire]+(stage.map {[$0]} ?? [])}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1395,6 +1420,7 @@ final class Renderer {
     /// The height of the picture being drawn, in pixels: hairs are finer than one.
     var pixels = 2622
     private let finds: [GpuMesh]
+    private let findLight: FindLight
     /// An acorn on a thread of gossamer.
     private let hung: GpuMesh
     private let showers: Showers
@@ -1482,6 +1508,7 @@ final class Renderer {
         trees = [try OakModel(device,bark:Bark(bark,course:course))]
         hung = try GpuMesh(device,FindModels.hung(),label:"Acorn on a thread")
         finds = try Find.Kind.allCases.map {try GpuMesh(device,FindModels.mesh($0),label:"Find \($0)")}
+        findLight = try FindLight(kit)
         chips = try GpuMesh(device,FindModels.chips(),label:"Torn wood")
         arms = try ArmsModel(kit)
         bough = try WoodModel(kit)
@@ -1502,7 +1529,11 @@ final class Renderer {
         birch = try BirchModel(kit)
         heavens = try SkyModel(kit)
         snow = try SnowModel(kit)
+        rim = try RimModel(kit)
+        stage = lens == nil ? nil : try StageModel(kit)
+        lens?.stage = stage
         rinds = try RindModel(kit)
+        fire = try FireModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat,clusters:kit.clusters("hair","strandObject","strandMesh","strandPixel"),tasks:tasks)
         visitor = try VisitorModel(kit,like:squirrel)
@@ -1767,8 +1798,9 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff, showers.glint] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) + (lens?.pipelines ?? []) }
-    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks.
-    static let textureSlots = 42
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 33 to 35 the snow, 36 and 37 the traced maps, 38 to 41 the barks, 42 the flames, 43 the moss mat, 44 the stage of the start screen, 45 the ice.
+    /// GraphicsChecks asks whether everything fits in.
+    static let textureSlots = 46
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
         // Slot 4 is the table of the sky's colours.
         let own = textures.merging([6:shadowMap,7:sprigs,8:veils.map,9:cloudNoise]) {$1}
@@ -1783,7 +1815,7 @@ final class Renderer {
         #endif
     }
     /// The maps of the picture that was traced last. They change from one picture to the next.
-    var laps: [Int:MTLTexture] {contact?.textures ?? [36:blank,37:blank]}
+    var laps: [Int:MTLTexture] {(contact?.textures ?? [36:blank,37:blank]).merging(fire.now) {$1}}
     /// How far from the eye the bark has relief, 1 as ever and 0 nowhere. A hot phone goes there by small steps.
     var relief: Float = 1
     /// How many rays go out for each picture, from 0 to ContactTracer.most.
@@ -1791,24 +1823,30 @@ final class Renderer {
         get {contact?.step ?? ContactTracer.most}
         set {contact?.step = newValue}
     }
-    var everyLap: [MTLTexture] {contact?.all ?? [blank]}
+    var everyLap: [MTLTexture] {(contact?.all ?? [blank])+fire.all+(stage?.all ?? [])}
 
-    /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here.
+    /// The same for a queue of the other kind, which has to wait for `event` to reach the value given here. Where nothing
+    /// is painted afresh, as while the squirrel hangs still, there is nothing to hand over and nothing to wait for.
     func trace(_ pose: ViewPose, frame: inout ForestFrame, signalling event: MTLSharedEvent) -> UInt64? {
         guard let command = queue.makeCommandBuffer() else {return nil}
         command.label = "Shade of the crown and under the animal"
-        trace(pose,frame:&frame,into:command)
+        guard trace(pose,frame:&frame,into:command) else {return nil}
         traced += 1
         command.encodeSignalEvent(event,value:traced)
+        Watch.ahead(command)
         command.commit()
         return traced
     }
     private var traced: UInt64 = 0
 
-    /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie.
-    func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
-        shadeCrown(pose,frame:&frame,into:command)
-        guard let contact, draws("contact") else {return}
+    /// Follows the light under the animal, ahead of the picture, and notes in `frame` where its maps lie. Says whether
+    /// the command got anything to do.
+    @discardableResult
+    func trace(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) -> Bool {
+        var some = shadeCrown(pose,frame:&frame,into:command)
+        if draws("fire"), fire.encode(command,pose:pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark,height:pixels) {some = true}
+        if behindStage(pose,frame:frame,into:command) {some = true}
+        guard let contact, draws("contact") else {return some}
         let shown = Self.shown(pose), own = standing(pose).own, flight = flight(pose)
         var skins = [ContactTracer.Skin](), laps = [ContactTracer.Lap]()
         let held = 1-max(0,min(1,frame.skyShift.w))
@@ -1835,7 +1873,34 @@ final class Renderer {
                 skins.append(squirrel.skin(pose,flight:flight,bark:own.bark))
             }
         }
-        contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map)
+        return contact.encode(command,skins:skins,laps:laps,frame:frame.near,radii:own.radialSamples,crown:textures[3]!,dapple:veils.map) || some
+    }
+
+    /// The wood behind the start screen, small and out of focus. See Stage.swift.
+    private func behindStage(_ pose: ViewPose, frame: ForestFrame, into command: MTLCommandBuffer) -> Bool {
+        guard let stage, draws("far") else {return false}
+        return stage.encode(command,pose,frame) { e in
+            let both = Self.pair(frame)
+            e.setVertexBytes(both,length:Self.frames,index:1)
+            e.setFragmentBytes(both,length:Self.frames,index:1)
+            e.setVertexBuffer(radii(pose),offset:0,index:3)
+            // Nothing out there looks at the sun's map, which is not drawn yet.
+            for (i,t) in sceneTextures(shadowMap:cloudNoise) where i != 6 && i != 44 {
+                e.setFragmentTexture(t,index:i)
+                e.setVertexTexture(t,index:i)
+                if Clusters.on(device) {e.setMeshTexture(t,index:i)}
+            }
+            if Clusters.on(device) {
+                e.setObjectBytes(both,length:Self.frames,index:1)
+                e.setMeshBytes(both,length:Self.frames,index:1)
+            }
+            let drawing = MetalDrawing(encoder:e,twins:twins)
+            drawing.depth(depthState)
+            farWood.draw(drawing,pose:pose,frame:frame,post:.none) {
+                drawing.pipeline(sky)
+                drawing.draw(.triangle,count:3,instances:1)
+            }
+        }
     }
 
     /// Puts the trees and the eye where they are once the trunks have bent. `parameters` still has them straight.
@@ -1852,7 +1917,7 @@ final class Renderer {
     }
 
     /// Draws the layers of the crown that have their turn, of the tree that is climbed and of the other one.
-    private func shadeCrown(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) {
+    private func shadeCrown(_ pose: ViewPose, frame: inout ForestFrame, into command: MTLCommandBuffer) -> Bool {
         let (own,other) = standing(pose), arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         // The layers belong to straight trees, and so does the eye that asks for them.
         let straight = frame.near, gone = pose.broken.map(\.limb), eye = SIMD3(straight.eyeTime.x,straight.eyeTime.y,straight.eyeTime.z), view = frame
@@ -1882,7 +1947,7 @@ final class Renderer {
                 for part in parts(pose,volume,view) {paint(e,part.model,part.place,part.volume ?? volume,[])}
             })
         }
-        veils.encode(command,trees:trees,leaping:pose.crossing != nil,metres:pose.climbed,frame:&frame)
+        return veils.encode(command,trees:trees,leaping:pose.crossing != nil,metres:pose.climbed,frame:&frame)
     }
     /// What both command paths hand to the shaders: the wood, and behind it the same in the space of the squirrel.
     static let frames = 2*MemoryLayout<ForestFrame>.stride
@@ -1905,9 +1970,11 @@ final class Renderer {
         if pose.course.top == .broken, pose.menu <= 0 {
             PassingCloud.dim(&frame,by:PassingCloud.cover(time:pose.time,seed:pose.wood)*max(0,1-2*pose.light.skylight.w)*(1-pose.overcast))
         }
+        if stage != nil {PassingCloud.dim(&frame,by:pose.cloudOnTheWay)}
         // Below zero the shaders hand on light, and the camera of Lens.h makes the picture of it. What it goes below
         // -1 is the haze that shows the rays of the sun.
         frame.laid.w = lens == nil ? 1 : -1-Lens.haze(pose,weather:frame.weather,air:frame.air,sun:frame.sun.w,night:frame.skylight.w)
+        if draws("fire") {frame.flame = FireModel.light(pose,frame:frame,flight:flight(pose),bark:standing(pose).own.bark)}
         let flight = flight(pose), arrived = flight?.arrived == true, landing = pose.crossing?.leap.goal
         let place = arrived ? (landing?.angle ?? pose.angle,landing?.height ?? pose.height) : (pose.angle,pose.height)
         // In the air it stands in the open.
@@ -1970,24 +2037,33 @@ final class Renderer {
         let drawStrips = true
         let clip: ClipVolume? = ClipVolume(frame,shadow:near), limbs = clip
         #endif
+        // The outline of a trunk, behind its rough mesh, whose pixels it takes away. See Rim.swift.
+        // Exactly nothing of rain, snow, frost and moon, so that nobody sees one pixel function follow the other.
+        let day = KindModel.Day(frame), plain = day == .dry
+        func rims(_ tree: OakModel, _ place: Placement, _ from: Int, _ to: Int, _ volume: ClipVolume?, without gone: [Int] = []) {
+            guard !near, draws("rim") else {return}
+            rim.draw(encoder,tree.strips.rim,vertices:tree.strips.vertices,light:tree.strips.light,kind:tree.course.kind,whole:place.origin.w >= 1 && frame.look.w <= 0,
+                     from:from,to:to,place:place,frame:frame,volume:volume,dry:plain)
+            if place.origin.w >= 1 && frame.look.w <= 0 {
+                rim.draw(encoder,limbs:tree.limbs,vertices:tree.wood.vertices,wind:tree.wood.movement,light:tree.wood.lightStart,kind:tree.course.kind,place:place,volume:volume,without:gone,dry:plain)
+            }
+        }
         let post = near ? TrunkPost.none : post(pose)
         // The squirrel, its arms and what they touch are laid out on the straight trunk.
         let straight = frame.near
         // Wood that is there in full, with no blur of the lens over it, needs no holes.
-        // Exactly nothing of rain, snow, frost and moon, so that nobody sees one pixel function follow the other.
-        let plain = frame.weather.y == 0 && frame.skylight.w == 0 && frame.bark.y == 0 && frame.bark.z == 0
         func wooden(_ shown: Float, _ kind: TreeKind, trunk: Bool = false) {
             if near {return}
             let all = shown >= 1 && frame.look.w <= 0
-            encoder.pipeline((all && plain ? kinds.plain(kind,trunk:trunk,flat:relief <= 0) : nil) ?? (all ? kinds[kind]?.whole ?? whole : kinds[kind]?.open ?? main))
+            encoder.pipeline((all && plain ? kinds.plain(kind,trunk:trunk,flat:relief <= 0) : all && trunk && draws("damp") ? kinds.trunk(kind,day) : nil) ?? (all ? kinds[kind]?.whole ?? whole : kinds[kind]?.open ?? main))
         }
         // And for a trunk without burrs or scars, as long as it has relief.
         func clean(_ shown: Float, _ kind: TreeKind) -> MTLRenderPipelineState? {
-            !near && plain && relief > 0 && shown >= 1 && frame.look.w <= 0 ? kinds.clean(kind) : nil
+            !near && (plain || draws("damp")) && relief > 0 && shown >= 1 && frame.look.w <= 0 ? kinds.clean(kind,day) : nil
         }
         // The same for what is far off.
         func distant(_ shown: Float, _ kind: TreeKind, trunk: Bool = false) -> MTLRenderPipelineState? {
-            !near && plain && shown >= 1 && frame.look.w <= 0 ? kinds.far(kind,trunk:trunk) : nil
+            !near && (plain || draws("damp")) && shown >= 1 && frame.look.w <= 0 ? kinds.far(kind,trunk:trunk,day) : nil
         }
         let shown = Self.shown(pose)
         func drawArms(_ e: some ForestDrawing) {
@@ -2013,6 +2089,10 @@ final class Renderer {
         if drawStrips && draws("trunk") {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:clip,every:every,far:distant(1,own.course.kind,trunk:true),
                         clean:clean(1,own.course.kind))
+        }
+        if draws("trunk") {
+            rims(own,ground,bottom,top,clip,without:here ? [] : gone)
+            wooden(1,own.course.kind)
         }
         if draws("boughs") {
             wooden(1,own.course.kind)
@@ -2062,7 +2142,7 @@ final class Renderer {
             if let other, other.place.origin.w >= 1 {trees.append((other.model.visitors,arrived ? pose.tree : pose.tree+1,SIMD3(other.place.origin.x,other.place.origin.y,other.place.origin.z)))}
             visitor.draw(encoder,trees:trees,pose:pose,frame:frame,volume:clip,height:pixels,shadow:near,after:near ? shade : main,soft:softState,solid:depthState)
         }
-        drawFinds(encoder,pose:pose)
+        drawFinds(encoder,pose:pose,near:near)
         guard draws("next") else {return}
         if !arrived {
             var view: ClipVolume? = clip
@@ -2092,6 +2172,7 @@ final class Renderer {
                 model.strips.draw(encoder,from:max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),to:row(part.high),
                                   eye:frame.eyeTime,shadow:near,place:place,volume:volume,sooner:sooner,far:distant(1,part.kind,trunk:true),
                                   clean:clean(1,part.kind))
+                rims(model,place,max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),row(part.high),volume)
                 wooden(1,part.kind)
                 model.wood.draw(encoder,place:place,volume:volume,every:every,far:distant(1,part.kind))
                 if !near {encoder.pipeline(main)}
@@ -2105,6 +2186,7 @@ final class Renderer {
         wooden(place.origin.w,model.course.kind,trunk:true)
         model.strips.draw(encoder,from:near ? 0 : rooted(place.origin.y,model.bark.grid.base),to:model.trunkTop,eye:frame.eyeTime,shadow:near,place:place,volume:clip,
                           far:distant(place.origin.w,model.course.kind,trunk:true),clean:clean(place.origin.w,model.course.kind))
+        rims(model,place,near ? 0 : rooted(place.origin.y,model.bark.grid.base),model.trunkTop,clip,without:here ? gone : [])
         wooden(place.origin.w,model.course.kind)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [],every:every,far:distant(place.origin.w,model.course.kind))
         if !near {encoder.pipeline(main)}
@@ -2139,31 +2221,23 @@ final class Renderer {
                       eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),fov:frame.upY.w,height:pixels,colour:colour)
     }
 
-    /// The finds in sight, each on its place on the bark.
-    private func finds(_ pose: ViewPose, _ bark: Bark) -> [(kind: Find.Kind, place: Placement)] {
+    /// The finds in sight, each on its place on the bark, on this tree and on the next.
+    private func lying(_ pose: ViewPose) -> [FindLight.Lying] {
+        guard pose.menu < 1, let own = model(pose.course) else {return []}
+        let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true, scale = Float(pixels)/(2*ViewPose.projectionScale(aspect:0.46))
+        var woods = [FindLight.Wood](), eye = pose.height
+        if let next = pose.next, let there = model(next.course) {
+            let foot = Flight.offset(top:pose.course.length,angle:next.angle)
+            woods.append(.init(finds:next.course.finds+(pose.dare?.beyond ?? []),bark:there.bark,foot:arrived ? .zero : foot,line:arrived ? 1 : 2))
+            if arrived {eye -= foot.y}
+            woods.append(.init(finds:pose.finds,bark:own.bark,foot:arrived ? -foot : .zero,line:arrived ? 2 : 1))
+        } else {woods.append(.init(finds:pose.finds,bark:own.bark,foot:.zero,line:1))}
         // From behind, the bark below the squirrel is in view too.
-        let lowest: Float = pose.chase > 0 ? -0.8 : -0.25
-        // Far enough ahead to go for them: 8.7 m at full speed, as far as the next row.
-        let highest = 4.2+1.3*max(0,pose.speed-Climb.Tuning.climbSpeed)
-        return pose.finds.filter {(lowest...highest).contains($0.height-pose.height)}.map { find in
-            let place = Course.radial(find.angle)*(bark.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            return (find.kind,Placement(origin:F4(place,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0],grow:Placement.on(1).grow))
+        var list = findLight.lying(woods,eye:eye,below:pose.crossing != nil ? 6 : pose.chase > 0 ? 0.8 : 0.25,scale:scale)
+        for (kind,place) in string(pose) {
+            list.append(.init(id:Int(place.spin.z),kind:kind,hangs:true,place:place,away:max(0,place.origin.y-eye)))
         }
-    }
-    /// The light about them, over the finished scene.
-    private func drawFindLight(_ encoder: some ForestDrawing, pose: ViewPose) {
-        guard draws("finds"), let own = model(pose.course) else {return}
-        let list = (pose.crossing == nil ? finds(pose,own.bark) : [])+string(pose).map {($0.kind,$0.place)}
-        if list.isEmpty {return}
-        encoder.depth(softState)
-        encoder.pipeline(showers.find)
-        for (kind,place) in list {
-            var place = place
-            place.part.y = UInt32(kind.rawValue)
-            encoder.mesh(finds[kind.rawValue].vertices,offset:0,place:place,wind:nil)
-            encoder.draw(.triangleStrip,count:4,instances:1)
-        }
-        encoder.depth(depthState)
+        return list
     }
 
     /// Dust.h counts them.
@@ -2191,37 +2265,32 @@ final class Renderer {
     }
 
     /// What is still there of the string that leads to a bolder landing: in the air, and on the bark of the next tree.
-    private func string(_ pose: ViewPose) -> [(kind: Find.Kind, hangs: Bool, place: Placement)] {
+    private func string(_ pose: ViewPose) -> [(kind: Find.Kind, place: Placement)] {
         // Further below the edge they are smaller than a pixel or two.
         guard let dare = pose.dare, let next = pose.next, pose.height > pose.course.length-32, pose.menu <= 0,
-              let there = model(next.course)?.bark else {return []}
+              model(next.course) != nil else {return []}
         let foot = Flight.offset(top:pose.course.length,angle:next.angle), arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
-        let own = arrived ? -foot : .zero, other = arrived ? .zero : foot
-        var list: [(Find.Kind,Bool,Placement)] = []
+        let own = arrived ? -foot : .zero
+        var list: [(Find.Kind,Placement)] = []
         for (find,p) in zip(dare.flown,Flight.string(dare,top:pose.course.length,landing:.init(height:Crossing.landingHeight,angle:next.angle))) where !pose.strung.contains(find.id) {
             // They turn a little on their threads.
             let turn = 0.5*sin(pose.time*0.7+Float(find.id)*2.1)
-            list.append((find.kind,true,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,1.5,Float(find.id),0),part:[3,0,0,0])))
-        }
-        if pose.crossing != nil, let here = model(pose.course)?.bark {
-            for find in dare.lead where !pose.strung.contains(find.id) {
-                let p = Course.radial(find.angle)*(here.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-                list.append((find.kind,false,Placement(origin:F4(p+own,1),spin:F4(find.angle,1.5,Float(find.id),0),part:[3,0,0,0],
-                                                       grow:Placement.on(arrived ? 2 : 1).grow)))
-            }
-        }
-        for find in dare.beyond {
-            let p = Course.radial(find.angle)*(there.radius(find.angle,find.height)-0.001)+SIMD3(0,find.height,0)
-            list.append((find.kind,false,Placement(origin:F4(p+other,1),spin:F4(find.angle,find.kind == .acorn ? 1.5 : 1.8,Float(find.id),0),part:[3,0,0,0],
-                                                   grow:Placement.on(arrived ? 1 : 2).grow)))
+            list.append((find.kind,Placement(origin:F4(p+own,1),spin:F4(find.angle+turn,find.kind == .acorn ? Dare.hanging : FindModels.size(find.kind),Float(find.id),0),part:[3,0,0,0])))
         }
         return list
     }
-    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose) {
-        for (kind,hangs,place) in string(pose) {(hangs ? hung : finds[kind.rawValue]).draw(encoder,place:place)}
+    private func drawFinds(_ encoder: some ForestDrawing, pose: ViewPose, near: Bool) {
+        // The sun's map reaches no further than this.
+        let list = draws("finds") ? lying(pose) : []
+        if !near && pose.crossing == nil {
+            let up = pose.cameFrom == nil ? 1 : max(0,min(1,(pose.height-Crossing.landingHeight)/2))
+            findLight.lightBark(encoder,list,share:up*up*(3-2*up),then:main,soft:softState,solid:depthState)
+        }
+        for one in list where !near || one.away < ClipVolume.sunReach {
+            (one.hangs ? hung : one.away > FindLight.plain ? findLight.far[one.kind.rawValue] : finds[one.kind.rawValue]).draw(encoder,place:one.place)
+        }
         guard pose.crossing == nil, let own = model(pose.course) else {return}
         let bark = own.bark
-        for (kind,place) in finds(pose,bark) {finds[kind.rawValue].draw(encoder,place:place)}
         // A paw that lands hard now and then kicks a few crumbs of bark loose.
         if let steps = pose.steps, pose.bounding > 0.5, pose.slip == 0, !pose.reduced {
             for paw in [Climb.Paw.rightHand,.leftFoot] {
@@ -2236,7 +2305,7 @@ final class Renderer {
         for hole in pose.broken where hole.age < 1.6 {
             let limb = pose.course.boughs[hole.limb]
             let place = Course.radial(limb.angle)*(Course.radius+0.05)+SIMD3(0,limb.height,0)
-            chips.draw(encoder,place:Placement(origin:F4(place,1),spin:F4(limb.angle,1.4,0,hole.age),part:[4,0,0,0],tone:own.course.tone,grow:Placement.on(1).grow))
+            chips.draw(encoder,place:Placement(origin:F4(place,1),spin:F4(limb.angle,1.4,0,hole.age),part:[4,1,0,0],tone:own.course.tone,grow:Placement.on(1).grow))
         }
     }
 
@@ -2260,15 +2329,20 @@ final class Renderer {
         }
         encoder.pipeline(main)
         bareCrowns = []
+        slippery(true)
         drawWorld(encoder, pose: pose, frame: frame, near: false)
-        if draws("snow") {
+        slippery(false)
+        func slippery(_ closed: Bool) {
+            guard draws("snow") else {return}
             let (own,other) = standing(pose), view = ClipVolume(frame,shadow:false)
-            snow.lay(encoder,own,foot:.zero,pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+            snow.lay(encoder,own,foot:.zero,pose:pose,frame:frame,volume:view,soft:softState,solid:depthState,closed:closed)
             if let (model,place) = other {
-                snow.lay(encoder,model,foot:SIMD3(place.origin.x,place.origin.y,place.origin.z),pose:pose,frame:frame,volume:view,soft:softState,solid:depthState)
+                snow.lay(encoder,model,foot:SIMD3(place.origin.x,place.origin.y,place.origin.z),pose:pose,frame:frame,volume:view,soft:softState,solid:depthState,closed:closed)
             }
+            if closed {encoder.pipeline(main)}
         }
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
+        if draws("fire") {fire.marks(encoder,pose:pose,soft:softState,solid:depthState)}
         if draws("moss"), let moss = standing(pose).own.moss(near:arrived ? pose.crossing!.leap.goal.height : pose.height,behind:pose.chase > 0) {
             encoder.pipeline(plants)
             encoder.mesh(moss.buffer, offset: moss.offset, place: .on(1), wind: nil)
@@ -2283,18 +2357,20 @@ final class Renderer {
         }
         // The sky comes after all that is solid, so that it is only worked out where it shows, and before
         // the soft things that lie over it.
-        if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, post: post(pose), sky: heaven)} else {heaven()}
+        if let stage, StageModel.holds(pose) {stage.draw(encoder)}
+        else if draws("far") {farWood.draw(encoder, pose: pose, frame: frame, post: post(pose), sky: heaven)} else {heaven()}
         if draws("twigs") {
             encoder.depth(softState)
             for crown in bareCrowns.reversed() {
-                snow.crown(encoder,crown.twigs,place:crown.place,frame:frame,volume:crown.volume,without:crown.gone)
+                snow.crown(encoder,crown.twigs,place:crown.place,frame:frame,volume:crown.volume,without:crown.gone,post:post(pose))
             }
         }
         encoder.depth(depthState)
         drawSquirrel(Sieve(encoder,open:false) {[squirrel] in $0 !== squirrel.pipelines[0]}, pose: pose, frame: frame.near, colour: main)
         bee.wings(encoder)
-        drawFindLight(encoder,pose:pose)
+        if draws("finds") {findLight.draw(encoder,lying(pose),pose:pose,air:showers.find,soft:softState,solid:depthState)}
         drawPuffs(encoder,pose:pose)
+        if draws("fire") {fire.draw(encoder,pose:pose,flight:flight(pose),bark:standing(pose).own.bark,soft:softState,solid:depthState)}
         // Only when the sun stands in the picture or just outside it, and not on the start screen.
         let sunward = frame.sun.w > 0.1 && draws("glow") ? simd_dot(frame.look,frame.light)-frame.look.w*frame.light.w-pose.menu : 0
         if draws("showers") {showers.draw(encoder, sky: frame.weather, rush: frame.focus.w, sunward: sunward, haze: -1-frame.laid.w)}
@@ -2317,6 +2393,7 @@ final class Renderer {
 
     /// Offscreen captures and the interactive view share the same two passes.
     func encode(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, aspect: Float) throws -> MTLCommandBuffer {
+        let pose = pose.staged
         guard let command = queue.makeCommandBuffer() else { throw Failure.encoding }
         command.label = "Climb"
         if let there = pass.colorAttachments[0].texture {pixels = lens?.tall(there.width,there.height) ?? there.height}
@@ -2324,6 +2401,8 @@ final class Renderer {
         if classicShadow == nil { classicShadow = shadow }
         var frame = uniforms(pose, aspect: aspect)
         trace(pose,frame:&frame,into:command)
+        let marks = ClassicMarks.now(device)
+        marks?.begin(command)
         let radii = radii(pose), both = Self.pair(frame)
         func bind(_ encoder: MTLRenderCommandEncoder) {
             encoder.setVertexBytes(both, length: Self.frames, index: 1)
@@ -2339,6 +2418,7 @@ final class Renderer {
         shadowCount?.begin()
         if let shadowCount {depth.visibilityResultBuffer = shadowCount.seen}
         #endif
+        marks?.measure(depth,"shadow",whole:true)
         guard let sun = command.makeRenderCommandEncoder(descriptor:depth) else { throw Failure.encoding }
         sun.label = "Contact and limb shadow"
         sun.setRenderPipelineState(shade)
@@ -2371,6 +2451,7 @@ final class Renderer {
         count?.begin()
         if let count {colour.visibilityResultBuffer = count.seen}
         #endif
+        marks?.measure(colour,"scene",whole:true)
         guard let render = command.makeRenderCommandEncoder(descriptor:colour) else { throw Failure.encoding }
         render.label = "Up the oak"
         render.setFragmentBytes(both,length:Self.frames,index:1)
@@ -2409,7 +2490,8 @@ final class Renderer {
                 (slot.startOfFragmentSampleIndex,slot.endOfFragmentSampleIndex) = (MTLCounterDontSample,9)
             }
             #else
-            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame)
+            try lens.encode(command,output,shadow:shadow,dapple:veils.map,crown:shadeOfWood,forest:&frame,
+                            begin:{marks?.measure($0,"lens")},finish:{marks?.measure($0,"film")})
             #endif
         }
         return command

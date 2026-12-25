@@ -294,7 +294,8 @@ extension Footing {
         guard climb.passed < limbs.count else {return 0}
         let to = limbs[climb.passed].height-climb.height
         let from = climb.passed > 0 ? climb.height-limbs[climb.passed-1].height : 9
-        let pace = max(climb.speed,Climb.Pace.first)
+        // The last turn begins `Drive.turn` before the row, and the wind is gone by then.
+        let pace = max(climb.speed,Climb.Pace.first), calm = climb.course.drive.rows > 4 ? Drive.turn+0.12 : Self.calm
         return Season.ease(0.3,1.2,from)*Season.ease(calm*pace,(calm+0.25)*pace,to)
     }
     /// Seconds before a row from which on no gust pushes.

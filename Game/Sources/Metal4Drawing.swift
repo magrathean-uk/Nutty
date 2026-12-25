@@ -9,6 +9,8 @@ final class PlaceList {
     static nonisolated(unsafe) var most = 0
     let buffer: MTLBuffer
     var count = 0
+    /// What the recorder wants to know: triangles, calls and groups of the object stage.
+    var triangles = 0, draws = 0, groups = 0
     init(_ device: MTLDevice) throws {
         guard let buffer = device.makeBuffer(length: Self.limit * MemoryLayout<Placement>.stride, options: .storageModeShared)
         else { throw Renderer.Failure.noBuffer }
@@ -45,12 +47,16 @@ private struct BoundDrawing: ForestDrawing {
         table.setAddress(wind?.gpuAddress ?? still, index: 4)
     }
     func indexed(_ buffer: MTLBuffer, count: Int, type: MTLIndexType, offset: Int, base: Int, instances: Int) {
+        guard count > 0, instances > 0 else { return }
+        places.triangles += count / 3 * instances; places.draws += 1
         encoder.drawIndexedPrimitives(primitiveType: .triangle, indexCount: count, indexType: type,
                                       indexBuffer: buffer.gpuAddress + UInt64(offset),
                                       indexBufferLength: buffer.length - offset, instanceCount: instances,
                                       baseVertex: base, baseInstance: 0)
     }
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
+        guard count > 0, instances > 0 else { return }
+        places.triangles += (type == .triangle ? count / 3 : max(0, count - 2)) * instances; places.draws += 1
         encoder.drawPrimitives(primitiveType: type, vertexStart: 0, vertexCount: count, instanceCount: instances)
     }
     func clusters(_ vertices: MTLBuffer, _ batch: ClusterBatch, wind: MTLBuffer?, threads: Int) {
@@ -58,6 +64,7 @@ private struct BoundDrawing: ForestDrawing {
         table.setAddress(batch.buffer.gpuAddress + UInt64(batch.places), index: 2)
         table.setAddress(wind?.gpuAddress ?? still, index: 4)
         table.setAddress(batch.buffer.gpuAddress + UInt64(batch.tasks), index: 5)
+        places.groups += batch.groups; places.draws += 1
         encoder.drawMeshThreadgroups(threadgroupsPerGrid: MTLSize(width: batch.groups, height: 1, depth: 1),
                                      threadsPerObjectThreadgroup: MTLSize(width: Clusters.size, height: 1, depth: 1),
                                      threadsPerMeshThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
@@ -128,6 +135,8 @@ final class Metal4Drawing: ModernDrawing {
     private var retired: [(textures: [MTLTexture], age: Int)] = []
     private var effects: Effects?
     private var currentScale: ScaledImage?
+    /// Marks of time for the recorder, or nothing.
+    private lazy var marks = Watch.marks ? Marks4(scene.device, pages: slots.count) : nil
 
     init(_ scene: Renderer, allowScaling: Bool) throws {
         self.scene = scene
@@ -195,11 +204,16 @@ final class Metal4Drawing: ModernDrawing {
 
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable?,
                 scaled: Bool, minimumDuration: Double?, completion: @escaping GPUCompletion) throws -> Double {
+        let pose = pose.staged
         guard let target = pass.colorAttachments[0].texture,
               let depth = pass.depthAttachment.texture else { throw Renderer.Failure.encoding }
         let slot = slots[next]
         let gate = slot.available
-        guard gate.wait(timeout: .now() + Presentation.patience(drawable)) == .success else { throw Renderer.Failure.busy }
+        Watch.lap(.pose)
+        guard gate.wait(timeout: .now() + Presentation.patience(drawable)) == .success else { Watch.lap(.semaphore); throw Renderer.Failure.busy }
+        Watch.lap(.semaphore)
+        let seen = Watch.frame, marks = seen == nil ? nil : marks, page = next
+        marks?.turn(page)
         var submitted = false
         defer { if !submitted { gate.signal() } }
         let image = selectImage(target: target, enabled: scaled)
@@ -238,6 +252,8 @@ final class Metal4Drawing: ModernDrawing {
         Renderer.pair(frame).withUnsafeBytes { slot.frame.contents().copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
         try attend(to: scene.trees)
         slot.places.count = 0
+        (slot.places.triangles, slot.places.draws, slot.places.groups) = (0, 0, 0)
+        var shot: (@Sendable () -> Void)?
         slot.table.setAddress(scene.radii(pose).gpuAddress, index: 3)
         do {
             let shadow = MTL4RenderPassDescriptor()
@@ -246,6 +262,7 @@ final class Metal4Drawing: ModernDrawing {
             shadow.depthAttachment.storeAction = .store
             shadow.depthAttachment.clearDepth = 1
             let sun = try drawing(slot, shadow, "Contact and limb shadow")
+            let sunMark = marks?.open(sun.encoder, "shadow", whole: true) ?? -1
             // Finish sampling last frame's shadow before overwriting it.
             // The squirrel's fur reads it in the vertex stage. The CPU-written frames stay separate.
             sun.encoder.barrier(afterQueueStages: Clusters.on(scene.device) ? [.vertex, .fragment, .object, .mesh] : [.vertex, .fragment], beforeStages: .fragment,
@@ -253,6 +270,8 @@ final class Metal4Drawing: ModernDrawing {
             sun.pipeline(scene.shade)
             sun.encoder.setDepthBias(0.0001, slopeScale: 1.2, clamp: 0.002)
             scene.drawWorld(sun, pose: pose, frame: frame, near: true)
+            marks?.close(sun.encoder, sunMark, whole: true)
+            seen?.put(slot.places.triangles, .shadowTriangles); seen?.put(slot.places.draws, .shadowDraws)
             sun.encoder.endEncoding()
 
             let view = MTL4RenderPassDescriptor()
@@ -277,6 +296,7 @@ final class Metal4Drawing: ModernDrawing {
                 view.depthAttachment.storeAction = .multisampleResolve
             }
             let oak = try drawing(slot, view, "Up the oak")
+            let oakMark = marks?.open(oak.encoder, "scene", whole: true) ?? -1
             // Fragment shading, and the fur at its vertices, sample the depth written by the sun pass.
             // With MetalFX, also wait for the previous scaler to finish
             // reading the shared colour input before it is rendered again.
@@ -289,22 +309,26 @@ final class Metal4Drawing: ModernDrawing {
                 oak.encoder.dispatchThreadsPerTile(MTLSize(width: oak.encoder.tileWidth, height: oak.encoder.tileHeight, depth: 1))
             }
             if let image, light == nil { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
+            marks?.close(oak.encoder, oakMark, whole: true)
+            seen?.drew(triangles: slot.places.triangles, draws: slot.places.draws, places: slot.places.count, groups: slot.places.groups, into: colourTarget)
             oak.encoder.endEncoding()
             if let lens = scene.lens {
                 scene.look(pose, frame, width: output.width, height: output.height)
-                try develop(lens, into: output, slot, then: image?.fence)
+                try develop(lens, into: output, slot, then: image?.fence, marks)
             }
             if let image { try image.present(on: command, target: target) }
+            if let seen, drawable != nil { shot = Watch.camera?.shoot(command, queue, target, seen, marks) }
         } catch {
             command.endCommandBuffer()
             throw error
         }
         command.endCommandBuffer()
         let didScale = image != nil
-        let options = MTL4CommitOptions()
+        let taken = shot, options = MTL4CommitOptions()
         options.addFeedbackHandler { [self] data in
             let result = GPUResult(start: data.gpuStartTime, end: data.gpuEndTime,
                                    error: data.error?.localizedDescription, scaled: didScale)
+            if let seen { seen.put(result.start, .chipStart); seen.put(result.end, .chipEnd); marks?.read(page, seen); taken?() }
             gate.signal()
             completion(result)
             withExtendedLifetime(self) {}
@@ -325,6 +349,7 @@ final class Metal4Drawing: ModernDrawing {
             if let minimumDuration { drawable.present(afterMinimumDuration: minimumDuration) }
             else { drawable.present() }
         }
+        Watch.lap(.build)
         return stamp
     }
 
@@ -364,12 +389,13 @@ final class Metal4Drawing: ModernDrawing {
     }
 
     /// The kernels of Lens.swift and the pass after them.
-    private func develop(_ lens: Lens, into output: MTLTexture, _ slot: Slot, then fence: MTLFence?) throws {
+    private func develop(_ lens: Lens, into output: MTLTexture, _ slot: Slot, then fence: MTLFence?, _ marks: Marks4? = nil) throws {
         slot.lens.contents().storeBytes(of: lens.frame, as: LensFrame.self)
         guard let end = lens.end(output.pixelFormat), let kernels = slot.command.makeComputeCommandEncoder() else { throw Renderer.Failure.encoding }
         kernels.label = "Lens"
         kernels.barrier(afterQueueStages: [.fragment, .tile], beforeStages: .dispatch, visibilityOptions: .device)
         kernels.setArgumentTable(slot.view)
+        let mark = marks?.open(kernels, "lens") ?? -1
         for (i, step) in lens.steps(shadow: shadowMap, dapple: scene.shadeOfLeaves, crown: scene.shadeOfWood).enumerated() {
             if step.waits && i > 0 { kernels.barrier(afterEncoderStages: .dispatch, beforeEncoderStages: .dispatch, visibilityOptions: .device) }
             for (index, texture) in step.from { slot.view.setTexture(texture.gpuResourceID, index: index) }
@@ -377,6 +403,7 @@ final class Metal4Drawing: ModernDrawing {
             kernels.setComputePipelineState(step.state)
             kernels.dispatchThreads(threadsPerGrid: step.grid, threadsPerThreadgroup: Lens.Step.group)
         }
+        marks?.close(kernels, mark)
         kernels.endEncoding()
         let pass = MTL4RenderPassDescriptor()
         pass.colorAttachments[0].texture = output
@@ -385,11 +412,13 @@ final class Metal4Drawing: ModernDrawing {
         guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
         encoder.label = "Film"
         encoder.barrier(afterQueueStages: [.dispatch, .fragment], beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+        let filmMark = marks?.open(encoder, "film") ?? -1
         for (index, texture) in end.from { slot.view.setTexture(texture.gpuResourceID, index: index) }
         encoder.setArgumentTable(slot.view, stages: [.vertex, .fragment])
         encoder.setRenderPipelineState(end.state)
         encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
         if let fence { encoder.updateFence(fence, afterEncoderStages: .fragment) }
+        marks?.close(encoder, filmMark)
         encoder.endEncoding()
     }
 

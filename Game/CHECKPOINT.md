@@ -1,5 +1,38 @@
 # Development checkpoint
 
+## 25 December 2026, evening · what the owner found on the phone
+
+The owner played the build of 14:20 on hard and from behind, on an iPhone 17 Pro Max, and gave a list. Everything on it is built.
+
+| What was wrong or asked for | What there is now | Where |
+| --- | --- | --- |
+| 25 to 45 pictures a second | The wood is drawn at 1.9 million points and brought to the size of the screen by the lens. A dry day has pixels of its own. Leaves, needles and the ring are chosen in clusters by the graphics chip. A phone that is late gives up one thing after another, from what the eye misses least. | [Lens.h](Sources/Lens.h), [Kinds.h](Sources/Kinds.h), [Clusters.swift](Sources/Clusters.swift), [Thrift.swift](Sources/Thrift.swift) |
+| No numbers from the phone | A recorder in builds made with `NUTTY_DIAGNOSTICS=YES`: every picture's times by stage, every second's state, all events, films of what looked wrong. | [Recorder.swift](Sources/Recorder.swift), [phone-read.sh](Tools/phone-read.sh), [phone-draw.sh](Tools/phone-draw.sh) |
+| Hard was easy | Rows closer together, walls of two limbs, less warning, two hearts, more slip and stronger gusts. | `Tempo` and `Drive` in [World.swift](Sources/World.swift), [Forest.swift](Sources/Forest.swift) |
+| Finds hard to see | Larger, with a glow of their own that falls on the bark. | [FindModels.swift](Sources/FindModels.swift), [Finds.h](Sources/Finds.h) |
+| A fireball | A burning clot of resin, very rare. The squirrel burns, limbs burst, fire lights the wood, the coat is singed and grows back. Sound for each part of it. | [Fire.swift](Sources/Fire.swift), [Fire.h](Sources/Fire.h), [Singe.h](Sources/Singe.h), [Embers.swift](Sources/Embers.swift) |
+| Trees cut with a knife | Rims: the outline of trunk and limbs has the relief of its bark, on the start screen too. | [Rim.swift](Sources/Rim.swift), [Rim.h](Sources/Rim.h) |
+| Glitches in Options | One oak for the start screen at every pace. | [Session.swift](Sources/Session.swift) |
+| Footmarks in snow | Each paw presses its own, with snow pushed to the side. | [Snow.h](Sources/Snow.h) |
+
+Also new: two trees to choose from in a leap, wet moss with three sorts of shoots, clear ice with cracks, single wet leaves, the sounds of the whole year.
+
+| Measured on the phone | GPU, median | 95% | shown |
+| --- | --- | --- | --- |
+| Build of 14:20, two samples | 22.5 ms | | 44.6 pictures a second |
+| Build of 15:30, four samples | 14.0 ms | 18.5 ms | 58.6 pictures a second, 102 of 3,342 late |
+
+| Measured on an M3 Pro at 1.55 million points, four samples | median | 95% |
+| --- | --- | --- |
+| Through its eyes | 4.73 ms | 5.13 ms |
+| From behind, and while it burns | 5.36 and 6.46 ms | 5.72 and 7.19 ms |
+| Leap, through its eyes and from behind | 4.50 and 4.15 ms | 5.12 and 5.53 ms |
+| Start screen | 4.32 ms | 4.36 ms |
+
+The rules were proved again for all three paces on a machine with 32 cores: 284,112 checks of the climb, every forest, and 75 million of the weather. On hard a model of the owner lasts 87 s at the median.
+
+**Not known.** How the newest build runs on the phone, and how the fire sounds to somebody who listens.
+
 ## 25 December 2026, day · a whole year in one wood
 
 The owner set the goal: build everything in the plans, real life first. Some thirty parts were made side by side, each in files of its own, and joined one after another.

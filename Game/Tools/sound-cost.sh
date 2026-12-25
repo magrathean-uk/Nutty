@@ -8,13 +8,13 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 # Every folder is built from the files that it names itself, so that an older one still builds.
 build() {
-    local audio=(WoodlandAudio) scene; [[ -f $1/YearSounds.swift ]] && audio+=(YearSounds)
+    local audio=(WoodlandAudio) scene; [[ -f $1/YearSounds.swift ]] && audio+=(YearSounds); [[ -f $1/Embers.swift ]] && audio+=(Embers)
     scene=$(cd "$1/.." && Tools/scene.sh)
     (cd "$1/.." && xcrun swiftc -O -swift-version 6 -j 3 -D AUDIO_PROOF $3 -parse-as-library $scene $(printf 'Sources/%s.swift ' "${audio[@]}") "$p/SoundCost.swift" -o "$2")
 }
 cp Tests/SoundCost.swift "$p/"
 mkdir -p "$p/now/Tools"; cp -R Sources "$p/now/"; cp Tools/scene.sh "$p/now/Tools/"
-build "$p/now/Sources" "$p/new" "-D YEAR" & a=$!
+build "$p/now/Sources" "$p/new" "-D YEAR -D FIRE" & a=$!
 if [[ -n ${1:-} ]]; then build "$1" "$p/old" "${OLD_FLAGS:-}"; fi
 wait $a
 # One after the other, twice (MORE_ROUNDS="3 4" for more), so that neither has the machine to itself.

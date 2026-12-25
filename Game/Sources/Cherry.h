@@ -94,7 +94,7 @@ inline void cherrySurface(thread Surface& s,Raster i,Spot at,constant Frame& f,f
     float range=length(f.eyeTime.xyz-i.world);
     const bool beech=habit.y>5.f;
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
-    float foot=i.kind<.5f ? 1.f : smoothstep(.40f,.62f,i.rim);
+    float foot=i.kind<.5f ? 1.f : webbed(i.rim);
     float2 piece=float2(fract(habit.w*5.17f+.3f),fract(habit.w*3.7f+.2f));
     Wood w{};
     if(foot<1.f) {
@@ -113,6 +113,12 @@ inline void cherrySurface(thread Surface& s,Raster i,Spot at,constant Frame& f,f
         lie.thick=i.rim>0.f ? .13f : clamp(i.uv.z,.002f,.3f);
         lie.damp=.26f*smoothstep(.35f,1.f,N.y)*smoothstep(.02f,.07f,lie.thick)-.05f;
         lie.hue=-.12f;
+        if(i.rim>0.f) {
+            // Its tone goes over into that of the trunk along the whole web, well before the pattern does.
+            float near=smoothstep(0.f,.55f,i.rim), x=i.uv.z*6.2831853f, wave=.5f*sin(x+.43f*own.y+9.f*habit.w)+.5f*sin(2.f*x-.29f*own.y);
+            lie.hue=mix(-.12f,.22f*(1.f-smoothstep(1.f,16.f,own.y))+.20f*wave-.10f,near);
+            lie.damp=mix(float(lie.damp),float(mossSide(own.xz)),near);
+        }
         constexpr float2 tall=float2(1.f,18.f/marksTall);
         w=cherryWood(marks,d,lie,i.uv.xy*tall+piece,at.tx*tall,at.ty*tall,.25f*smoothstep(.09f,.14f,lie.thick)-.12f,beech,N,V,L,range);
     }
@@ -140,11 +146,22 @@ inline void cherrySurface(thread Surface& s,Raster i,Spot at,constant Frame& f,f
         float rugged=1.f-smoothstep(-.5f,3.6f+1.1f*wave+.6f*sin(3.f*x+1.3f*y),y);
         rugged=max(rugged-.18f,.45f*smoothstep(.10f,.7f,trunk ? i.rim : 0.f));
         Wood root=cherryWood(marks,d,lie,float2(turn,-y/marksTall)+piece,float2(turns.x,-ys.x/marksTall),float2(turns.y,-ys.y/marksTall),rugged,beech,N,V,L,range);
-        w.colour=mix(w.colour,root.colour,foot);
-        w.normal=normalize(mix(w.normal,root.normal,foot));
-        w.dark=mix(w.dark,root.dark,foot);
-        w.roughness=mix(w.roughness,root.roughness,foot);
-        w.sun=mix(w.sun,root.sun,foot);
+        if(trunk) {
+            // On a beech the ridge is a thin black moustache, on a cherry a rough brown weal.
+            if(i.uv.z<-.002f)crotched(root,d,-10.f*i.uv.z,10.f*i.uv.w,beech ? .0060f : .0088f,beech ? float3(.030f,.028f,.023f) : float3(.060f,.038f,.030f),beech ? .12f : .2f,
+                                      float2(i.uv.x*1.885f,own.y),float2(at.tx.x*1.885f,at.dx.y),float2(at.ty.x*1.885f,at.dy.y),N,-up);
+        } else {
+            // Under a limb smooth bark is pushed into folds, and they run round its foot.
+            float arc=.13f*(1.f-i.rim), wave=sin(arc*430.f+1.6f*sin(arc*90.f+5.f*own.y)+1.3f*sin(turn*37.f)), low=smoothstep(.1f,.8f,-N.y)*smoothstep(.25f,.6f,i.rim);
+            root.normal=normalize(root.normal+lie.B*(.16f*low*wave));
+            root.colour*=1.f-.14f*low*smoothstep(.2f,1.f,-wave);
+        }
+        float won=webWon(foot,root.high,w.high);
+        w.colour=mix(w.colour,root.colour,won);
+        w.normal=normalize(mix(w.normal,root.normal,won));
+        w.dark=mix(w.dark,root.dark,won);
+        w.roughness=mix(w.roughness,root.roughness,won);
+        w.sun=mix(w.sun,root.sun,won);
     }
     s.base=w.colour;
     s.normal=w.normal;

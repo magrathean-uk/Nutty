@@ -173,7 +173,7 @@ inline SquirrelLight armLight(float direct,float3 p,constant Frame& f) {
 // A low sun or a violet sky must not turn russet into red. Rain darkens it.
 inline float3 armTint(float3 base,constant Frame& f) {
     float grey=dot(base,float3(.25f,.62f,.13f));
-    base=mix(float3(grey),base,.60f)*.86f;
+    base=mix(float3(grey),base,.92f)*.86f;
     base=mix(base,grey*float3(1.40f,.98f,.55f),.70f*reddening(f));
     return base*(1.f-.36f*f.weather.y);
 }
@@ -206,8 +206,9 @@ inline ArmDye armDye(float along,float inner) {
     float hand=smoothstep(1.75f,3.3f,along);
     ArmDye d;
     d.root=mix(float3(66,47,38),float3(48,38,33),hand)/255.f;
-    d.far=mix(float3(140,88,64),float3(92,68,55),hand)/255.f;
-    d.far=mix(d.far,float3(168,142,116)/255.f,.55f*inner*smoothstep(2.f,.9f,along));
+    // As the arms of the whole body in coatPattern: red above, darker to the fingers.
+    d.far=mix(float3(142,80,52),float3(96,62,45),hand)/255.f;
+    d.far=mix(d.far,float3(214,198,172)/255.f,.85f*inner*smoothstep(2.f,.9f,along));
     return d;
 }
 // The way the hair lies in the resting arm, from the shoulder to the claws. Chart in Paws.swift.
@@ -300,6 +301,7 @@ fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& wood [[bu
     float deep=saturate(1.65f*tone-.08f)*mix(.70f,1.f,smoothstep(0.f,.6f,t));
     FurPlace h={T,out,V,t,deep*mix(.62f,1.f,float(i.open)),float(i.open)*mix(.60f,1.f,tone),own,.45f};
     float3 lit=furLight(h,base,i.world,l,f);
+    if(f.flame.w>0.f)lit+=fireLeaf(i.world,N,base,base*.2f,f)*deep;
     if(wet>0.f)lit+=f.skylight.xyz*(wet*.030f*pow(saturate(1.f-abs(dot(T,normalize(V+f.upY.xyz)))),18.f)*t*tone);
     lit=armFinish(armNight(lit,N,V,f),f);
     if(burnt)lit+=singeLight(singeCoal(i.singe,i.breath,i.rest,t,tone),f);
@@ -364,6 +366,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     }
     FurPlace h={c.lock.way,N,c.view,t,mix(.74f,1.f,smoothstep(.1f,.7f,t))*mix(.62f,1.f,open),open*.85f,c.lock.own,.8f};
     float3 lit=furLight(h,base,c.p,l,f);
+    if(f.flame.w>0.f)lit+=fireLeaf(c.p,N,base,base*.3f,f)*(.35f+.65f*t);
     // Water on the coat holds a cold line of sky.
     if(f.weather.y>0.f)lit+=f.skylight.xyz*(f.weather.y*.07f*pow(saturate(1.f-abs(dot(c.lock.way,normalize(c.view+f.upY.xyz)))),18.f)*step(.62f,c.lock.own)*t);
     o.colour=half3(armNight(lit,N,c.view,f));

@@ -1,11 +1,12 @@
 #!/bin/bash
-# A minute of the year to listen to: the game's own sound, and its spectrogram running along as the picture.
-#   Tools/year-film.sh <output folder> [names, or all] [speaker, headphones or both]
+# A minute of the year, or twenty seconds with a fire, to listen to: the game's own sound, and its spectrogram running along as the picture.
+#   Tools/year-film.sh <output folder> [names, all or fire] [speaker, headphones or both]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p "$1"
 to=$(cd "$1" && pwd) names=${2:-summer-morning autumn-gale winter-night} ears=${3:-speaker}
 [[ $names == all ]] && names="spring-dawn summer-morning autumn-gale winter-night thaw"
+[[ $names == fire ]] && names="fire-summer fire-snow fire-rain"
 [[ $ears == both ]] && ears="speaker headphones"
 p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
@@ -13,7 +14,7 @@ trap 'rm -rf "$p"' EXIT
 # From a copy, so that the build is not disturbed by an edit.
 cp -R Sources Tests Tools "$p/"
 ln -s "$PWD/Assets" "$p/Assets"
-(cd "$p" && xcrun swiftc -O -swift-version 6 -j 4 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/YearFilm.swift -o "$p/film")
+(cd "$p" && xcrun swiftc -O -swift-version 6 -j 4 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/YearFilm.swift -o "$p/film")
 one() {
     local wav="$p/$1-$2.wav"
     "$p/film" Assets "$p" "$1" "$2" > "$to/$1-$2.txt"
@@ -23,8 +24,9 @@ one() {
     [[ -z ${SOUND_KEEP:-} ]] || cp "$wav" "$to/"
 }
 scene() {
-    local seed from wav="$p/$1-speaker.wav"
-    read -r _ seed from < <(grep '^place' "$to/$1-speaker.txt")
+    local seed from second long wav="$p/$1-speaker.wav"
+    read -r _ seed from second long < <(grep '^place' "$to/$1-speaker.txt")
+    [[ $1 != fire-* ]] || export REPLAY_SPAN="$second,$long"
     REPLAY_ENDLESS=$seed REPLAY_YEAR="$from,0.16667" REPLAY_TREES=99 FRAME_WIDTH=${FRAME_WIDTH:-604} FRAME_HEIGHT=${FRAME_HEIGHT:-1312} NUTTY_FFMPEG=$(command -v ffmpeg) "$p/Tools/inspect.sh" "$p/$1"
     ffmpeg -nostdin -y -loglevel error -i "$p/$1/Endless-$seed.mp4" -i "$wav" -map 0:v -map 1:a -c:v hevc_videotoolbox -b:v 4M -tag:v hvc1 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest "$to/$1.mp4"
     rm -f "$to/$1-speaker.mp4"

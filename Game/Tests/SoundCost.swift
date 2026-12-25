@@ -20,6 +20,12 @@ struct SoundCost {
         var full = Surroundings(wet: 1, night: 0.8, spring: 1, dawn: 1)
         (full.near, full.gust, full.crown, full.wind, full.naked, full.year, full.hour, full.height, full.fog) = (1, 1, 1, 0.8, 0.8, 0.3, 5, 10, 0.3)
         states += [("year", full, false), ("year", full, true)]
+        // And a fire in the rain, with all its pops.
+        #if FIRE
+        var burning = Surroundings(rain: 1, wet: 1)
+        (burning.heat, burning.flames) = (1, 4)
+        states += [("fire", burning, false), ("fire", burning, true)]
+        #endif
         #endif
         for (name, around, phones) in states {
             #if SOUND_BEFORE

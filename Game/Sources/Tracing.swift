@@ -1,4 +1,5 @@
 import MetalKit
+import os
 import simd
 
 /// Whether light is followed by rays here. A simulator says that it can, and then takes minutes for one tree.
@@ -18,8 +19,12 @@ private enum Rays {
 final class LightTracer: @unchecked Sendable {
     /// Rays for each corner. They are the same ones everywhere, so more would only smooth, not calm.
     private static let trunkRays: UInt32 = 192, limbRays: UInt32 = 96, sunRays: UInt32 = 16
-    /// Every so many rows and columns of the trunk, and corners in one go. A small go lets a picture in between.
+    /// Every so many rows and columns of the trunk, and corners in one go.
     private static let rows = 4, columns = 3, go = 16_384
+    /// While somebody plays, the chip has something better to do: it is taken for so many seconds at a stretch and then
+    /// left alone for at least so long. On an iPhone 17 Pro Max a whole go stood in the way of a picture for 70 ms, right
+    /// after a landing, and there is half a minute until the tree is needed.
+    private static let bite = 0.0015, rest = 0.004
     /// How far a ray looks, in metres. What is further away belongs to the wood round about.
     private static let reach: Float = 7
     /// All open sky, nothing thrown back.
@@ -55,6 +60,8 @@ final class LightTracer: @unchecked Sendable {
         (self.queue,self.limbs,self.trunk,self.spread,self.shade) = (queue,limbs,trunk,spread,shade)
     }
 
+    /// True while a player waits for a tree. The class of a thread does not tell that to work that has begun.
+    static let hurry = OSAllocatedUnfairLock(initialState:false)
     struct Wood {
         /// The packed trunk: eight words a corner, `rows` rows above the first.
         let trunk: MTLBuffer, rows: Int
@@ -75,8 +82,15 @@ final class LightTracer: @unchecked Sendable {
         guard let sunList = device.makeBuffer(bytes:suns,length:suns.count*16) else {return}
         (job.sun.x,job.sun.y) = (low,Float(suns.count))
         job.grid = SIMD4(UInt32(wood.rows),UInt32(span),UInt32(Self.rows),UInt32(Self.columns))
+        // Whoever waits for a tree asks at a higher class.
+        let calm = qos_class_self().rawValue <= QOS_CLASS_UTILITY.rawValue
         func run(_ state: MTLComputePipelineState, _ count: Int, _ structure: MTLAccelerationStructure, _ bind: (MTLComputeCommandEncoder) -> Void) {
-            for first in stride(from:0,to:count,by:Self.go) {
+            var first = 0, go = calm ? 512 : Self.go
+            while first < count {
+                // Somebody may have begun to wait in the middle of it.
+                let calm = calm && !Self.hurry.withLock {$0}
+                if !calm {go = Self.go}
+                let many = min(go,count-first)
                 autoreleasepool {
                     guard let command = queue.makeCommandBuffer(), let e = command.makeComputeCommandEncoder() else {return}
                     job.count.x = UInt32(count)
@@ -88,12 +102,19 @@ final class LightTracer: @unchecked Sendable {
                     e.setBuffer(wood.order,offset:0,index:3)
                     e.setBuffer(sunList,offset:0,index:6)
                     bind(e)
-                    e.dispatchThreads(MTLSize(width:min(Self.go,count-first),height:1,depth:1),
+                    e.dispatchThreads(MTLSize(width:many,height:1,depth:1),
                                       threadsPerThreadgroup:MTLSize(width:state.threadExecutionWidth,height:1,depth:1))
                     e.endEncoding()
                     command.commit()
                     command.waitUntilCompleted()
+                    if calm {
+                        // As many corners as the chip does in one bite. It never more than doubles.
+                        let took = max(1e-5,command.gpuEndTime-command.gpuStartTime)
+                        go = max(256,min(Self.go,2*many,Int(Double(many)*Self.bite/took)))
+                        Thread.sleep(forTimeInterval:max(Self.rest,took))
+                    }
                 }
+                first += many
             }
         }
         job.count.y = Self.trunkRays
@@ -271,10 +292,10 @@ final class ContactTracer {
         }
     }
 
-    /// Before the picture that reads the maps.
-    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, crown: MTLTexture, dapple: MTLTexture) {
+    /// Before the picture that reads the maps. Says whether there was anything to follow.
+    func encode(_ command: MTLCommandBuffer, skins: [Skin], laps: [Lap], frame: ForestFrame, radii: MTLBuffer, crown: MTLTexture, dapple: MTLTexture) -> Bool {
         let corners = skins.reduce(0) {$0+$1.count}
-        guard corners > 0, !laps.isEmpty else {return}
+        guard corners > 0, !laps.isEmpty else {return false}
         func descriptor(_ skin: MTLBuffer?) -> MTLPrimitiveAccelerationStructureDescriptor {
             let triangles = MTLAccelerationStructureTriangleGeometryDescriptor()
             (triangles.vertexBuffer,triangles.vertexStride,triangles.vertexFormat,triangles.triangleCount) = (skin,12,.float3,corners/3)
@@ -284,7 +305,7 @@ final class ContactTracer {
             return whole
         }
         if shapes[corners] == nil {shapes[corners] = Shape(device,corners:corners,descriptor:descriptor)}
-        guard let shape = shapes[corners] else {return}
+        guard let shape = shapes[corners] else {return false}
         turn = (turn+1)%Self.copies
         let skin = shape.skins[turn], scratch = shape.scratch[turn], structure = shape.posed[turn]
         func compute(_ mark: Int) -> MTLComputeCommandEncoder? {
@@ -301,7 +322,7 @@ final class ContactTracer {
         #if PROFILE_SCENE
         self.skin = skin
         #endif
-        guard let e = compute(0) else {return}
+        guard let e = compute(0) else {return false}
         var frame = frame
         e.label = "Skin of the animal"
         e.setComputePipelineState(pose)
@@ -322,16 +343,16 @@ final class ContactTracer {
         e.endEncoding()
         let whole = descriptor(skin)
         if !shape.built {
-            guard let b = command.makeAccelerationStructureCommandEncoder() else {return}
+            guard let b = command.makeAccelerationStructureCommandEncoder() else {return true}
             b.build(accelerationStructure:shape.first,descriptor:whole,scratchBuffer:scratch,scratchBufferOffset:0)
             b.endEncoding()
             shape.built = true
         }
-        guard let b = command.makeAccelerationStructureCommandEncoder() else {return}
+        guard let b = command.makeAccelerationStructureCommandEncoder() else {return true}
         b.refit(sourceAccelerationStructure:shape.first,descriptor:whole,destinationAccelerationStructure:structure,
                 scratchBuffer:scratch,scratchBufferOffset:0)
         b.endEncoding()
-        guard let t = compute(2) else {return}
+        guard let t = compute(2) else {return true}
         let rays = Self.steps[max(0,min(Self.most,step))], maps = list[turn]
         t.label = "Light under the animal"
         t.setBytes(&frame,length:MemoryLayout<ForestFrame>.stride,index:1)
@@ -365,5 +386,6 @@ final class ContactTracer {
                               threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
         }
         t.endEncoding()
+        return true
     }
 }

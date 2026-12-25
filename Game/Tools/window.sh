@@ -5,7 +5,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty-window.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 root="$p/Window.app/Contents"
 mkdir -p "$root/MacOS" "$root/Resources"
-cp Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Window</string><key>CFBundleIdentifier</key><string>dev.nutty.presentation-test</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
@@ -14,5 +14,5 @@ Tools/mac-shaders.sh "$p" "$root/Resources"
 flags=(-D PRESENTATION_TEST)
 if [[ ${KEYBOARD_TEST:-0} == 1 ]]; then flags+=(-D KEYBOARD_TEST); fi
 xcrun swiftc -O -swift-version 6 -j 3 "${flags[@]}" -parse-as-library \
-  $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,RunLog,Rehearsal,Records,Goals,Coats,Options}.swift Tests/Window.swift -o "$root/MacOS/Window"
+  $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,Session,HandSteering,PoseTiming,Tilt,WoodlandAudio,YearSounds,Embers}.swift Sources/{Recorder,RecorderJournal,RecorderFilm,RecorderCamera,RecorderHands,SampleRun,RunRecord,RunLog,Rehearsal,Records,Goals,Coats,Options}.swift Tests/Window.swift -o "$root/MacOS/Window"
 "$root/MacOS/Window"

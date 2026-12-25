@@ -17,6 +17,7 @@ import os
 /// `claws.wav`, `leaves.wav` and `creak.wav` are close studies of claws, of leaves and of a bough.
 /// `needles.wav` and `dawn.wav` are loops, `robin.wav`, `bee.wav` and `snow.wav` single sounds.
 /// `birds.wav` holds single far calls, five seconds each. Without it no bird calls by itself.
+/// Any of them may also be an `.m4a`, which is a sixth of the size. It is unpacked once, while loading.
 final class WoodlandAudio {
     private let conductor = Conductor()
 
@@ -283,6 +284,8 @@ struct ContactSurface: Equatable, Sendable {
 struct ContactCues {
     enum Voice {
         case grips, scrapes, impacts, finds, moments, calls
+        /// Limbs that burst in the fire, beside the crack itself.
+        case embers
         /// Players taken in turn, each cutting off its own previous sound.
         var players: Int {
             switch self {
@@ -292,14 +295,14 @@ struct ContactCues {
             case .impacts: return 3
             case .finds: return 6
             case .moments: return 3
-            case .calls: return 2
+            case .calls, .embers: return 2
             }
         }
     }
 
     struct Cue {
         let buffer: AVAudioPCMBuffer
-        let volume: Float
+        var volume: Float
         let voice: Voice
         /// Turns a sound rendered in the middle towards one ear, from -1 to 1.
         var side: Float = 0
@@ -341,6 +344,13 @@ struct ContactCues {
     mutating func cue(_ contact: Contact, _ surface: ContactSurface, at now: TimeInterval, speed: Float,
                       rush: Float = 0, boosted: Bool = false, wet: Float = 0, ground: Surroundings = Surroundings(),
                       from bank: SoundBank) -> Cue? {
+        var cue = chosen(contact, surface, at: now, speed: speed, rush: rush, boosted: boosted, wet: wet, ground: ground, from: bank)
+        // The bark draws back from a fire. A blow does not.
+        if contact != .collision && contact != .finish { cue?.volume *= ground.aside }
+        return cue
+    }
+    private mutating func chosen(_ contact: Contact, _ surface: ContactSurface, at now: TimeInterval, speed: Float,
+                                 rush: Float, boosted: Bool, wet: Float, ground: Surroundings, from bank: SoundBank) -> Cue? {
         let wet = surface.known ? surface.wet : wet
         switch contact {
         case .left, .right:
@@ -606,7 +616,7 @@ struct FarCalls {
         let first = random.index(bank.calls.count)
         guard let call = (0 ..< bank.calls.count).map({ (first + $0) % bank.calls.count }).first(where: { clock - heard[$0, default: -99] > 60 }) else { return nil }
         heard[call] = clock
-        return ContactCues.Cue(buffer: bank.calls[call], volume: random.range(0.05, 0.13) * (1 - 0.6 * around.fog), voice: .calls,
+        return ContactCues.Cue(buffer: bank.calls[call], volume: random.range(0.05, 0.13) * (1 - 0.6 * around.fog) * around.aside, voice: .calls,
                                side: random.range(-0.9, 0.9))
     }
 }
@@ -644,6 +654,7 @@ extension Surroundings {
         height = pose.course.ground + pose.height
         // One hears it again once the new trunk is there.
         if pose.crossing != nil { near = abs(1 - 2 * over) }
+        burn(pose.blaze, finds: pose.crossing == nil && pose.menu <= 0 ? pose.finds : [], height: pose.height, angle: pose.angle)
     }
 
     /// What the year sounds like where the squirrel is. `rainAhead` is the shower that has reached the next crowns.
@@ -682,7 +693,8 @@ extension Ascent {
                     return (.acorn(step:step),side(find.angle))
                 case .heart: return (.heart,side(find.angle))
                 case .speed: return (.speed,side(find.angle))
-                case .fireball: return (.charge,side(find.angle))
+                // Its sound is that of the fire, which comes with it.
+                case .fireball: return nil
                 }
             case .trail: return (.trail,0)
             case .hurt(let left): return left > 0 ? (.slip,climb.contactSide) : nil
@@ -691,6 +703,7 @@ extension Ascent {
             case .leapt: return (.leap,0)
             case .landed: return (.land,0)
             case .ended: return (.ended,0)
+            case .fire(let on): return on ? (.charge,0) : nil
             case .contact, .boost: return nil
             }
         }
@@ -792,6 +805,10 @@ struct Surroundings: Equatable, Sendable {
     var height: Float = 40
     /// Where the year is and what the clock says, as `Season` and `Daylight` count. They choose the birds.
     var year: Float = 1.7, hour: Float = 12
+    /// The fire on the squirrel as `Blaze` has it: how hot, seconds until the last flame is out, and embers in the hair.
+    var heat: Float = 0, flames: Float = 0, embers: Float = 0
+    /// A clot of burning resin on the bark close by, in metres from the foot of the tree.
+    var clot: SIMD3<Float>?
 
     init(rain: Float = 0, wet: Float = 0, night: Float = 0, pine: Float = 0, birch: Float = 0,
          snow: Float = 0, crust: Float = 0, packed: Float = 0, ice: Float = 0, thaw: Float = 0,
@@ -841,6 +858,8 @@ struct MixLevels {
     /// Seconds to leave the wood behind in a leap, and for it to come back on landing.
     private static let takeOff: Float = 0.3, landing: Float = 0.4
     private(set) var aloft: Float = 0
+    /// Seconds for which the mix has been held down.
+    private var held: Float = 0
     private var swell: Float = 0
     private var surge: Float = 0
     private var turn: Float = 0, coming: Float = 0, cover: Float = 0, open: Float = 0
@@ -863,14 +882,16 @@ struct MixLevels {
     var dusk: Float { wood * hush * (1 - 0.3 * around.night) }
     /// Rain drowns most of the small sounds of the night.
     var nightBed: Float { 0.24 * around.night * (1 - 0.45 * around.snow) * (1 - 0.6 * around.rain) * (1 - lift) }
+    /// It rains on between the trees, but there are no leaves about the head for it to drum on.
+    private var inAir: Float { 1 - 0.5 * lift }
     /// Drops close to the ears. They follow the rain on the crown, and a few linger on after it.
-    var patter: Float { max(0.35 * Self.ease(through / 0.3), 0.07 * dripping * around.wet) * (1 - lift) }
+    var patter: Float { max(0.35 * Self.ease(through / 0.3), 0.07 * dripping * around.wet) * inAir }
     /// Heavier rain is many more drops before it is louder ones.
-    var downpour: Float { 0.57 * Self.ease((around.rain - 0.1) / 0.8) * (1 - lift) }
+    var downpour: Float { 0.57 * Self.ease((around.rain - 0.1) / 0.8) * inAir }
     /// The crown overhead. It is heard as soon as the rain begins, before a drop comes through.
     var wash: Float {
         let first = max(0, Self.ease(max(around.rain, around.rainAhead) / 0.25) - Self.ease(through / 0.25))
-        return (0.48 * around.rain * around.rain + 0.17 * first) * (1 - lift)
+        return (0.48 * around.rain * around.rain + 0.17 * first) * inAir
     }
     /// Leaves within reach, with the gust that is here.
     var leaves: Float { stir * (around.oak + 0.12 * (1 - around.oak)) * (1 - around.bare) * (1 - 0.4 * around.autumn) }
@@ -922,23 +943,36 @@ struct MixLevels {
     /// Every loop with its level in one ear, in the order the graph plays them.
     func beds(_ bank: SoundBank, _ weather: WeatherLoops, channel: Int) -> [(loop: AVAudioPCMBuffer, level: Float)] {
         var levels = gains
-        levels[2] = airLevel(channel)
+        // The same share of what the graph plays there, which has given way like all the others.
+        levels[2] *= ear(channel)
         return zip(bank.beds + weather.beds, levels).map { ($0, $1) }
+    }
+    /// The first three of them, which every climb has.
+    func dry(_ channel: Int) -> [Float] {
+        let levels = gains
+        return [levels[0], levels[1], levels[2] * ear(channel)]
     }
     /// One for each of `SoundBank.beds`, then one for each of `WeatherLoops.beds`.
     var gains: [Float] {
-        let all = [forest, lowAir, highAir, dusk, nightBed, patter, downpour, wash, drips, leaves, crowns,
-                   needles, patterLeaves, dryLeaves, chorus, floor]
+        let wood = [forest, lowAir, highAir, dusk, nightBed, patter, downpour, wash, drips, leaves, crowns,
+                    needles, patterLeaves, dryLeaves, chorus, floor]
+        let fire = [roar, flare], all = wood.map { $0 * around.aside } + fire
         // Where a gale, rain and birds crowd they give way to each other, all alike, so that a break and the claws keep
         // their room under full scale. A calm wood is left as it is.
         let sum = zip(all, Self.weights).reduce(Float(0)) { $0 + $1.0 * $1.1 }
-        guard sum > Self.crowd else { return all }
-        let room = (Self.crowd + 0.45 * (sum - Self.crowd)) / sum
-        return all.map { $0 * room }
+        // Flames are louder than the wood that they push aside, and get some room of their own.
+        let crowd = Self.crowd + 0.07 * around.heat
+        guard sum > crowd else { return all }
+        let room = (crowd + 0.15 * (sum - crowd)) / sum
+        // What has drawn back from the fire already has made that room.
+        return wood.map { $0 * min(room, around.aside) } + fire.map { $0 * room }
     }
     /// How loud each loop is by itself, in the same order.
-    private static let weights: [Float] = [0.15, 0.17, 0.15, 0.18, 0.14, 0.06, 0.06, 0.11, 0.03, 0.05, 0.15, 0.13, 0.06, 0.06, 0.13, 0.07]
+    private static let weights: [Float] = [0.15, 0.17, 0.15, 0.18, 0.14, 0.06, 0.06, 0.11, 0.03, 0.05, 0.15, 0.13, 0.06, 0.06, 0.13, 0.07, 0.17, 0.17]
     private static let crowd: Float = 0.16
+    /// The flames about the body. They stand up when it is slow, and the pace and a leap tear at them.
+    var roar: Float { around.heat * (0.62 + 0.14 * min(rush, 1)) * (1 - 0.3 * lift) }
+    var flare: Float { around.heat * ((0.10 + 0.40 * min(rush, 1) + 0.10 * abs(turn)) * (1 - lift) + (0.42 + 0.30 * swell) * lift) }
     var lowAir: Float {
         (0.05 + 0.05 * speed + 0.10 * rush + 0.066 * rustle + 0.05 * cover * speed) * (1 + 0.25 * open) * (1 - lift)
             + (0.205 + 0.17 * swell) * lift
@@ -951,10 +985,9 @@ struct MixLevels {
     }
     /// Towards a limb that passes, and towards the ear that a turn puts into the wind.
     var balance: Float { 0.38 * min(max(direction + 0.7 * turn, -1), 1) * (1 - lift) }
-    func airLevel(_ channel:Int) -> Float {
-        // Stereo AVAudioPlayerNode.pan attenuates the far ear linearly.
-        highAir * (1-max(0,channel==0 ? balance : -balance))
-    }
+    func airLevel(_ channel:Int) -> Float { highAir * ear(channel) }
+    /// Stereo AVAudioPlayerNode.pan attenuates the far ear linearly.
+    private func ear(_ channel:Int) -> Float { 1-max(0,channel==0 ? balance : -balance) }
 
     static func pace(_ metresPerSecond: Float) -> Float {
         metresPerSecond.isFinite ? min(max(metresPerSecond / fullSpeed, 0), 1) : 0
@@ -974,6 +1007,7 @@ struct MixLevels {
             follow(&around.night, surroundings.night, dt, tau: 1.2)
             // The game lets the kind of tree glide by itself. This only takes off the steps between frames.
             (around.year, around.hour) = (surroundings.year, surroundings.hour)
+            (around.flames, around.embers, around.clot) = (surroundings.flames, surroundings.embers, surroundings.clot)
             for (path, tau) in Self.slow { follow(&around[keyPath: path], surroundings[keyPath: path], dt, tau: tau) }
         }
         // A straight run of fixed length, so that the bed is wholly back when it says.
@@ -982,8 +1016,11 @@ struct MixLevels {
         let across = flight.map { $0.isFinite ? sin(.pi * min(max($0, 0), 1)) : 0 } ?? 0
         approach(&swell, across, dt, tau: 0.1)
         approach(&surge, boosted ? 1 : 0, dt, tau: 0.2)
-        let bed: Float = running ? (ducked ? 0.45 : 1) : 0
-        approach(&ambience, bed, dt, tau: bed > ambience ? 0.4 : 0.05)
+        // Between limbs that burst one after the other the fire must not go out: it bows to each and flares up again.
+        held = ducked ? held + dt : 0
+        let hot = around.heat > 0.5, bowed = ducked && !(hot && held > 0.24)
+        let bed: Float = running ? (bowed ? 0.45 : 1) : 0
+        approach(&ambience, bed, dt, tau: bed > ambience ? (hot ? 0.13 : 0.4) : 0.05)
         approach(&contacts, contactsOpen ? 1 : 0, dt, tau: 0.03)
         approach(&speed, air.pace, dt, tau: 0.15)
         approach(&proximity,air.proximity,dt,tau:0.045)
@@ -1002,7 +1039,7 @@ struct MixLevels {
     private static var slow: [(WritableKeyPath<Surroundings, Float>, Float)] {
         [(\.pine, 0.3), (\.birch, 0.3), (\.snow, 0.6), (\.crust, 0.3), (\.packed, 0.3), (\.ice, 0.3), (\.thaw, 1),
          (\.autumn, 0.5), (\.winter, 0.5), (\.spring, 0.8), (\.dawn, 1.5), (\.cherry, 0.3), (\.beech, 0.3), (\.naked, 0.5),
-         (\.fog, 1), (\.snowing, 1), (\.rainAhead, 0.5), (\.wind, 1), (\.gust, 0.12), (\.crown, 0.12), (\.near, 0.15), (\.height, 0.3)]
+         (\.fog, 1), (\.snowing, 1), (\.rainAhead, 0.5), (\.wind, 1), (\.gust, 0.12), (\.crown, 0.12), (\.near, 0.15), (\.height, 0.3), (\.heat, 0.04)]
     }
 
     private func approach(_ value: inout Float, _ target: Float, _ dt: Float, tau: Float) {
@@ -1063,6 +1100,8 @@ struct Ear: Equatable, Sendable {
         let way = point - place
         return V(simd_dot(way, right), simd_dot(way, up), -simd_dot(way, ahead))
     }
+    /// The way back: a point right of, above and behind the head.
+    func point(_ beside: V) -> V { place + right * beside.x + up * beside.y - ahead * beside.z }
     func distance(_ point: V) -> Float { simd_length(point - place) }
     /// From -1 to 1, softer close to the head.
     func side(_ point: V) -> Float {
@@ -1089,13 +1128,17 @@ struct Placed {
         case song, bee, wood, gust, drop
         /// Birds well out in the wood, the many small things of a wood, and the squirrel's own breath and voice.
         case call, small, own
+        /// Pops and ticks of the fire, and its longer breaths.
+        case spark, flame
         var players: Int {
             switch self {
             case .bee, .gust, .own: 1
-            case .small: 3
-            case .song, .wood, .drop, .call: 2
+            case .small, .spark: 3
+            case .song, .wood, .drop, .call, .flame: 2
             }
         }
+        /// What burns, and the squirrel itself, does not draw back from the fire.
+        var ofFire: Bool { self == .spark || self == .flame || self == .own }
     }
     let voice: Voice
     let sound: [Float]
@@ -1106,6 +1149,8 @@ struct Placed {
     var loops = false
     /// The squirrel makes it, so it goes with the head.
     var own = false
+    /// Where such a sound is, right of, above and behind the head. The mouth, if nothing is said.
+    var beside = SIMD3<Float>(0, 0.04, -0.05)
     var seconds: Float { Float(sound.count) / Float(SoundBank.sampleRate) }
 }
 
@@ -1159,6 +1204,10 @@ struct Nearby {
     typealias V = SIMD3<Float>
     /// Of the loudest phrase, before the way to the ear takes its share.
     static let songLevel: Float = 0.55
+    /// The wind carries some of a song away. The loops do not know of it when they give way, so it leaves the room for
+    /// a break in a windy dawn by itself.
+    static func windShare(_ storm: Float) -> Float { 1 - 0.4 * min(1, storm) }
+    private var storm: Float = 0
     /// Closer than this a song grows no louder. On top of a gust and a breaking limb it would not fit.
     static func songFall(_ distance: Float) -> Float { Ear.fall(max(6, distance)) }
     private var random: Noise
@@ -1179,9 +1228,13 @@ struct Nearby {
     /// The mist of this moment, for whatever begins to sound in it.
     private var haze: Float = 0
     private var year = YearLife()
+    private(set) var fire = FireLife()
+    /// Of its own, so that a fire does not change which bird sings after it.
+    private var sparks: Noise
 
     init(seed: UInt64) {
         random = Noise(seed: seed)
+        sparks = Noise(seed: seed ^ 0xF12E)
         self.seed = UInt32(truncatingIfNeeded: seed)
     }
 
@@ -1190,6 +1243,7 @@ struct Nearby {
         (tree, perch, guestPlace) = (nil, nil, nil)
         (songWait, guest) = (random.range(4, 9), 60)
         year.forget()
+        fire = FireLife()
         buzzing = false
     }
 
@@ -1201,7 +1255,7 @@ struct Nearby {
     }
     private func song(_ phrase: RobinSong.Phrase, at place: V, ear: Ear, from near: NearSounds) -> [Placed] {
         guard let sound = near.song(phrase, distance: ear.distance(place)) else { return [] }
-        return [Placed(voice: .song, sound: YearSynth.hazy(sound, haze), place: place, level: Self.songLevel * phrase.level * (1 - 0.55 * haze))]
+        return [Placed(voice: .song, sound: YearSynth.hazy(sound, haze), place: place, level: Self.songLevel * phrase.level * Self.windShare(storm) * (1 - 0.55 * haze))]
     }
     mutating func takeOff(at place: V, towards: V, from near: NearSounds) -> [Placed] {
         guest = 0
@@ -1223,6 +1277,11 @@ struct Nearby {
                 level: 0.42 * (amount.isFinite ? min(max(amount, 0), 1) : 0))]
     }
 
+    /// A limb bursts into embers as the burning squirrel goes through it.
+    mutating func burst(side: Float, from bank: SoundBank) -> ContactCues.Cue? {
+        fire.burst(side: side, wood: bank.wood, format: bank.format, &sparks)
+    }
+
     /// A place `distance` away on the side `round` from where the squirrel looks.
     private func about(_ ear: Ear, distance: Float, round: Float, higher: Float) -> V {
         let flat = simd_normalize(simd_cross(V(0,1,0), ear.right))
@@ -1240,7 +1299,7 @@ struct Nearby {
                           bee: (place: V, speed: Float)? = nil, from near: NearSounds) -> Step {
         var step = Step()
         let around = levels.around
-        haze = around.fog
+        (haze, storm) = (around.fog, levels.storm)
         if let tree, ear.tree == tree + 1 {
             step.moved = ear.foot
             perch = perch.map { $0 - ear.foot }
@@ -1345,6 +1404,8 @@ struct Nearby {
             }
             snowWait = random.range(11, 30) * (1 - 0.6 * around.thaw)
         }
+        step.sounds += fire.advance(dt, levels, ear: ear, wood: near.wood, &sparks)
+        if fire.busy { year.hold() }
         step.sounds += year.advance(dt, levels, ear: ear, wood: near.year, random: &random)
         return step
     }
@@ -1672,6 +1733,7 @@ private final class Conductor: @unchecked Sendable {
         if cue == .breakLimb {
             duckUntil = now + MixLevels.duck
             cues.brace(at: now)
+            if let burst = nearby.burst(side: side, from: bank) { graph.play(burst) }
         }
         if ending { tailUntil = max(tailUntil, now + made.seconds) }
         graph.play(made)
@@ -1966,6 +2028,9 @@ final class AudioGraph: @unchecked Sendable {
     private let finds = Voices(ContactCues.Voice.finds.players)
     private let moments = Voices(ContactCues.Voice.moments.players)
     private let calls = Voices(ContactCues.Voice.calls.players)
+    private let embers = Voices(ContactCues.Voice.embers.players)
+    /// What the fire leaves of the sounds that are not its own.
+    private var aside: Float = 1
     /// Players of sounds that have a place, ordered by `Placed.Voice`.
     private let spots: [Spot]
     let headphones: Bool
@@ -2042,7 +2107,7 @@ final class AudioGraph: @unchecked Sendable {
         self.ambientFrame = ambientFrame
         for fellow in fellows.values { fellow.volume = 0 }
         players = beds + grips.players + scrapes.players + impacts.players
-            + finds.players + moments.players + calls.players + spots.map(\.player)
+            + finds.players + moments.players + calls.players + embers.players + spots.map(\.player)
         format = bank.format
 
         #if !AUDIO_PROOF
@@ -2216,6 +2281,7 @@ final class AudioGraph: @unchecked Sendable {
         case .impacts: impacts.play(cue.buffer, volume: cue.volume)
         case .finds: finds.play(cue.buffer, volume: cue.volume, side: cue.side)
         case .moments: moments.play(cue.buffer, volume: cue.volume, side: cue.side)
+        case .embers: embers.play(cue.buffer, volume: cue.volume, side: cue.side)
         }
     }
 
@@ -2224,6 +2290,7 @@ final class AudioGraph: @unchecked Sendable {
         finds.hush(format)
         moments.hush(format)
         calls.hush(format)
+        embers.hush(format)
         for spot in spots { spot.silence(one ?? format) }
     }
 
@@ -2231,12 +2298,12 @@ final class AudioGraph: @unchecked Sendable {
     func place(_ sound: Placed, ear: Ear) {
         let ready = spots.filter { $0.voice == sound.voice }
         guard let spot = ready.min(by: { $0.left < $1.left }) else { return }
-        spot.start(sound, ear: ear, format: one ?? format, world: headphones)
+        spot.start(sound, ear: ear, format: one ?? format, world: headphones, aside: aside)
     }
     /// Keeps every sound in its place while the head moves. `moved` is the foot of the new tree seen
     /// from the old one, in the tick in which everything begins to be measured from there.
     func follow(_ ear: Ear, dt: Float, moved: SIMD3<Float> = .zero, bee: (place: SIMD3<Float>, speed: Float)? = nil) {
-        for spot in spots { spot.follow(ear, dt: dt, moved: moved, bee: bee, world: headphones) }
+        for spot in spots { spot.follow(ear, dt: dt, moved: moved, bee: bee, world: headphones, aside: aside) }
     }
     func fade(_ voice: Placed.Voice) { for spot in spots where spot.voice == voice { spot.fading = true } }
 
@@ -2266,6 +2333,7 @@ final class AudioGraph: @unchecked Sendable {
     func setLevels(_ levels: MixLevels) {
         ambienceBus.outputVolume = levels.ambience
         contactBus.outputVolume = levels.contacts
+        aside = levels.around.aside
         let gains = levels.gains
         for (k, gain) in gains.enumerated() {
             let share = fellows[k] == nil ? 1 : Self.around[k]?.level ?? 1
@@ -2633,8 +2701,11 @@ final class WeatherLoops: @unchecked Sendable {
     let dawn: AVAudioPCMBuffer
     /// The litter of the floor, from high above.
     let floor: AVAudioPCMBuffer
-    static let count = 13
-    var beds: [AVAudioPCMBuffer] { [dusk, night, patter, downpour, wash, drips, leaves, crowns, needles, birch, dry, dawn, floor] }
+    /// Flames that stand, and flames torn by the air of the run.
+    let roar: AVAudioPCMBuffer
+    let flare: AVAudioPCMBuffer
+    static let count = 15
+    var beds: [AVAudioPCMBuffer] { [dusk, night, patter, downpour, wash, drips, leaves, crowns, needles, birch, dry, dawn, floor, roar, flare] }
     /// The sounds that have a place.
     let near: NearSounds
 
@@ -2650,7 +2721,8 @@ final class WeatherLoops: @unchecked Sendable {
             { [bundle = bank.bundle] in Synth.needles(Clip.bundled("needles", in: bundle, limit: 40, loop: true)) },
             { [rustling = bank.rustling] in Synth.birch(rustling) }, { [rustling = bank.rustling] in Synth.dryLeaves(rustling) },
             { [bundle = bank.bundle] in Synth.chorus(Clip.bundled("dawn", in: bundle, limit: 70, loop: true)) },
-            { [rustling = bank.rustling] in YearSynth.floor(rustling) }]
+            { [rustling = bank.rustling] in YearSynth.floor(rustling) },
+            { EmberSynth.roar() }, { EmberSynth.flare() }]
         let made = OSAllocatedUnfairLock(initialState: [Clip?](repeating: nil, count: makers.count))
         DispatchQueue.concurrentPerform(iterations: makers.count) { place in
             let clip = makers[place]()
@@ -2671,6 +2743,8 @@ final class WeatherLoops: @unchecked Sendable {
         dry = loops[10]
         dawn = loops[11]
         floor = loops[12]
+        roar = loops[13]
+        flare = loops[14]
         near = NearSounds(bank, crowns: loops[7], leaves: loops[6], needles: loops[8], birch: loops[9])
     }
 }
@@ -2687,6 +2761,8 @@ final class NearSounds: @unchecked Sendable {
     let gusts: [[Float]]
     private let winds: [[AVAudioPCMBuffer]]
     let year: YearSounds
+    /// The recorded wood, whose hard edge is that of a pop in the fire.
+    let wood: [[Float]]
     /// Another piece of that tree's wind each time.
     func gust(_ kind: Int, _ random: inout Noise) -> [Float] { Synth.gust(winds[kind], random.index(48_000 * 8)) }
 
@@ -2700,7 +2776,8 @@ final class NearSounds: @unchecked Sendable {
         slides = (0 ..< 9).map(Synth.slide)
         winds = [[crowns, leaves], [needles], [birch, crowns], [crowns]]
         gusts = winds.enumerated().map { Synth.gust($1, 48_000 * (3 + $0)) }
-        year = YearSounds(wood: bank.wood)
+        wood = bank.wood
+        year = YearSounds(wood: wood)
     }
 
     /// One phrase as it arrives over that distance. Leaves and air take the top off it.
@@ -2725,14 +2802,14 @@ private final class Spot {
     /// Seconds until it is free.
     private(set) var left: Float = 0
     var fading = false
-    private var place = V.zero, drift = V.zero, level: Float = 0, gain: Float = 0, own = false
+    private var place = V.zero, drift = V.zero, level: Float = 0, gain: Float = 0, own = false, beside = V.zero, aside: Float = 1
 
     init(_ voice: Placed.Voice) {
         self.voice = voice
         player.volume = 0
     }
 
-    func start(_ sound: Placed, ear: Ear, format: AVAudioFormat, world: Bool) {
+    func start(_ sound: Placed, ear: Ear, format: AVAudioFormat, world: Bool, aside: Float) {
         // Sound needs 3 ms for a metre. A loop is simply there.
         let wait = sound.loops ? 0 : Int(min(0.2, ear.distance(sound.place) / 343) * Float(format.sampleRate))
         let sounding = sound.loops || sound.own ? sound.sound : YearSynth.answered(sound.sound, at: sound.place)
@@ -2752,17 +2829,19 @@ private final class Spot {
             for i in 0 ..< count { data[ch][wait + i] *= first + slope * Float(i) }
         }
         (place, drift, level, gain, fading) = (sound.place, sound.drift, sound.level, sound.loops ? 0 : 1, false)
-        own = sound.own
+        (own, beside) = (sound.own, sound.beside)
+        self.aside = aside
         left = sound.loops ? .infinity : Float(count) / Float(format.sampleRate) + Float(wait) / Float(format.sampleRate)
         aim(ear, world: world)
         player.scheduleBuffer(pcm, at: nil, options: sound.loops ? [.interrupts, .loops] : .interrupts, completionHandler: nil)
     }
 
-    func follow(_ ear: Ear, dt: Float, moved: V, bee: (place: V, speed: Float)?, world: Bool) {
+    func follow(_ ear: Ear, dt: Float, moved: V, bee: (place: V, speed: Float)?, world: Bool, aside: Float) {
         guard left > 0 else { return }
+        self.aside = aside
         left -= dt
         place += drift * dt - moved
-        if own { place = ear.place + ear.up * 0.04 + ear.ahead * 0.05 }
+        if own { place = ear.point(beside) }
         if voice == .bee {
             if let bee {
                 // Wings beat faster as it flies faster, and the pitch falls as it goes by.
@@ -2803,7 +2882,7 @@ private final class Spot {
 
     private func aim(_ ear: Ear, world: Bool) {
         let distance = ear.distance(place), shade = ear.shelter(place)
-        let loud = level * gain * (voice == .song ? Nearby.songFall(distance) : Ear.fall(distance))
+        let loud = level * gain * (voice.ofFire ? 1 : aside) * (voice == .song ? Nearby.songFall(distance) : Ear.fall(distance))
         if world {
             // Only the direction, a metre away: the level already has the distance in it.
             var way = ear.local(place)
@@ -2847,7 +2926,7 @@ struct Clip {
 
     /// Nil when the file is absent, unreadable, silent or damaged, so a fallback is used.
     static func bundled(_ name: String, in bundle: Bundle, limit: Double, loop: Bool = false, whole: Bool = false) -> Clip? {
-        guard let url = bundle.url(forResource: name, withExtension: "wav"),
+        guard let url = ["m4a", "wav"].lazy.compactMap({ bundle.url(forResource: name, withExtension: $0) }).first,
               let file = try? AVAudioFile(forReading: url) else { return nil }
         let rate = file.processingFormat.sampleRate
         guard rate >= 8_000, file.length > 64 else { return nil }
@@ -3689,31 +3768,35 @@ enum Synth {
 
         case .charge:
             clip = Clip(seconds: 1.1)
+            // The first limb often bursts while the rush is at its height, so it leaves room for that.
             top = 0.30
-            // Dry husk catching: many ticks at first, then fewer and weaker.
-            var at: Float = 0.002
-            while at < 0.9 {
-                let heat = exp(-at / 0.22)
-                burst(&clip, &noise, at: at, decay: noise.range(0.0004, 0.0022), low: noise.range(1_100, 3_500),
-                      high: noise.range(5_000, 10_000), level: (0.12 + 0.88 * heat) * noise.range(0.2, 1),
-                      pan: noise.range(-0.4, 0.4))
-                if noise.unit() < 0.18 * heat {
+            // The resin takes with a soft thump: gas that catches all at once.
+            burst(&clip, &noise, at: 0.001, decay: 0.045, low: 90, high: 480, level: 2.4, rise: 0.012)
+            ring(&clip, at: 0.002, hertz: noise.range(76, 92), decay: 0.06, level: 0.7, drop: 0.7)
+            ring(&clip, at: 0.002, hertz: noise.range(190, 225), decay: 0.035, level: 0.35, drop: 0.4)
+            // Then the flames draw in air and run over the whole coat, within the 0.35 s in which they are seen to.
+            var low = Band(170, 900), high = Band(700, 3_600), rush = [Float](repeating: 0, count: Int(1.02 * rate))
+            var gust: Float = 1, target: Float = 1
+            for i in rush.indices {
+                if i % 1_500 == 0 { target = noise.range(0.55, 1.15) }
+                gust += (target - gust) * 0.003
+                let t = Float(i) / rate, rise = min(1, t / 0.27), swell = rise * rise * (t < 0.27 ? 1 : exp(-(t - 0.27) / 0.20)) * min(1, (1.02 - t) / 0.1)
+                let value = noise.next()
+                rush[i] = (low.process(value) * 1.5 + high.process(value) * 0.75 * rise) * swell * gust
+            }
+            lay(&clip, rush, at: 0.012, level: 1.15)
+            // Hair by hair it begins to crackle.
+            var at: Float = 0.07
+            while at < 0.95 {
+                let heat = min(1, at / 0.25) * exp(-max(0, at - 0.3) / 0.35), pan = noise.range(-0.6, 0.6)
+                burst(&clip, &noise, at: at, decay: noise.range(0.0003, 0.0018), low: noise.range(1_100, 3_500),
+                      high: noise.range(5_000, 10_000), level: heat * noise.unit() * noise.range(0.3, 1.1), pan: pan)
+                if noise.unit() < 0.14 * heat {
                     grain(&clip, wood[noise.index(wood.count)], at: at, pitch: noise.range(2, 2.8), decay: 0.003,
-                          low: 900, high: 7_000, level: heat * 0.7, pan: noise.range(-0.3, 0.3))
+                          low: 900, high: 7_000, level: heat * 0.7, pan: pan)
                 }
-                at += noise.range(0.004, 0.02) / (0.18 + heat)
+                at += noise.range(0.004, 0.026)
             }
-            // The faint ember left in the husk.
-            var glow = Band(350, 1_600)
-            var ember = [Float](repeating: 0, count: Int(0.95 * rate))
-            var breath: Float = 1, target: Float = 1
-            for i in ember.indices {
-                if i % 2_400 == 0 { target = noise.range(0.4, 1) }
-                breath += (target - breath) * 0.002
-                let t = Float(i) / rate
-                ember[i] = glow.process(noise.next()) * breath * min(t / 0.08, 1) * min((0.95 - t) / 0.5, 1)
-            }
-            lay(&clip, ember, at: 0.05, level: 0.11)
 
         case .breakLimb:
             clip = Clip(seconds: 0.9)

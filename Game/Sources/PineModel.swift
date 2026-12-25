@@ -24,11 +24,30 @@ final class KindModel: ScenePart {
     func plain(_ kind: TreeKind, trunk: Bool, flat: Bool) -> MTLRenderPipelineState? {
         plain[kind].map {(flat ? trunk ? $0.flatTrunk : $0.flatLimbs : nil) ?? (trunk ? $0.trunk : $0.limbs)}
     }
-    func clean(_ kind: TreeKind) -> MTLRenderPipelineState? {plain[kind]?.clean}
-    func far(_ kind: TreeKind, trunk: Bool) -> MTLRenderPipelineState? {plain[kind].flatMap {trunk ? $0.farTrunk : $0.farLimbs}}
+    /// What there is of rain, snow, frost and moon: nothing, no wet, no snow, or anything.
+    enum Day {
+        case dry, white, bare, damp
+        init(_ frame: ForestFrame) {
+            let wet = frame.weather.y != 0, snow = frame.bark.y != 0 || frame.bark.z != 0
+            self = wet && snow ? .damp : snow ? .white : wet || frame.skylight.w != 0 ? .bare : .dry
+        }
+    }
+    /// The same for rain, snow, frost and night, of the oak and the pine. Near limbs have `whole`.
+    private let damp: [TreeKind:Plain], white, bare: Plain
+    private func set(_ kind: TreeKind, _ day: Day) -> Plain? {
+        switch day {
+        case .dry: plain[kind]
+        case .white where kind == .oak: white
+        case .bare where kind == .oak: bare
+        default: damp[kind]
+        }
+    }
+    func trunk(_ kind: TreeKind, _ day: Day) -> MTLRenderPipelineState? {set(kind,day)?.trunk}
+    func clean(_ kind: TreeKind, _ day: Day) -> MTLRenderPipelineState? {set(kind,day)?.clean}
+    func far(_ kind: TreeKind, trunk: Bool, _ day: Day) -> MTLRenderPipelineState? {set(kind,day).flatMap {trunk ? $0.farTrunk : $0.farLimbs}}
     let needles: NeedleModel
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+plain.values.flatMap {[$0.trunk,$0.limbs]+[$0.clean,$0.farTrunk,$0.farLimbs,$0.flatTrunk,$0.flatLimbs].compactMap {$0}}+needles.pipelines}
+    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+(Array(plain.values)+Array(damp.values)+[white,bare]).flatMap {[$0.trunk,$0.limbs]+[$0.clean,$0.farTrunk,$0.farLimbs,$0.flatTrunk,$0.flatLimbs].compactMap {$0}}+needles.pipelines}
     var buffers: [MTLBuffer] {needles.buffers}
 
     init(_ kit: SceneKit) throws {
@@ -45,6 +64,15 @@ final class KindModel: ScenePart {
             if name == "oak" {one.clean = try kit.pipeline("sceneVertex","oakCleanTrunkSolidPixel")}
             return one
         }
+        let limbs = try kit.pipeline("sceneVertex","solidPixel")
+        func wet(_ name: String, _ limbs: MTLRenderPipelineState, _ far: MTLRenderPipelineState, clean: Bool = true) throws -> Plain {
+            try Plain(trunk:kit.pipeline("sceneVertex",name+"TrunkSolidPixel"),limbs:limbs,farTrunk:kit.pipeline("sceneVertex",name+"FarTrunkSolidPixel"),
+                      farLimbs:far,clean:clean ? kit.pipeline("sceneVertex",name+"CleanTrunkSolidPixel") : nil)
+        }
+        let far = try kit.pipeline("sceneVertex","oakDampFarSolidPixel")
+        damp = try [.oak:wet("oakDamp",limbs,far),
+                    .pine:wet("pineDamp",looks[.pine]!.whole,kit.pipeline("sceneVertex","pineDampFarSolidPixel"),clean:false)]
+        (white,bare) = (try wet("oakWhite",limbs,far),try wet("oakBare",limbs,far))
         let skin = try dry("cherry")
         plain = [.oak:try dry("oak",far:true),.pine:try dry("pine",far:true),.birch:try dry("birch"),.cherry:skin,.beech:skin]
         textures = try [22:kit.texture("PinePlates"),23:kit.texture("PineForm"),

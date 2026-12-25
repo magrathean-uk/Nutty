@@ -75,6 +75,22 @@ inline float driftAt(float3 own,float pixel,uint line,constant Frame& f,thread f
     }
     return deep;
 }
+// Seen edge-on a drift stands out from the bark. `rise` is how the plates and cracks shape the outline there, and under
+// deep snow little of them is left. `p` is measured from the foot of the straight tree. Rim.h asks for it.
+inline float4 driftOver(float4 rise,float3 p,uint line,float3 origin,constant Frame& f) {
+    float3 lane=0.f;
+    float deep=driftAt(p,0.f,line,f,lane);
+    if(deep<=-.05f)return rise;
+    // It lies in long low waves, thickest in the middle, and leaves off in single heaps.
+    float heap=.5f+.28f*sin(lane.y*8.3f+2.f*sin(lane.x*9.f)+lane.z*6.f)+.22f*sin(lane.y*21.f-lane.x*13.f);
+    float cover=smoothstep(-.05f,.22f,deep-.12f*(heap-.5f))*seasonSnow(f), high=(.006f+.020f*heap)*smoothstep(0.f,.55f,deep)*cover;
+    for(uint k=0;k<2;k++) {
+        float3 d=p+origin-float3(sin(f.paw[k].x)*f.paw[k].z,f.paw[k].y,cos(f.paw[k].x)*f.paw[k].z);
+        high=min(high,.0015f+.045f*smoothstep(.028f,.065f,length(d)));
+    }
+    float2 out=normalize(p.xz);
+    return float4(rise.xyz*(1.f-.75f*cover)+float3(out.x,0,out.y)*high,rise.w*(1.f-.75f*cover));
+}
 // How far paws have pressed the snow down here, how far they have cleared it, and how the wall of the hollow leans.
 struct Trodden { float down, bare; float2 slope; };
 // One round or long dent of a print, in millimetres, joined to those before it: how far outside of it `q` lies, and which
@@ -223,6 +239,16 @@ inline void snowOnBark(thread Surface& s,Raster i,Spot at,constant Frame& f,text
             // On a limb it starts along the crest and comes down both flanks as it deepens.
             float steep=G.y+.32f*(slope-G.y);
             lies=(steep-mix(1.05f,.40f,sqrt(snow)))*1.5f+.34f*grit+.40f*broad+.25f*weather*max(0.f,G.y+.2f);
+            if(i.rim>.02f) {
+                // At its foot it is the trunk's skin: a drift there goes on over it, and more gathers in the upper angle.
+                float3 lane=0.f;
+                float deep=driftAt(own,pixel,line,f,lane), web=smoothstep(0.f,.75f,i.rim);
+                if(deep>-.12f)lies=max(lies,2.9f*deep-.72f+.8f*saturate(deep*1.6f)*smoothstep(.25f,.75f,sunk)+1.05f*broad+.42f*grit-1.5f*(1.f-snow)-1.4f*(1.f-web));
+                float round=i.uv.z*1.885f, humps=.5f+.5f*sin(round*3.33f+1.3f*own.y+2.f*sin(.9f*own.y+round*3.33f));
+                lies=max(lies,(.30f+.70f*weather)*smoothstep(.10f,.62f,slope)*1.15f+weather*(.55f*smoothstep(.25f,.75f,sunk)+.62f*humps*humps*weather-.12f)
+                              +.45f*grit+.5f*broad-1.16f+.72f*snow-1.4f*(1.f-web));
+                lies+=.42f*web*smoothstep(.05f,.5f,G.y)*snow;
+            }
         }
         float edge=.09f+smoothstep(.0006f,.006f,pixel)*.16f;
         if(drift>0.f)edge=mix(edge,.045f+smoothstep(.0008f,.008f,pixel)*.20f,drift);
@@ -288,21 +314,9 @@ inline void snowOnFrond(thread Tissue& t,float3 N,float3 V,float3 blade,float ow
     t.rough=mix(t.rough,.85f,max(lies,rime));
 }
 
-// MARK: The slippery places
+// MARK: On any trunk
 
-// A sheet that lies on the bark of any tree: at.spin is its angle, height and half its size, at.tone how much of it
-// is there, a number of its own, and the foot and the rows of the grid of radii in buffer 4. at.part says which kind
-// it is, which tree, and how many corners the sheet has across and along. Season.swift has the shape.
-struct SheetPoint {
-    float4 clip [[position]];
-    float3 world, own;
-    half3 normal, across;
-    // Metres on the bark, and -1 to 1 over the patch.
-    float2 at, chart;
-    half4 air;
-    half2 lit;
-    float shown [[flat]], salt [[flat]];
-};
+// The radius of the drawn bark, whose grid begins at `grid.x` and has `grid.y` rows. Slick.h lays its places on it.
 inline float barkRadius(float angle,float height,float2 grid,constant Frame& f,device const float* radii) {
     constexpr float tau=6.28318530718f;
     float x=fract(angle/tau+.5f)*f.grid.x, y=clamp((height-grid.x)*f.grid.w,0.f,grid.y-.001f);
@@ -310,212 +324,6 @@ inline float barkRadius(float angle,float height,float2 grid,constant Frame& f,d
     float a=radii[k], b=radii[k+1], c=radii[k+stride], d=radii[k+stride+1];
     float step=tau/f.grid.x, v=fract(y), left=sin(fract(x)*step), right=sin((1.f-fract(x))*step);
     return right*b*(1-v)>=left*c*v ? sin(step)*mix(a,c,v)*b/(left*a+right*b) : sin(step)*mix(b,d,v)*c/(left*c+right*d);
-}
-// `cover` in Season.swift.
-inline float patchCover(float2 chart) {return 1.f-smoothstep(.72f,1.f,length(chart));}
-constant uint patchSeep=1;
-// How far the sheet stands off the bark. It dips under at its rim, so the plates cut its outline.
-inline float sheetRise(uint kind,float2 chart,float2 at,float shown,float salt) {
-    float dome=saturate(1.f-dot(chart,chart));
-    if(kind==patchSeep)return .0022f;
-    float humps=.5f+.25f*sin(at.x*17.f+salt+1.3f*sin(at.y*7.f))+.25f*sin(at.y*13.f-at.x*6.f+salt*3.f);
-    return -.004f+.015f*smoothstep(0.f,.45f,dome)*(.55f+.6f*humps);
-}
-inline float3 sheetPlace(uint kind,float2 c,constant Frame& f,constant Place& at,device const float* radii) {
-    float angle=at.spin.x+c.x*at.spin.z, y=at.spin.y+c.y*at.spin.w;
-    float3 R=float3(sin(angle),0,cos(angle)), p=R*barkRadius(angle,y,at.tone.zw,f,radii)+float3(0,y,0);
-    float rise=sheetRise(kind,c,float2(c.x*at.spin.z*.3f,c.y*at.spin.w),at.tone.x,at.tone.y);
-    // A paw presses it down.
-    if(kind!=patchSeep && rise>0.f)rise*=1.f-.85f*loadAt(p+at.origin.xyz,f);
-    return p+R*rise;
-}
-inline SheetPoint sheetPoint(uint i,constant Frame& f,constant Place& at,device const float* radii,texture2d<float> sky) {
-    uint wide=at.part.z, high=at.part.w, kind=at.part.x;
-    float2 chart=float2(float(i%wide)/float(wide-1),float(i/wide)/float(high-1))*2.f-1.f;
-    // Closer to round than the square it starts from, which wastes no corners outside the patch.
-    float most=max(abs(chart.x),abs(chart.y));
-    chart*=most>0.f ? mix(1.f,most/length(chart),.85f) : 1.f;
-    chart*=1.03f;
-    float3 foot=at.origin.xyz;
-    float3 p=sheetPlace(kind,chart,f,at,radii);
-    constexpr float step=.02f;
-    float3 u=sheetPlace(kind,chart+float2(step,0),f,at,radii)-sheetPlace(kind,chart-float2(step,0),f,at,radii), v=sheetPlace(kind,chart+float2(0,step),f,at,radii)-sheetPlace(kind,chart-float2(0,step),f,at,radii);
-    SheetPoint o;
-    o.own=inCrown(p+foot,at);
-    // The rules have it on a straight trunk, the wood on a bent one.
-    float2 lean;
-    o.world=grown(p+foot,at.grow.x,f,lean);
-    o.normal=half3(leant(lean,normalize(cross(u,v))));
-    o.across=half3(leant(lean,normalize(u)));
-    o.at=float2(chart.x*at.spin.z*.3f,chart.y*at.spin.w)+at.tone.y*float2(.37f,.61f);
-    o.chart=chart;
-    o.air=half4(airAt(o.world,f));
-    o.lit=half2(half(crownBroad(o.own,f,sky)),0);
-    o.shown=at.tone.x;
-    o.salt=at.tone.y;
-    float3 d=o.world-f.eyeTime.xyz;
-    float z=dot(d,f.look.xyz);
-    o.clip=seen(onView(d,f),z,f);
-    // A little nearer than the bark, more so far off, where the grid of the trunk is coarser than this one.
-    o.clip.z-=.00010f+.00006f*z;
-    return o;
-}
-vertex SheetPoint sheetVertex(constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                              device const float* radii [[buffer(4)]],texture2d<float> sky [[texture(3)]],uint i [[vertex_id]]) {
-    return sheetPoint(i,f,at,radii,sky);
-}
-// The light on whatever lies on the bark there.
-inline float3 sheetLight(float3 base,float3 N,float3 face,float ao,float rough,float through,float direct,float3 V,constant Frame& f) {
-    float3 L=f.light.xyz, H=normalize(L+V);
-    float NoL=saturate(dot(N,L)), NoV=max(.05f,saturate(dot(N,V))), NoH=saturate(dot(N,H));
-    float a=rough*rough, a2=a*a, d=a2/(3.14159f*pow(NoH*NoH*(a2-1.f)+1.f,2.f)), k=(rough+1.f)*(rough+1.f)*.125f;
-    float spec=d*(.03f+.97f*pow(1.f-saturate(dot(H,V)),5.f))/(4.f*mix(NoV,1.f,k)*mix(NoL,1.f,k));
-    float3 ambient=mix(f.ground.xyz,f.skylight.xyz,saturate(.55f+.5f*N.y));
-    ambient=ambient*float3(1.f,.95f,.90f)+f.sun.xyz*(.032f*(.5f+.68f*saturate(.5f+.5f*dot(N,L))))+lowSun(N,f);
-    ambient*=mix(.62f,1.f,saturate(.6f+.4f*face.y))*ao;
-    // Light runs on inside what lets it through, round the edge of its own shade.
-    float wrap=mix(NoL,saturate((dot(N,L)+.35f)/1.35f),through);
-    return base*ambient+f.sun.xyz*direct*(base*wrap+spec*NoL)*mix(1.f,ao,.6f);
-}
-inline half4 sheetDone(float3 c,float cover,half4 air,constant Frame& f) {
-    if(f.skylight.w>0.f)c=moonlit(c,.5f,f);
-    c=c*float(air.w)+float3(air.rgb);
-    return half4(half3(finishLight(c,f.ground.w)),half(cover));
-}
-inline float sheetSun(SheetPoint i,float3 N,constant Frame& f,texture3d<float> field,depth2d<float> shadows) {
-    float direct=saturate((float(i.lit.x)*crownField(i.own,f,field)-.08f)*1.087f);
-    return direct>0.f ? direct*visibility(i.world+N*.004f,f,shadows) : 0.f;
-}
-// A cushion of moss.
-fragment half4 sheetPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                          texture2d<float> tufts [[texture(15)]],texture2d<float> crust [[texture(HIGH(35))]],
-                          depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
-    float3 G=normalize(float3(i.normal)), T=normalize(float3(i.across)), B=cross(G,T), V=normalize(f.eyeTime.xyz-i.world);
-    float cover=patchCover(i.chart), pixel=max(length(dfdx(i.at)),length(dfdy(i.at)));
-    float there, soften=max(.05f,pixel*6.f);
-    float3 c;
-    {
-        float2 q=i.at*float2(3.3f,3.3f);
-        float4 tuft=tufts.sample(tile,q), wide=crust.sample(tile,i.at*.8f+.2f);
-        there=smoothstep(-soften,soften,cover-.42f+.55f*(tuft.z-.5f)+.45f*(wide.z-.5f));
-        if(there<=0.f){discard_fragment();return half4(0);}
-        float2 lean=(tuft.xy*2.f-1.f)*.85f;
-        float3 N=normalize(G+T*lean.x+B*lean.y);
-        float3 green=mix(float3(.030f,.052f,.013f),float3(.050f,.066f,.020f),wide.z);
-        green*=(.30f+1.45f*smoothstep(.12f,.88f,tuft.z));
-        // Wet, it is deeper and every tip holds a drop. In frost the tips are white.
-        float wet=f.bark.x, frost=seasonFrost(f), tip=smoothstep(.45f,.85f,tuft.z);
-        green*=1.f-.35f*wet;
-        green=mix(green,float3(.58f,.63f,.66f),.62f*frost*tip);
-        float snow=seasonSnow(f)*smoothstep(.38f,.70f,.5f*saturate(N.y+.35f)+.5f*wide.z+.25f*(tuft.z-.5f)+.25f*(seasonSnow(f)-.6f));
-        green=mix(green,snowWhite,.9f*snow);
-        float direct=sheetSun(i,G,f,field,shadows);
-        c=sheetLight(green,normalize(mix(N,G,.6f*snow)),G,mix(.50f,1.f,smoothstep(.05f,.6f,tuft.z)),mix(.95f,.38f,wet*tip),.6f,direct,V,f);
-        c+=f.skylight.xyz*(wet*tip*.10f*pow(1.f-saturate(dot(N,V)),2.f));
-        c+=f.sun.xyz*(direct*2.f*frost*tip*snowSparkle(i.at,pixel,N,normalize(V+f.light.xyz)));
-    }
-    return sheetDone(c,f.feedback.w<0 ? there : 1.f,i.air,f);
-}
-// Water that runs down the bark, and the clear ice that it freezes to. One sees the bark through both.
-fragment half4 seepPixel(SheetPoint i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> crust [[texture(HIGH(35))]],
-                         texture2d<float> crown [[texture(3)]],
-                         depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
-    float3 G=normalize(float3(i.normal)), T=normalize(float3(i.across)), B=cross(G,T), V=normalize(f.eyeTime.xyz-i.world);
-    float wet=f.bark.x, frost=seasonFrost(f), cover=patchCover(i.chart);
-    // It runs in strands. Ice is lumpy and its strands have grown together.
-    float2 run=float2(i.at.x*2.6f+.05f*sin(i.at.y*5.f+i.salt),i.at.y*.42f);
-    float4 a=crust.sample(tile,run+float2(0,wet>frost ? f.eyeTime.w*.035f : 0.f)), b=crust.sample(tile,i.at*float2(1.1f,.35f)+.61f);
-    float ice=frost/max(.001f,frost+wet*(1.f-frost)), shown=max(wet,frost);
-    float strands=1.1f*cover-.50f+.55f*(a.z-.5f)+.60f*(b.z-.5f)+.22f*ice;
-    float there=smoothstep(-.02f,.22f,strands-(1.f-shown)*.7f);
-    if(there<=0.f){discard_fragment();return half4(0);}
-    float2 lean=(a.xy*2.f-1.f)*mix(.55f,.40f,ice)+(b.xy*2.f-1.f)*float2(.6f,.25f);
-    float3 N=normalize(G+T*lean.x+B*lean.y), R=reflect(-V,N), H=normalize(V+f.light.xyz);
-    float direct=sheetSun(i,G,f,field,shadows);
-    float NoV=saturate(dot(N,V)), fresnel=.035f+.965f*pow(1.f-NoV,5.f);
-    // What is really overhead: twigs or leaves, and the bright gaps between them.
-    float gaps=crown.sample(soft,panorama(R),level(3.f)).b;
-    float open=mix(mix(.12f,1.8f,smoothstep(.22f,.80f,gaps)),1.05f,.75f*(1.f-f.trees.x));
-    float3 mirrored=f.skylight.xyz*open*saturate(.75f*R.y+.42f);
-    float NoH=saturate(dot(N,H)), a2=mix(.0040f,.0012f,ice);
-    float spot=a2/(3.14159f*pow(NoH*NoH*(a2-1.f)+1.f,2.f))*.035f;
-    float3 light=mirrored*(fresnel*2.2f+.10f)+f.sun.xyz*(direct*min(spot,14.f)*saturate(dot(N,f.light.xyz)*2.f));
-    // Air is shut in where the ice is thick, in milky threads.
-    float milk=ice*smoothstep(.55f,.85f,b.z+.35f*(a.z-.5f))*.34f;
-    float3 pale=float3(.50f,.56f,.60f)*(mix(f.ground.xyz,f.skylight.xyz,.6f)*.8f+f.sun.xyz*direct*.35f*saturate(.3f+dot(G,f.light.xyz)));
-    // Bark under water is darker. That is what the rest of the cover does.
-    float dark=mix(.38f,.32f,ice);
-    float alpha=saturate(there*(dark+milk+fresnel*.5f));
-    float3 c=(light*there+pale*(milk*there))/max(alpha,.02f);
-    half4 o=sheetDone(c,alpha,i.air,f);
-    return o;
-}
-
-// Leaves of last autumn that the wet has glued to the bark, each a little curled at its rim.
-struct StuckLeaf {
-    float4 clip [[position]];
-    float3 world, own;
-    half3 normal, across;
-    float2 uv;
-    half4 air;
-    half2 look;
-};
-constant uint stuckSide=4;
-vertex StuckLeaf stuckVertex(constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],device const float* radii [[buffer(4)]],
-                             texture2d<float> sky [[texture(3)]],uint i [[vertex_id]],uint n [[instance_id]]) {
-    StuckLeaf o={};
-    o.clip=float4(0,0,-1,1);
-    float4 h=chance(n+uint(at.tone.y*911.f),41), k=chance(n+uint(at.tone.y*911.f),42);
-    // The first ones to come are the last to go.
-    float there=smoothstep(0.f,.22f,at.tone.x*1.22f-k.x);
-    if(there<=0.f)return o;
-    float reach=sqrt(h.x)*.88f, way=h.y*6.2831853f;
-    float2 c=float2(cos(way),sin(way))*reach;
-    float size=(.075f+.050f*h.z)*there, turn=h.w*6.2831853f, s=sin(turn), co=cos(turn);
-    float2 q=float2(i%stuckSide,i/stuckSide)/float(stuckSide-1), m=(q-.5f)*float2(.75f,1.f)*size;
-    float2 on=float2(m.x*co-m.y*s,m.x*s+m.y*co);
-    float angle=at.spin.x+c.x*at.spin.z+on.x/.3f, y=at.spin.y+c.y*at.spin.w+on.y;
-    float r=barkRadius(angle,y,at.tone.zw,f,radii);
-    float3 R=float3(sin(angle),0,cos(angle)), T=float3(R.z,0,-R.x);
-    // Its rim has let go here and there.
-    float rim=dot(q-.5f,q-.5f)*4.f, curl=rim*(.003f+.010f*k.y*k.y)*(1.f+.5f*sin(way*3.f+q.x*4.f));
-    float3 p=R*(r+.0020f+.0016f*float(n%5u)+curl)+float3(0,y,0);
-    o.own=inCrown(p+at.origin.xyz,at);
-    float2 lean;
-    p=grown(p+at.origin.xyz,at.grow.x,f,lean);
-    o.world=p;
-    float2 tip=(q-.5f)*(.10f+.5f*k.y);
-    o.normal=half3(leant(lean,normalize(R-T*(tip.x*co-tip.y*s)-float3(0,1,0)*(tip.x*s+tip.y*co))));
-    o.across=half3(leant(lean,normalize(T*co+float3(0,1,0)*s)));
-    uint cell=24+uint(k.z*23.99f);
-    o.uv=(float2(cell%8,cell/8)+float2(q.x,1.f-q.y))/float2(8,6);
-    o.air=half4(airAt(p,f));
-    o.look=half2(half(crownBroad(o.own,f,sky)),half(k.w));
-    float3 d=p-f.eyeTime.xyz;
-    o.clip=seen(onView(d,f),dot(d,f.look.xyz),f);
-    o.clip.z-=.0001f;
-    return o;
-}
-fragment half4 stuckPixel(StuckLeaf i [[stage_in]],constant Frame& f [[buffer(1)]],texture2d<float> scan [[texture(10)]],
-                          texture2d<float> relief [[texture(11)]],
-                          depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]]) {
-    float4 c0=scan.sample(leafSampler,i.uv);
-    float cut=.46f, cover=1.f;
-    if(f.feedback.w<0)cover=saturate((c0.a-cut)/max(length(float2(dfdx(c0.a),dfdy(c0.a))),.02f)+.5f);
-    else if(c0.a<cut)discard_fragment();
-    if(cover<=0.f)discard_fragment();
-    float4 r=relief.sample(leafSampler,i.uv);
-    float3 G=normalize(float3(i.normal)), T=normalize(float3(i.across)), V=normalize(f.eyeTime.xyz-i.world);
-    float2 b=r.xy*2.f-1.f;
-    float3 N=normalize(G+T*(b.x*.8f)+cross(G,T)*(b.y*.8f));
-    float wet=f.bark.x, frost=seasonFrost(f), own=i.look.y;
-    float3 base=c0.rgb*mix(float3(.46f,.36f,.27f),float3(.62f,.52f,.36f),own)*(1.f-.42f*wet)*(1.f-.3f*r.z);
-    base=mix(base,float3(.55f,.60f,.64f),.5f*frost*smoothstep(.25f,.0f,r.w));
-    float direct=saturate((float(i.look.x)*crownField(i.own,f,field)-.08f)*1.087f)*visibility(i.world+G*.003f,f,shadows);
-    float3 c=sheetLight(base,N,G,.85f,mix(.62f,.22f,wet),.2f,direct,V,f);
-    float3 R=reflect(-V,N);
-    c+=f.skylight.xyz*(wet*(.05f+.7f*pow(1.f-saturate(dot(N,V)),5.f))*saturate(.6f*R.y+.5f));
-    return sheetDone(c,cover,i.air,f);
 }
 
 // MARK: Icicles
@@ -696,6 +504,7 @@ vertex Flake flakeVertex(constant Frame& f [[buffer(1)]],uint v [[vertex_id]],ui
         light=f.skylight.xyz*.95f+f.sun.xyz*(.10f+.9f*b4+1.6f*flash*(.35f+.65f*back));
     }
     if(f.skylight.w>0.f)light=moonlit(light,.5f,f);
+    light+=fireAir(p,f);
     float4 air=airAt(p,f);
     o.tone=half4(half3(finishLight(light*air.w+air.rgb,f.ground.w)),half(min(alpha,.96f)));
     return o;
@@ -743,6 +552,7 @@ vertex Flake powderVertex(constant Frame& f [[buffer(1)]],constant Place& at [[b
     float b=pow(saturate(dot(d/far,f.light.xyz)),4.f);
     float3 light=mix(f.ground.xyz,f.skylight.xyz,.6f)*.80f+f.sun.xyz*(.08f+.40f*b);
     if(f.skylight.w>0.f)light=moonlit(light,.5f,f);
+    light+=fireAir(p,f);
     float4 air=airAt(p,f);
     o.tone=half4(half3(finishLight(light*air.w+air.rgb,f.ground.w)),half(min(alpha,.96f)));
     return o;

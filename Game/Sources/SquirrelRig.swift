@@ -22,21 +22,21 @@ enum SquirrelRig {
     static func body(headWay d: V) -> V {V(-d.x,d.z,d.y)}
 
     /// Eye centres and their radius, in head space.
-    static func eye(_ s: Float) -> V {V(s*9.0,0,0)}
-    static let eyeRadius: Float = 4.4
+    static func eye(_ s: Float) -> V {V(s*9.2,0,0)}
+    static let eyeRadius: Float = 4.3
     /// Which way an eye faces: well out to the side, a little forward and up.
     static func gaze(_ s: Float) -> V {simd_normalize(V(s*0.86,0.12,0.50))}
     /// The roots of the ears and their tips, without the tufts.
-    static func earRoot(_ s: Float) -> V {V(s*7.6,7.2,-16.5)}
-    static func earTip(_ s: Float) -> V {V(s*11.4,27.0,-19.5)}
+    static func earRoot(_ s: Float) -> V {V(s*9.8,5.4,-17.0)}
+    static func earTip(_ s: Float) -> V {V(s*16.6,26.6,-22.0)}
 
-    static func shoulder(_ s: Float) -> V {V(s*0.017,0.044,0.036)}
-    static func elbow(_ s: Float) -> V {V(s*0.0324,0.0468,0.0128)}
-    static func wrist(_ s: Float) -> V {V(s*0.0499,0.0685,-0.0082)}
-    static func palm(_ s: Float) -> V {V(s*0.0499,0.0815,-0.0137)}
-    static func hip(_ s: Float) -> V {V(s*0.017,-0.040,0.042)}
-    static func knee(_ s: Float) -> V {V(s*0.0448,-0.0139,0.0243)}
-    static func ankle(_ s: Float) -> V {V(s*0.0841,-0.0262,-0.0023)}
+    static func shoulder(_ s: Float) -> V {V(s*0.0135,0.044,0.036)}
+    static func elbow(_ s: Float) -> V {V(s*0.0289,0.0468,0.0128)}
+    static func wrist(_ s: Float) -> V {V(s*0.0464,0.0685,-0.0082)}
+    static func palm(_ s: Float) -> V {V(s*0.0464,0.0815,-0.0137)}
+    static func hip(_ s: Float) -> V {V(s*0.015,-0.040,0.042)}
+    static func knee(_ s: Float) -> V {V(s*0.0428,-0.0139,0.0243)}
+    static func ankle(_ s: Float) -> V {V(s*0.0821,-0.0262,-0.0023)}
     static func ball(_ s: Float) -> V {ankle(s)+toes(s)*0.0320-V(0,0,0.0090)}
     /// Which way the toes of a hind foot point at rest: half opened, so that no fold of skin has
     /// to be stretched far.

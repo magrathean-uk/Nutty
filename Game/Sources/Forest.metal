@@ -1,4 +1,6 @@
 #include "Common.h"
+#include "Fire.h"
+#include "Stage.h"
 #include "Sky.h"
 #include "FarWood.h"
 #include "Bark.h"
@@ -18,6 +20,7 @@
 #include "Bee.h"
 #include "Tracing.h"
 #include "Pine.h"
+#include "Rim.h"
 #include "Veils.h"
 #include "Visitor.h"
 #include "Dust.h"
@@ -43,8 +46,10 @@ inline Vertex carry(Vertex v,constant Place& at,constant Frame& f) {
         p.yz=float2(p.y*ca-p.z*sa,p.y*sa+p.z*ca);
         n.yz=float2(n.y*ca-n.z*sa,n.y*sa+n.z*ca);
         // Up the trunk with the squirrel's push, outwards, then down.
-        p+=float3(sin(k*3.f+own)*.9f,2.7f+1.3f*cos(own),.42f+.36f*sin(own))*t*(1.f-.22f*t);
-        p.y-=4.9f*t*t;
+        float3 fly=float3(sin(k*3.f+own)*.9f,2.7f+1.3f*cos(own),.42f+.36f*sin(own))*t*(1.f-.22f*t)-float3(0,4.9f*t*t,0), at_=fly*at.spin.y;
+        // One that comes right at the lens would be a flat board across the picture.
+        at_=at.origin.xyz+float3(at_.x*c+at_.z*s,at_.y,at_.z*c-at_.x*s)-homeward(f.eyeTime.xyz,f);
+        p=p*smoothstep(.14f,.42f,length(at_))+fly;
     } else if(v.p.w==11.f) {
         // The winged seeds twirl on their thread, faster when the wind takes them. FindModels has the same line.
         float a=f.breeze.x*2.6f+1.1f*sin(f.breeze.x*.71f+at.spin.z)+at.spin.z*2.f, sa=sin(a), ca=cos(a);
@@ -95,7 +100,9 @@ vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& 
                           device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],
                           uint i [[vertex_id]]) {
     // The climbed trunk has a tighter vertex of its own.
-    Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
+    Vertex one=packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i];
+    if(packedTrunk(at) && at.part.w>0)one.p.xyz=rimSunk(one.p.xyz,i,f,at,(device const TrunkPoint*)v);
+    Raster o=put(one,f,at,radii,weights,i);
     o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half4(1,0,0,1);
     o.air=half4(airAt(o.world,f));
     o.slow=packedTrunk(at) && at.part.y>>4==0 ? half4(oakWaves(o.uv.x,o.local.y-at.origin.y,oakOwn(at.spin))) : half4(0);
@@ -136,12 +143,13 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
 // A PLAIN day has neither rain nor snow nor a moon, and TRUNK is for the climbed grid, that never has a limb in it. Such
 // a pixel need not ask, and nobody pays for what is not there. The pictures are the same, so one may follow the other at
 // any moment. LESS is for wood far off, see sampleWood. See KindModel.
-template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
+// DAY says what the weather may bring at all: 1 is wet, 2 snow and frost, 4 the moon.
+template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true,int DAY=7> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<half> plates,texture2d<half> form,texture2d<half> cushion,texture2d<half> bare,
     texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,
     texture2d_array<half> rinds,texture2d_array<half> rindForms,texture2d<half> growths,bool solid) {
-    constexpr bool birch=KIND==2;
+    constexpr bool birch=KIND==2, WET=!PLAIN && (DAY&1)!=0, SNOWY=!PLAIN && (DAY&2)!=0, MOON=!PLAIN && (DAY&4)!=0;
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         return half4(0,0,0,half(i.collar/255.f));
@@ -154,7 +162,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     float there=1.f;
     if(!solid) {
         there=at.origin.w;
-        if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,1.f-f.look.w*1.6f);
+        if(f.look.w>0.f && dot(p-f.eyeTime.xyz,p-f.eyeTime.xyz)>2.2f)there=min(there,stageThere(f));
         there=grained(i.clip.xy,there,f);
         if(there<=0.f)discard_fragment();
     }
@@ -185,11 +193,13 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     // there is part of the soft light, and all that follows from the sun can be left out.
     // What the animal itself keeps from the bark round it.
     float2 under=wood ? underAnimal(i.local,f,lapSky,lapSun) : float2(1);
+    // While it burns it lights the bark that it covers.
+    under.x=mix(under.x,1.f,.70f*f.fire.x);
     float3 crowned=at.part.x==0 ? inCrown(i.local,at) : own;
     float2 veils=float2(0,1);
     float direct=0.f;
     // Bark that looks away from the sun gets none, whatever hangs before it. The moon's light is spread wider.
-    if(!wood || (!PLAIN && f.skylight.w>0.f) || dot(face,L)>-.10f) {
+    if(!wood || (MOON && f.skylight.w>0.f) || dot(face,L)>-.10f) {
         direct=under.y*float(i.broad)*woodSpots(crowned,f,field);
         if(direct>.035f) {
             // The height of the other tree lies 512 m further up, see inCrown.
@@ -200,15 +210,17 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     }
     s.furrow=direct>0.f ? 1.f : 0.f;
     // Whole wood is bark or torn, never an arm or a find.
-    bool arm=!PLAIN && i.kind>1.5f && i.kind<5.5f, find=!PLAIN && i.kind>7.5f;
+    bool arm=!PLAIN && !solid && i.kind>1.5f && i.kind<5.5f, find=!PLAIN && !solid && i.kind>7.5f;
     if(find){
         float3 axis=surfaceU(dx,dy,tx,ty,normalize(float3(p.z,0,-p.x)));
-        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail);
+        FindLook look=findLook(i.kind,i.uv,i.local,N,axis,V,L,f.eyeTime.w,detail,f,at);
         s.base=look.base;
         s.normal=look.normal;
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
+        // Splinters of a limb that the fire went through.
+        if(at.part.x==4 && at.part.y==1)s=fireSplinter(s,i.local,i.uv.w,at.spin.w,f,detail);
     } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths},PaperBark{bare,cushion,bark});
     else if(wood && KIND==3) cherrySurface(s,i,spot,f,at.spin,bark,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
     else if(wood) barkSurface<(KIND==1 ? 1 : 0),LESS,MARKS>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
@@ -216,7 +228,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     else tornSurface(s,i,spot,detail);
     if(wood)s.normal=leant(lean,s.normal);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
-    if(!PLAIN && f.weather.y>0.f) {
+    if(WET && f.weather.y>0.f) {
         float wet=f.weather.y;
         Wetness w;
         if(wood && (birch || KIND==3)) birchWet(w,s);
@@ -234,7 +246,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         float clear=wood ? float(i.light.x)*under.x : 1.f;
         s.glow+=f.skylight.rgb*(fresnel*w.shine*wet*s.ao*mirrored*clear);
     }
-    if(wood && !PLAIN)snowOnBark(s,i,spot,f,detail,direct,at.grow.x);
+    if(wood && SNOWY)snowOnBark(s,i,spot,f,detail,direct,at.grow.x);
     N=s.normal;
     float3 lift=N*.0013f;
     if(direct>0.f) {
@@ -244,6 +256,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         else map=visibility(p+lift,f,shadows);
         // Beyond the layers of the crown's shade the rays know the shade of the limbs, as it is with no wind.
         direct*=map*mix(1.f,float(i.light.w),f.about.w*(1.f-veils.y));
+        if(wood)direct*=stageDrift(p,f);
     }
     float3 H=normalize(V+L);
     float NoL=saturate(dot(N,L)),NoH=saturate(dot(N,H)),NoV=max(.02f,saturate(dot(N,V)));
@@ -281,7 +294,8 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         // from high up and not evenly from all round, so what covers a place takes more than its share.
         // From behind one sees the bark beside the animal, where the shade is thin, so it is drawn deeper there.
         under.x*=under.x*mix(1.f,under.x,f.laid.z);
-        ambient*=mix(half3(.085h,.055h,.038h),half3(1),half(under.x));
+        // On the start screen one looks into the gap from the side, and light comes in there from all the wood behind.
+        ambient*=mix(half3(.085h,.055h,.038h)*half(1.f+3.2f*saturate(f.look.w*1.6f)),half3(1),half(under.x))*half(1.f+.7f*f.look.w);
     }
     half3 sunlight=half3(sunlit(f))*lit;
     // What is left behind a leaf came through it, and is green.
@@ -306,7 +320,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
     float3 c=float3(sum)+s.base*s.fuzz*pow(1-NoV,2.f)*(1-.5f*f.skylight.w+float3(sunlight));
     c+=s.glow;
     // Everything that only the night does, behind one branch: by day it costs a test.
-    if(!PLAIN && f.skylight.w>0.f) {
+    if(MOON && f.skylight.w>0.f) {
         float3 night=c;
         if(find) {
             // Finds catch the moon: a hard point on the shell and a pale rim, over a little of
@@ -325,6 +339,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true
         }
         c=night;
     }
+    if(f.flame.w>0.f)c+=fireLight(p,N,V,s.base,s.rough,f)*(s.ao*(wood ? mix(.72f,1.f,under.x) : 1.f));
     c=c*float(i.air.w)+float3(i.air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),s.coverage*there);
 }
@@ -353,6 +368,7 @@ fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,rinds,rindForms,growths,true);
 }
 
+#include "Slick.h"
 #include "Kinds.h"
 
 // MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view

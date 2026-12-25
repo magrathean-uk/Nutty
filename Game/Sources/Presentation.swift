@@ -369,6 +369,7 @@ final class Presentation {
                 case .success(let twins):
                     self.building = false
                     self.scene.keep(twins)
+                    self.note?("pipelines for \(samples) samples taken in")
                     self.modern?.take(twins)
                 // Then it stays with what it has, and does not ask again.
                 case .failure(let problem): print("No second set of pipelines",problem)
@@ -465,12 +466,15 @@ final class Presentation {
                 fallback(String(describing: error))
             }
         }
+        Watch.lap(.pose)
         let aspect = Float(output.width) / Float(output.height)
         let gate = underWay
         guard gate.wait(timeout: .now() + Self.patience(drawable)) == .success else { throw Renderer.Failure.busy }
+        Watch.lap(.semaphore)
         let command: MTLCommandBuffer
         do { command = try scene.encode(pose, into: pass, aspect: aspect) } catch { gate.signal();throw error }
-        command.addCompletedHandler { _ in gate.signal() }
+        let seen = Watch.frame, shot = drawable == nil ? nil : seen.flatMap { Watch.camera?.shoot(command, output, $0) }
+        command.addCompletedHandler { done in seen?.put(done.gpuStartTime, .chipStart); seen?.put(done.gpuEndTime, .chipEnd); shot?(); gate.signal() }
         if let told {
             command.addCompletedHandler { result in
                 let error = result.status == .completed ? nil : (result.error?.localizedDescription ?? "GPU command failed")
@@ -491,6 +495,7 @@ final class Presentation {
         }
         let submitted = CACurrentMediaTime()
         command.commit()
+        Watch.lap(.build)
         return submitted
     }
 

@@ -9,14 +9,14 @@ mkdir -p "$1"
 root=.build-cache/look/Inspect.app/Contents
 mkdir -p "$root/MacOS" "$root/Resources"
 rm -f "$root/Resources/"*
-cp -c Assets/{*.ktx,*.bin,*.wav} "$root/Resources/"
+cp -c Assets/{*.ktx,*.bin,*.wav,*.m4a} "$root/Resources/"
 cat >"$root/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Inspect</string><key>CFBundleIdentifier</key><string>dev.nutty.Inspect</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
 xcrun -sdk macosx metal -c Sources/Forest.metal -o .build-cache/look/forest.air
 xcrun -sdk macosx metallib .build-cache/look/forest.air -o "$root/Resources/default.metallib"
-files=($(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift
+files=($(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds,Embers}.swift
   Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect,VisitorViews}.swift)
 now=$(cat "${files[@]}" Tools/look.sh | shasum -a 256)
 if [[ ! -x $root/MacOS/Inspect || $now != "$(cat .build-cache/look/built 2>/dev/null)" ]]; then

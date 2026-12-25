@@ -761,7 +761,6 @@ using RingTuftMesh=metal::mesh<RingRaster,void,192,64,topology::triangle>;
 fragment half4 ringSolidPixel(RingRaster i [[stage_in]]) { return half4(i.colour,1); }
 // With one sample a pixel is covered or it is not, and the picture keeps no alpha.
 fragment half4 ringTwigPixel(RingRaster i [[stage_in]],constant Frame& f [[buffer(1)]]) { return half4(i.colour,f.feedback.w<0.f ? i.cover : 1.h); }
-fragment half4 ringFadingPixel(RingRaster i [[stage_in]],constant Place& at [[buffer(2)]]) { return half4(i.colour,i.cover*half(at.origin.w)); }
 
 // MARK: Bark
 
@@ -870,12 +869,6 @@ fragment half4 farBarkPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(
 fragment half4 ringBarkPixel(RingBark i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],FAR_BARK) {
     FarRaster r={i.clip,i.world,i.normal,i.uv,i.above,i.height,i.thick,i.sun,i.sky,i.air};
     return farBark(r,f,places[i.place],FAR_BARKS);
-}
-// Only for a tree that comes or goes. It is laid over the wood behind it, without its far side.
-fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],FAR_BARK) {
-    half4 c=farBark(i,f,at,FAR_BARKS);
-    c.a=half(at.origin.w*smoothstep(-.02f,.10f,dot(normalize(i.normal),normalize(f.eyeTime.xyz-i.world))));
-    return c;
 }
 #undef FAR_BARK
 #undef FAR_BARKS
@@ -1031,6 +1024,8 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
     // Steeply up there is only sky.
     float tops=at.spin.x-f.eyeTime.y-at.origin.y;
     float edge=clamp(tops/70.f,-.1f,.62f);
+    // The start screen looks out between the trunks, level and far, to where the wood is open and the sky comes down.
+    edge=mix(edge,-.02f,f.look.w);
     if(d.y>max(.82f,edge+.28f))return half4(0);
     float2 o=f.eyeTime.xz+at.origin.xz;
     float high=f.eyeTime.y+at.origin.y, flat=max(length(d.xz),.02f);

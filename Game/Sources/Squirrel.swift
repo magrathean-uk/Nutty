@@ -40,6 +40,8 @@ enum Squirrel {
                 pose.rightHold = nil
                 pose.boughs = pose.next?.course.boughs ?? []
                 pose.steps = nil
+                // It comes down slowly, whatever it ran on the old tree.
+                (pose.bounding,pose.rush) = (Climb.Gait.bounding(leap.entrySpeed),0)
             }
             self.pose = pose
             arrived = flight?.arrived == true
@@ -252,11 +254,11 @@ enum Squirrel {
         // Out of breath it pumps its flanks as soon as it stands.
         let still = pose.steps == nil ? 1-moving : (1-ramp(0.2,1.0,pose.speed))*(1-air)
         let breath = pose.reduced ? 0 : still*sin(pose.time*13)
-        // Something to eat close ahead makes the tail flick and the ears go up.
+        // Something to eat close ahead makes the tail flick and the ears go up, but not before a landing is over.
         let near = pose.finds.reduce(Float(0)) {
             let far = $1.height-pose.height, beside = abs(Climb.wrap($1.angle-pose.angle))*Course.radius
             return max($0,ramp(0.75,0.50,far)*ramp(0.16,0.34,far)*ramp(0.22,0.10,beside))
-        }*(1-air)
+        }*(leap.clock < 0 ? 1 : ramp(1.42,1.85,leap.clock))*(1-air)
         // Before the bark it stands up sooner than the camera does, and its rump swings in last.
         let level = body.forward*cos(heading)+body.right*sin(heading)
         let flat = body.right*cos(heading)-body.forward*sin(heading)
@@ -439,7 +441,7 @@ enum Squirrel {
         let landed = pose.height-pose.stride*Climb.Tuning.strideLength
         // A new tree is reached low down, and a tail spread for the landing settles in a stride.
         let settling = (1-ramp(0.05,0.9,pose.stride))
-            * (pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < (pose.touchdown?.hold.height ?? Crossing.landingHeight)+1.8 ? 1 : 0)
+            * (body.arrived ? 1 : pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < (pose.touchdown?.hold.height ?? Crossing.landingHeight)+1.8 ? 1 : 0)
         let flare = max(settling*(1-air),air*ramp(0.6,0.95,u))
         // It turns against the way the body swings round, as an arm does on a wire.
         let rudder = leap.rudder*air
@@ -449,7 +451,7 @@ enum Squirrel {
             // At speed the tail streams out straight behind.
             let calm = 1-0.65*min(1,pose.rush)*(1-air), low = bound
             let walking: Float = (0.24-0.60*t+0.42*t*t)*calm, running: Float = -0.20+0.0*t
-            let bow: Float = (0.34*sin(.pi*t*1.1)-0.10*t)*calm*(1-0.8*low)-turn*0.35*t
+            let bow: Float = (0.18*sin(.pi*t*1.1)-0.10*t)*calm*(1-0.8*low)-turn*0.35*t
             var rise = mix(mix(walking,running,low),0.03+0.10*sin(.pi*(t-0.9*u)),air), side = mix(bow,0.17*sin(.pi*(1.3*t-1.5*u)),air)
             // The rump throws it, and the throw runs down it as one wave: the end answers half a stride late.
             let late: Float = pose.stride-0.80-0.46*t
@@ -458,7 +460,7 @@ enum Squirrel {
             let swing: Float = 0.13*t*sin(.pi*pose.stride-2.0*t), flick: Float = 0.55*sin(.pi*t)*sin(pose.time*19-3.5*t)
             side += low*swing+near*flick
             rise += flare*(0.12+0.40*t)+slip*0.30*t
-            side += flare*0.70*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)+rudder*(0.25+0.6*t)
+            side += flare*0.30*sin(.pi*t*0.8)+slip*0.75*sin(.pi*t*1.4)+rudder*(0.25+0.6*t)
             // The jerk of the leap leaves it low, that of the landing throws it up over the back.
             rise += -0.35*leap.gather*t+leap.press*(0.35+0.75*t)
             return simd_normalize(-forward+up*rise+right*side)
@@ -467,7 +469,7 @@ enum Squirrel {
         /// How a walk moved the rump `then`, in strides.
         func hip(_ then: Float) -> V {
             // The quick beat of the endless run would set the brush swinging. It streams instead.
-            let alive = min(1,2.5*then)*(pose.steps == nil ? 1 : 0.4*(1-pose.bounding)), beat = 4 * .pi * then
+            let alive = min(1,2.5*then)*(pose.steps == nil ? 0.35 : 0.12*(1-pose.bounding)), beat = 4 * .pi * then
             return V(-0.006*sin(2 * .pi * then),0.008*cos(beat),-0.003*sin(beat))*alive
         }
         // The way that led here ends where the rump is now. Any step at its end would run into the brush and fold it.
@@ -499,14 +501,16 @@ enum Squirrel {
                 old += across*p.x
                 return old
             },clear:{p in
-                guard pose.crossing == nil else {return p}
+                // As it comes down the new bark takes hold of the brush little by little, and not at one blow at the touch.
+                guard pose.crossing == nil || body.arrived else {return p}
+                let hold = 1-air
                 // The brush lies on the bark and never in it.
                 let angle = atan2(p.x,p.z), out = hypotf(p.x,p.z), floor = bark.radius(angle,p.y)+0.020-0.006*bound
-                if out < floor {return p+Course.radial(angle)*(floor-out)}
+                if out < floor {return p+Course.radial(angle)*((floor-out)*hold)}
                 // A swelling of the trunk throws the brush up at speed. From behind it would point at the eye and
                 // look like a ball, so that whatever is higher than the wave needs is drawn down again.
                 let high = max(0,out-floor-mix(0.034,0.011,bound))
-                return p-Course.radial(angle)*(high*mix(0.12,0.60,bound)*(1-air))
+                return p-Course.radial(angle)*(high*mix(0.12,0.60,bound)*hold)
             })
         for i in 0..<Rig.tailBones {
             // In the air the hair parts to both sides, and the brush lies on it flat and wide.
