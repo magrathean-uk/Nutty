@@ -181,6 +181,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     var testRun: Ascent {run}
     #endif
     private let audio = WoodlandAudio()
+    private var voices = Voices()
     private weak var view: MTKView?
     private var lastTime = 0.0, debt = 0.0, frameCount = 0, fpsStart = 0.0
     private var isActive = true
@@ -661,7 +662,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         audio.flight(run.crossing?.progress)
         audio.boost(run.boostLeft > 0)
         let around = Surroundings(ViewPose(from:run,to:run,blend:1))
-        audio.surroundings(rain:around.rain,wet:around.wet,night:around.night)
+        audio.surroundings(around)
+        audio.listen(Ear(run))
+        audio.feel(!controllerReady && !reduceMotion,paws:dragOnly || !tiltAvailable)
         audio.start()
     }
     private func reset() {
@@ -881,7 +884,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// steering is off or has just begun at the others, so a tap cannot spoil a turn by tilt.
     private func tap(_ strength: CGFloat) {
         #if os(iOS)
-        if !controllerReady && !reduceMotion {impactFeedback?.impactOccurred(intensity:strength)}
+        // Where the phone can follow the shape of a sound, the sound does this itself.
+        if !controllerReady && !reduceMotion && !WoodlandAudio.canFeel {impactFeedback?.impactOccurred(intensity:strength)}
         #endif
     }
     private func wakeTap() {
@@ -1115,7 +1119,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         look(&pose,at:now,after:frame)
         if phase == .ready {audio.move(run.climb,forestTime:forestTime)}
         let around = Surroundings(pose)
-        audio.surroundings(rain:around.rain,wet:around.wet,night:around.night)
+        audio.surroundings(around)
+        audio.listen(Ear(run))
+        if phase == .climbing {voices.follow(render,audio,at:forestTime)}
         #if PANEL_CHECK
         testPose = pose
         testDrawn = now

@@ -1052,11 +1052,17 @@ The [engine comparison](https://github.com/magrathean-uk/Nutty/blob/main/Capture
 - **Air.** It grows with the pace up to 5 m/s, leans to the ear that a turn puts into the wind, thickens under a limb and opens near a broken top.
 - **Wind.** The far crowns follow the gust about two seconds ahead. The leaves near by follow the gust that is here.
 - **Rain** is on the crown first. Drops come through a moment later, and drips stay after it.
-- **Birds.** The forest bed is 42 seconds of the same recording. Its birds are held level, so that no single call stands out and gives the loop away. A pigeon or dove and two phrases of song, cut from that recording, call far away every 14 to 38 seconds by day. The species are read from spectrograms and nobody has confirmed them. The recordings hold no robin we could name, no jay, no woodpecker's drum and no owl, so none is heard. A robin, a jay, a drum and an owl still have to be recorded or licensed.
+- **Birds.** The forest bed is 42 seconds of the same recording. Its birds are held level, so that no single call stands out and gives the loop away. A pigeon or dove and two phrases of song, cut from that recording, call far away every 14 to 38 seconds by day. Those species are read from spectrograms and nobody has confirmed them. A jay, a woodpecker's drum and an owl still have to be recorded or licensed.
+- **A robin** sings from a perch. Seven recorded phrases are cut where the bird draws breath, and halves are joined anew, a little higher or lower, with pauses of 1.6 to 6.2 seconds. It breaks off within 60 ms when the squirrel comes near. Where the game shows no robin, one sings far off, also in autumn and alone in winter.
+- **Sound that has a place.** The robin, a bumblebee, a limb that strains, a gust on its way, single drops and falling snow sound from where they are: distance, side, 3 ms for each metre, and less of them behind the trunk. Headphones get height and depth as well, from `AVAudioEnvironmentNode`. The listening point is the squirrel's head in both views. The bed of the wood stays wide and does not move.
+- **Other trees.** A pine hisses, long and high. A birch patters. Claws lift scales off a pine and are lighter and brighter on a birch. The game gives the kind of tree as an amount from 0 to 1, so it can glide over a leap.
+- **Snow and ice.** A paw presses powder, breaks a crust, creaks on packed snow or ticks on ice. Snow swallows the claws and the far wood. A thaw drips and brings snow down from other limbs.
+- **Seasons and hours.** A full chorus on a spring morning, dead leaves that crackle in autumn unless they are wet, and in winter wind, a robin and little else.
+- **Touch.** The phone feels a blow, a break, a landing, a slip and the catch after it. Each pattern is read from the sound that plays, so both have one shape. Single paws are felt only when the phone is not steered by tilt.
 - **Start screen.** The wood is heard there too, with the wind and the leaves in front of the birds.
 - **Loudness.** The whole aims at −18 LUFS at full speed, for a phone in a room or a train. Steps, scrapes and blows are rounded off at their peaks and not limited together, so nothing pumps. After a graze, a hit or a break the steps give way for a quarter of a second, so that they cannot cover it.
 
-`Game/Tools/sound-film.sh <folder>` renders ten situations with their spectrograms and loudness. Nobody has yet listened to this version on a phone.
+`Game/Tools/sound-film.sh <folder>` renders ten situations with their spectrograms and loudness. `Game/Tools/listening-film.sh <folder>` renders three minutes through the seasons with the game's own graph. Nobody has yet listened to this version on a phone.
 
 ### How the endless climb should sound
 
@@ -1669,6 +1675,7 @@ The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/
 | Sound · ambience | [Park ambiences](https://opengameart.org/content/park-ambiences) by Thimras | Wind at 256.8 s and birds at 448.9 s. Both are stereo 48 kHz PCM WAV files. | Park recordings for reference. Audition wind for background noise before considering it for the dry run. Keep the bird recording for phase 4 and check species and location. |
 | Sound · friction | [Brush on wood](https://bigsoundbank.com/brush-on-wood-s1106.html) by Joseph Sardin | `1106.wav`, mono 16-bit 48 kHz, 12.69 s. Compare brief friction with the impact shortlist. | Indoor brush recording. Replace with real close bark before the final listening test. |
 | Sound · forest | [Forest #4](https://bigsoundbank.com/forest-4-s2749.html) by Joseph Sardin | `2749.wav`, stereo 24-bit 48 kHz, 225.87 s. Use as a distance and air reference. | Birds and wind are mixed together. The game uses it as the forest bed. The [alternative mix](https://github.com/magrathean-uk/Nutty/blob/main/Materials/Wind-Foley/README.md) turns it down. |
+| Sound · animals, pine and snow | BigSoundBank by Joseph Sardin, CC0: robin `1667` to `1673`, bumblebee `1000` and `1001`, strong wind in a pine `0146`, steps in snow `0208`, `2890` and `3363` | Mono WAV, 44.1 or 48 kHz. `Game/Tools/animals.sh` makes `robin`, `bee`, `needles` and `snow.wav` from them, and `dawn.wav` from `2749`. | The snow is under boots. The game uses only the first moments of each step, a quarter higher. |
 
 ### Additional references
 
@@ -1756,6 +1763,19 @@ All paths are relative to `Assets/`. The file links return to the publisher. Kee
 | [`Sound/100-CC0-wood-metal-SFX.zip`](https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip) | 1,990,361 | `be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878` |
 | [`Sound/1106.wav`](https://bigsoundbank.com/UPLOAD/bwf-en/1106.wav) | 1,219,010 | `2734224aa715336fabacd0e803feb4f79d7907ea2eef30088c7c5d24343826c0` |
 | [`Sound/2749.wav`](https://bigsoundbank.com/UPLOAD/bwf-en/2749.wav) | 65,054,320 | `bd9b507bdc08ab2abbed65eec3efc596f104ce6bae7575ba6e42bcd21a48e721` |
+| `Sound/Animals/0146.wav` | 6,929,366 | `9b62b250ca33821b2f26b1f16f48cef813a9646f476f2c4854766fa25928b808` |
+| `Sound/Animals/0208.wav` | 3,381,270 | `2930dfe1989b89ecca6df926c5c52c923590b9b16c7e3b4ab8918a3dbd1537f4` |
+| `Sound/Animals/1000.wav` | 1,054,098 | `628ab088119aa87b5778b1938f287be3c32b79b5e78975b23c9c806e5caf8baa` |
+| `Sound/Animals/1001.wav` | 1,953,082 | `d84ea393afacbdbff1fdbb17d587a75c83e65da08101ec9b2473a004a2dd6265` |
+| `Sound/Animals/1667.wav` | 328,880 | `527d4cd5b3bff4334a976d19273866313b253960488613dc9edc6b43791d4b6b` |
+| `Sound/Animals/1668.wav` | 383,570 | `e794474aff5bc004cd5e9a8297cec5dc6fed20c50293b4c094de0fb381c252e4` |
+| `Sound/Animals/1669.wav` | 461,602 | `d3efbf28cbc64fe499e4b684fb7fb231393ee19b82e5bf2f305b300ccffca58d` |
+| `Sound/Animals/1670.wav` | 449,752 | `02276115894a2ecda9e771b98f4b24be6d0946982d51425a37d41797d0cb46b4` |
+| `Sound/Animals/1671.wav` | 321,142 | `fb22789bb3fc598125c167897156e803eb384d016176c1f00fdf064fd833ee32` |
+| `Sound/Animals/1672.wav` | 306,626 | `8056c665c12fdf821d97088a4e2c2d38199f9ccdf39e524f5e9ca1b79dc698dd` |
+| `Sound/Animals/1673.wav` | 380,818 | `45c442986022985bbf0fa8743a8d2eb6a340b9547e3207703962817156822239` |
+| `Sound/Animals/2890.wav` | 8,024,716 | `f15f009448bcc79f0a72a080e5cd1a6dd791004bb81fd4ced34a1a562d7f02dd` |
+| `Sound/Animals/3363.wav` | 4,380,074 | `4e1ac25a697a1ea7ef913ab21fba280683ca36a82156c62576551819b7896275` |
 | [`Sound/park_ambience_birds.wav`](https://opengameart.org/sites/default/files/park_ambience_birds.wav) | 86,190,432 | `dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af` |
 | [`Sound/park_ambience_wind.wav`](https://opengameart.org/sites/default/files/park_ambience_wind.wav) | 73,960,096 | `5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a` |
 | [`Structure/quercus-alba-01.laz`](https://xyz.cct.lsu.edu/data/cloud-forest/quercus-alba-01/quercus-alba-01.laz) | 4,207,453 | `d82fb9c5088bf52a5303667707cac68fcaeebd43ecb5cc1ffbdc64b7efb6d85d` |

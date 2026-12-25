@@ -67,8 +67,12 @@ final class BeeModel: ScenePart {
         (solid,soft) = (one,two)
     }
 
+    /// Where the bee is, while there is one near enough to be seen.
+    private(set) var place: SIMD3<Float>?
+
     func draw(_ e: some ForestDrawing, trees: [(bramble: Bramble, number: Int, foot: SIMD3<Float>)], pose: ViewPose, frame: ForestFrame,
               volume: ClipVolume?, height: Int, robin: RobinModel, shadow: Bool, after: MTLRenderPipelineState) {
+        if !shadow {place = nil}
         guard isOn else {return}
         for tree in trees {
             guard let spray = tree.bramble.spray else {continue}
@@ -93,6 +97,8 @@ final class BeeModel: ScenePart {
     private func bee(_ e: some ForestDrawing, _ now: Bee.Pose, foot: SIMD3<Float>, eye: SIMD3<Float>, pixels: Float, robin: RobinModel) {
         var m = now.body
         m.columns.3 += SIMD4(foot,0)
+        // Heard on the tree that is climbed. The next one is too far off for so small a thing.
+        if foot == .zero {place = SIMD3(m.columns.3.x,m.columns.3.y,m.columns.3.z)}
         let t = m.transpose, place = SIMD3(m.columns.3.x,m.columns.3.y,m.columns.3.z), scale = pixels/max(0.03,simd_distance(eye,place))
         var rows: [SIMD4<Float>] = [SIMD4(1,0,0,0),t.columns.0,t.columns.1,t.columns.2]
         let share = max(0.10,min(1,0.000062*scale/0.75)), hairs = share*Float(RobinBody.clump), wider = pow(1/share,0.85)
