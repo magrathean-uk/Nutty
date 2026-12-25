@@ -25,7 +25,8 @@ for n in Plates Form; do
 done
 wait
 [[ -z ${PREVIEW:-} ]] || cp "$t/"{Plates,Form}.png "$PREVIEW/"
-Tools/texture.sh 6x6 cutout "$t/Plates.png" "$1/Plates.ktx" &
-Tools/texture.sh 6x6 data "$t/Form.png" "$1/Form.ktx" &
+QUALITY=Highest Tools/texture.sh 6x6 cutout "$t/Plates.png" "$1/Plates.ktx" &
+# Each channel here is a measure of its own. Weighed as a colour, the height would fall into squares.
+QUALITY=Highest WEIGHT=Linear Tools/texture.sh 6x6 data "$t/Form.png" "$1/Form.ktx" &
 wait
 ls -la "$1/Plates.ktx" "$1/Form.ktx"
