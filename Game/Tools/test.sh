@@ -63,14 +63,14 @@ trees() {
     "$p/plant" "$PWD/Assets"
     xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library $(Tools/scene.sh) Sources/AuditDriver.swift Tests/FlightChecks.swift -o "$p/flight"
     "$p/flight" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry}.swift Tests/SurfaceChecks.swift -o "$p/surface"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/SurfaceChecks.swift -o "$p/surface"
     "$p/surface" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry}.swift Tests/PineChecks.swift -o "$p/pine"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/PineChecks.swift -o "$p/pine"
     "$p/pine" "$PWD/Assets"
-    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Life,Cherry}.swift Tests/LifeChecks.swift -o "$p/life"
+    xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Life,Cherry,Daylight}.swift Tests/LifeChecks.swift -o "$p/life"
     "$p/life" "$PWD/Assets"
     cp Assets/{Height,Growth}.bin "$p/"
-    xcrun swiftc -swift-version 6 -O -D CHECK_COLLARS Sources/{World,Climb,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry}.swift Tests/{TrunkSlice,CollarChecks,LeafChecks}.swift -o "$p/collars"
+    xcrun swiftc -swift-version 6 -O -D CHECK_COLLARS Sources/{World,Climb,Oak,TrunkLine,Pine,Birch,Foliage,FarWood,Cherry,Daylight}.swift Tests/{TrunkSlice,CollarChecks,LeafChecks}.swift -o "$p/collars"
     "$p/collars"
     Tools/inspect.sh "$p" --grips
 }

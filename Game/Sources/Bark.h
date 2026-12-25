@@ -645,7 +645,7 @@ inline Wood coneWood(float2 uv,float3 N,float3 V,float3 around,float3 along) {
     w.dark=1.f-.65f*gap;w.roughness=.8f;w.sun=1.f-.5f*gap;w.high=.5f;
     return w;
 }
-// Bark, kinds 0 and 1. `tone` is the colour of this tree. KIND is that of TreeKind in Pine.swift: 0 for an
+// Bark, kinds 0 and 1. `tone` is the colour of this tree. KIND is that of TreeKind in World.swift: 0 for an
 // oak, 1 for a pine, whose paper comes in `bark` and `dense.bare`. In `habit` a pine has the height at which
 // its paper begins where an oak has its crusts.
 template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,

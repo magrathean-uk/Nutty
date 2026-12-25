@@ -232,7 +232,7 @@ struct AscentChecks {
         var hit = started(.endless, limbs: [ahead], finds: [find(0, .speed, 4)])
         var got: [RunEvent] = []
         while hit.slip == nil {got = hit.step(steer: 0)}
-        expect(got.contains(.boost(false)) && hit.boostLeft == 0, "a hit cancels the boost")
+        expect(got.contains(.boost(false)) && hit.boostLeft == 0 && hit.hearts == Ascent.fullHearts, "a hit cancels the boost and costs no heart")
     }
 
     static func fireball() {

@@ -293,7 +293,8 @@ struct Ascent: Equatable, Sendable {
         let found = gather(from:from)
         let square = contacts.contains(.collision)
         if square {
-            hearts -= 1
+            // In a boost a late player cannot turn in time, so there a hit costs the boost and no heart.
+            if boostLeft == 0 {hearts -= 1}
             events.append(.hurt(heartsLeft:hearts))
         }
         events += found

@@ -27,7 +27,7 @@ struct Learner {
     private var settled = false
     /// Goes on turning when the ice ends and the turn would stop short, as anybody would who looks.
     let corrects: Bool
-    init(reaction: Int = Forest.patience, corrects: Bool = true) {(self.reaction,self.corrects) = (reaction,corrects)}
+    init(reaction: Int = WeatherChecks.tempo.patience, corrects: Bool = true) {(self.reaction,self.corrects) = (reaction,corrects)}
 
     /// How far a turn runs on after letting go, by the slipperiness in tenths.
     private static let coasts: [[(rate: Float, angle: Float)]] = (0...10).map {tenth in
@@ -84,6 +84,8 @@ struct Learner {
 
 @main
 struct WeatherChecks {
+    /// TEMPO=easy or hard proves the weather at another pace.
+    static let tempo = Tempo(rawValue:ProcessInfo.processInfo.environment["TEMPO"] ?? "") ?? .standard
     static func main() async {
         let given = CommandLine.arguments.dropFirst().compactMap {Int($0)}
         // Enough for every edit. The long proof runs elsewhere, with more woods.
@@ -251,7 +253,7 @@ struct WeatherChecks {
     /// Every stretch with the bark at its most slippery all over and the strongest gust without end, from
     /// either side. Real weather is milder, in patches and in puffs.
     static func worst(_ seed: UInt32, _ deep: Int, _ f: inout Findings) {
-        let forest = Forest(seed:seed)
+        let forest = Forest(seed:seed,tempo:tempo)
         for number in 0..<deep {
             let course = forest.grow(number).course
             let ways = course.boughs.map(\.angle)+(0..<8).map {Float($0) * .pi/4+0.1}
@@ -275,7 +277,7 @@ struct WeatherChecks {
                         if scrapes > 0 {f.grazed += 1}
                         f.expect(end.phase == .summit,"\(place): the careful one is hit at row \(end.passed)")
                         // The plain driver of the wood itself, as late as the rules allow, gets through untouched.
-                        var plain = Forest.Driver(reaction:Forest.patience)
+                        var plain = Forest.Driver(reaction:WeatherChecks.tempo.patience)
                         let (over,touches) = climb {plain.steer($0)}
                         f.runs += 1
                         f.expect(over.phase == .summit && touches == 0,"\(place): the late one is touched")
@@ -287,7 +289,7 @@ struct WeatherChecks {
 
     /// Runs as they are played: trees, patches, gusts and leaps in the weather that belongs to them.
     static func whole(_ seed: UInt32, careful: Bool, _ f: inout Findings) {
-        var run = Ascent(.endless,seed:seed,weather:true), late = Learner(), plain = Forest.Driver(reaction:Forest.patience), tree = 0
+        var run = Ascent(.endless,seed:seed,tempo:tempo,weather:true), late = Learner(), plain = Forest.Driver(reaction:WeatherChecks.tempo.patience), tree = 0
         run.start()
         var checked = -1
         while run.tree < 5 && run.phase == .climbing {
@@ -295,9 +297,9 @@ struct WeatherChecks {
                 checked = run.tree
                 places(run,&f)
             }
-            if run.tree != tree {tree = run.tree; late = Learner(); plain = Forest.Driver(reaction:Forest.patience)}
+            if run.tree != tree {tree = run.tree; late = Learner(); plain = Forest.Driver(reaction:WeatherChecks.tempo.patience)}
             let flying = run.crossing != nil
-            let before = run.skid, fast = run.climb.speed > Climb.Pace.full+0.05
+            let before = run.skid, fast = run.climb.speed > Climb.Pace.full*tempo.speed+0.05
             let steer = flying || run.slip != nil ? 0 : careful ? late.steer(run.climb) : plain.steer(run.climb)
             for event in run.step(steer:steer) {
                 // At the pace of a boost the latest reaction that the rules allow is too late on dry bark as
