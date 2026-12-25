@@ -3,8 +3,10 @@ import MetalKit
 import MetalFX
 
 /// One line for every mesh a frame draws, written once and read by both stages.
-private final class PlaceList {
-    static let limit = 512
+final class PlaceList {
+    static let limit = 8192
+    /// The most that any picture has asked for, for the checks.
+    static nonisolated(unsafe) var most = 0
     let buffer: MTLBuffer
     var count = 0
     init(_ device: MTLDevice) throws {
@@ -14,10 +16,12 @@ private final class PlaceList {
         self.buffer = buffer
     }
     func add(_ place: Placement) -> MTLGPUAddress {
-        // More things than this never lie within one view.
+        // More things than this never lie within one view. GraphicsChecks looks at how many there are.
+        assert(count < Self.limit)
         let offset = min(count, Self.limit - 1) * MemoryLayout<Placement>.stride
         buffer.contents().storeBytes(of: place, toByteOffset: offset, as: Placement.self)
         count += 1
+        if count > Self.most { Self.most = count }
         return buffer.gpuAddress + UInt64(offset)
     }
 }

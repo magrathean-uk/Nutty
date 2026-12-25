@@ -142,8 +142,9 @@ struct GraphicsChecks {
         }
         precondition(done.wait(timeout: .now() + .seconds(10)) == .success && passed.withLock { $0 })
         for (i, source) in order.enumerated() {
-            precondition(serial[i] != serial[source] && targets[i].read() == serial[source],
-                         "Resized or overlapping frames differed from the serial reference")
+            let got = targets[i].read(), far = got == serial[source] ? nil : compare(serial[source],got)
+            if let far {print("Overlapping frame",i,"of pose",source,"differs from the same one drawn alone:",far)}
+            precondition(serial[i] != serial[source] && far == nil,"Resized or overlapping frames differed from the serial reference")
         }
     }
 
@@ -293,6 +294,10 @@ struct GraphicsChecks {
         _ = try measure(presenters[1], behind, resized)
         let hair = compare(coat, resized.read())
         print("Squirrel from behind in a small window, Metal 4 against classic: RGB error", hair.mae)
+        resized.save(coat,to:folder.appendingPathComponent("behind-classic.png"))
+        resized.save(resized.read(),to:folder.appendingPathComponent("behind-metal4.png"))
+        print("Places in one picture, at most:", PlaceList.most, "of", PlaceList.limit)
+        precondition(PlaceList.most < PlaceList.limit/2, "Metal 4 is running out of room for the places of things")
         precondition(hair.mae < 0.25, "The paths draw the squirrel's hair differently")
         // Two samples and back again, on both paths. The way back must give the very same picture.
         for (scene, pair) in [(legacy,[presenters[0]]),(current,[presenters[1],presenters[2]])] {

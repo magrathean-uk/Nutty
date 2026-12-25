@@ -9,7 +9,7 @@
 // light and up it, how it is drawn in towards its middle, and between which distances its leaves hang.
 constant float2 veilReach=float2(4.5f,10.f);
 constant float veilPull=.25f;
-constant float veilSlices=13.f;
+constant float veilSlices=17.f;
 // The wood round about, further off than the own crown, as one picture that repeats after so many metres.
 constant float woodPeriod=8.3333333f;
 

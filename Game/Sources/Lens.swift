@@ -185,7 +185,7 @@ final class Lens {
         let follow: Float = passed == 0 && last != nil && last!.tree == id ? 0 : known ? 1-exp(-passed/1.3) : 1
         now.light = F4(follow,usual,Self.share("exposure",-0.40),Self.share("exposure",0.45))
         now.tone = F4(Self.share("open",0.15),Self.share("hold",0.24),Self.share("bloom",0.045),Self.share("grain",0.010))
-        count = pose.reduced ? 0 : (count+1)%64
+        count = pose.reduced || Self.without.contains("grain") ? 0 : (count+1)%64
         now.look = F4(room,Float(count),Self.share("corners",0.16),Self.share("colour",1))
         frame = now
         last = moment

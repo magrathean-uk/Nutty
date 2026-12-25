@@ -20,4 +20,6 @@ xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library \
     Tests/GraphicsChecks.swift -o "$root/MacOS/Graphics"
 mkdir "$out"
 unset NUTTY_METAL NUTTY_METALFX NUTTY_SAMPLES
+# The camera remembers how bright and where the picture before was. Here each has to be the same whatever came before it.
+export NUTTY_WITHOUT=exposure,motion,grain
 "$root/MacOS/Graphics" "$out"
