@@ -13,5 +13,5 @@ cat >"$root/Info.plist" <<'PLIST'
 PLIST
 xcrun -sdk macosx metal -c Sources/Forest.metal -o .build-cache/light/forest.air
 xcrun -sdk macosx metallib .build-cache/light/forest.air -o "$root/Resources/default.metallib"
-xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/{Presentation,Metal4Drawing}.swift Tests/LightChecks.swift -o "$root/MacOS/Light"
+xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing}.swift Tests/LightChecks.swift -o "$root/MacOS/Light"
 "$root/MacOS/Light"

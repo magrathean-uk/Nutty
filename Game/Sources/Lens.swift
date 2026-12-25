@@ -6,6 +6,8 @@ struct LensFrame {
     var foot = F4.zero, other = F4.zero, shaft = F4.zero
     var eye = F4.zero, right = F4(1,0,0,1), up = F4(0,1,0,1), ahead = F4(0,0,1,0)
     var body = F4.zero, blur = F4.zero, light = F4.zero, tone = F4.zero, look = F4.zero
+    /// 1 where the wood is drawn smaller than the screen.
+    var small = F4.zero
 }
 
 /// The camera, from the light of the wood to the screen. The wood is drawn into a picture of true light. Out of
@@ -35,13 +37,23 @@ final class Lens {
     }) {$1}
     private static func share(_ part: String, _ value: Float) -> Float {without.contains(part) ? 0 : given[part] ?? value}
 
-    /// One pass over a whole picture.
+    /// One kernel over a whole picture. What it makes is bound from slot 10 on.
     struct Step {
         let name: String
-        let state: MTLRenderPipelineState
+        let state: MTLComputePipelineState
         let into: [MTLTexture]
         let from: [(slot: Int, texture: MTLTexture)]
+        /// Waits for all that came before it. What stands together without it runs at once.
+        let waits: Bool
+        var grid: MTLSize {MTLSize(width:into[0].width,height:into[0].height,depth:1)}
+        static let group = MTLSize(width:8,height:8,depth:1)
     }
+    /// The one pass that writes the screen.
+    struct End {
+        let state: MTLRenderPipelineState
+        let from: [(slot: Int, texture: MTLTexture)]
+    }
+    static let made = 10, slots = 12
     /// Pictures of one size of the screen.
     private struct Plates {
         let width, height: Int
@@ -51,16 +63,27 @@ final class Lens {
     }
     private let device: MTLDevice
     private var plates: Plates?
-    private let half, shafts, calm, first, down, up, grid, guide, guideSoft, exposure, near: MTLRenderPipelineState
+    private let half, shafts, calm, first, down, up, grid, guide, guideSoft, exposure, near: MTLComputePipelineState
     /// By the format of what is drawn into, and of the samples by their number.
     private let finish: [MTLPixelFormat:MTLRenderPipelineState]
     private let resolves: [Int:MTLRenderPipelineState]
     var pipelines: [MTLRenderPipelineState] {
-        [half,shafts,calm,first,down,up,grid,guide,guideSoft,exposure,near]+Array(finish.values)+Array(resolves.values)
+        Array(finish.values)+Array(resolves.values)
     }
+    var kernels: [MTLComputePipelineState] {[half,shafts,calm,first,down,up,grid,guide,guideSoft,exposure,near]}
     private(set) var frame = LensFrame()
     /// 1 with everything, 0 without rays, softness and movement. A late or hot phone goes there by small steps.
     var plenty: Float = 1
+    /// The most points of the wood that are drawn. A phone has a few more than it can fill sixty times a second, so
+    /// the wood is drawn smaller there and the last pass brings it to the size of the screen. See lensGrown in Lens.h.
+    var most = Lens.given["points"].map {$0*1_000_000} ?? Float.infinity
+    private func small(_ width: Int, _ height: Int) -> (width: Int, height: Int) {
+        let share = min(1,(most/Float(width*height)).squareRoot())
+        if share > 0.97 {return (width,height)}
+        return (Int((Float(width)*share/2).rounded())*2,Int((Float(height)*share/2).rounded())*2)
+    }
+    /// The height of the picture of the wood on a screen of this size.
+    func tall(_ width: Int, _ height: Int) -> Int {small(width,height).height}
     /// How many times brighter than white the screen gets just now.
     var room: Float = WideLight.on ? WideLight.most : 1
 
@@ -75,17 +98,21 @@ final class Lens {
             for (i,format) in formats.enumerated() {d.colorAttachments[i].pixelFormat = format}
             return try library.device.makeRenderPipelineState(descriptor:d)
         }
-        half = try pipeline("lensHalf",[.rg11b10Float,.r16Float])
-        shafts = try pipeline("lensShafts",[.rg16Float])
-        calm = try pipeline("lensCalm",[.rg16Float])
-        first = try pipeline("lensFirst",[.rg11b10Float])
-        down = try pipeline("lensDown",[.rg11b10Float])
-        up = try pipeline("lensUp",[.rg11b10Float])
-        grid = try pipeline("lensGrid",[.rg16Float,.r16Float])
-        guide = try pipeline("lensGuide",[.rg16Float])
-        guideSoft = try pipeline("lensGuideSoft",[.rg16Float])
-        exposure = try pipeline("lensExposure",[.r32Float])
-        near = try pipeline("lensNear",[.rgba16Float])
+        func kernel(_ name: String) throws -> MTLComputePipelineState {
+            guard let function = library.makeFunction(name:name) else {throw Renderer.Failure.noShader}
+            return try library.device.makeComputePipelineState(function:function)
+        }
+        half = try kernel("lensHalf")
+        shafts = try kernel("lensShafts")
+        calm = try kernel("lensCalm")
+        first = try kernel("lensFirst")
+        down = try kernel("lensDown")
+        up = try kernel("lensUp")
+        grid = try kernel("lensGrid")
+        guide = try kernel("lensGuide")
+        guideSoft = try kernel("lensGuideSoft")
+        exposure = try kernel("lensExposure")
+        near = try kernel("lensNear")
         var ends = [MTLPixelFormat:MTLRenderPipelineState](), tiles = [Int:MTLRenderPipelineState]()
         for format in [MTLPixelFormat.bgra8Unorm_srgb,.rgba16Float] {ends[format] = try pipeline("lensFinish",[format],from:"lensLast")}
         if let tile = library.makeFunction(name:"lensResolve") {
@@ -105,10 +132,12 @@ final class Lens {
     /// The pictures for a screen of this size: where the wood goes, and whether they are new. `old` may be let go
     /// once no frame can use it any more.
     func prepare(_ width: Int, _ height: Int) throws -> (scene: MTLTexture, depth: MTLTexture, fresh: [MTLTexture], old: [MTLTexture]) {
+        let (width,height) = small(width,height)
         if let plates, plates.width == width, plates.height == height {return (plates.scene,plates.depth,[],[])}
         func make(_ format: MTLPixelFormat, _ part: Int, _ name: String) throws -> MTLTexture {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:max(1,(width+part-1)/part),height:max(1,(height+part-1)/part),mipmapped:false)
-            d.usage = [.renderTarget,.shaderRead]
+            // Only the wood itself is drawn. Everything smaller is written by kernels.
+            d.usage = part == 1 ? [.renderTarget,.shaderRead] : [.shaderWrite,.shaderRead]
             d.storageMode = .private
             guard let made = device.makeTexture(descriptor:d) else {throw Renderer.Failure.noBuffer}
             made.label = "Lens "+name
@@ -117,7 +146,7 @@ final class Lens {
         let old = plates?.all ?? []
         func one() throws -> MTLTexture {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r32Float,width:1,height:1,mipmapped:false)
-            d.usage = [.renderTarget,.shaderRead]
+            d.usage = [.shaderWrite,.shaderRead]
             d.storageMode = .private
             guard let made = device.makeTexture(descriptor:d) else {throw Renderer.Failure.noBuffer}
             made.label = "Lens exposure"
@@ -148,7 +177,7 @@ final class Lens {
     private var turn = 0, count = 0
 
     /// Asked once for each picture, before its steps. `chest` is what nothing may blur.
-    func see(_ pose: ViewPose, _ f: ForestFrame, chest: SIMD3<Float>, height: Int, samples: Int) {
+    func see(_ pose: ViewPose, _ f: ForestFrame, chest: SIMD3<Float>, height: Int, samples: Int, grown: Bool) {
         let u = pose.crossing?.progress ?? 0, arrived = pose.crossing != nil && u >= Flight.rebase
         let foot = pose.crossing == nil ? SIMD3<Float>.zero : pose.next.map {Flight.offset(top:pose.course.length,angle:$0.angle)} ?? .zero
         let id = pose.tree+(arrived ? 1 : 0)
@@ -186,6 +215,7 @@ final class Lens {
         now.light = F4(follow,usual,Self.share("exposure",-0.40),Self.share("exposure",0.45))
         now.tone = F4(Self.share("open",0.15),Self.share("hold",0.24),Self.share("bloom",0.045),Self.share("grain",0.010))
         count = pose.reduced || Self.without.contains("grain") ? 0 : (count+1)%64
+        now.small.x = grown ? 1 : 0
         now.look = F4(room,Float(count),Self.share("corners",0.16),Self.share("colour",1))
         frame = now
         last = moment
@@ -215,56 +245,71 @@ final class Lens {
     /// Puts the samples together inside the tile. Without a state for them the plain mean has to do.
     func resolve(samples: Int) -> MTLRenderPipelineState? {resolves[samples]}
 
-    /// Everything after the wood, in order. The last one writes `target`.
-    func steps(_ target: MTLTexture, shadow: MTLTexture, dapple: MTLTexture, crown: MTLTexture) -> [Step] {
-        guard let p = plates, let end = finish[target.pixelFormat] else {return []}
-        var list = [Step(name:"half",state:half,into:[p.half,p.range],from:[(0,p.scene),(1,p.depth)])]
-        if frame.shaft.x > 0.002 {
-            list.append(Step(name:"rays",state:shafts,into:[p.rays],from:[(0,p.range),(3,crown),(6,shadow),(8,dapple)]))
-            list.append(Step(name:"calm rays",state:calm,into:[p.calm],from:[(0,p.rays)]))
+    /// Everything after the wood but the last pass, in order. The glow goes down through the sizes while the rays are
+    /// followed, and what is short waits beside what is long.
+    func steps(shadow: MTLTexture, dapple: MTLTexture, crown: MTLTexture) -> [Step] {
+        guard let p = plates else {return []}
+        var list = [Step]()
+        func add(_ name: String, _ state: MTLComputePipelineState, _ into: [MTLTexture], _ from: [(Int,MTLTexture)], waits: Bool = true) {
+            list.append(Step(name:name,state:state,into:into,from:from.map {(slot:$0.0,texture:$0.1)},waits:waits))
         }
-        list.append(Step(name:"glow",state:first,into:[p.down[0]],from:[(0,p.half)]))
-        list.append(Step(name:"stops",state:grid,into:[p.grid,p.close],from:[(0,p.down[0]),(1,p.range)]))
-        list.append(Step(name:"guide",state:guide,into:[p.guide],from:[(0,p.grid)]))
-        list.append(Step(name:"soft guide",state:guideSoft,into:[p.line],from:[(0,p.guide)]))
-        if frame.light.x > 0 {
-            list.append(Step(name:"exposure",state:exposure,into:[p.exposure[turn]],from:[(0,p.grid),(1,p.exposure[1-turn])]))
-        }
-        if frame.blur.y > 0 {
-            list.append(Step(name:"near",state:near,into:[p.near],from:[(0,p.half),(1,p.range),(2,p.close)]))
-        }
-        for k in 1..<p.down.count {list.append(Step(name:"glow",state:down,into:[p.down[k]],from:[(0,p.down[k-1])]))}
+        let shining = frame.shaft.x > 0.002
+        add("half",half,[p.half,p.range],[(0,p.scene),(1,p.depth)])
+        add("glow",first,[p.down[0]],[(0,p.half)])
+        if shining {add("rays",shafts,[p.rays],[(0,p.range),(3,crown),(6,shadow),(8,dapple)],waits:false)}
+        add("stops",grid,[p.grid,p.close],[(0,p.down[0]),(1,p.range)])
+        add("glow",down,[p.down[1]],[(0,p.down[0])],waits:false)
+        if shining {add("calm rays",calm,[p.calm],[(0,p.rays)],waits:false)}
+        add("guide",guide,[p.guide],[(0,p.grid)])
+        if frame.light.x > 0 {add("exposure",exposure,[p.exposure[turn]],[(0,p.grid),(1,p.exposure[1-turn])],waits:false)}
+        if frame.blur.y > 0 {add("near",near,[p.near],[(0,p.half),(1,p.range),(2,p.close)],waits:false)}
+        add("glow",down,[p.down[2]],[(0,p.down[1])],waits:false)
+        add("soft guide",guideSoft,[p.line],[(0,p.guide)])
+        add("glow",down,[p.down[3]],[(0,p.down[2])],waits:false)
+        add("glow",down,[p.down[4]],[(0,p.down[3])])
         for k in p.up.indices.reversed() {
-            list.append(Step(name:"glow",state:up,into:[p.up[k]],from:[(0,k == p.up.count-1 ? p.down[k+1] : p.up[k+1]),(1,p.down[k])]))
+            add("glow",up,[p.up[k]],[(0,k == p.up.count-1 ? p.down[k+1] : p.up[k+1]),(1,p.down[k])])
         }
-        list.append(Step(name:"film",state:end,into:[target],from:[(0,p.scene),(1,p.depth),(2,p.half),(3,p.range),(4,p.near),
-                                                                   (5,p.exposure[turn]),(6,p.calm),(7,p.up[0]),(8,p.line)]))
         return list
+    }
+    /// The last pass, which puts all of it together and writes a picture of this format.
+    func end(_ format: MTLPixelFormat) -> End? {
+        guard let p = plates, let state = finish[format] else {return nil}
+        return End(state:state,from:[(0,p.scene),(1,p.depth),(2,p.half),(3,p.range),(4,p.near),(5,p.exposure[turn]),(6,p.calm),(7,p.up[0]),(8,p.line)])
     }
 
     func encode(_ command: MTLCommandBuffer, _ target: MTLTexture, shadow: MTLTexture, dapple: MTLTexture, crown: MTLTexture, forest: inout ForestFrame,
-                mark: (MTLRenderPassDescriptor, Bool, Bool) -> Void = {_,_,_ in}) throws {
-        let list = steps(target,shadow:shadow,dapple:dapple,crown:crown)
-        for (k,step) in list.enumerated() {
-            let pass = MTLRenderPassDescriptor()
-            for (i,texture) in step.into.enumerated() {
-                pass.colorAttachments[i].texture = texture
-                pass.colorAttachments[i].loadAction = .dontCare
-                pass.colorAttachments[i].storeAction = .store
-            }
-            mark(pass,k == 0,k == list.count-1)
-            guard let e = command.makeRenderCommandEncoder(descriptor:pass) else {throw Renderer.Failure.encoding}
-            e.label = "Lens "+step.name
-            e.setRenderPipelineState(step.state)
-            for (slot,texture) in step.from {
-                e.setFragmentTexture(texture,index:slot)
-                e.setVertexTexture(texture,index:slot)
-            }
-            e.setFragmentBytes(&frame,length:MemoryLayout<LensFrame>.stride,index:0)
-            e.setFragmentBytes(&forest,length:MemoryLayout<ForestFrame>.stride,index:1)
-            e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
-            e.endEncoding()
+                begin: (MTLComputePassDescriptor) -> Void = {_ in}, finish: (MTLRenderPassDescriptor) -> Void = {_ in}) throws {
+        guard let end = end(target.pixelFormat) else {throw Renderer.Failure.encoding}
+        let way = MTLComputePassDescriptor()
+        way.dispatchType = .concurrent
+        begin(way)
+        guard let c = command.makeComputeCommandEncoder(descriptor:way) else {throw Renderer.Failure.encoding}
+        c.label = "Lens"
+        c.setBytes(&frame,length:MemoryLayout<LensFrame>.stride,index:0)
+        c.setBytes(&forest,length:MemoryLayout<ForestFrame>.stride,index:1)
+        for step in steps(shadow:shadow,dapple:dapple,crown:crown) {
+            if step.waits {c.memoryBarrier(scope:.textures)}
+            c.setComputePipelineState(step.state)
+            for (slot,texture) in step.from {c.setTexture(texture,index:slot)}
+            for (i,texture) in step.into.enumerated() {c.setTexture(texture,index:Self.made+i)}
+            c.dispatchThreads(step.grid,threadsPerThreadgroup:Step.group)
         }
+        c.endEncoding()
+        let pass = MTLRenderPassDescriptor()
+        (pass.colorAttachments[0].texture,pass.colorAttachments[0].loadAction,pass.colorAttachments[0].storeAction) = (target,.dontCare,.store)
+        finish(pass)
+        guard let e = command.makeRenderCommandEncoder(descriptor:pass) else {throw Renderer.Failure.encoding}
+        e.label = "Film"
+        e.setRenderPipelineState(end.state)
+        for (slot,texture) in end.from {
+            e.setFragmentTexture(texture,index:slot)
+            e.setVertexTexture(texture,index:slot)
+        }
+        e.setFragmentBytes(&frame,length:MemoryLayout<LensFrame>.stride,index:0)
+        e.setFragmentBytes(&forest,length:MemoryLayout<ForestFrame>.stride,index:1)
+        e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        e.endEncoding()
     }
 }
 

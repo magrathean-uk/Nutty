@@ -69,6 +69,8 @@ struct Raster {
     // Open sky, light from lit bark, light from lit leaves and the sun that far limbs leave, as Tracing.h
     // followed them.
     half4 light;
+    // On the trunk of an oak four waves of its bark that take a forearm and more to turn. See oakWaves.
+    half4 slow;
 #if defined(CHECK_CULLING)
     float collar [[flat]];
 #endif

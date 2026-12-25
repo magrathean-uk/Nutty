@@ -8,18 +8,18 @@
 // `d.plates` is the skin: colour, and where it is cork. `d.form` is the relief of the birch, which was taken from
 // a cherry, `marks` its broad marks, and `d.bare` slopes, height and open sky of the oak. `rugged` is how much more
 // of the bark is broken here.
-inline Wood cherryWood(texture2d<float> marks,DenseBark d,Lie at,float2 chart,float2 cx,float2 cy,float rugged,bool beech,
+inline Wood cherryWood(texture2d<half> marks,DenseBark d,Lie at,float2 chart,float2 cx,float2 cy,float rugged,bool beech,
                        float3 N,float3 V,float3 L,float range) {
     float3 T=normalize(at.T-dot(at.T,N)*N), B=normalize(at.B-dot(at.B,N)*N);
     float2 q=at.q, qx=at.qx, qy=at.qy;
     float fine=max(min(length(qx),length(qy)),.35f*max(length(qx),length(qy)))*4096.f;
-    float4 g=d.form.sample(close,q+at.pick.from,gradient2d(qx,qy)), c=d.plates.sample(close,q+at.pick.from,gradient2d(qx,qy));
+    float4 g=float4(d.form.sample(close,q+at.pick.from,gradient2d(qx,qy))), c=float4(d.plates.sample(close,q+at.pick.from,gradient2d(qx,qy)));
     if(at.pick.share>0.f) {
-        float4 g2=d.form.sample(close,q+at.pick.other,gradient2d(qx,qy));
+        float4 g2=float4(d.form.sample(close,q+at.pick.other,gradient2d(qx,qy)));
         float won=winner(at.pick.share,g.z,g2.z);
-        if(won>.01f) {g=mix(g,g2,won);c=mix(c,d.plates.sample(close,q+at.pick.other,gradient2d(qx,qy)),won);}
+        if(won>.01f) {g=mix(g,g2,won);c=mix(c,float4(d.plates.sample(close,q+at.pick.other,gradient2d(qx,qy))),won);}
     }
-    float4 m=marks.sample(tile,chart+float2(.012f,.0008f)*(g.z-.62f),gradient2d(cx,cy));
+    float4 m=float4(marks.sample(tile,chart+float2(.012f,.0008f)*(g.z-.62f),gradient2d(cx,cy)));
     float cork=beech ? 0.f : c.a, far=smoothstep(2.5f,9.f,fine);
     float3 base=c.rgb;
     // From mahogany to silver, a hand's breadth or an arm's length at a time.
@@ -45,7 +45,7 @@ inline Wood cherryWood(texture2d<float> marks,DenseBark d,Lie at,float2 chart,fl
     // Green dust on the damp side, and small grey crusts where it is dry.
     float damp=smoothstep(1.00f,1.60f,m.a+1.5f*at.damp+.25f*(1.f-g.z));
     base=mix(base,(beech ? .13f : lum)*float3(.78f,.98f,.44f),(beech ? .66f : .52f)*damp);
-    float4 grew=d.growths.sample(close,float2(q.x+.31f*q.y,.87f*q.y)+.41f,gradient2d(float2(qx.x+.31f*qx.y,.87f*qx.y),float2(qy.x+.31f*qy.y,.87f*qy.y)));
+    float4 grew=float4(d.growths.sample(close,float2(q.x+.31f*q.y,.87f*q.y)+.41f,gradient2d(float2(qx.x+.31f*qx.y,.87f*qx.y),float2(qy.x+.31f*qy.y,.87f*qy.y))));
     float grey=smoothstep(.935f,.985f,grew.b+.25f*(m.a-.6f)), leafy=smoothstep(.925f,.99f,grew.r+.2f*(m.a-.6f));
     base=mix(base,float3(.205f,.206f,.176f)*(.62f+.35f*g.w+.45f*(g.z-.5f)),.66f*max(grey,leafy));
     rough=mix(rough,.9f,max(max(grey,leafy),damp));
@@ -57,10 +57,10 @@ inline Wood cherryWood(texture2d<float> marks,DenseBark d,Lie at,float2 chart,fl
     base*=1.f-(beech ? .40f : .18f)*m.g*m.g;
     slope.y+=(beech ? .42f : .15f)*(m.g-.3f)*smoothstep(0.f,.2f,m.g);
     if(inside>-.35f) {
-        float4 o=d.bare.sample(close,q+.31f,gradient2d(qx,qy));
+        float4 o=float4(d.bare.sample(close,q+.31f,gradient2d(qx,qy)));
         float edge=inside+.34f*(o.z-.55f)+.16f*(cork-.3f), wide=max(.05f,1.25f*sqrt(length(qx)*length(qy))*tileWidth/markReach);
         float open=smoothstep(-wide,wide,edge);
-        float crumb=d.grain.sample(soft,q*4.f,gradient2d(qx*4.f,qy*4.f)).z;
+        float crumb=float4(d.grain.sample(soft,q*4.f,gradient2d(qx*4.f,qy*4.f))).z;
         float3 scale=mix(float3(.058f,.046f,.038f),float3(.128f,.112f,.096f),smoothstep(.45f,.9f,o.z))*(.50f+1.0f*crumb)*(.75f+.5f*m.b);
         // The rim of the skin curls back from it and is bright red-brown.
         base=mix(base,(beech ? float3(.080f,.076f,.064f) : float3(.120f,.066f,.044f))*(.6f+.8f*g.w),.42f*smoothstep(-.13f,-.02f,edge)*(1.f-open));
@@ -81,7 +81,7 @@ inline Wood cherryWood(texture2d<float> marks,DenseBark d,Lie at,float2 chart,fl
     if(fine<1.2f) {
         float speck=1.f-smoothstep(.45f,1.2f,fine);
         float2 wide=float2(3.f,9.f);
-        float4 e=d.grain.sample(soft,q*wide,gradient2d(qx*wide,qy*wide));
+        float4 e=float4(d.grain.sample(soft,q*wide,gradient2d(qx*wide,qy*wide)));
         base*=1.f+.42f*speck*(e.z-.5f);
         slope+=(e.xy*2.f-1.f)*(.12f+.35f*cork)*speck;
     }
@@ -89,7 +89,7 @@ inline Wood cherryWood(texture2d<float> marks,DenseBark d,Lie at,float2 chart,fl
     return Wood{base,n,ao,rough,sun,g.z};
 }
 
-inline void cherrySurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float4 habit,texture2d<float> marks,DenseBark d) {
+inline void cherrySurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float4 habit,texture2d<half> marks,DenseBark d) {
     float3 p=i.local, own=at.own, V=at.view, L=at.light, N=s.normal;
     float range=length(f.eyeTime.xyz-i.world);
     const bool beech=habit.y>5.f;

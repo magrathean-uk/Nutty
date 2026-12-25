@@ -48,8 +48,9 @@ inline float crownBroad(float3 p,constant Frame& f,texture2d<float> sky) {
 }
 // What the crown of the tree itself lets through, and in y how much of that the layers know. `nearest` leaves out
 // layers close by, for Tests/SunTruth.metal.
-inline float2 crownVeils(float3 p,constant Frame& f,texture3d<float> field,uint nearest=0) {
-    uint first=abs(p.y-f.veil[0].middle.x)<=abs(p.y-f.veil[4].middle.x) ? 0 : 4;
+// `first` is 0 for the layers of the tree that is climbed and 4 for those of the other one. Where a whole draw belongs to
+// one tree all that hangs on it is worked out once and not for every pixel.
+inline float2 veilsOf(uint first,float3 p,constant Frame& f,texture3d<float> field,uint nearest=0) {
     if(abs(p.y-f.veil[first].middle.x)>16.f)return float2(1,0);
     float3 L=homeLight(f);
     float along=alongLight(p.xz,f), left=1.f, known=1.f;
@@ -73,6 +74,9 @@ inline float2 crownVeils(float3 p,constant Frame& f,texture3d<float> field,uint 
         if(left<.01f)return float2(0,1);
     }
     return float2(left,known);
+}
+inline float2 crownVeils(float3 p,constant Frame& f,texture3d<float> field,uint nearest=0) {
+    return veilsOf(abs(p.y-f.veil[0].middle.x)<=abs(p.y-f.veil[4].middle.x) ? 0 : 4,p,f,field,nearest);
 }
 // The spots that the crowns further off throw. They sway slowly and wide.
 inline float woodSpots(float3 p,constant Frame& f,texture3d<float> field) {

@@ -157,6 +157,9 @@ inline float3 strandSigned(short x,short y,short z) {return float3(x,y,z)/32767.
 // `guard` is 1 for the long smooth hairs that stand over the wool. They catch the light one by one.
 struct FurPlace { float3 way, out, view; float t, deep, open, own, thin; float guard=0; };
 inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant Frame& f) {
+    // At the outline a sample lies beside its triangle, and a dark colour runs on below zero there. Its root was a bright
+    // blue point.
+    base=max(base,0.f);
     float3 L=f.light.xyz, H=normalize(L+h.view);
     float TL=dot(h.way,L), across=sqrt(max(0.f,1.f-TL*TL));
     float facing=saturate((dot(h.out,L)+.30f)/1.30f);

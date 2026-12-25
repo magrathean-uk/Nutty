@@ -10,7 +10,7 @@ constant uint birchKind=2;
 // Paper is colour and, in its fourth channel, how dark a pore is. `form` is slopes, height and open sky. `marks` is one
 // round of the trunk and 15 m of it: how far inside a black crack a point lies, folds about the scar of a limb, the
 // broad tone, and algae. See Tools/BirchBark.cpp. The rugged black in the cracks and at the foot is the oak's own scan.
-struct PaperBark { texture2d<float> paper, form, marks; };
+struct PaperBark { texture2d<half> paper, form, marks; };
 constant float marksTall=15.08f;
 // One step of `marks` from its middle to its end is so many metres on the bark.
 constant float markReach=.08f;
@@ -25,21 +25,21 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
     float near=1.f-smoothstep(.5f,1.4f,range);
     if(near>.01f) {
         // The layers are thin, so one look tells how far the line of sight still goes.
-        float stood=birch.form.sample(step1,q+at.pick.from,level(max(1.f,log2(fine)))).z;
+        float stood=float4(birch.form.sample(step1,q+at.pick.from,level(max(1.f,log2(fine))))).z;
         q+=float2(dot(V,T),dot(V,B))/at.size*(.0026f*near*(stood-.62f)/max(facing,.5f));
     }
-    float4 g=birch.form.sample(close,q+at.pick.from,gradient2d(qx,qy));
-    float4 c=birch.paper.sample(close,q+at.pick.from,gradient2d(qx,qy));
+    float4 g=float4(birch.form.sample(close,q+at.pick.from,gradient2d(qx,qy)));
+    float4 c=float4(birch.paper.sample(close,q+at.pick.from,gradient2d(qx,qy)));
     if(at.pick.share>0.f) {
-        float4 g2=birch.form.sample(close,q+at.pick.other,gradient2d(qx,qy));
+        float4 g2=float4(birch.form.sample(close,q+at.pick.other,gradient2d(qx,qy)));
         float won=winner(at.pick.share,g.z,g2.z);
         if(won>.01f) {
             g=mix(g,g2,won);
-            c=mix(c,birch.paper.sample(close,q+at.pick.other,gradient2d(qx,qy)),won);
+            c=mix(c,float4(birch.paper.sample(close,q+at.pick.other,gradient2d(qx,qy))),won);
         }
     }
     // The crack follows the torn layers. That also hides how coarse the marks are near the eye.
-    float4 m=birch.marks.sample(tile,chart+float2(.012f,.0008f)*(g.z-.62f),gradient2d(cx,cy));
+    float4 m=float4(birch.marks.sample(tile,chart+float2(.012f,.0008f)*(g.z-.62f),gradient2d(cx,cy)));
     float pore=c.a;
     float3 base=c.rgb;
     float2 slope=(g.xy*2.f-1.f)*1.02f;
@@ -52,7 +52,7 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
         float level1=max(0.f,log2(max(fine,1e-3f))), climb=high/.0052f, cast=0.f;
         for(uint k=0;k<3;k++) {
             float d=k==0 ? .0012f : k==1 ? .0032f : .0075f;
-            float z=birch.form.sample(close,q+at.pick.from+run*d,level(level1)).z;
+            float z=float4(birch.form.sample(close,q+at.pick.from+run*d,level(level1))).z;
             cast=max(cast,smoothstep(.02f,.15f,z-g.z-d*climb));
         }
         sun*=1.f-.80f*cast*lifted*(1.f-at.pick.share*2.f);
@@ -62,7 +62,7 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
     base*=mix(float3(1.f),tone<0.f ? float3(.66f,.67f,.70f) : float3(1.14f,1.11f,1.05f),saturate(abs(tone)*2.3f));
     // Rain runs down in the same ways year after year and leaves long soft grey streaks.
     float2 runs=float2(7.f,.55f);
-    float streak=smoothstep(.50f,.88f,birch.marks.sample(tile,chart*runs+.37f,gradient2d(cx*runs,cy*runs)).b)*(.55f+.55f*g.z);
+    float streak=smoothstep(.50f,.88f,float4(birch.marks.sample(tile,chart*runs+.37f,gradient2d(cx*runs,cy*runs))).b)*(.55f+.55f*g.z);
     base*=mix(float3(1.f),float3(.66f,.66f,.635f),.75f*streak);
     // Folds of bark that closed about a lost limb.
     base*=1.f-.42f*m.g*m.g;
@@ -71,7 +71,7 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
     float damp=smoothstep(1.02f,1.62f,m.a+1.35f*at.damp+.30f*(1.f-g.z))*(1.f-.95f*pore);
     float lum=dot(base,float3(.24f,.65f,.11f));
     base=mix(base,lum*float3(.80f,.80f,.50f),.50f*damp);
-    float crust=smoothstep(.76f,.86f,m.a+.25f*(g.z-.6f)-.6f*max(0.f,at.damp));
+    float crust=smoothstep(.76f,.86f,m.a+.25f*(g.z-.6f)-.6f*max(0.f,float(at.damp)));
     base=mix(base,float3(.40f,.43f,.35f)*(.6f+.6f*g.w),.30f*crust*(1.f-pore));
     // Young wood is not white yet: red-brown and smooth, with pale pores.
     float young=1.f-smoothstep(.011f,.044f,at.thick+.022f*(m.b-.5f)+.012f*(g.z-.62f));
@@ -83,13 +83,13 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
     }
     float inside=max(m.r*2.f-1.f+1.3f*black,brow)-1.2f*young;
     if(inside>-.30f) {
-        float4 o=oak.form.sample(close,q+.31f,gradient2d(qx,qy));
+        float4 o=float4(oak.form.sample(close,q+.31f,gradient2d(qx,qy)));
         // The paper is torn along the plates under it and along its own pores.
         float edge=inside+.30f*(o.z-.55f)+.10f*(pore-.3f)+.09f*(g.z-.6f);
         float wide=max(.018f,1.25f*sqrt(length(qx)*length(qy))*tileWidth/markReach);
         float open=smoothstep(-wide,wide,edge);
         if(open>0.f) {
-            float3 p=oak.plates.sample(close,q+.31f,gradient2d(qx,qy)).rgb;
+            float3 p=float4(oak.plates.sample(close,q+.31f,gradient2d(qx,qy))).rgb;
             float grey=dot(p,float3(.24f,.65f,.11f));
             float3 rugged=mix(float3(grey),p,.60f)*float3(.50f,.415f,.345f)*(.25f+.89f*smoothstep(.18f,.85f,o.z))*(.72f+.56f*m.b);
             // Flakes of the old paper still hold on the backs of the plates near the rim.
@@ -111,7 +111,7 @@ inline Wood birchWood(DenseBark oak,PaperBark birch,Lie at,float2 chart,float2 c
         // Within a hand's width a pixel is finer than the scan. The threads of the paper carry on.
         float speck=1.f-smoothstep(.45f,1.2f,fine);
         float2 wide=float2(3.1f,8.3f);
-        float4 d=oak.grain.sample(soft,q*wide,gradient2d(qx*wide,qy*wide));
+        float4 d=float4(oak.grain.sample(soft,q*wide,gradient2d(qx*wide,qy*wide)));
         base*=1.f+.50f*speck*(d.z-.5f);
         slope+=(d.xy*2.f-1.f)*.26f*speck;
     }

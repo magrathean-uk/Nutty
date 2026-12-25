@@ -59,7 +59,7 @@ fragment half4 bramblePixel(BrambleRaster i [[stage_in]],constant Frame& f [[buf
     SquirrelLight l=squirrelLamps(i.direct,p,f);
     float NL=dot(N,L);
     float3 c=base*(l.sun*saturate((NL+.15f)/1.15f)*.85f+squirrelAmbient(N,p,l)+lowSun(N,f))*i.open;
-    c+=base*sqrt(base)*l.sun*(thin*saturate(-NL)*.9f);
+    c+=base*sqrt(max(base,0.f))*l.sun*(thin*saturate(-NL)*.9f);
     float3 H=normalize(L+V);
     c+=l.sun*(gloss*pow(saturate(dot(N,H)),22.f))+squirrelAmbient(reflect(-V,N),p,l)*(gloss*.6f+.10f*f.weather.y)*pow(1.f-saturate(dot(N,V)),3.f);
     if(f.skylight.w>0.f)c+=base*f.sun.xyz*(moonSide(N,f)*f.skylight.w);

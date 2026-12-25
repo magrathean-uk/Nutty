@@ -16,7 +16,7 @@ cat > "$root/Info.plist" <<'PLIST'
 PLIST
 Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -swift-version 6 -O -j 3 -parse-as-library \
-    $(Tools/scene.sh) Sources/{Presentation,Metal4Drawing,SampleRun}.swift \
+    $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,SampleRun}.swift \
     Tests/GraphicsChecks.swift -o "$root/MacOS/Graphics"
 mkdir "$out"
 unset NUTTY_METAL NUTTY_METALFX NUTTY_SAMPLES

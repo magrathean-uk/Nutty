@@ -9,9 +9,23 @@ final class KindModel: ScenePart {
         let open, whole: MTLRenderPipelineState
     }
     private let looks: [TreeKind:Look]
+    /// Whole wood on a dry day without snow, for every kind and the oak too: the trunk by itself, and the limbs. They
+    /// look the same as `whole` and leave out what is not there. Kinds.h has them.
+    struct Plain {
+        let trunk, limbs: MTLRenderPipelineState
+        /// For what is more than three metres off. A birch and a cherry leave out by themselves what is not seen there.
+        var farTrunk, farLimbs: MTLRenderPipelineState?
+        /// Near by without relief, for a hot phone.
+        var flatTrunk, flatLimbs: MTLRenderPipelineState?
+    }
+    private let plain: [TreeKind:Plain]
+    func plain(_ kind: TreeKind, trunk: Bool, flat: Bool) -> MTLRenderPipelineState? {
+        plain[kind].map {(flat ? trunk ? $0.flatTrunk : $0.flatLimbs : nil) ?? (trunk ? $0.trunk : $0.limbs)}
+    }
+    func far(_ kind: TreeKind, trunk: Bool) -> MTLRenderPipelineState? {plain[kind].flatMap {trunk ? $0.farTrunk : $0.farLimbs}}
     let needles: NeedleModel
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+needles.pipelines}
+    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+plain.values.flatMap {[$0.trunk,$0.limbs]+[$0.farTrunk,$0.farLimbs,$0.flatTrunk,$0.flatLimbs].compactMap {$0}}+needles.pipelines}
     var buffers: [MTLBuffer] {needles.buffers}
 
     init(_ kit: SceneKit) throws {
@@ -19,6 +33,16 @@ final class KindModel: ScenePart {
         looks = [.pine:Look(open:try kit.pipeline("sceneVertex","pinePixel"),whole:try kit.pipeline("sceneVertex","pineSolidPixel")),
                  .birch:Look(open:try kit.pipeline("sceneVertex","birchPixel"),whole:try kit.pipeline("sceneVertex","birchSolidPixel")),
                  .cherry:smooth,.beech:smooth]
+        func dry(_ name: String, far: Bool = false) throws -> Plain {
+            var one = Plain(trunk:try kit.pipeline("sceneVertex",name+"DryTrunkSolidPixel"),limbs:try kit.pipeline("sceneVertex",name+"DrySolidPixel"))
+            if far {
+                (one.farTrunk,one.farLimbs) = (try kit.pipeline("sceneVertex",name+"FarTrunkSolidPixel"),try kit.pipeline("sceneVertex",name+"FarSolidPixel"))
+                (one.flatTrunk,one.flatLimbs) = (try kit.pipeline("sceneVertex",name+"FlatTrunkSolidPixel"),try kit.pipeline("sceneVertex",name+"FlatSolidPixel"))
+            }
+            return one
+        }
+        let skin = try dry("cherry")
+        plain = [.oak:try dry("oak",far:true),.pine:try dry("pine",far:true),.birch:try dry("birch"),.cherry:skin,.beech:skin]
         textures = try [22:kit.texture("PinePlates"),23:kit.texture("PineForm"),
                         24:kit.texture("PinePaper"),25:kit.texture("PinePaperForm")]
         needles = try NeedleModel(kit)

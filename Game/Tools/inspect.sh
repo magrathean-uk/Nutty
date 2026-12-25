@@ -46,7 +46,7 @@ elif [[ ${2:-} == --motion ]]; then
     $(Tools/scene.sh) Sources/SampleRun.swift Tests/MotionImages.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --forest ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
-    $(Tools/scene.sh) Sources/{Presentation,Metal4Drawing,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
+    $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,SampleRun}.swift Tests/ForestChecks.swift -o "$root/MacOS/Inspect"
 elif [[ ${2:-} == --cost ]]; then
   xcrun swiftc -O -swift-version 6 -j 3 -D PROFILE_SCENE -parse-as-library \
     $(Tools/scene.sh) Sources/SampleRun.swift Tests/CostChecks.swift -o "$root/MacOS/Inspect"

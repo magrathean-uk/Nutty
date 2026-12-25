@@ -27,17 +27,17 @@ inline float3 robinLight(float3 base,float3 N,float3 T,float3 V,float deep,float
     facing*=mix(1.f,sqrt(max(0.f,1.f-TL*TL)),.35f);
     float3 c=base*l.sun*(facing*deep*mix(.55f,1.f,open));
     // Light that went through its neighbours comes out warmer and deeper.
-    c+=base*sqrt(base)*l.sun*((1.f-deep)*.22f*facing);
+    c+=base*sqrt(max(base,0.f))*l.sun*((1.f-deep)*.22f*facing);
     // Seen from below against the sky, the lit wood round about still shows its colours.
     c+=base*squirrelAmbient(normalize(N+float3(0,.35f,0)),p,l)*(1.22f*deep*open);
     c+=base*lowSun(N,f)*(deep*open);
     float rim=saturate(1.f-abs(dot(N,V)));
     float behind=saturate(-dot(V,L)*.5f+.5f);
-    c+=sqrt(base)*base*l.sun*(thin*rim*rim*behind*behind*behind*2.1f);
+    c+=sqrt(max(base,0.f))*base*l.sun*(thin*rim*rim*behind*behind*behind*2.1f);
     c+=(base*.5f+.012f)*squirrelAmbient(-V,p,l)*(rim*rim*rim*.38f*thin);
     float3 H=normalize(L+V);
     float TH=dot(T,H);
-    c+=l.sun*sqrt(base)*(pow(max(0.f,1.f-TH*TH),24.f)*.030f*facing*deep);
+    c+=l.sun*sqrt(max(base,0.f))*(pow(max(0.f,1.f-TH*TH),24.f)*.030f*facing*deep);
     if(f.skylight.w>0.f)c+=base*f.sun.xyz*(1.4f*moonSide(N,f)*f.skylight.w*deep);
     return c;
 }
@@ -322,7 +322,7 @@ fragment half4 robinQuillPixel(QuillRaster i [[stage_in]],constant Frame& f [[bu
     float3 c=robinLight(base,N,T,V,1.f,open,.5f,p,l,f);
     // A held-out feather lets the sun through, warm.
     float through=saturate(-dot(N,f.light.xyz));
-    c+=sqrt(base)*base*float3(1.15f,1.f,.75f)*l.sun*(through*1.1f*(1.f-shaft)*(kind<2.5f || kind>4.5f ? 1.f : .5f));
+    c+=sqrt(max(base,0.f))*base*float3(1.15f,1.f,.75f)*l.sun*(through*1.1f*(1.f-shaft)*(kind<2.5f || kind>4.5f ? 1.f : .5f));
     float3 H=normalize(V+f.light.xyz);
     c+=l.sun*(shaft*pow(saturate(dot(N,H)),30.f)*.05f)+squirrelAmbient(reflect(-V,N),p,l)*(.010f+.05f*pow(1.f-saturate(dot(N,V)),4.f));
     return half4(half3(robinFinish(c,p,f)),1);

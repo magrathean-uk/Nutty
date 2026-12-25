@@ -13,5 +13,5 @@ cat >"$root/Info.plist" <<'PLIST'
 PLIST
 Tools/mac-shaders.sh "$p" "$root/Resources"
 xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library \
-  $(Tools/scene.sh) Sources/{Presentation,Metal4Drawing,PoseTiming,SampleRun,AuditDriver}.swift Tests/HitchChecks.swift -o "$root/MacOS/Hitch"
+  $(Tools/scene.sh) Sources/{Presentation,Thrift,Metal4Drawing,PoseTiming,SampleRun,AuditDriver}.swift Tests/HitchChecks.swift -o "$root/MacOS/Hitch"
 "$root/MacOS/Hitch"

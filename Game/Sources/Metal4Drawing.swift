@@ -84,7 +84,7 @@ final class Metal4Drawing: ModernDrawing {
             attachments = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
             places = try PlaceList(device)
             let one = MTL4ArgumentTableDescriptor()
-            (one.maxTextureBindCount, one.maxBufferBindCount) = (9, 2)
+            (one.maxTextureBindCount, one.maxBufferBindCount) = (Lens.slots, 2)
             view = try device.makeArgumentTable(descriptor: one)
             guard let allocator = device.makeCommandAllocator(),
                   let command = device.makeCommandBuffer(),
@@ -137,6 +137,7 @@ final class Metal4Drawing: ModernDrawing {
         resident = try device.makeResidencySet(descriptor: MTLResidencySetDescriptor())
         for allocation in scene.sceneBuffers { resident.addAllocation(allocation) }
         for state in scene.scenePipelines { resident.addAllocation(state) }
+        for state in scene.lens?.kernels ?? [] { resident.addAllocation(state) }
         resident.addAllocation(constants)
         let textures = scene.sceneTextures(shadowMap: shadowMap)
         for texture in scene.everyLap { resident.addAllocation(texture) }
@@ -280,7 +281,7 @@ final class Metal4Drawing: ModernDrawing {
             if let image, light == nil { oak.encoder.updateFence(image.fence, afterEncoderStages: .fragment) }
             oak.encoder.endEncoding()
             if let lens = scene.lens {
-                scene.look(pose, frame, height: output.height)
+                scene.look(pose, frame, width: output.width, height: output.height)
                 try develop(lens, into: output, slot, then: image?.fence)
             }
             if let image { try image.present(on: command, target: target) }
@@ -352,27 +353,34 @@ final class Metal4Drawing: ModernDrawing {
         return (there.scene, there.depth)
     }
 
-    /// The passes of Lens.swift. Each waits for the one before it.
+    /// The kernels of Lens.swift and the pass after them.
     private func develop(_ lens: Lens, into output: MTLTexture, _ slot: Slot, then fence: MTLFence?) throws {
         slot.lens.contents().storeBytes(of: lens.frame, as: LensFrame.self)
-        let steps = lens.steps(output, shadow: shadowMap, dapple: scene.shadeOfLeaves, crown: scene.shadeOfWood)
-        for (i, step) in steps.enumerated() {
-            let pass = MTL4RenderPassDescriptor()
-            for (k, texture) in step.into.enumerated() {
-                pass.colorAttachments[k].texture = texture
-                pass.colorAttachments[k].loadAction = .dontCare
-                pass.colorAttachments[k].storeAction = .store
-            }
-            guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
-            encoder.label = "Lens " + step.name
-            encoder.barrier(afterQueueStages: [.fragment, .tile], beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+        guard let end = lens.end(output.pixelFormat), let kernels = slot.command.makeComputeCommandEncoder() else { throw Renderer.Failure.encoding }
+        kernels.label = "Lens"
+        kernels.barrier(afterQueueStages: [.fragment, .tile], beforeStages: .dispatch, visibilityOptions: .device)
+        kernels.setArgumentTable(slot.view)
+        for (i, step) in lens.steps(shadow: shadowMap, dapple: scene.shadeOfLeaves, crown: scene.shadeOfWood).enumerated() {
+            if step.waits && i > 0 { kernels.barrier(afterEncoderStages: .dispatch, beforeEncoderStages: .dispatch, visibilityOptions: .device) }
             for (index, texture) in step.from { slot.view.setTexture(texture.gpuResourceID, index: index) }
-            encoder.setArgumentTable(slot.view, stages: [.vertex, .fragment])
-            encoder.setRenderPipelineState(step.state)
-            encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
-            if let fence, i == steps.count - 1 { encoder.updateFence(fence, afterEncoderStages: .fragment) }
-            encoder.endEncoding()
+            for (k, texture) in step.into.enumerated() { slot.view.setTexture(texture.gpuResourceID, index: Lens.made + k) }
+            kernels.setComputePipelineState(step.state)
+            kernels.dispatchThreads(threadsPerGrid: step.grid, threadsPerThreadgroup: Lens.Step.group)
         }
+        kernels.endEncoding()
+        let pass = MTL4RenderPassDescriptor()
+        pass.colorAttachments[0].texture = output
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
+        encoder.label = "Film"
+        encoder.barrier(afterQueueStages: [.dispatch, .fragment], beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+        for (index, texture) in end.from { slot.view.setTexture(texture.gpuResourceID, index: index) }
+        encoder.setArgumentTable(slot.view, stages: [.vertex, .fragment])
+        encoder.setRenderPipelineState(end.state)
+        encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
+        if let fence { encoder.updateFence(fence, afterEncoderStages: .fragment) }
+        encoder.endEncoding()
     }
 
     private func selectImage(target: MTLTexture, enabled: Bool) -> ScaledImage? {

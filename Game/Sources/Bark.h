@@ -9,9 +9,11 @@
 // `rinds` and `rindForms` hold the same two for the other kinds of oak bark, and `growths` says where lichens
 // sit and where rain runs down. See Tools/Rinds.cpp. Only an oak reads them.
 struct DenseBark {
-    texture2d<float> plates, form, cushion, grain, bare;
-    texture2d_array<float> rinds, rindForms;
-    texture2d<float> growths;
+    texture2d<half> plates, form, cushion, bare;
+    // The renderer's own fine chart. Others read it too, and they want it as it is.
+    texture2d<float> grain;
+    texture2d_array<half> rinds, rindForms;
+    texture2d<half> growths;
 };
 constexpr sampler close(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(2));
 // Heights along a ray need no more than the nearest level.
@@ -80,15 +82,17 @@ struct Lie {
     // The broad chart of the 18 m scan.
     float2 uv, ux, uy;
     // Radius of the stem in metres, and how far moss likes to sit on it.
-    float thick, damp;
+    float thick;
+    half damp;
     // How much moss this tree carries, and how far silver crusts have spread on it.
-    float moss, crust;
+    half moss, crust;
     // What changes slowly along an oak: how deep its furrows are, a tint, and how much leafy lichen, yellow
     // lichen, white crust and rain stain there is, then green algae.
-    float deep=1.f;
-    float3 hue=1.f;
-    float4 grows=0.f;
-    float algae=0.f, own=0.f;
+    half deep=1.h;
+    half3 hue=1.h;
+    half4 grows=0.h;
+    half algae=0.h;
+    float own=0.f;
 };
 // The other kinds have smaller pictures than the 4096 that levels are counted by here.
 constant float formLess=.678f, skinLess=1.f;
@@ -96,11 +100,11 @@ template<int SKIN> inline float highAt(DenseBark dense,int kind,float2 at,float 
     if(SKIN==oakBark && kind>0)return dense.rindForms.sample(step1,at,uint(kind-1),level(max(0.f,seen-formLess))).z;
     return dense.form.sample(step1,at,level(seen)).z;
 }
-template<int SKIN> inline float4 formAt(DenseBark dense,int kind,float2 at,float2 x,float2 y) {
+template<int SKIN> inline half4 formAt(DenseBark dense,int kind,float2 at,float2 x,float2 y) {
     if(SKIN==oakBark && kind>0)return dense.rindForms.sample(close,at,uint(kind-1),gradient2d(x,y));
     return dense.form.sample(close,at,gradient2d(x,y));
 }
-template<int SKIN> inline float4 skinAt(DenseBark dense,int kind,float2 at,float2 x,float2 y) {
+template<int SKIN> inline half4 skinAt(DenseBark dense,int kind,float2 at,float2 x,float2 y) {
     if(SKIN==oakBark && kind>0)return dense.rinds.sample(close,at,uint(kind-1),gradient2d(x,y));
     return dense.plates.sample(close,at,gradient2d(x,y));
 }
@@ -121,7 +125,10 @@ inline float mossSide(float2 p) {
     float side=dot(p,north)/max(1e-4f,length(p));
     return .17f*smoothstep(-.1f,.9f,side)-.13f*smoothstep(.1f,.9f,-side);
 }
-template<int SKIN> inline Wood sampleWood(texture2d<float> bark,texture2d<float> grain,DenseBark dense,Lie at,
+// LESS wood does without things. 1 is without relief and without the shadows of single plates, for a hot phone, once
+// the relief has been drawn in to nothing. 2 is also without grain and lies more than three metres off, where the sums
+// below have left nothing of all three. So neither looks different at the moment it takes over. See KindModel.
+template<int SKIN,int LESS=0> inline Wood sampleWood(texture2d<float> grain,DenseBark dense,Lie at,
                        float3 N,float3 V,float3 L,float range) {
     // On a trunk with leaning grain the two are not square to each other. Each is the way in which
     // its own count of tiles grows, and that is all that slopes and the line of sight need.
@@ -136,6 +143,7 @@ template<int SKIN> inline Wood sampleWood(texture2d<float> bark,texture2d<float>
     float NoV=dot(V,N), facing=max(NoV,.24f);
     // Where the stem turns away, one step down the line of sight would leap over whole plates.
     near*=smoothstep(.13f,.46f,NoV);
+    if(LESS>0)near=0.f;
     float2 q=at.q, qx=at.qx, qy=at.qy;
     float stood=gripLevel;
     float fine=max(min(length(qx),length(qy)),.35f*max(length(qx),length(qy)))*4096.f;
@@ -147,7 +155,7 @@ template<int SKIN> inline Wood sampleWood(texture2d<float> bark,texture2d<float>
         float seen=max(lod,4.2f);
         // One reading for every texel and a half that the ray crosses. More would show nothing new.
         // Their spacing changes smoothly, or a line would show wherever one more is added.
-        float steps=clamp(length(whole)*.86f*4096.f*.67f*exp2(-seen),2.f,SKIN==pinePaper ? 2.f : NoV<.42f ? 6.f : 5.f);
+                float steps=clamp(length(whole)*.86f*4096.f*.67f*exp2(-seen),2.f,SKIN==pinePaper ? 2.f : NoV<.42f ? 6.f : 5.f);
         // Hardly a plate stands higher than this, and few furrows are open to the floor.
         float pace=.86f/steps, upper=.96f, lower=upper;
         // How far the ray is above the bark at `upper`, and below it at `lower`.
@@ -173,151 +181,152 @@ template<int SKIN> inline Wood sampleWood(texture2d<float> bark,texture2d<float>
     // grain, and this scan would only add soft spots there.
     float ease=clamp(1.1f/max(fine,.2f),1.f,1.8f);
     qx*=ease;qy*=ease;
-    float4 g=formAt<SKIN>(dense,at.pick.kind,q+at.pick.from,qx,qy);
-    float won=0.f;
+    half4 g=formAt<SKIN>(dense,at.pick.kind,q+at.pick.from,qx,qy);
+    half won=0.h;
     if(at.pick.share>0.f) {
-        float4 g2=formAt<SKIN>(dense,at.pick.otherKind,q+at.pick.other,qx,qy);
+        half4 g2=formAt<SKIN>(dense,at.pick.otherKind,q+at.pick.other,qx,qy);
         won=winner(at.pick.share,g.z,g2.z);
         g=mix(g,g2,won);
     }
     // Laid flat on the trunk, the picture would be drawn out into streaks on every steep face.
     // Let it run on down the face with the height, and see it as squarely as the face is seen.
     // Only along the trunk: across it, one wall of each furrow would be drawn out still further.
-    float2 tilt=g.xy*2.f-1.f;
+    half2 tilt=g.xy*2.h-1.h;
     float2 skin=q-float2(0.f,.95f)*(stood-gripLevel)*depth/at.size;
     float turned=NoV*sqrt(max(.05f,1.f-dot(tilt,tilt)))+dot(V,T)*tilt.x+dot(V,B)*tilt.y;
     float square=mix(1.f,clamp(max(NoV,.05f)/max(turned,.05f),.22f,1.f),near);
     qx=at.qx;qy=at.qy;
     // The same holds for colour, and more so: laid flat, its marks shrink to dashes from a low angle.
     // Where the grain ends the scan has to take over at once, or a smooth band lies between them.
-    float speck=1.f-smoothstep(1.f,2.f,fine);
-    float broadly=mix(1.f,clamp(1.f/max(fine,.3f),1.f,1.8f),speck);
+    const half speck=LESS>1 ? 0.h : half(1.f-smoothstep(1.f,2.f,fine));
+    float broadly=mix(1.f,clamp(1.f/max(fine,.3f),1.f,1.8f),float(speck));
     float2 cx=float2(qx.x,qx.y*square)*broadly, cy=float2(qy.x,qy.y*square)*broadly;
     bool blurred=broadly>2.f;
     // So coarse a level needs no more than one reading.
     float2 there=skin+at.pick.from;
-    float4 c=blurred && at.pick.kind==0 ? dense.plates.sample(soft,there,level(log2(max(1.f,fine*broadly)))) : skinAt<SKIN>(dense,at.pick.kind,there,cx,cy);
-    if(won>.01f)c=mix(c,skinAt<SKIN>(dense,at.pick.otherKind,skin+at.pick.other,cx,cy),won);
+    half4 c=blurred && at.pick.kind==0 ? dense.plates.sample(soft,there,level(log2(max(1.f,fine*broadly)))) : skinAt<SKIN>(dense,at.pick.kind,there,cx,cy);
+    if(won>.01h)c=mix(c,skinAt<SKIN>(dense,at.pick.otherKind,skin+at.pick.other,cx,cy),won);
     // How much of what is seen here is the first kind of bark, and how much the thin one.
-    float first=1.f, thin=0.f;
+    half first=1.h, thin=0.h;
     if(SKIN==oakBark) {
-        first=mix(at.pick.kind==0 ? 1.f : 0.f,at.pick.otherKind==0 ? 1.f : 0.f,won);
-        thin=mix(at.pick.kind==young ? 1.f : 0.f,at.pick.otherKind==young ? 1.f : 0.f,won);
+        first=mix(at.pick.kind==0 ? 1.h : 0.h,at.pick.otherKind==0 ? 1.h : 0.h,won);
+        thin=mix(at.pick.kind==young ? 1.h : 0.h,at.pick.otherKind==young ? 1.h : 0.h,won);
     }
     // Close by, compression shows as pink and blue specks. Hold the hue nearer to that of wood there.
-    if(SKIN==oakBark)c.rgb=mix(c.rgb,dot(c.rgb,float3(.24f,.65f,.11f))*float3(1.12f,.98f,.86f),.55f*speck);
-    float h=g.z;
+    if(SKIN==oakBark)c.rgb=mix(c.rgb,dot(c.rgb,half3(.24h,.65h,.11h))*half3(1.12h,.98h,.86h),.55h*speck);
+    half h=g.z;
     // Paper has neither moss nor lichen, and needs no chart to say where they grow.
-    float4 broad=SKIN==pinePaper ? float4(.5f) : grain.sample(soft,uv,level(max(2.f,lod-1.f)));
-    float3 base=c.rgb*mix(float3(1.12f,1.09f,1.05f),float3(.86f,.86f,.80f),smoothstep(.3f,.75f,broad.a));
+    half4 broad=SKIN==pinePaper ? half4(.5h) : half4(grain.sample(soft,uv,level(max(2.f,lod-1.f))));
+    half3 base=c.rgb*mix(half3(1.12h,1.09h,1.05h),half3(.86h,.86h,.80h),smoothstep(.3h,.75h,broad.a));
     // From a few metres off, plates and furrows shrink into each other and the hues of single plates
     // would be left as spots like camouflage. There the wood goes back to one grey-brown, and what the
     // coarse levels have lost in depth is given back to the furrows.
-    float far=smoothstep(2.2f,8.f,fine);
+    const half far=half(smoothstep(2.2f,8.f,fine)), aged=half(old), mossed=half(at.moss), crusted=half(at.crust), deep=half(at.deep), level3=half(saturate(lod*.3f));
     if(SKIN==oakBark) {
         // The floors of its furrows are painted dark. Close by, where their real shade is seen, most of that goes.
-        base/=1.f-.34f*first*(1.f-far)*(1.f-smoothstep(.16f,.60f,h));
-        base*=at.hue;
+        base/=1.h-.34h*first*(1.h-far)*(1.h-smoothstep(.16h,.60h,h));
+        base*=half3(at.hue);
     }
-    if(far>0.f) {
-        float grey=dot(base,float3(.24f,.65f,.11f));
+    if(far>0.h) {
+        half grey=dot(base,half3(.24h,.65h,.11h));
         // The orange of a pine is its own and carries as far as the tree is seen.
-        if(SKIN==oakBark)base=mix(base,grey*mix(float3(1),float3(1.13f,.985f,.83f),first)*mix(base/max(grey,1e-4f),float3(1),first),(.20f+.52f*first)*far);
-        else if(SKIN==pinePlates)base=mix(base,grey*float3(1.36f,.92f,.68f),.45f*far);
-        else base=mix(base,grey*float3(1.66f,.84f,.52f),.30f*far);
-        base*=mix(1.f,SKIN==pinePaper ? .84f+.24f*h : .68f+.44f*smoothstep(.22f,.70f,h),far);
+        if(SKIN==oakBark)base=mix(base,grey*mix(half3(1),half3(1.13h,.985h,.83h),first)*mix(base/max(grey,.0002h),half3(1),first),(.20h+.52h*first)*far);
+        else if(SKIN==pinePlates)base=mix(base,grey*half3(1.36h,.92h,.68h),.45h*far);
+        else base=mix(base,grey*half3(1.66h,.84h,.52h),.30h*far);
+        base*=mix(1.h,SKIN==pinePaper ? .84h+.24h*h : .68h+.44h*smoothstep(.22h,.70h,h),far);
     }
-    float4 sheets=float4(.5f,.5f,.6f,1.f);
-    if(SKIN==pinePaper && far>0.f) {
+    half4 sheets=half4(.5h,.5h,.6h,1.h);
+    if(SKIN==pinePaper && far>0.h) {
         // Single flakes melt together here, and a real trunk then shows whole sheets of them. The same tile
         // three times as wide, so that it still closes round the stem, stands in for these.
         constexpr float2 wide=float2(1.f/3.f,.25f);
         // One plain reading does: `fine` counts texels of a picture twice as fine as this one.
         sheets=mix(sheets,dense.form.sample(soft,there*wide+float2(0.f,.37f),level(log2(max(1.f,fine*.15f)))),far);
-        base*=.66f+.57f*sheets.z;
+        base*=.66h+.57h*sheets.z;
     }
     // Thin limbs are greyer and smoother.
-    float lum=dot(base,float3(.24f,.65f,.11f));
-    if(SKIN==oakBark)base=mix(mix(float3(lum),float3(.105f,.097f,.085f),.55f),base,.35f+.65f*old);
+    half lum=dot(base,half3(.24h,.65h,.11h));
+    if(SKIN==oakBark)base=mix(mix(half3(lum),half3(.105h,.097h,.085h),.55h),base,.35h+.65h*aged);
     // The last years' twigs of a pine are buff and rough with the seats of old needles.
-    else base=mix(mix(lum*float3(1.45f,.92f,.62f),float3(.120f,.080f,.050f),.6f),base,smoothstep(.0f,.35f,old));
-    float2 slope=tilt*((.45f+.55f*old)*(1.f+.9f*far)*(SKIN==pinePaper ? .64f : SKIN==oakBark ? mix(1.f,at.deep,.7f) : 1.f));
-    float ao=mix(1.f,mix(g.w,smoothstep(.18f,.86f,g.w),.38f*far),.55f+.45f*old);
-    if(SKIN==pinePaper) {slope+=(sheets.xy*2.f-1.f)*.60f*old;ao*=mix(1.f,sheets.w,.7f);}
-    float grit=.5f;
+    else base=mix(mix(lum*half3(1.45h,.92h,.62h),half3(.120h,.080h,.050h),.6h),base,smoothstep(.0h,.35h,aged));
+    half2 slope=tilt*((.45h+.55h*aged)*(1.h+.9h*far)*(SKIN==pinePaper ? .64h : SKIN==oakBark ? mix(1.h,deep,.7h) : 1.h));
+    half ao=mix(1.h,mix(g.w,smoothstep(.18h,.86h,g.w),.38h*far),.55h+.45h*aged);
+    if(SKIN==pinePaper) {slope+=(sheets.xy*2.h-1.h)*.60h*aged;ao*=mix(1.h,sheets.w,.7h);}
+    half grit=.5h;
     // How many times longer than wide a pixel lies on the bark, in doublings.
     float low=log2(max(1e-9f,length(float2(qx.y,qy.y))*at.size.y)/max(1e-9f,length(float2(qx.x,qy.x))*at.size.x));
     // Grain, crumbs and small cracks at 17 pixels per mm for the last hand's width.
-    if(speck>.01f) {
+    if(speck>.01h) {
         // A crumb stands up from the bark, so from a low angle it still looks round. A picture of
         // it laid flat would shrink to a dash. So the grain is drawn out along the line of sight
         // by whole doublings, one melting into the next, until it looks as long as it is wide.
         float2 gx=qx*2.6f, gy=qy*2.6f;
         float draw=clamp(low+.6f*log2(square),0.f,3.f);
-        float fold=floor(draw), blend=smoothstep(.32f,.68f,draw-fold), shrink=exp2(-fold);
+        float fold=floor(draw), shrink=exp2(-fold);
+        const half blend=half(smoothstep(.32f,.68f,draw-fold));
         float2 own=skin*4.f;
         float2 dx1=float2(gx.x,gx.y*square*shrink), dy1=float2(gy.x,gy.y*square*shrink);
-        float4 d=dense.grain.sample(soft,float2(own.x+.37f*fold,own.y*shrink),gradient2d(dx1,dy1));
-        if(blend>.02f) {
-            float4 e=dense.grain.sample(soft,float2(own.x+.37f*fold+.37f,own.y*shrink*.5f),
-                                        gradient2d(float2(dx1.x,dx1.y*.5f),float2(dy1.x,dy1.y*.5f)));
+        half4 d=half4(dense.grain.sample(soft,float2(own.x+.37f*fold,own.y*shrink),gradient2d(dx1,dy1)));
+        if(blend>.02h) {
+            half4 e=half4(dense.grain.sample(soft,float2(own.x+.37f*fold+.37f,own.y*shrink*.5f),
+                                        gradient2d(float2(dx1.x,dx1.y*.5f),float2(dy1.x,dy1.y*.5f))));
             // Two pictures at half strength each would look washed out.
-            d=.5f+(mix(d,e,blend)-.5f)/sqrt(blend*blend+(1.f-blend)*(1.f-blend));
+            d=.5h+(mix(d,e,blend)-.5h)/sqrt(blend*blend+(1.h-blend)*(1.h-blend));
         }
         // Within a few centimetres a pixel is smaller than the finest crumb. The same tile once more, four
         // times as small, carries on from there.
-        float micro=1.f-smoothstep(.20f,.52f,fine);
-        if(micro>.01f) {
-            float4 m=dense.grain.sample(soft,float2(own.x,own.y*shrink)*4.3f+.17f,gradient2d(dx1*4.3f,dy1*4.3f));
-            d+=(m-.5f)*float4(.75f,.75f,.62f,.45f)*micro;
+        const half micro=half(1.f-smoothstep(.20f,.52f,fine));
+        if(micro>.01h) {
+            half4 m=half4(dense.grain.sample(soft,float2(own.x,own.y*shrink)*4.3f+.17f,gradient2d(dx1*4.3f,dy1*4.3f)));
+            d+=(m-.5h)*half4(.75h,.75h,.62h,.45h)*micro;
         }
-        grit=mix(.5f,d.z,speck);
+        grit=mix(.5h,d.z,speck);
         // Its dark specks are held back, or they would lie on the bark like pepper.
-        base*=1.f+(1.35f-.16f*draw)*max(grit-.5f,-.17f);
-        slope+=(d.xy*2.f-1.f)*.55f*speck;
-        ao*=mix(1.f,.55f+.45f*smoothstep(.16f,.50f,d.w),speck);
+        base*=1.h+(1.35h-.16h*half(draw))*max(grit-.5h,-.17h);
+        slope+=(d.xy*2.h-1.h)*.55h*speck;
+        ao*=mix(1.h,.55h+.45h*smoothstep(.16h,.50h,d.w),speck);
     }
     // Lichen: its place comes from the broad chart, its outline from the crust of the scan.
     // An oak has lichens of its own further down.
-    float lichen=SKIN!=pinePlates ? 0.f : 1.f-smoothstep(.10f+.36f*at.crust,.47f+.42f*at.crust,broad.a);
-    float crust=smoothstep(.60f,.76f,c.a+.34f*lichen-.12f+.7f*(grit-.5f))*smoothstep(.45f,.7f,h);
-    float3 flake=mix(float3(.178f,.192f,.160f),float3(.235f,.238f,.222f),at.crust);
-    base=mix(base,flake*(.45f+1.1f*grit),crust*.62f*lichen*(1.f-.55f*far*(1.f-at.crust)));
+    half lichen=SKIN!=pinePlates ? 0.h : 1.h-smoothstep(.10h+.36h*crusted,.47h+.42h*crusted,broad.a);
+    half crust=smoothstep(.60h,.76h,c.a+.34h*lichen-.12h+.7h*(grit-.5h))*smoothstep(.45h,.7h,h);
+    half3 flake=mix(half3(.178h,.192h,.160h),half3(.235h,.238h,.222h),crusted);
+    base=mix(base,flake*(.45h+1.1h*grit),crust*.62h*lichen*(1.h-.55h*far*(1.h-crusted)));
     // A silver oak is pale all over its plates, not only where a crust has closed.
-    if(SKIN==oakBark)base=mix(base,dot(base,float3(.24f,.65f,.11f))*float3(1.42f,1.40f,1.33f),.62f*smoothstep(.35f,1.f,at.crust)*smoothstep(.3f,.6f,h));
+    if(SKIN==oakBark)base=mix(base,dot(base,half3(.24h,.65h,.11h))*half3(1.42h,1.40h,1.33h),.62h*smoothstep(.35h,1.h,crusted)*smoothstep(.3h,.6h,h));
     // Moss starts in the furrows on the damp side and climbs over the plates only where it is
     // dampest. Beyond it a green dust of algae lies on the bark.
-    float grown=smoothstep(.50f,.86f,broad.a)+at.damp;
-    float bed=grown*1.75f-.80f*mix(smoothstep(.25f,.95f,h),.72f,.7f*far)-1.53f+1.05f*at.moss+.9f*max(0.f,at.moss-1.f)+.30f*(1.f-g.w)*(1.f-far)+.7f*(c.a-.5f)+.5f*(grit-.5f);
-    float dust=saturate(grown*.9f-.12f)*smoothstep(.05f,.6f,at.moss)*(.35f+1.3f*grit)*(1.f-.45f*far);
-    if(SKIN==pinePlates)base=mix(base,lum*float3(.80f,1.04f,.60f),.18f*saturate(dust));
-    float rough=.80f+.12f*(1.f-g.w)+.05f*saturate(lod*.2f);
+    half grown=smoothstep(.50h,.86h,broad.a)+half(at.damp);
+    half bed=grown*1.75h-.80h*mix(smoothstep(.25h,.95h,h),.72h,.7h*far)-1.53h+1.05h*mossed+.9h*max(0.h,mossed-1.h)+.30h*(1.h-g.w)*(1.h-far)+.7h*(c.a-.5h)+.5h*(grit-.5h);
+    half dust=saturate(grown*.9h-.12h)*smoothstep(.05h,.6h,mossed)*(.35h+1.3h*grit)*(1.h-.45h*far);
+    if(SKIN==pinePlates)base=mix(base,lum*half3(.80h,1.04h,.60h),.18h*saturate(dust));
+    half rough=.80h+.12h*(1.h-g.w)+.05h*half(saturate(lod*.2f));
     if(SKIN==oakBark) {
-        rough-=.10f*thin;
+        rough-=.10h*thin;
         // What grows on it and what the rain leaves. Two tiles of it close round the trunk, but aslant to those of
         // the bark, so the same patch never meets the same plates again.
         constexpr float2 a0=float2(1.f,.31f), b0=float2(0.f,.87f);
         float2 gq=float2(dot(at.q,a0),dot(at.q,b0))+float2(at.own,at.own*7.f), gx=float2(dot(at.qx,a0),dot(at.qx,b0)), gy=float2(dot(at.qy,a0),dot(at.qy,b0));
-        float4 grew=dense.growths.sample(soft,gq,gradient2d(gx,gy));
+        half4 grew=dense.growths.sample(soft,gq,gradient2d(gx,gy));
         // Water has run down the same ways for years and left them dark, with green along their rims.
-        float2 wet=saturate(float2(grew.a+.12f*(1.f-h)-.98f+at.grows.w,at.algae+.55f*grew.a+.22f*(1.f-g.w)-.10f*h+.3f*grit-.65f)*float2(4.2f,2.f));
-        base*=1.f-.45f*wet.x;
-        base=mix(base,lum*float3(.72f,.98f,.40f)+float3(.004f,.010f,.001f),.72f*wet.y);
+        half2 wet=saturate(half2(grew.a+.12h*(1.h-h)-.98h+half(at.grows.w),half(at.algae)+.55h*grew.a+.22h*(1.h-g.w)-.10h*h+.3h*grit-.65h)*half2(4.2h,2.h));
+        base*=1.h-.45h*wet.x;
+        base=mix(base,lum*half3(.72h,.98h,.40h)+half3(.004h,.010h,.001h),.72h*wet.y);
         // Lichens keep to the open backs of the plates. Leaves, yellow crumbs and white crusts, all in one sum.
-        float3 over=grew.rgb-1.f+at.grows.xyz+.11f*(grit-.5f);
-        float3 lives=saturate(over*mix(30.f,18.f,saturate(lod*.3f)))*saturate((h-.22f)*3.4f);
-        float body=(.62f+.76f*grit)*(.62f+.45f*g.w);
+        half3 over=grew.rgb-1.h+half3(at.grows.xyz)+.11h*(grit-.5h);
+        half3 lives=saturate(over*mix(30.h,18.h,level3))*saturate((h-.22h)*3.4h);
+        half body=(.62h+.76h*grit)*(.62h+.45h*g.w);
         // Its lobes are paler at their ends, where it still grows, and the old middle is grey.
-        base=mix(base,mix(float3(.225f,.240f,.196f),float3(.150f,.162f,.130f),saturate(over.x*3.3f))*body,.88f*lives.x);
-        base=mix(base,float3(.264f,.270f,.240f)*body,.74f*lives.z*(1.f-lives.x));
-        base=mix(base,float3(.330f,.225f,.028f)*body,.85f*lives.y);
+        base=mix(base,mix(half3(.225h,.240h,.196h),half3(.150h,.162h,.130h),saturate(over.x*3.3h))*body,.88h*lives.x);
+        base=mix(base,half3(.264h,.270h,.240h)*body,.74h*lives.z*(1.h-lives.x));
+        base=mix(base,half3(.330h,.225h,.028h)*body,.85h*lives.y);
         // It lies on the bark like cloth and fills the small unevenness in.
-        slope*=1.f-.35f*lives.x;
-        rough=mix(rough,.93f,max(lives.x,lives.z));
+        slope*=1.h-.35h*lives.x;
+        rough=mix(rough,.93h,max(lives.x,lives.z));
     }
-    float3 n=normalize(N*sqrt(max(.05f,1.f-dot(slope,slope)))+T*slope.x+B*slope.y);
+    float3 n=normalize(N*float(sqrt(max(.05h,1.h-dot(slope,slope))))+T*float(slope.x)+B*float(slope.y));
 
-    float sun=1.f;
+    half sun=1.h;
     if(near>.55f && dot(L,N)>-.05f) {
         // Each plate throws its own small shadow. The sun stands high, so it falls down the trunk.
         // Only whole plates count. The crust on them would break into dark spots like camouflage.
@@ -326,38 +335,39 @@ template<int SKIN> inline Wood sampleWood(texture2d<float> bark,texture2d<float>
         float s=.0075f*scale;
         float over=plateAt<SKIN>(dense,at.pick,q+way*s,max(lod,3.7f))-stood-max(rise,.14f)*s/depth;
         float cover=over*(1.f/.075f);
-        sun=1.f-.88f*smoothstep(.55f,.9f,near)*smoothstep(0.f,.9f,cover);
+        sun=half(1.f-.88f*smoothstep(.55f,.9f,near)*smoothstep(0.f,.9f,cover));
     }
-    if(SKIN!=pinePaper && bed>-.24f) {
+    if(SKIN!=pinePaper && bed>-.24h) {
         // A cushion lies level with the plates, so it does not follow the furrows down.
         // Its shoots stand up as the crumbs do, so they are drawn out in the same way.
-        float draw=clamp(low,0.f,3.f), fold=floor(draw), blend=smoothstep(.32f,.68f,draw-fold);
+        float draw=clamp(low,0.f,3.f), fold=floor(draw);
+        const half blend=half(smoothstep(.32f,.68f,draw-fold));
         float2 tall=float2(4.f,4.f*exp2(-fold)), taller=float2(4.f,2.f*exp2(-fold));
-        float4 tuft=blend<.98f ? dense.cushion.sample(soft,at.q*tall+.37f*fold,gradient2d(at.qx*tall,at.qy*tall)) : float4(0);
-        if(blend>.02f)tuft=mix(tuft,dense.cushion.sample(soft,at.q*taller+.37f*fold+.37f,gradient2d(at.qx*taller,at.qy*taller)),blend);
-        tuft=saturate(.45f+(tuft-.45f)*(1.f+1.3f*blend*(1.f-blend)+.5f*smoothstep(1.f,3.f,fine)));
+        half4 tuft=blend<.98h ? dense.cushion.sample(soft,at.q*tall+.37f*fold,gradient2d(at.qx*tall,at.qy*tall)) : half4(0);
+        if(blend>.02h)tuft=mix(tuft,dense.cushion.sample(soft,at.q*taller+.37f*fold+.37f,gradient2d(at.qx*taller,at.qy*taller)),blend);
+        tuft=saturate(.45h+(tuft-.45h)*(1.h+1.3h*blend*(1.h-blend)+.5h*half(smoothstep(1.f,3.f,fine))));
         // Several kinds and ages grow side by side.
-        float kind=.5f+.5f*sin(18.85f*at.q.x+3.1f*sin(9.7f*at.q.y+.7f)+2.f*sin(12.566f*at.q.x+23.f*at.q.y));
+        half kind=half(.5f+.5f*sin(18.85f*at.q.x+3.1f*sin(9.7f*at.q.y+.7f)+2.f*sin(12.566f*at.q.x+23.f*at.q.y)));
         // The middle is closed. Towards the rim only the tallest shoots stand, one by one.
-        float edge=bed+1.15f*(tuft.z-.52f)+.45f*smoothstep(.15f,.5f,bed);
-        float cover=smoothstep(0.f,.22f,edge), body=smoothstep(-.05f,.60f,bed);
-        ao*=1.f-.55f*smoothstep(-.25f,.02f,edge)*(1.f-cover);
-        float3 green=mix(float3(.026f,.045f,.012f),float3(.044f,.055f,.018f),kind);
-        green=mix(green,float3(.070f,.050f,.024f),.5f*smoothstep(.62f,.95f,tuft.w)*(1.f-.5f*body));
-        green*=(.30f+1.45f*smoothstep(.12f,.88f,tuft.z))*(.70f+.50f*body);
+        half edge=bed+1.15h*(tuft.z-.52h)+.45h*smoothstep(.15h,.5h,bed);
+        half cover=smoothstep(0.h,.22h,edge), body=smoothstep(-.05h,.60h,bed);
+        ao*=1.h-.55h*smoothstep(-.25h,.02h,edge)*(1.h-cover);
+        half3 green=mix(half3(.026h,.045h,.012h),half3(.044h,.055h,.018h),kind);
+        green=mix(green,half3(.070h,.050h,.024h),.5h*smoothstep(.62h,.95h,tuft.w)*(1.h-.5h*body));
+        green*=(.30h+1.45h*smoothstep(.12h,.88h,tuft.z))*(.70h+.50h*body);
         // Even a thick cushion dips where a furrow runs under it.
-        green*=.62f+.38f*smoothstep(.15f,.65f,h);
+        green*=.62h+.38h*smoothstep(.15h,.65h,h);
         // Light shines through the tips at the rim of a cushion.
-        green*=1.f+.55f*(1.f-body)*smoothstep(.35f,.8f,tuft.z);
-        float2 lean=(tuft.xy*2.f-1.f)*.8f+(broad.xy*2.f-1.f)*.5f+slope*(.75f-.40f*body);
-        float3 soft3=normalize(N*sqrt(max(.12f,1.f-dot(lean,lean)))+T*lean.x+B*lean.y);
+        green*=1.h+.55h*(1.h-body)*smoothstep(.35h,.8h,tuft.z);
+        half2 lean=(tuft.xy*2.h-1.h)*.8h+(broad.xy*2.h-1.h)*.5h+slope*(.75h-.40h*body);
+        float3 soft3=normalize(N*float(sqrt(max(.12h,1.h-dot(lean,lean))))+T*float(lean.x)+B*float(lean.y));
         base=mix(base,green,cover);
-        n=normalize(mix(n,soft3,cover));
-        ao=mix(ao,mix(.50f,1.f,smoothstep(.05f,.6f,tuft.z))*mix(.8f,1.f,body),cover);
-        rough=mix(rough,.96f,cover);
-        sun=mix(sun,1.f-.4f*(1.f-tuft.z),cover);
+        n=normalize(mix(n,soft3,float(cover)));
+        ao=mix(ao,mix(.50h,1.h,smoothstep(.05h,.6h,tuft.z))*mix(.8h,1.h,body),cover);
+        rough=mix(rough,.96h,cover);
+        sun=mix(sun,1.h-.4h*(1.h-tuft.z),cover);
     }
-    return Wood{base,n,ao,rough,sun,h};
+    return Wood{float3(base),n,float(ao),float(rough),float(sun),float(h)};
 }
 // The height on the tree that a mirrored coordinate of the 18 m scan stands for, near `y`.
 inline float unfolded(float v,float y) {
@@ -401,8 +411,8 @@ inline void scarred(thread Wood& w,DenseBark dense,float x,float y,float wide,fl
     float roll=(1.f-smoothstep(1.02f,1.14f,rim))*low;
     if(roll>0.f && off>-soften) {
         // New bark: smooth, a little warmer than the old, with crumbs and shallow creases.
-        float4 g=dense.grain.sample(grazed,float2(x,y)*4.24f,gradient2d(dx*4.24f,dy*4.24f));
-        float4 fold=dense.bare.sample(grazed,float2(x*2.2f,y*1.1f)+.31f,gradient2d(dx*float2(2.2f,1.1f),dy*float2(2.2f,1.1f)));
+        float4 g=float4(dense.grain.sample(grazed,float2(x,y)*4.24f,gradient2d(dx*4.24f,dy*4.24f)));
+        float4 fold=float4(dense.bare.sample(grazed,float2(x*2.2f,y*1.1f)+.31f,gradient2d(dx*float2(2.2f,1.1f),dy*float2(2.2f,1.1f))));
         float3 young=mix(dot(w.colour,float3(.24f,.65f,.11f))*float3(1.12f,1.f,.86f),float3(.098f,.082f,.064f),.68f);
         // It has grown in thin wrinkles across, and its back catches the light.
         float wrinkle=wander(y*210.f+9.f*wander(x*60.f,own)+2.f*wander(y*31.f,own),own+4.f)*(1.f-smoothstep(.0008f,.0025f,pixel));
@@ -425,10 +435,10 @@ inline void scarred(thread Wood& w,DenseBark dense,float x,float y,float wide,fl
     float at=x-to.x, down=y-to.y, inside=edge-abs(at);
     // The grain goes with the strip. It drifts across the tile, so that the tile is not seen to repeat.
     float2 uv=float2(at*4.f+.23f*down+.11f*sin(1.9f*down),-down*2.f), ux=float2(dx.x*4.f+.23f*dx.y,-dx.y*2.f), uy=float2(dy.x*4.f+.23f*dy.y,-dy.y*2.f);
-    float4 g=dense.bare.sample(grazed,uv,gradient2d(ux,uy));
+    float4 g=float4(dense.bare.sample(grazed,uv,gradient2d(ux,uy)));
     // Within a hand's width a pixel is finer than the tile. The same threads once more, thinner, carry on.
     float micro=1.f-smoothstep(.00013f,.00032f,pixel);
-    if(micro>.01f)g.xyz+=(dense.bare.sample(grazed,uv*3.3f+.43f,gradient2d(ux*3.3f,uy*3.3f)).xyz-float3(.5f,.5f,.55f))*float3(.6f,.6f,.55f)*micro;
+    if(micro>.01f)g.xyz+=(float4(dense.bare.sample(grazed,uv*3.3f+.43f,gradient2d(ux*3.3f,uy*3.3f))).xyz-float3(.5f,.5f,.55f))*float3(.6f,.6f,.55f)*micro;
     float2 slope=(g.xy*2.f-1.f)*1.6f;
     float open=smoothstep(.05f,.92f,g.w), silver=saturate((g.z-.24f)*1.45f);
     // Bleached on the crests, brown below them, nearly black in the cracks. Rain leaves long stains.
@@ -527,7 +537,14 @@ inline Lie trunkLie(float turn,float y,float2 turns,float2 ys,float4 habit,float
 // are deep and dark. Up the trunk they grow longer and flatter, and then the thin bark of young wood begins, in
 // tongues, first on one side, and old bark comes back here and there. Each of the sums below is slow and
 // smooth, and their lengths share no common multiple, so nothing is seen twice.
-inline Lie oakLie(float turn,float y,float2 turns,float2 ys,float3 dx,float3 dy,float4 habit,float liking,float shaded) {
+// The four slowest of them, each 0 to 1. `own` is the number that oakLie takes out of `habit`.
+inline float4 oakWaves(float turn,float y,float own) {
+    float x=turn*6.2831853f, wave=6.2831853f*own, s0=sin(1.31f*y+wave), z0=.5f+.5f*sin(x+.71f*y+wave);
+    return float4(z0,.5f+.5f*sin(2.f*x-1.13f*y+2.f*wave+1.1f*s0),.5f+.5f*sin(x-.37f*y+3.f*wave+3.f*z0),.5f+.5f*sin(3.f*x+1.9f*y+wave+1.3f*s0));
+}
+inline float oakOwn(float4 habit) {float rest=habit.y-8.f*float(int(habit.y*.125f));return 2.f*fract(rest);}
+// On the trunk the corners of the mesh bring the waves along. The foot of a limb has to work them out.
+inline Lie oakLie(float turn,float y,float2 turns,float2 ys,float3 dx,float3 dy,float4 habit,float liking,float shaded,float4 slow) {
     const int kind=int(habit.y*.125f);
     float rest=habit.y-8.f*float(kind), tiles=floor(rest), own=2.f*fract(rest), wave=6.2831853f*own;
     float x=turn*6.2831853f, tall=tiles/(2.f*tileWidth);
@@ -555,21 +572,19 @@ inline Lie oakLie(float turn,float y,float2 turns,float2 ys,float3 dx,float3 dy,
     // The practice oak keeps its bark, which stands for every old oak.
     if(kind>0 || own>0.f)become(lie.pick,d,clamp(.016f*rate,.0004f,.25f),kind,young);
     else {lie.pick.kind=0;lie.pick.otherKind=0;}
-    // Four slow waves round and up the trunk, each 0 to 1.
-    float z0=.5f+.5f*sin(x+.71f*y+wave), z1=.5f+.5f*sin(2.f*x-1.13f*y+2.f*wave+1.1f*s0);
-    float z2=.5f+.5f*sin(x-.37f*y+3.f*wave+3.f*z0), z3=.5f+.5f*sin(3.f*x+1.9f*y+wave+1.3f*s0);
-    float foot=1.f-smoothstep(-.2f,4.5f,y), high=smoothstep(3.f,30.f,y), dry=saturate(.45f-2.9f*shaded);
+    half z0=half(slow.x), z1=half(slow.y), z2=half(slow.z), z3=half(slow.w);
+    half foot=half(1.f-smoothstep(-.2f,4.5f,y)), high=half(smoothstep(3.f,30.f,y)), dry=half(saturate(.45f-2.9f*shaded)), crusts=half(habit.w);
     // Where something has rubbed it for years the bark is flat and pale.
-    float worn=smoothstep(.86f,.99f,z1*(.55f+.45f*z2)+.12f*z3);
-    lie.deep=(1.f+.32f*foot-.10f*high)*(.90f+.28f*z2)*(1.f-.38f*worn);
-    lie.hue=mix(float3(1.f),float3(.70f,.67f,.63f),foot)*(1.f+.16f*high)*(.84f+.32f*mix(z0,z3,.35f))*(1.f+.16f*worn);
-    lie.hue*=mix(float3(1.07f,.99f,.90f),float3(.96f,1.f,1.03f),z2);
-    lie.algae=.52f*smoothstep(-.02f,.17f,shaded)*(.35f+.65f*z1)+.26f*foot*z0-.22f*high;
+    half worn=smoothstep(.86h,.99h,z1*(.55h+.45h*z2)+.12h*z3);
+    lie.deep=(1.h+.32h*foot-.10h*high)*(.90h+.28h*z2)*(1.h-.38h*worn);
+    lie.hue=mix(half3(1.h),half3(.70h,.67h,.63h),foot)*(1.h+.16h*high)*(.84h+.32h*mix(z0,z3,.35h))*(1.h+.16h*worn);
+    lie.hue*=mix(half3(1.07h,.99h,.90h),half3(.96h,1.h,1.03h),z2);
+    lie.algae=.52h*half(smoothstep(-.02f,.17f,shaded))*(.35h+.65h*z1)+.26h*foot*z0-.22h*high;
     // Each is the share of the bark it covers.
-    lie.grows=float4(saturate(.01f+.24f*z0*z0*(.45f+.55f*dry)*(.5f+.5f*high)+.05f*habit.w-.08f*foot),
-                     saturate(.11f*dry*z3*z3*smoothstep(2.f,16.f,y)),
-                     saturate(.02f+.17f*z2*z2*(1.f-.45f*dry)+.06f*habit.w-.05f*foot),
-                     .10f+.30f*z1*z1+.10f*foot);
+    lie.grows=half4(saturate(.01h+.24h*z0*z0*(.45h+.55h*dry)*(.5h+.5h*high)+.05h*crusts-.08h*foot),
+                    saturate(.11h*dry*z3*z3*half(smoothstep(2.f,16.f,y))),
+                    saturate(.02h+.17h*z2*z2*(1.h-.45h*dry)+.06h*crusts-.05h*foot),
+                    .10h+.30h*z1*z1+.10h*foot);
     return lie;
 }
 
@@ -588,7 +603,7 @@ constant float3 paperHue=float3(.78f,.78f,.80f);
 inline float3 inJune(float3 c) {return mix(c,dot(c,float3(.24f,.65f,.11f))*float3(1.34f,.93f,.72f),.55f)*paperHue;}
 // The trunk of a pine at height `y`: thick grey plates at the foot, redder as they thin out, and from
 // `start` metres on the orange paper, which first shows where single plates have come off.
-inline Wood pineTrunk(texture2d<float> grain,DenseBark dense,DenseBark paper,Lie lie,float turn,float y,float start,
+template<int LESS> inline Wood pineTrunk(texture2d<float> grain,DenseBark dense,DenseBark paper,Lie lie,float turn,float y,float start,
                       float3 N,float3 V,float3 L,float range) {
     float x=turn*6.2831853f, up=(y-start)/(.34f*start);
     // Tongues of paper reach down between the plates, further on one side of the tree than on the other.
@@ -597,7 +612,7 @@ inline Wood pineTrunk(texture2d<float> grain,DenseBark dense,DenseBark paper,Lie
     Wood w{};
     float share=1.f;
     if(turned<.45f) {
-        w=sampleWood<pinePlates>(grain,grain,dense,lie,N,V,L,range);
+        w=sampleWood<pinePlates,LESS>(grain,dense,lie,N,V,L,range);
         // A plate goes as a whole: the last to go are the high ones.
         share=smoothstep(-.10f,.10f,turned+.9f*(.62f-w.high));
         float light=dot(w.colour,float3(.24f,.65f,.11f)), low=1.f-smoothstep(-2.6f,-.35f,turned);
@@ -606,7 +621,7 @@ inline Wood pineTrunk(texture2d<float> grain,DenseBark dense,DenseBark paper,Lie
         w.colour*=1.f+.10f*low;
     }
     if(share>0.f) {
-        Wood o=sampleWood<pinePaper>(grain,grain,paper,paperLie(lie),N,V,L,range);
+        Wood o=sampleWood<pinePaper,LESS>(grain,paper,paperLie(lie),N,V,L,range);
         // Whole sheets have gone grey or pale in long streaks, and it glows most high up.
         float streak=.5f+.25f*sin(7.f*x+1.1f*y+2.f*sin(.9f*y))+.25f*sin(13.f*x-.7f*y+1.7f*sin(1.9f*y+x));
         float light=dot(o.colour,float3(.24f,.65f,.11f));
@@ -648,10 +663,12 @@ inline Wood coneWood(float2 uv,float3 N,float3 V,float3 around,float3 along) {
 // Bark, kinds 0 and 1. `tone` is the colour of this tree. KIND is that of TreeKind in World.swift: 0 for an
 // oak, 1 for a pine, whose paper comes in `bark` and `dense.bare`. In `habit` a pine has the height at which
 // its paper begins where an oak has its crusts.
-template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,
-                        texture2d<float> bark,texture2d<float> grain,DenseBark dense) {
+template<int KIND,int LESS=0> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,
+                        texture2d<half> bark,texture2d<float> grain,DenseBark dense) {
     float3 p=i.local, own=at.own, V=at.view, L=at.light, N=s.normal;
-    float ao=s.ao, range=length(f.eyeTime.xyz-i.world);
+    float ao=s.ao;
+    // On a hot phone the relief is drawn in towards the eye. Then all this is as if it lay further off.
+    const float range=length(f.eyeTime.xyz-i.world)/max(1e-3f,1.f-f.zenith.w);
     // Where the crown keeps out the sun, the plates throw no shadows of their own.
     float3 lamp=s.furrow>0.f ? L : -N;
     float3 around=normalize(float3(own.z,0,-own.x)), up=float3(0,1,0);
@@ -679,13 +696,13 @@ template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,co
     if(i.kind<.5f) {
         // The height itself is the chart, so nothing turns round where the scan does.
         float2 turns=float2(at.tx.x,at.ty.x), ys=float2(at.dx.y,at.dy.y);
-        Lie lie=KIND==0 ? oakLie(i.uv.x,own.y,turns,ys,at.dx,at.dy,habit,liking,shaded) : trunkLie(i.uv.x,own.y,turns,ys,habit,liking);
+        Lie lie=KIND==0 ? oakLie(i.uv.x,own.y,turns,ys,at.dx,at.dy,habit,liking,shaded,float4(i.slow)) : trunkLie(i.uv.x,own.y,turns,ys,habit,liking);
         lie.T=normalize(around+habit.x*up); lie.B=-up;
         lie.size=float2(6.28318f*length(own.xz)/(tiles*sqrt(1.f+habit.x*habit.x)),KIND==0 ? lie.size.y : 2.f*tileWidth/habit.y);
         if(KIND!=0)lie.pick=patchAt(i.uv.x,own.y,at.dx,at.dy);
         lie.uv=i.uv.xy; lie.ux=at.tx; lie.uy=at.ty;
         lie.damp=shaded;
-        w=KIND==1 ? pineTrunk(grain,dense,paper,lie,i.uv.x,own.y,papered,N,V,lamp,range) : sampleWood<oakBark>(bark,grain,dense,lie,N,V,lamp,range);
+        w=KIND==1 ? pineTrunk<LESS>(grain,dense,paper,lie,i.uv.x,own.y,papered,N,V,lamp,range) : sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
         if(KIND==1 && i.uv.z>.02f)resined(w,dense.grain,i.uv.z*10.f,float2(i.uv.x*1.885f,-own.y),float2(at.tx.x*1.885f,-at.dx.y),float2(at.ty.x*1.885f,-at.dy.y),N);
         float2 swell=float2(dfdx(i.rim),dfdy(i.rim));
         if(KIND==0 && i.rim>.01f) {
@@ -732,14 +749,14 @@ template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,co
             float z0=.5f+.5f*sin(q.x+.9f*q.y+own.y), z1=.5f+.5f*sin(2.f*q.x-1.7f*q.y+2.f*own.y);
             lie.hue=.82f+.30f*z0;
             lie.algae=.35f*z1*(1.f-saturate(N.y))-.1f;
-            lie.grows=float4(.05f+.24f*z0*smoothstep(-.6f,.5f,N.y),.09f*z1*saturate(N.y),.04f+.14f*z1,.12f)*smoothstep(.010f,.05f,lie.thick)*(1.f-smoothstep(.2f,.9f,i.rim));
+            lie.grows=half4(float4(.05f+.24f*z0*smoothstep(-.6f,.5f,N.y),.09f*z1*saturate(N.y),.04f+.14f*z1,.12f)*smoothstep(.010f,.05f,lie.thick)*(1.f-smoothstep(.2f,.9f,i.rim)));
         }
         if(KIND==1) {
             // On a stem the rest of the chart is free: -1 for a dead stub and -2 for a cone.
             float sort=max(0.f,-i.uv.w);
             if(sort>1.5f)w=coneWood(i.uv.xy,N,V,lie.T,lie.B);
             else {
-                w=sampleWood<pinePaper>(grain,grain,paper,paperLie(lie),N,V,lamp,range);
+                w=sampleWood<pinePaper,LESS>(grain,paper,paperLie(lie),N,V,lamp,range);
                 // The lowest limbs are as old as the plates and grey above, where the rain runs.
                 w.colour=inJune(w.colour);
                 float low=1.f-smoothstep(-.9f,.5f,(own.y-papered)/(.34f*papered)), grey=dot(w.colour,float3(.24f,.65f,.11f));
@@ -750,12 +767,12 @@ template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,co
                     w.roughness=.9f;
                 }
             }
-        } else w=sampleWood<oakBark>(bark,grain,dense,lie,N,V,lamp,range);
+        } else w=sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
     }
     if(foot>0.f){
         float y=unfolded(i.uv.w,own.y), way=abs(unfolded(i.uv.w+.0001f,own.y)-y-.0018f)<.0009f ? 18.f : -18.f;
         float2 turns=float2(at.rx.x,at.ry.x), ys=float2(at.rx.y,at.ry.y)*way;
-        Lie lie=KIND==0 ? oakLie(i.uv.z,y,turns,ys,at.dx,at.dy,habit,liking,shaded) : trunkLie(i.uv.z,y,turns,ys,habit,liking);
+        Lie lie=KIND==0 ? oakLie(i.uv.z,y,turns,ys,at.dx,at.dy,habit,liking,shaded,oakWaves(i.uv.z,y,oakOwn(habit))) : trunkLie(i.uv.z,y,turns,ys,habit,liking);
         lie.T=surfaceU(at.dx,at.dy,lie.qx,lie.qy,around);
         lie.B=surfaceU(at.dx,at.dy,lie.qx.yx,lie.qy.yx,-up);
         lie.size=float2(2.f*tileWidth/tiles,KIND==0 ? lie.size.y : 2.f*tileWidth/tiles);
@@ -763,7 +780,7 @@ template<int KIND> inline void barkSurface(thread Surface& s,Raster i,Spot at,co
         lie.uv=i.uv.zw; lie.ux=at.rx; lie.uy=at.ry;
         // Moss thins out before the seam, or it would end there in a line.
         lie.damp=shaded-.95f*(1.f-smoothstep(.45f,1.f,i.rim));
-        Wood root=KIND==1 ? pineTrunk(grain,dense,paper,lie,i.uv.z,y,papered,N,V,lamp,range) : sampleWood<oakBark>(bark,grain,dense,lie,N,V,lamp,range);
+        Wood root=KIND==1 ? pineTrunk<LESS>(grain,dense,paper,lie,i.uv.z,y,papered,N,V,lamp,range) : sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
         // The plates that stand more open win the seam, so that it follows the furrows.
         float mixIn=foot>=1.f ? 1.f : smoothstep(.25f,.75f,foot+(root.dark-w.dark)*1.2f*foot*(1.f-foot));
         w.colour=mix(w.colour,root.colour,mixIn);

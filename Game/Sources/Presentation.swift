@@ -285,7 +285,7 @@ final class Presentation {
     private let requireModern: Bool
     /// Only a phone or a Mac at play steps down. Whoever names a number of samples gets that number.
     private let mayStep: Bool
-    private var sampling = SamplePolicy(), rays = RayPolicy(), raysMoved = 0.0, finery = LensPolicy(), fineryMoved = 0.0
+    private var thrift = Thrift(), thriftMoved = 0.0
     /// Only where the display follows the game and nobody has asked for one rate.
     private let mayHurry: Bool
     private var pace = RatePolicy()
@@ -318,6 +318,9 @@ final class Presentation {
         mayStep = scene.samples == SamplePolicy.full && environment["NUTTY_SAMPLES"] == nil
         #if os(iOS)
         mayHurry = mayStep && environment["AUDIT_SECONDS"] == nil
+        // An iPhone 17 Pro Max has 3.8 million points and took 22.5 ms to fill them, where 60 pictures a second leave
+        // 16.7. Half as many leave room for a warm phone.
+        if mayStep && environment["NUTTY_LENS_SET"] == nil {scene.lens?.most = 1_900_000}
         #else
         mayHurry = false
         #endif
@@ -387,7 +390,7 @@ final class Presentation {
     private func chooseSamples(_ pose: ViewPose, rate: Int) {
         if rate != stepRate {
             stepRate = rate
-            sampling.startAgain()
+            thrift.startAgain()
             secondBegan = 0
         }
         let now = CACurrentMediaTime(), past = now-secondBegan
@@ -399,10 +402,8 @@ final class Presentation {
             }
             // The first look, and one after a pause, only set the clock.
             if past < 1.5 {
-                let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-                rays.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
-                finery.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
-                sampling.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),hot:hot)
+                let heat = ProcessInfo.processInfo.thermalState.rawValue, hot = heat >= ProcessInfo.ThermalState.serious.rawValue
+                thrift.second(frames:seen.frames,late:seen.late,load:seen.busy/Double(max(1,seen.frames)),heat:heat)
                 if mayHurry && rate >= 60 {
                     pace.second(frames:seen.frames,late:seen.late,time:seen.usual,samples:scene.sampling,
                                 tired:hot || ProcessInfo.processInfo.isLowPowerModeEnabled)
@@ -410,18 +411,14 @@ final class Presentation {
             }
             secondBegan = now
         }
-        finery.move(now-fineryMoved)
-        fineryMoved = now
-        scene.lens?.plenty = finery.plenty
-        if now-raysMoved > 0.25 {
-            raysMoved = now
-            rays.move()
-            scene.rays = rays.step
-        }
         let covered = pose.crossing.map {$0.progress > 0.2 && $0.progress < 0.7} ?? (pose.menu >= 1)
-        sampling.rise(covered:covered)
+        thrift.move(now-thriftMoved,covered:covered)
+        thriftMoved = now
+        scene.lens?.plenty = thrift.finery.plenty
+        scene.rays = thrift.rays.step
+        scene.relief = thrift.relief.plenty
         pace.rise(covered:covered)
-        if sampling.samples != scene.sampling && !scene.sample(sampling.samples) {prepare(samples:sampling.samples)}
+        if thrift.sampling.samples != scene.sampling && !scene.sample(thrift.sampling.samples) {prepare(samples:thrift.sampling.samples)}
     }
 
     func submit(_ pose: ViewPose, into pass: MTLRenderPassDescriptor,
