@@ -1,6 +1,6 @@
 # 12 · Development plan
 
-**24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
+**25 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
 **Next.** The owner has played the endless climb on the phone and everything worked. What was wrong with it sets the order now, ahead of the steps further down.
 
@@ -11,23 +11,28 @@
 | No pauses out of nowhere | Built. Late readings or a phone held nearly flat paused the climb. Neither can now. |
 | No texts about tilt | Built. They are gone from the start and pause screens. |
 | A run that speeds up fast | Built. From 2.75 to 5 m/s in 15 s, with rows, trails and trees spaced for the pace. Above 2 m/s the squirrel bounds, both hands and then both hind feet. Steering is one and a half times as strong as before; whether that feels right is for the owner to say. |
-| The best picture we can make, like real life | In work, in four parts at once. See the table below. |
+| The best picture we can make, like real life | Built in the night to 25 December and judged on the Mac. See the table below. The phone has the last word on heat and frame rate. |
 | Apple TV | Waits, on the owner's word. |
 
-**The picture, in four parts.** Each part has shader and Swift files of its own, so they can be worked on side by side. All of it is built and judged on the Mac. The phone gets one build when the parts are joined, and has the last word on heat and frame rate.
+**The picture.** Each part has shader and Swift files of its own, so that several people can work on it side by side.
 
-| Part | What is wrong now | What it becomes |
-| --- | --- | --- |
-| The squirrel | Arms are smooth orange tubes, claws hardly show, the coat has bald places and no light inside it. | Arms with elbow, wrist, jointed fingers and hooked claws, hair in real colours, light that shines through at the rim, a tail with weight. |
-| Other trees and sky | One soft photograph, 36 m away, with 14 grey poles in front of it. | Neighbour oaks with real trunks and crowns, paler with each step of distance, and a crown that opens to the sky. |
-| Bark and branches | Half of every picture, but blurred near the paws. Branches are smooth hoses. | Plates and furrows with depth, down to half a millimetre, and branches that taper, fork and carry knots. |
-| Leaves | Flat cards in one bright green. | 48 leaves with fold, veins and shine, lit from behind, that age one by one. |
+| Part | What it was | What it is now | Still weak |
+| --- | --- | --- | --- |
+| The squirrel | Smooth orange tubes for arms, bald places, no light in the coat. | Arms with elbow, wrist, jointed fingers and hooked claws. Single hairs on the start screen, fine tufts in play. A tail that hangs like a spring. A leap in one long line. | A smooth band under the jaw close up. |
+| Other trees and sky | One soft photograph and 14 grey poles. | A ring of real oaks, paler with distance, over a floor with ferns and fallen wood. The crown opens to the sky at a leap. | Limbs meet sunlit trunks bluntly. |
+| Bark and branches | Blurred near the paws, branches like hoses. | Plates and furrows with depth, moss that grows from the furrows, torn wood that splinters. Seven characters of oak: scarred, burred, spiral, fluted, mossy, silver, snagged, and plain ones. | A little soft right at the paws. |
+| Leaves | Flat cards in one green. | 48 scanned leaves with fold and veins, lit from behind, that turn one by one in autumn. | |
+| Life | None. | Ivy on one oak in three, bracket fungi, old holes, ferns. | Birds and insects were tried and looked like toys, so they are left out. |
+| Light | A different haze and exposure in every part. | One light, one shade, one air. Warm dusk, readable night. The camera behind the squirrel no longer slides about beside limbs. | |
+| Finds | A glossy red heart. | A wild strawberry, a ripe acorn in moss, maple keys on a thread, drops of amber resin. | |
 
-Edges, tone and shadows are settled last, when the parts stand together.
+On an M3 Pro at 1,206 × 2,622 with four samples a frame takes 2.9 ms through its eyes, 3.2 ms from behind and 2.3 ms in a leap, at the median. When a phone gets hot or late, the game steps down to two samples by itself.
+
+**What comes next.** The owner plays this build. After that: the steering at speed by feel, the sound by ear, then snow and grip in the weather, other kinds of trees, and birds only if they can be made to look alive.
 
 ## What you can play today
 
-**The endless climb.** Tree after tree, each about 185 metres tall at full pace and grown from a seed, a leap every 38 s,, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
+**The endless climb.** Tree after tree, each about 185 metres tall at full pace and grown from a seed, a leap every 38 s, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](Game/Gameplay.md).
 
 **The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown. Only tests and measurements open it.
 
@@ -69,10 +74,10 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 | **A4 · No end** | Linked trees made from tested layouts, with a boost and a charge. | Built. [What was tested](#what-was-tested). |
 | **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
 | **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
-| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order. Trees do not yet look very different at a glance. |
+| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order, and since 25 December seven characters of oak that can be told apart at a glance. |
 | **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
-| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Every oak has its own colour and shape, but all are oaks and all stand straight. |
-| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only. Grip, snow and [wildlife](10-Wildlife.md) are open. [Weather pairs](09-Weather-and-seasons.md) still apply. |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Seven characters of oak are built, among them one with a lightning scar. All are oaks and all stand straight, because the squirrel and the collision stand on one shape. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only, with wind that is heard before it arrives. Grip, snow and [wildlife](10-Wildlife.md) are open. [Weather pairs](09-Weather-and-seasons.md) still apply. |
 | **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Open. Nothing goes to Apple without the owner's word. |
 
 **Order.** C first. What the owner finds on the phone comes before D, E and F.

@@ -8,9 +8,9 @@ The old 18 m practice oak is no longer offered to players. It stays in the app f
 | On the bark in the endless climb | What it does |
 | --- | --- |
 | Acorn | Counts one. The last acorn of a full trail counts two. A trail runs along the bark beside the easy line. |
-| Heart | Gives back one lost heart. With all three it counts as an acorn. |
-| Winged seeds | A quarter faster for two seconds: 6.25 m/s at full speed. |
-| Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
+| Wild strawberry | Gives back one lost heart. With all three it counts as an acorn. |
+| Maple keys | A quarter faster for two seconds: 6.25 m/s at full speed. |
+| Amber resin | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
 
 **The pace.** The squirrel starts at 2.75 m/s and reaches 5 m/s after 56 metres, about 15 seconds into a clean run. There it stays. A square hit takes 20 metres off that ramp, which are made good in about four seconds. After a leap the pace is back in about a second and a half, after a graze sooner. Turning is half as strong again as on the practice oak. Rows stand further apart the faster they are met, about 10.5 m at full speed, and come into view 8 m ahead. The last turn that still works is never less than 1.1 seconds after that, as before. The practice oak keeps its even 1.5 m/s.
 

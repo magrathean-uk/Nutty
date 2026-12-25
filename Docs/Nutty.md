@@ -1387,7 +1387,7 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 
 ## 12 Development plan
 
-**24 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
+**25 December 2026.** This is the one place that says what comes next. The other chapters hold the detail. If they disagree with this page, this page wins.
 
 **Next.** The owner has played the endless climb on the phone and everything worked. What was wrong with it sets the order now, ahead of the steps further down.
 
@@ -1398,23 +1398,28 @@ The [AIRR asset experiment](#14-research-notes-for-the-oak) produced two test la
 | No pauses out of nowhere | Built. Late readings or a phone held nearly flat paused the climb. Neither can now. |
 | No texts about tilt | Built. They are gone from the start and pause screens. |
 | A run that speeds up fast | Built. From 2.75 to 5 m/s in 15 s, with rows, trails and trees spaced for the pace. Above 2 m/s the squirrel bounds, both hands and then both hind feet. Steering is one and a half times as strong as before; whether that feels right is for the owner to say. |
-| The best picture we can make, like real life | In work, in four parts at once. See the table below. |
+| The best picture we can make, like real life | Built in the night to 25 December and judged on the Mac. See the table below. The phone has the last word on heat and frame rate. |
 | Apple TV | Waits, on the owner's word. |
 
-**The picture, in four parts.** Each part has shader and Swift files of its own, so they can be worked on side by side. All of it is built and judged on the Mac. The phone gets one build when the parts are joined, and has the last word on heat and frame rate.
+**The picture.** Each part has shader and Swift files of its own, so that several people can work on it side by side.
 
-| Part | What is wrong now | What it becomes |
-| --- | --- | --- |
-| The squirrel | Arms are smooth orange tubes, claws hardly show, the coat has bald places and no light inside it. | Arms with elbow, wrist, jointed fingers and hooked claws, hair in real colours, light that shines through at the rim, a tail with weight. |
-| Other trees and sky | One soft photograph, 36 m away, with 14 grey poles in front of it. | Neighbour oaks with real trunks and crowns, paler with each step of distance, and a crown that opens to the sky. |
-| Bark and branches | Half of every picture, but blurred near the paws. Branches are smooth hoses. | Plates and furrows with depth, down to half a millimetre, and branches that taper, fork and carry knots. |
-| Leaves | Flat cards in one bright green. | 48 leaves with fold, veins and shine, lit from behind, that age one by one. |
+| Part | What it was | What it is now | Still weak |
+| --- | --- | --- | --- |
+| The squirrel | Smooth orange tubes for arms, bald places, no light in the coat. | Arms with elbow, wrist, jointed fingers and hooked claws. Single hairs on the start screen, fine tufts in play. A tail that hangs like a spring. A leap in one long line. | A smooth band under the jaw close up. |
+| Other trees and sky | One soft photograph and 14 grey poles. | A ring of real oaks, paler with distance, over a floor with ferns and fallen wood. The crown opens to the sky at a leap. | Limbs meet sunlit trunks bluntly. |
+| Bark and branches | Blurred near the paws, branches like hoses. | Plates and furrows with depth, moss that grows from the furrows, torn wood that splinters. Seven characters of oak: scarred, burred, spiral, fluted, mossy, silver, snagged, and plain ones. | A little soft right at the paws. |
+| Leaves | Flat cards in one green. | 48 scanned leaves with fold and veins, lit from behind, that turn one by one in autumn. | |
+| Life | None. | Ivy on one oak in three, bracket fungi, old holes, ferns. | Birds and insects were tried and looked like toys, so they are left out. |
+| Light | A different haze and exposure in every part. | One light, one shade, one air. Warm dusk, readable night. The camera behind the squirrel no longer slides about beside limbs. | |
+| Finds | A glossy red heart. | A wild strawberry, a ripe acorn in moss, maple keys on a thread, drops of amber resin. | |
 
-Edges, tone and shadows are settled last, when the parts stand together.
+On an M3 Pro at 1,206 × 2,622 with four samples a frame takes 2.9 ms through its eyes, 3.2 ms from behind and 2.3 ms in a leap, at the median. When a phone gets hot or late, the game steps down to two samples by itself.
+
+**What comes next.** The owner plays this build. After that: the steering at speed by feel, the sound by ear, then snow and grip in the weather, other kinds of trees, and birds only if they can be made to look alive.
 
 ### What you can play today
 
-**The endless climb.** Tree after tree, each about 185 metres tall at full pace and grown from a seed, a leap every 38 s,, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
+**The endless climb.** Tree after tree, each about 185 metres tall at full pace and grown from a seed, a leap every 38 s, with a short leap by itself from one to the next. Three hearts, a slide and recovery after a hit, acorn trails, a heart now and then, a boost and a charge that breaks one branch. The day moves on as you climb, a shower passes over now and then, and some oaks are in autumn leaf. Only the last lost heart ends the run. You can watch through the squirrel's eyes or from behind. [How it works](#nutty--how-to-play-build-and-check-it).
 
 **The practice oak.** The same dry oak in daylight as before, 18 m high, with four forks on the front route. A clean run takes 12.5 s and stops at the crown. Only tests and measurements open it.
 
@@ -1456,10 +1461,10 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 | **A4 · No end** | Linked trees made from tested layouts, with a boost and a charge. | Built. [What was tested](#what-was-tested). |
 | **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
 | **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
-| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order. Trees do not yet look very different at a glance. |
+| **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order, and since 25 December seven characters of oak that can be told apart at a glance. |
 | **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
-| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Every oak has its own colour and shape, but all are oaks and all stand straight. |
-| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only. Grip, snow and [wildlife](#10-wildlife-at-the-edge-of-the-climb) are open. [Weather pairs](#09-weather-and-seasons) still apply. |
+| **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Seven characters of oak are built, among them one with a lightning scar. All are oaks and all stand straight, because the squirrel and the collision stand on one shape. |
+| **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only, with wind that is heard before it arrives. Grip, snow and [wildlife](#10-wildlife-at-the-edge-of-the-climb) are open. [Weather pairs](#09-weather-and-seasons) still apply. |
 | **F · Apple TV and store** | Apple TV with a real controller and remote, more iPhones, then store material. | Open. Nothing goes to Apple without the owner's word. |
 
 **Order.** C first. What the owner finds on the phone comes before D, E and F.
@@ -2355,9 +2360,9 @@ The old 18 m practice oak is no longer offered to players. It stays in the app f
 | On the bark in the endless climb | What it does |
 | --- | --- |
 | Acorn | Counts one. The last acorn of a full trail counts two. A trail runs along the bark beside the easy line. |
-| Heart | Gives back one lost heart. With all three it counts as an acorn. |
-| Winged seeds | A quarter faster for two seconds: 6.25 m/s at full speed. |
-| Ember | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
+| Wild strawberry | Gives back one lost heart. With all three it counts as an acorn. |
+| Maple keys | A quarter faster for two seconds: 6.25 m/s at full speed. |
+| Amber resin | A charge. The next branch you would have hit breaks instead, and no heart is lost. It waits until it is needed. A second one meanwhile counts as an acorn. |
 
 **The pace.** The squirrel starts at 2.75 m/s and reaches 5 m/s after 56 metres, about 15 seconds into a clean run. There it stays. A square hit takes 20 metres off that ramp, which are made good in about four seconds. After a leap the pace is back in about a second and a half, after a graze sooner. Turning is half as strong again as on the practice oak. Rows stand further apart the faster they are met, about 10.5 m at full speed, and come into view 8 m ahead. The last turn that still works is never less than 1.1 seconds after that, as before. The practice oak keeps its even 1.5 m/s.
 
@@ -2514,6 +2519,32 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 ---
 
 ## Development checkpoint
+
+### 25 December 2026, night · the wood and the squirrel made anew
+
+Several people worked on the picture and the sound at once, each on files of their own, in up to four rounds, and the parts were joined after every round.
+
+| Part | Where |
+| --- | --- |
+| Arms solved anew for every frame, hair and light in it, tail, leap | [ArmsModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/ArmsModel.swift), [Paws.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Paws.swift), [Squirrel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.swift), [Arms.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Arms.h), [Squirrel.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.h), [Fur.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Fur.h), baked by [SquirrelBake.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/SquirrelBake.swift) |
+| The trees round about, the floor, the sky | [FarWood.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FarWood.swift), [FarWoodModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FarWoodModel.swift), [FarWood.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FarWood.h), [Sky.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Sky.h), baked by [farwood.py](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/farwood.py) in Blender |
+| Bark, moss, limbs, characters of oak | [Bark.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Bark.h), [Moss.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Moss.h), [Oak.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Oak.swift), textures from [plates.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/plates.sh), [cushion.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/cushion.sh) and [detail.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/detail.sh) |
+| Leaves, and the light that falls through them | [Leaves.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Leaves.h), [Foliage.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Foliage.swift), [FoliageModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FoliageModel.swift), [Dapple.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/Dapple.swift) |
+| Ivy, fungi, holes, ferns | [Life.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Life.swift), [LifeModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/LifeModel.swift), [Life.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Life.h) |
+| Light, shade, air, exposure, finds, the camera behind | [Common.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Common.h), [Forest.metal](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Forest.metal), [Shade.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Shade.h), [BodyShade.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/BodyShade.swift), [ChaseView.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/ChaseView.swift), [Flight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Flight.swift), [Finds.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Finds.h) |
+| Four samples per pixel, two when the phone is hot or late | [Presentation.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Presentation.swift), [Metal4Drawing.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Metal4Drawing.swift) |
+| The bound, wind, rain and the leap for the ear | [WoodlandAudio.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/WoodlandAudio.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% |
+| --- | --- | --- |
+| Through its eyes | 2.90 ms | 3.24 ms |
+| From behind | 3.19 ms | 3.70 ms |
+| Leap, through its eyes and from behind | 2.10 and 2.27 ms | 3.06 and 3.08 ms |
+| Start screen | 2.79 ms | 2.83 ms |
+
+`Tools/inspect.sh OUT --cost` gives these numbers, `COST_PARTS=1` with each part left out in turn. Textures take 127 MB and a tree about 110 MB.
+
+**Not known.** Heat, frame rate and battery on a phone. Nobody has listened to the new sound. The camera and the leap were judged from stills and checks, not by playing.
 
 ### 25 December 2026, night · a fast run
 

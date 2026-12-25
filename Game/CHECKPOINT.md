@@ -1,5 +1,31 @@
 # Development checkpoint
 
+## 25 December 2026, night · the wood and the squirrel made anew
+
+Several people worked on the picture and the sound at once, each on files of their own, in up to four rounds, and the parts were joined after every round.
+
+| Part | Where |
+| --- | --- |
+| Arms solved anew for every frame, hair and light in it, tail, leap | [ArmsModel.swift](Sources/ArmsModel.swift), [Paws.swift](Sources/Paws.swift), [Squirrel.swift](Sources/Squirrel.swift), [Arms.h](Sources/Arms.h), [Squirrel.h](Sources/Squirrel.h), [Fur.h](Sources/Fur.h), baked by [SquirrelBake.swift](Tools/SquirrelBake.swift) |
+| The trees round about, the floor, the sky | [FarWood.swift](Sources/FarWood.swift), [FarWoodModel.swift](Sources/FarWoodModel.swift), [FarWood.h](Sources/FarWood.h), [Sky.h](Sources/Sky.h), baked by [farwood.py](Tools/farwood.py) in Blender |
+| Bark, moss, limbs, characters of oak | [Bark.h](Sources/Bark.h), [Moss.h](Sources/Moss.h), [Oak.swift](Sources/Oak.swift), textures from [plates.sh](Tools/plates.sh), [cushion.sh](Tools/cushion.sh) and [detail.sh](Tools/detail.sh) |
+| Leaves, and the light that falls through them | [Leaves.h](Sources/Leaves.h), [Foliage.swift](Sources/Foliage.swift), [FoliageModel.swift](Sources/FoliageModel.swift), [Dapple.swift](Tools/Dapple.swift) |
+| Ivy, fungi, holes, ferns | [Life.swift](Sources/Life.swift), [LifeModel.swift](Sources/LifeModel.swift), [Life.h](Sources/Life.h) |
+| Light, shade, air, exposure, finds, the camera behind | [Common.h](Sources/Common.h), [Forest.metal](Sources/Forest.metal), [Shade.h](Sources/Shade.h), [BodyShade.swift](Sources/BodyShade.swift), [ChaseView.swift](Sources/ChaseView.swift), [Flight.swift](Sources/Flight.swift), [Finds.h](Sources/Finds.h) |
+| Four samples per pixel, two when the phone is hot or late | [Presentation.swift](Sources/Presentation.swift), [Metal4Drawing.swift](Sources/Metal4Drawing.swift) |
+| The bound, wind, rain and the leap for the ear | [WoodlandAudio.swift](Sources/WoodlandAudio.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% |
+| --- | --- | --- |
+| Through its eyes | 2.90 ms | 3.24 ms |
+| From behind | 3.19 ms | 3.70 ms |
+| Leap, through its eyes and from behind | 2.10 and 2.27 ms | 3.06 and 3.08 ms |
+| Start screen | 2.79 ms | 2.83 ms |
+
+`Tools/inspect.sh OUT --cost` gives these numbers, `COST_PARTS=1` with each part left out in turn. Textures take 127 MB and a tree about 110 MB.
+
+**Not known.** Heat, frame rate and battery on a phone. Nobody has listened to the new sound. The camera and the leap were judged from stills and checks, not by playing.
+
 ## 25 December 2026, night · a fast run
 
 | What changed | Where |
