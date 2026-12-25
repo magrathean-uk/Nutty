@@ -1,6 +1,9 @@
 import XCTest
 
 final class ClimbUI: XCTestCase {
+    /// A hosted simulator has no real graphics chip and takes minutes to build the shaders. Here it is 7 s.
+    private static let loading: TimeInterval = 240
+
     @MainActor
     func testColdStartPauseHitRetry() {
         continueAfterFailure = false
@@ -10,10 +13,10 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "practice"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 90))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
         // Start and Options are all there is.
         let options = app.buttons["Options"]
-        XCTAssertTrue(options.exists)
+        XCTAssertTrue(options.waitForExistence(timeout: 10))
         // The system draws a menu's button as one inside another, in the same place.
         XCTAssertEqual(app.buttons.count-options.buttons.count,2,app.debugDescription)
         let ready = XCTAttachment(screenshot:app.screenshot())
@@ -62,7 +65,7 @@ final class ClimbUI: XCTestCase {
         app.launchEnvironment["NUTTY_KIND"] = "endless"
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 90))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
         start.tap()
         let pause = app.buttons["Pause"]
         let hearts = app.descendants(matching: .any)["Hearts"]
@@ -101,7 +104,7 @@ final class ClimbUI: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let start = app.buttons["Start climb"]
-        XCTAssertTrue(start.waitForExistence(timeout: 90))
+        XCTAssertTrue(start.waitForExistence(timeout: Self.loading))
         XCTAssertTrue(app.frame.contains(start.frame))
         let ready = XCTAttachment(screenshot: app.screenshot())
         ready.name = "Large text"
