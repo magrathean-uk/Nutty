@@ -130,3 +130,20 @@ enum SquirrelRig {
     }
     static let room: Float = 0.32, reach: Float = 0.08, widest: Float = 0.005, highest: Float = 0.02
 }
+
+/// The colours of a coat, as shares of the chestnut one that lies in the file. Cream, grey and white
+/// hair keeps its own colour. The shaders find it behind the bones, `coatDye` in Fur.h.
+struct CoatPaint: Equatable, Sendable {
+    /// Body and brush. W is not used.
+    var body = SIMD4<Float>(1,1,1,0), tail = SIMD4<Float>(1,1,1,0)
+    /// The grey of winter flanks and, in W, how much of it there is.
+    var flank = SIMD4<Float>(1,1,1,0)
+    static let chestnut = CoatPaint()
+    /// How many rows the shaders read.
+    static let count = 3
+    var rows: [SIMD4<Float>] {[body,tail,flank]}
+    /// Part of the way to another coat.
+    func towards(_ other: CoatPaint, _ share: Float) -> CoatPaint {
+        CoatPaint(body:body+(other.body-body)*share,tail:tail+(other.tail-tail)*share,flank:flank+(other.flank-flank)*share)
+    }
+}

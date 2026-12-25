@@ -42,6 +42,8 @@ struct ViewPose {
     /// waits beside the trunk instead of climbing.
     var menu: Float = 0
     var perch: Float = 0
+    /// The colours of the squirrel's coat.
+    var coat = CoatPaint.chestnut
     /// The paws of a bounding squirrel. Without them the hands go in turn, as on the practice oak.
     var steps: Climb.Steps?
     /// 0 at a walk, 1 in a full bound.
@@ -1313,7 +1315,7 @@ final class Renderer {
         guard pose.menu <= 0, let next = pose.next else {return []}
         let own = pose.course, foot = Flight.offset(top:own.length,angle:next.angle)
         let real = model(next.course), autumn = pose.autumn(pose.tree+1)
-        guard let stand = model(Forest.opening) ?? real, let upper = real ?? model(Forest.opening) else {return []}
+        guard let stand = model(Forest.opening(own.tempo)) ?? real, let upper = real ?? model(Forest.opening(own.tempo)) else {return []}
         let join = foot.y+upper.bark.grid.base+0.5, middle: Float = 90
         func part(_ model: OakModel, _ up: Float, _ low: Float, _ high: Float) -> Part {
             var volume = clip ?? {var all = ClipVolume(frame,shadow:false);all.everywhere = true;return all}()
@@ -1560,7 +1562,7 @@ final class Renderer {
             }
             (frame.lapLeft,frame.lapRight) = (laps[0].place,laps[1].place)
             (frame.laid.x,frame.laid.y) = ((1-shown)*held,(1-shown)*held)
-            skins += arms.skins(frame,bark:own.bark)
+            skins += arms.skins(frame,coat:pose.coat,bark:own.bark)
         }
         if shown > 0 {
             let body = Squirrel.Body(pose,flight:flight,bark:own.bark)

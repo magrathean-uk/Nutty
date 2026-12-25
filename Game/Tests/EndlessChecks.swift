@@ -24,9 +24,10 @@ final class EndlessChecks: NSObject, NSApplicationDelegate {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
-        for key in ["bestMetres","bestEndlessMetres","bestAcorns","highRate","telemetry","dragOnly","kind"] {
+        for key in ["bestMetres","bestEndlessMetres","bestAcorns","records","pace","highRate","telemetry","dragOnly","kind"] {
             UserDefaults.standard.removeObject(forKey:key)
         }
+        if let file = RecordStore.usual {try? FileManager.default.removeItem(at:file)}
         let runner = EndlessChecks()
         app.delegate = runner
         withExtendedLifetime(runner) {app.run()}

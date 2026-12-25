@@ -148,18 +148,19 @@ struct Ascent: Equatable, Sendable {
     private static let slipMargin: Float = 0.15, slipRoom: Float = 0.04
     /// The boost ends early enough for the speed to be back to usual when its time is up: braking
     /// hard at first and then easing, as `Climb.Pace` has it.
-    private static let boostEase: Int = {
+    private static let boostEase = Dictionary(uniqueKeysWithValues:Tempo.allCases.map {($0,easing($0))})
+    private static func easing(_ tempo: Tempo) -> Int {
         typealias Pace = Climb.Pace
-        var over = (boostPace-1)*Pace.full, ticks = 0
+        var over = (boostPace-1)*Pace.full*tempo.speed, ticks = 0
         while over > 0 {
             over -= min(Pace.gain,max(Pace.settling,over*Pace.response))*Climb.Tuning.dt
             ticks += 1
         }
         return ticks
-    }()
+    }
 
-    init(_ kind: Kind = .practice, seed: UInt32 = 0) {
-        self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed).tree(0))
+    init(_ kind: Kind = .practice, seed: UInt32 = 0, tempo: Tempo = .standard) {
+        self.init(kind,seed:seed,first:kind == .practice ? .practice : Forest(seed:seed,tempo:tempo).tree(0))
     }
     /// Starts on a given tree, so that the checks can place limbs and finds.
     init(_ kind: Kind, seed: UInt32, first: Course) {
@@ -202,6 +203,8 @@ struct Ascent: Equatable, Sendable {
     /// Fresh metres of bark climbed. Falling, slipping and flying add nothing.
     var metres: Double {climbed+Double(high)-Double(entry)}
     var phase: RunPhase {climb.phase}
+    /// The pace at which the whole wood is climbed.
+    var tempo: Tempo {first.tempo}
 
     mutating func start() {
         self = Ascent(kind,seed:seed,first:first)
@@ -215,6 +218,15 @@ struct Ascent: Equatable, Sendable {
             && a.acorns == b.acorns && a.charged == b.charged && a.boostLeft == b.boostLeft && a.taken == b.taken
             && a.crossing == b.crossing && a.slip == b.slip && a.climbed == b.climbed && a.high == b.high
             && a.climb == b.climb && a.upcoming == b.upcoming
+    }
+    /// Back below a branch of the same tree, to try it once more. The first hit ends it, and nothing in
+    /// it counts. The clock runs on, so that what broke stays broken for as long as it was.
+    mutating func rehearse(from place: Climb.Hold, speed: Float, warm: Float) {
+        guard kind == .endless else {return}
+        climb.again(from:place,speed:speed,warm:warm)
+        climb.goesOn = true
+        (hearts,charged,boostLeft,slip,crossing,landedAt) = (1,false,0,nil,nil,nil)
+        high = max(entry,place.height)
     }
     mutating func pause() {climb.pause()}
     mutating func resume() {climb.resume()}
@@ -234,7 +246,7 @@ struct Ascent: Equatable, Sendable {
         if slipping {
             events += slide()
         } else {
-            climb.pace = boostLeft > Self.boostEase ? Self.boostPace : 1
+            climb.pace = boostLeft > Self.boostEase[tempo]! ? Self.boostPace : 1
             climb.charged = charged
             let broken = climb.broken.count
             contacts = climb.step(steer:led(steer))
@@ -277,7 +289,7 @@ struct Ascent: Equatable, Sendable {
         }
         if upcoming == nil && climb.passed == climb.course.limbs.count {
             // Grown here only if nobody else has done it in all the time of the climb.
-            upcoming = grown[tree+1] ?? Forest(seed:seed).tree(tree+1)
+            upcoming = grown[tree+1] ?? Forest(seed:seed,tempo:tempo).tree(tree+1)
         }
         if contacts.contains(.finish) {
             crossing = Crossing(launch:.init(height:climb.height,angle:climb.angle),

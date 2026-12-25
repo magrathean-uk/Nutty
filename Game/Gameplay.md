@@ -20,7 +20,7 @@ Every tree is 175 to 195 metres tall, so a leap comes every 38 seconds or so. Th
 
 **The start screen.** A red squirrel waits beside the trunk, in the pose of the app icon, and looks at you. Press Start and the camera swings in behind it and into its head, or stays behind it if you chose that view. The climb begins when the camera is there, a second later. A retry starts at once. With Reduce Motion the picture fades instead.
 
-**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in Options or with V on a Mac. On Apple TV the choice is on the start and pause screens. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
+**Two views.** You look through the squirrel's eyes or from behind it. Switch at any time with the button under Pause, in Options or with V on a Mac. In a climb the camera waits for open bark before it moves, and the button pulses until then. Steering and rules are the same in both.
 
 [Mac build notes](../Builds/README.md) · [Open the Xcode project](Nutty.xcodeproj) · [Test results](CHECKPOINT.md)
 
@@ -33,10 +33,22 @@ Leave the squirrel still at Start to see the wood and foliage move. Pause holds 
 | Platform | Start, pause and retry | Steer |
 | --- | --- | --- |
 | iPhone | Tap Start climb, however you hold the phone, flat on the table included. Pause and resume to set a fresh neutral. | Tilt towards the gap. Choose Drag in Options for touch only. Drag is automatic without motion hardware. |
-| Mac | Space or Return to start, pause, resume or retry. Escape pauses. With Keyboard navigation on, Tab moves to Options and Space opens it. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
+| Mac | Space or Return to start, pause, resume or retry. Escape pauses. The up and down arrows move a ring from button to button, left and right change a setting, Return presses it and Escape goes back. With Keyboard navigation on, Tab moves to Options and Space opens it. Closing the window quits. | Left and right arrows, A and D, or drag across the bark. |
 | Apple TV | Select the action on screen. Play/Pause toggles play. Menu pauses and resumes a run. On the start and result screens it leaves the app. | Short remote moves or the controller's left stick or D-pad. Hardware testing is pending. |
 
-After a pause the endless climb counts 3, 2, 1 before it goes on.
+After a pause the endless climb counts 3, 2, 1 before it goes on. With a game controller the cross or the left stick moves the same ring as the arrows of a Mac, A presses and B goes back. Until something has been pointed at, A starts the climb.
+
+**Pace.** Easy, Standard or Hard in Options, before a climb. Each has woods of its own, grown and proved at the speed at which they are climbed, and a best of its own.
+
+| Pace | Speed | Rows apart, in the time it takes to run there | Least time to begin a dodge |
+| --- | --- | --- | --- |
+| Easy | 0.8 × | 1.15 × | 1.3 s |
+| Standard | 1 × | 1 × | 1.1 s |
+| Hard | 1.15 × | 0.925 × | 0.9 s |
+
+**After a run.** The result screen says which side of a branch was caught and where the gap began. A strip of unrolled bark shows the way up to it. Practise that branch puts the squirrel back on the last clear bark below it, at the speed it had there, and counts 3, 2, 1. Passing the branch, hitting it or one press leads back to the result. Nothing in practice counts. Below that stands one goal at a time. After six runs without it another one is offered, and the first comes back later.
+
+**Records and coats.** Options keeps the best climb at each pace, the most trees and acorns in a run, the longest stretch without a hit, and the metres, acorns, goals and days in all. They are kept twice, in the settings of the app and in a file, each with a checksum, so that one broken copy loses nothing. Apple TV has only the settings. Reset asks first. Acorns earn natural coats of the red squirrel and are not spent. A reset leaves the coats.
 
 **First route on the practice oak.** Go left of the 3.6 m bough. Move right before 7.6 m and keep that line past 12 m. Swing left for the 16 m branch. The trunk is open all the way round. A clean run takes 12.5 s.
 
@@ -96,6 +108,7 @@ Run from this directory. The render tools need Apple silicon with Metal, the Xco
 | `Tools/squirrel-bake.sh` | Sculpt the squirrel and grow its hair into `Assets/Squirrel.bin`. |
 | `SQUIRREL_VIEWS=idle Tools/inspect.sh OUT` | Close-ups of the waiting squirrel. `turn` goes round it, `play` shows it from behind. |
 | `Tools/icons.sh --icons` | Resize the [owner's picture](../Concepts/Squirrel.png) into the icons of all three apps. Without the option it also renders the top shelf of the Apple TV. |
+| `Tools/tour.sh /tmp/nutty-tour` | Pictures of every screen from a temporary iPhone simulator, which is deleted afterwards. `DEVICE`, `TEXT` and `FRESH` choose the phone, the text size and a first day. |
 | `Tools/panel.sh /tmp/nutty-keys --keys` | Tab to a button and press it with Space, then check that Space still starts and pauses a climb. Needs Keyboard navigation switched on in System Settings. The hosted checks do that on their own Mac. |
 | `KEYBOARD_TEST=1 Tools/window.sh` | Exercise Space, arrows, Escape, Return and A in the test window. Input events stay in that process. |
 | `FRAME_CSV=/tmp/nutty-60.csv Tools/window.sh` | A separate Metal window with scripted steering. It omits the SwiftUI overlay. `Tools/timing.py` reads the per-climb files for comparison with earlier tests. |

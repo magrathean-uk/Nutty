@@ -65,7 +65,7 @@ struct Surface: UIViewRepresentable {
 }
 #endif
 
-private extension View {
+extension View {
     @ViewBuilder func climbOverlay(visible: Bool) -> some View {
         #if os(iOS)
         // On iOS a transparent stack can still expose its buttons to UI
@@ -111,7 +111,7 @@ private extension View {
 /// Apple's smallest size there is 23 points, which is where this puts 13.
 /// `scale` follows the player's own text size, and is 1 at the usual setting.
 /// Beyond half as large again the panel would cover the tree it starts from.
-private func size(_ points: CGFloat, _ scale: CGFloat) -> CGFloat {
+func size(_ points: CGFloat, _ scale: CGFloat) -> CGFloat {
     #if os(tvOS)
     return points*1.8
     #else
@@ -255,7 +255,6 @@ struct ForestView: View {
     @ScaledMetric private var textScale: CGFloat = 1
     private func readable(_ points: CGFloat) -> CGFloat {size(points,textScale)}
     #if os(macOS) || os(tvOS)
-    private enum Control {case menu, start}
     @FocusState private var focus: Control?
     #endif
     private var playing: Bool { session.phase == .climbing }
@@ -300,73 +299,88 @@ struct ForestView: View {
         return "Drag left or right to steer"
         #endif
     }
-    /// Tilt or drag is a choice only on a phone that can tilt and has no controller.
-    private var steeringChoice: Bool {
-        #if os(iOS) || PANEL_CHECK
-        return session.tiltAvailable && !session.controllerReady
-        #else
-        return false
-        #endif
-    }
-    #if !os(tvOS)
     /// Everything that can be set, behind one button.
     private var options: some View {
-        Menu {
-            Picker("View",selection:$session.behind) {
-                Label("Through its eyes",systemImage:"eye").tag(false)
-                Label("From behind",systemImage:"pawprint").tag(true)
-            }
-            .pickerStyle(.inline)
-            if session.fastDisplay {
-                Toggle("120 Hz",isOn:$session.highRate)
-            }
-            #if os(iOS) || PANEL_CHECK
-            if steeringChoice {
-                Picker("Steering",selection:$session.dragOnly) {
-                    Label("Tilt",systemImage:"gyroscope").tag(false)
-                    Label("Drag",systemImage:"hand.draw").tag(true)
-                }
-                .pickerStyle(.inline)
-            }
-            #endif
-            #if !targetEnvironment(simulator)
-            Toggle("Frame counter",isOn:$session.telemetry)
-            #endif
-        } label: {
+        Button {session.press(.options)} label: {
             Text("Options").font(.system(size:readable(16),weight:.semibold,design:.rounded))
         }
-        .menuStyle(.button).menuIndicator(.hidden)
         .quietStyle(tint:ivory).controlSize(.large)
-        .fixedSize()
-        #if os(macOS)
-        .focused($focus,equals:.menu)
+        .modifier(Ring(shown:session.pointed == .options,accent:accent,round:24))
+        #if os(macOS) || os(tvOS)
+        .focused($focus,equals:.options)
         #endif
     }
-    #endif
+    /// Only after a branch has ended the run.
+    private var practise: some View {
+        Button {session.press(.practise)} label: {
+            Text("Practise that branch").font(.system(size:readable(16),weight:.semibold,design:.rounded))
+        }
+        .quietStyle(tint:ivory).controlSize(.large)
+        .modifier(Ring(shown:session.pointed == .practise,accent:accent,round:24))
+        .accessibilityHint("Starts below the branch that ended the climb. Nothing counts.")
+        #if os(macOS) || os(tvOS)
+        .focused($focus,equals:.practise)
+        #endif
+    }
     private var bestLine: String {
         let height = String(format:"Best climb  %.1f m",session.bestShown)
         guard endless && session.bestAcorns > 0 else {return height}
         return height+"  ·  \(session.bestAcorns) "+(session.bestAcorns == 1 ? "acorn" : "acorns")
     }
-    @ViewBuilder private var counts: some View {
-        Text("Trees reached  \(session.trees)")
-        Text("Acorns  \(session.acorns)")
-    }
-    private var result: some View {
-        VStack(spacing:readable(4)) {
-            Text("\(coverHeight, specifier:"%.1f") m")
-                .font(.system(size:readable(40),weight:.bold,design:.rounded)).monospacedDigit()
-            Text(session.record ? "New best" : String(format:"Best  %.1f m",session.bestShown))
-                .font(.system(size:readable(17),weight:.semibold,design:.rounded))
-                .foregroundStyle(session.record ? accent : ivory)
-            // Large text or a long run puts the two counts on their own lines.
-            ViewThatFits(in:.horizontal) {
-                HStack(spacing:readable(22)) {counts}
-                VStack(spacing:readable(2)) {counts}
+    /// Title, words and buttons outside the climb. `full` has room for the picture of a miss.
+    private func panel(full: Bool) -> some View {
+        VStack(spacing:readable(10)) {
+            HStack(spacing:readable(7)) {
+                Image(systemName:"leaf.fill")
+                Text(heading)
+                    .font(.system(size:readable(13),weight:.bold,design:.rounded)).tracking(readable(1.9))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }.foregroundStyle(accent)
+            Text(title).font(.system(size:readable(cover == .ready ? 84 : 52),weight:.black,design:.serif))
+                .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
+                .foregroundStyle(ivory)
+            if let issue = session.failure {
+                Text(issue).font(.body).multilineTextAlignment(.center).foregroundStyle(ivory)
+            } else if session.loaded {
+                if cover == .ready {
+                    if session.bestShown>0 {
+                        Text(bestLine).font(.headline).foregroundStyle(ivory)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                } else if endlessResult {
+                    if let result = session.result {ResultView(result:result,full:full,ivory:ivory,accent:accent)}
+                }
+                let line = session.warning ?? instruction
+                if !line.isEmpty {
+                    Text(line)
+                        .font(.system(size:readable(16),weight:.medium,design:.rounded))
+                        .multilineTextAlignment(.center).foregroundStyle(ivory)
+                }
+                Button {session.action()} label:{
+                    HStack(spacing:10) {
+                        Text(actionName)
+                        if session.preparing && cover != .paused {
+                            ProgressView().controlSize(.small).tint(pine)
+                        } else {
+                            Image(systemName:cover == .impact ? "arrow.clockwise" : "arrow.up")
+                        }
+                    }.font(.system(size:readable(19),weight:.bold,design:.rounded))
+                        .foregroundStyle(pine)
+                        .frame(maxWidth:readable(280),minHeight:readable(30))
+                }
+                .mainStyle().controlSize(.extraLarge).tint(accent).padding(.top,readable(13))
+                #if os(macOS) || os(tvOS)
+                .focused($focus,equals:.start)
+                #endif
+                .modifier(Ring(shown:session.pointed == .start,accent:ivory,round:30))
+                .accessibilityLabel(actionName)
+                if endlessResult && session.canPractise {practise}
+                options
+            } else {
+                ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
             }
-            .font(.system(size:readable(16),weight:.medium,design:.rounded)).monospacedDigit()
-            .lineLimit(1)
         }
+        .frame(maxWidth:readable(470))
     }
     var body: some View {
         ZStack {
@@ -390,8 +404,14 @@ struct ForestView: View {
                 VStack {
                     HStack(alignment:.top,spacing:14) {
                         VStack(alignment:.leading,spacing:readable(7)) {
-                            HeightLabel(counter:session.counter,best:endless ? session.bestShown : 0)
-                            if endless {
+                            if session.rehearsing {
+                                Text("Practice").font(.system(size:readable(17),weight:.bold,design:.rounded))
+                                    .padding(.horizontal,readable(16)).frame(height:readable(42))
+                                    .background(.black.opacity(0.57),in:Capsule())
+                            } else {
+                                HeightLabel(counter:session.counter,best:endless ? session.bestShown : 0)
+                            }
+                            if endless && !session.rehearsing {
                                 RunMarks(hearts:session.hearts,charged:session.charged,boosting:session.boosting)
                                 AcornTally(count:session.acorns)
                             }
@@ -407,10 +427,10 @@ struct ForestView: View {
                         Spacer()
                         VStack(spacing:14) {
                             Button { session.pause() } label: {
-                                Image(systemName:"pause.fill").font(.headline).frame(width:22,height:22)
+                                Image(systemName:session.rehearsing ? "xmark" : "pause.fill").font(.headline).frame(width:22,height:22)
                             }
                             .quietStyle(tint:ivory).buttonBorderShape(.circle).controlSize(.large)
-                            .accessibilityLabel("Pause")
+                            .accessibilityLabel(session.rehearsing ? "Back to the result" : "Pause")
                             #if !os(tvOS)
                             Button { session.behind.toggle() } label: {
                                 Image(systemName:session.behind ? "eye" : "pawprint.fill").font(.headline).frame(width:22,height:22)
@@ -432,70 +452,32 @@ struct ForestView: View {
             }
             .climbOverlay(visible: playing)
             ZStack {
-                LinearGradient(colors:[.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
+                // The result and the records are taller, so their shade begins higher up.
+                LinearGradient(colors:session.page == .records || endlessResult
+                                   ? [.clear,pine.opacity(0.50),pine.opacity(0.88),pine.opacity(0.98)]
+                                   : [.clear,.black.opacity(0.05),pine.opacity(0.84),pine.opacity(0.98)],
                                startPoint:.top,endPoint:.bottom).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing:12) {
                     Spacer()
-                    VStack(spacing:readable(10)) {
-                        HStack(spacing:readable(7)) {
-                            Image(systemName:"leaf.fill")
-                            Text(heading)
-                                .font(.system(size:readable(13),weight:.bold,design:.rounded)).tracking(readable(1.9))
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                        }.foregroundStyle(accent)
-                        Text(title).font(.system(size:readable(cover == .ready ? 84 : 52),weight:.black,design:.serif))
-                            .italic().tracking(-2.5).lineLimit(1).minimumScaleFactor(0.52)
-                            .foregroundStyle(ivory)
-                        if let issue = session.failure {
-                            Text(issue).font(.body).multilineTextAlignment(.center).foregroundStyle(ivory)
-                        } else if session.loaded {
-                            if cover == .ready {
-                                if session.bestShown>0 {
-                                    Text(bestLine).font(.headline).foregroundStyle(ivory)
-                                        .lineLimit(1).minimumScaleFactor(0.6)
-                                }
-                            } else if endlessResult {
-                                result.foregroundStyle(ivory)
-                            }
-                            let line = session.warning ?? instruction
-                            if !line.isEmpty {
-                                Text(line)
-                                    .font(.system(size:readable(16),weight:.medium,design:.rounded))
-                                    .multilineTextAlignment(.center).foregroundStyle(ivory)
-                            }
-                            Button {session.action()} label:{
-                                HStack(spacing:10) {
-                                    Text(actionName)
-                                    Image(systemName:cover == .impact ? "arrow.clockwise" : "arrow.up")
-                                }.font(.system(size:readable(19),weight:.bold,design:.rounded))
-                                    .foregroundStyle(pine)
-                                    .frame(maxWidth:readable(280),minHeight:readable(30))
-                            }
-                            .mainStyle().controlSize(.extraLarge).tint(accent).padding(.top,readable(13))
-                            #if os(macOS) || os(tvOS)
-                            .focused($focus,equals:.start)
-                            #endif
-                            .accessibilityLabel(actionName)
-                            #if os(tvOS)
-                            if cover == .ready || cover == .paused {
-                                Button { session.behind.toggle() } label: {
-                                    Label(session.behind ? "View from behind" : "View through its eyes",
-                                          systemImage:session.behind ? "pawprint.fill" : "eye")
-                                        .font(.system(size:readable(16),weight:.semibold,design:.rounded))
-                                }
-                                .quietStyle(tint:ivory).focused($focus,equals:.menu)
-                            }
-                            #else
-                            options
-                            #endif
-                        } else {
-                            ProgressView().tint(ivory).padding().accessibilityLabel("Preparing oak")
+                    if session.page != nil {
+                        OptionsPanel(session:session,ivory:ivory,accent:accent,pine:pine)
+                    } else if endlessResult {
+                        // The smallest phones and the largest text do without the picture, or scroll.
+                        ViewThatFits(in:.vertical) {
+                            panel(full:true)
+                            panel(full:false)
+                            ScrollView {panel(full:false)}.scrollIndicators(.visible)
                         }
+                    } else {
+                        panel(full:true)
                     }
-                    .frame(maxWidth:readable(470))
                 }.padding(.horizontal,24).padding(.bottom,35).padding(.top,10)
             }
             .climbOverlay(visible: !playing)
+        }
+        .onChange(of: session.cuts) { _, _ in
+            veil = 1
+            DispatchQueue.main.async {withAnimation(.easeOut(duration:0.4)) {veil = 0}}
         }
         .onChange(of: session.phase) { old, value in
             if (value == .ready && old != .ready) || (old == .ready && reduceMotion) {
@@ -513,6 +495,10 @@ struct ForestView: View {
         #if os(macOS) || os(tvOS)
         .defaultFocus($focus,.start)
         .onChange(of: session.loaded) { _, loaded in if loaded {focus = .start} }
+        .onChange(of: session.page) { old, page in
+            // The remote comes back to the button it left.
+            if old != nil && page == nil {focus = .options}
+        }
         #endif
         #if os(macOS)
         // Space belongs to whichever other control has the focus.
@@ -527,7 +513,7 @@ struct ForestView: View {
         .onPlayPauseCommand {session.action()}
         // Back pauses and resumes a run. The start and result screens are the
         // top level, so there the system takes the press and leaves the app.
-        .onExitCommand(perform:inRun ? {session.action()} : nil)
+        .onExitCommand(perform:session.page != nil ? {session.back()} : inRun ? {session.action()} : nil)
         // Off a run the remote's moves belong to the focus, or the second button could not be reached.
         .onMoveCommand(perform:playing ? { d in
             if d == .left {session.pulse(-1)}

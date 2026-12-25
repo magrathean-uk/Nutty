@@ -22,6 +22,55 @@ struct Find: Equatable, Sendable {
     var trail: Int = -1
 }
 
+/// How fast the player wants the endless run to be. A wood is grown for one of these and proved at it.
+/// `standard` is the climb as it always was, to the last bit.
+enum Tempo: String, CaseIterable, Codable, Sendable {
+    case easy, standard, hard
+    /// A share of the usual speed.
+    var speed: Float {
+        switch self {
+        case .easy: 0.8
+        case .standard: 1
+        case .hard: 1.15
+        }
+    }
+    /// How much further apart its rows stand, for the speed at which they are met.
+    var gaps: Float {
+        switch self {
+        case .easy: 1.15
+        case .standard: 1
+        case .hard: 0.925
+        }
+    }
+    /// How far below a row it comes into view, times `Forest.room`. It goes with the gaps, so that a
+    /// row is still never seen before the one below it is left behind.
+    var sight: Float {
+        switch self {
+        case .easy: 2.95
+        case .standard: 2.6
+        case .hard: 2.35
+        }
+    }
+    /// Seconds from a row coming into view to the latest turn that must still work.
+    var warning: Float {
+        switch self {
+        case .easy: 1.3
+        case .standard: 1.1
+        case .hard: 0.9
+        }
+    }
+    /// The same in ticks, with a little to spare.
+    var patience: Int {Int(warning*120)+1}
+    /// How far the rows of a stretch have gone from easy ones, 0, to the hardest, 1.
+    func demand(_ stretch: Int) -> Float {
+        switch self {
+        case .easy: min(0.35,Float(stretch-1)/20)
+        case .standard: min(1,Float(stretch-1)/10)
+        case .hard: min(1,Float(stretch+4)/10)
+        }
+    }
+}
+
 /// One tree to climb: where its limbs are, what lies on the bark and where the climb ends.
 /// Heights are metres above the foot of this tree. Every trunk has the same nominal radius.
 struct Course: Equatable, Sendable {
@@ -46,6 +95,8 @@ struct Course: Equatable, Sendable {
     var ground: Float = 0.5
     /// How far up its ramp the squirrel is at the foot, at most. The tree is made for that pace.
     var warm: Float = 0
+    /// The pace for which its rows were laid out, and at which it is climbed.
+    var tempo = Tempo.standard
     /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.
     var tone: SIMD4<Float> {
         let tones: [SIMD4<Float>] = [[1.16,0.99,0.80,0],[0.90,0.98,1.10,0],[1,1,1,0],[1.32,1.29,1.22,0],

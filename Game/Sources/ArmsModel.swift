@@ -309,7 +309,7 @@ final class ArmsModel: ScenePart {
         locks = try kit.texture("Locks")
         contact = try kit.pipeline("armShadeVertex","armShadePixel",blended:true)
         thin = kit.device.supportsFamily(.apple8) ? 1 : 2
-        rigs = try (0..<Self.copies).map {_ in try sides.map {_ in try kit.buffer([SIMD4<Float>](repeating:.zero,count:ArmPose.rows),"Bones of an arm")}}
+        rigs = try (0..<Self.copies).map {_ in try sides.map {_ in try kit.buffer([SIMD4<Float>](repeating:.zero,count:ArmPose.rows+CoatPaint.count),"Bones of an arm")}}
     }
     var pipelines: [MTLRenderPipelineState] {[fur,hair,contact]}
     var textures: [Int:MTLTexture] {[19:locks]}
@@ -324,9 +324,9 @@ final class ArmsModel: ScenePart {
         written = rows
     }
     /// Both arms for the rays of Tracing.swift.
-    func skins(_ frame: ForestFrame, bark: Bark) -> [ContactTracer.Skin] {
+    func skins(_ frame: ForestFrame, coat: CoatPaint, bark: Bark) -> [ContactTracer.Skin] {
         let wood = ArmPose.wood(bark)
-        write([Float(-1),1].map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)})
+        write([Float(-1),1].map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)+coat.rows})
         return [0,1].map {i in
             .init(part:UInt32(i+1),vertices:skins[i].vertices,order:skins[i].indices,first:0,count:skins[i].count,rig:rigs[turn][i])
         }
@@ -339,7 +339,7 @@ final class ArmsModel: ScenePart {
               colour: MTLRenderPipelineState?, solid: MTLDepthStencilState, soft: MTLDepthStencilState) {
         guard let colour else {return}
         let sides: [Float] = [-1,1]
-        let wood = ArmPose.wood(bark), rows = sides.map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)}
+        let wood = ArmPose.wood(bark), rows = sides.map {ArmPose(frame,side:$0,radius:wood).rows(side:$0)+pose.coat.rows}
         write(rows)
         func place(_ i: Int, _ spin: F4 = .zero, _ count: Int = 0) -> Placement {
             Placement(origin:F4(0,0,0,shown),spin:spin,part:[UInt32(i+1),0,UInt32(count),0])

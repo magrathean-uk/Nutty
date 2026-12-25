@@ -38,6 +38,8 @@ final class RunRecord {
     private let folder: URL
     /// Set for an endless run, which fills the next four instead of `rows`.
     private let seed: UInt32?
+    /// Written behind the seed when it is not the usual pace.
+    private let tempo: Tempo
     private var tape: [Tick] = []
     private var news: [(tick: Int, events: [RunEvent])] = []
     private var checks: [UInt64] = []
@@ -45,11 +47,11 @@ final class RunRecord {
     private var last: (check: UInt64, ended: Bool) = (0,false)
 
     /// A seed asks for the record of an endless run.
-    static func configured(at now: Double, seed: UInt32? = nil, environment: [String:String] = ProcessInfo.processInfo.environment) -> RunRecord? {
+    static func configured(at now: Double, seed: UInt32? = nil, tempo: Tempo = .standard, environment: [String:String] = ProcessInfo.processInfo.environment) -> RunRecord? {
         guard environment["NUTTY_RECORD"] == "1", environment["AUDIT_SECONDS"] == nil else {return nil}
         #if os(macOS)
         if let dir = environment["NUTTY_RECORD_DIR"], dir.hasPrefix("/") {
-            return RunRecord(now,folder:URL(fileURLWithPath:dir,isDirectory:true),seed:seed)
+            return RunRecord(now,folder:URL(fileURLWithPath:dir,isDirectory:true),seed:seed,tempo:tempo)
         }
         #endif
         #if os(iOS)
@@ -58,13 +60,14 @@ final class RunRecord {
         let directory: FileManager.SearchPathDirectory = .cachesDirectory
         #endif
         guard let dir = FileManager.default.urls(for:directory,in:.userDomainMask).first else {return nil}
-        return RunRecord(now,folder:dir.appendingPathComponent("Nutty-Steering",isDirectory:true),seed:seed)
+        return RunRecord(now,folder:dir.appendingPathComponent("Nutty-Steering",isDirectory:true),seed:seed,tempo:tempo)
     }
 
-    init(_ now: Double, folder: URL, seed: UInt32? = nil) {
+    init(_ now: Double, folder: URL, seed: UInt32? = nil, tempo: Tempo = .standard) {
         origin = now
         self.folder = folder
         self.seed = seed
+        self.tempo = tempo
         if seed == nil {rows.reserveCapacity(2000)} else {tape.reserveCapacity(Self.halfHour)}
     }
     func resume() {
@@ -92,7 +95,7 @@ final class RunRecord {
     func csv() -> String {
         guard let seed else {return Self.csv(rows)}
         var data = Data()
-        Self.write(seed,tape,news,checks,last) {data.append(contentsOf:$0.utf8)}
+        Self.write(seed,tempo,tape,news,checks,last) {data.append(contentsOf:$0.utf8)}
         return String(decoding:data,as:UTF8.self)
     }
     private static func csv(_ rows: [Row]) -> String {
@@ -185,11 +188,15 @@ final class RunRecord {
         }.joined(separator:"+")
     }
 
+    private static func first(_ seed: UInt32, _ tempo: Tempo) -> String {
+        endlessMark+String(seed)+(tempo == .standard ? "" : ","+tempo.rawValue)
+    }
+
     /// Hands the file over a line at a time, so that saving never holds it all as text.
-    private static func write(_ seed: UInt32, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
+    private static func write(_ seed: UInt32, _ tempo: Tempo, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
                               _ checks: [UInt64], _ last: (check: UInt64, ended: Bool),
                               line: (String) throws -> Void) rethrows {
-        try line("\(endlessMark)\(seed)\n\(endlessHeader)\n")
+        try line("\(first(seed,tempo))\n\(endlessHeader)\n")
         func stamp(_ value: Double) -> String {value.isNaN ? "" : String(value)}
         var event = 0
         for (i,x) in tape.enumerated() {
@@ -215,9 +222,10 @@ final class RunRecord {
             defer {rest = rest[rest.index(after:end)...]}
             return String(decoding:rest[..<end],as:UTF8.self)
         }
-        guard let first = line(), let seed = seed(of:first), first == endlessMark+String(seed),
+        guard let first = line(), let seed = seed(of:first),
+              let tempo = Tempo.allCases.first(where:{Self.first(seed,$0) == first}),
               line() == endlessHeader else {throw Invalid.header}
-        var run = Ascent(.endless,seed:seed)
+        var run = Ascent(.endless,seed:seed,tempo:tempo)
         run.start()
         var input: [Float] = []
         var previous = -1.0, segment = 1
@@ -258,11 +266,11 @@ final class RunRecord {
 
     func save() throws -> URL {
         guard let seed else {return try Self.save(rows, in: folder)}
-        return try Self.save(seed,tape,news,checks,last,in:folder)
+        return try Self.save(seed,tempo,tape,news,checks,last,in:folder)
     }
 
     /// Written in pieces beside its final name, then read back without loading it and replayed.
-    private static func save(_ seed: UInt32, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
+    private static func save(_ seed: UInt32, _ tempo: Tempo, _ tape: [Tick], _ news: [(tick: Int, events: [RunEvent])],
                              _ checks: [UInt64], _ last: (check: UInt64, ended: Bool), in folder: URL) throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -272,7 +280,7 @@ final class RunRecord {
         try Data().write(to:part,options:.withoutOverwriting)
         let handle = try FileHandle(forWritingTo:part)
         var buffer = Data()
-        try write(seed,tape,news,checks,last) { text in
+        try write(seed,tempo,tape,news,checks,last) { text in
             buffer.append(contentsOf:text.utf8)
             if buffer.count >= 1 << 16 {
                 try handle.write(contentsOf:buffer)
@@ -304,9 +312,9 @@ final class RunRecord {
         catch {fatalError("Keyboard recording failed: \(error)")}
         #else
         // The copy-on-write snapshot is independent of the next run.
-        DispatchQueue.global(qos:.utility).async { [rows, folder, seed, tape, news, checks, last] in
+        DispatchQueue.global(qos:.utility).async { [rows, folder, seed, tempo, tape, news, checks, last] in
             do {
-                let url = if let seed {try Self.save(seed,tape,news,checks,last,in:folder)}
+                let url = if let seed {try Self.save(seed,tempo,tape,news,checks,last,in:folder)}
                     else {try Self.save(rows, in: folder)}
                 print("Saved steering",url.lastPathComponent)
             }

@@ -63,7 +63,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             recording?.finish()
             recording = nil
             warning = nil
-            run = Ascent(kind)
+            run = Ascent(kind,tempo:tempo)
             reset()
         }
     }
@@ -90,9 +90,44 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var mark: Float = 0
     /// The run that just ended beat the best of its kind.
     @Published private(set) var record = false
+    /// What is kept of the player. Measurements neither read nor change it.
+    private let store = RecordStore()
+    @Published private(set) var records = Session.fresh ? Records() : RecordStore().load()
+    private var tally = RunTally()
+    private static var fresh: Bool {ProcessInfo.processInfo.environment["AUDIT_SECONDS"] != nil}
     /// Metres of the run on the screen, and the best of the chosen kind.
-    @Published private(set) var bestAcorns = UserDefaults.standard.integer(forKey:"bestAcorns")
-    @Published private(set) var bestEndless = Float(UserDefaults.standard.double(forKey:"bestEndlessMetres"))
+    var bestAcorns: Int {records.mostAcorns}
+    var bestEndless: Float {Float(records.best(tempo))}
+    /// The pace of the next run. Its first tree is grown at once, away from the main thread.
+    @Published var tempo = Session.fresh ? .standard : UserDefaults.standard.string(forKey:"pace").flatMap(Tempo.init) ?? .standard {
+        didSet {
+            guard tempo != oldValue else {return}
+            if !audited {UserDefaults.standard.set(tempo.rawValue,forKey:"pace")}
+            prepare()
+        }
+    }
+    /// The first tree of the chosen pace is not there yet. A press on Start meanwhile is remembered.
+    @Published private(set) var preparing = false
+    private var wanted = false
+    @Published var coat = Session.fresh ? .chestnut : UserDefaults.standard.string(forKey:"coat").flatMap(Coat.init) ?? .chestnut {
+        didSet {if !audited {UserDefaults.standard.set(coat.rawValue,forKey:"coat")}}
+    }
+    /// The coat as it is drawn. It turns into another one within a moment.
+    private lazy var paint = coat.paint
+    private var turning: Float = 0
+    /// The page of Options that is open, what keys or a controller point at, and whether the records are
+    /// about to be removed.
+    @Published var page: OptionsPage?
+    @Published var pointed: Control?
+    @Published var asking = false
+    /// What the result screen shows, and the run it is about. Both outlast any practice.
+    @Published private(set) var result: RunResult?
+    private var ended: Ascent?
+    private var track = Track()
+    /// The branch that ended the run is being tried again. Nothing in it counts.
+    @Published private(set) var rehearsing = false
+    /// Counts the cuts of the picture, each of which the screen covers for a moment.
+    @Published private(set) var cuts = 0
     var bestShown: Float {kind == .practice ? best : bestEndless}
     var metres: Float {Float(run.metres)}
     @Published private(set) var best = Float(UserDefaults.standard.double(forKey: "bestMetres"))
@@ -151,22 +186,51 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// that a height that was reached is never lost.
     private func keepBest() {
         guard !audited else {return}
-        if metres > bestShown {
+        if kind == .practice {
+            guard metres > best else {return}
             record = mark > 0
-            if kind == .practice {best = metres} else {bestEndless = metres}
-            UserDefaults.standard.set(run.metres,forKey:kind == .practice ? "bestMetres" : "bestEndlessMetres")
+            best = metres
+            UserDefaults.standard.set(run.metres,forKey:"bestMetres")
+            return
         }
-        if run.acorns > bestAcorns {
-            bestAcorns = run.acorns
-            UserDefaults.standard.set(bestAcorns,forKey:"bestAcorns")
+        guard !rehearsing, phase != .ready else {return}
+        tally.measure(run)
+        var kept = records
+        if kept.take(&tally,day:Records.day(Date())) {record = mark > 0}
+        store.save(&kept)
+        records = kept
+    }
+    /// The last word on a run, before its result is shown.
+    private func settle() {
+        guard kind == .endless else {return}
+        let purse = records.purse-tally.banked.acorns, before = mark
+        keepBest()
+        var goal: Goal.News?
+        if !audited {
+            var kept = records
+            goal = Goal.settle(tally,&kept)
+            store.save(&kept)
+            records = kept
         }
+        let coat = Coat.allCases.last {$0.price > purse && $0.price <= records.purse}
+        ended = run
+        result = RunResult(metres:metres,best:max(before,metres),trees:run.tree+1,acorns:run.acorns,record:record,tempo:run.tempo,
+                           mishap:Mishap(run,track:track),goal:goal,coat:audited ? nil : coat,practice:nil)
+    }
+    func eraseRecords() {
+        var kept = records
+        store.erase(&kept)
+        records = kept
+        // The practice oak has a best of its own.
+        UserDefaults.standard.removeObject(forKey:"bestMetres")
+        best = 0
     }
     /// On a tilt run only the calibrated sensor steers. A finger brushing
     /// the glass must not replace two physics ticks with a full turn. It may
     /// help out only while the sensor says nothing at all.
     var acceptsDrag: Bool { !controllerReady && (!tiltAvailable || dragOnly || sensorSilent) }
     @Published private(set) var sensorSilent = false
-    private var run = Ascent(Session.firstKind)
+    private lazy var run = Ascent(Session.firstKind,tempo:tempo)
     private var recording: RunRecord?
     private var render: Renderer?
     private var presentation: Presentation?
@@ -244,6 +308,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     #endif
     private func remark(_ what: String) {
         #if !PRESENTATION_TEST
+        if rehearsing {return}
         log?.note(what,at:CACurrentMediaTime())
         #endif
     }
@@ -352,9 +417,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var steering = MotionSteering()
     private var controller: ObjectIdentifier?
     private var hand = HandSteering()
-    private var oldButton = false
+    private var oldPad = PadButtons()
     #if PANEL_CHECK
     func enableTestGravity() {tiltAvailable = true}
+    /// A simulator passes on a controller of its own, and then no finger would steer.
+    var testWithoutPads = false
     func testGravity(_ radians: Double, at stamp: Double) {
         steering.receive(x:sin(radians),y:-cos(radians),measured:stamp,received:CACurrentMediaTime())
     }
@@ -402,6 +469,33 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var monitor: Any?
     var buttonFocused = false
     private var spaceIsForButton = false, tabbed = false
+    #endif
+
+    #if os(macOS)
+    /// The arrows, Return, Space and Escape on the screens outside a climb. Nil leaves the key to the rest.
+    /// Space and Return only start a climb as long as nothing else has been pointed at.
+    private func menuKey(_ event: NSEvent) -> Bool? {
+        let k = event.keyCode, down = event.type == .keyDown
+        switch k {
+        case 125, 126:
+            if down {point(k == 125 ? 1 : -1)}
+            return true
+        case 123, 124:
+            guard page != nil, !buttonFocused else {return nil}
+            if down {change(k == 124 ? 1 : -1)}
+            return true
+        case 36, 49:
+            guard !(tabbed && buttonFocused) else {return nil}
+            guard let pointed else {return page == nil ? nil : false}
+            if down && !event.isARepeat {press(pointed)}
+            return true
+        case 53:
+            guard page != nil else {return nil}
+            if down && !event.isARepeat {back()}
+            return true
+        default: return nil
+        }
+    }
     #endif
 
     func attach(_ canvas: MTKView) {
@@ -455,6 +549,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             // Release the held key even if a modifier went down in the meantime.
             if event.type == .keyUp, self.hand.key(k,down:false,at:CACurrentMediaTime()) {return nil}
             guard event.modifierFlags.intersection([.command,.control,.option]).isEmpty else {return event}
+            if self.phase != .climbing, let taken = self.menuKey(event) {return taken ? nil : event}
             // Off a run, the arrows move within a choice that has the focus.
             if [123,124].contains(k) && self.buttonFocused && self.phase != .climbing {return event}
             if [123,124,0,2].contains(k) {
@@ -495,11 +590,13 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         installLink(canvas)
         readDisplay()
         setCadence()
+        let tempo = tempo
         DispatchQueue.global(qos:.userInitiated).async { [weak self,weak canvas] in
             let result = Result {
                 let r = try Renderer(device:gpu)
                 // Both first trees stay, so that a retry never waits.
-                r.keep([.practice,Forest.opening],adding:try OakModel(gpu,bark:Bark(r.bark,course:Forest.opening)))
+                let home = Forest.opening(tempo)
+                r.keep([.practice,home],adding:try OakModel(gpu,bark:Bark(r.bark,course:home)))
                 #if !targetEnvironment(simulator)
                 try r.rehearse()
                 #endif
@@ -615,6 +712,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     func action() {
         guard isActive && loaded && failure == nil else { return }
         if phase == .climbing {pause();return}
+        if page != nil {open(nil)}
+        if phase != .paused && preparing {wanted = true;return}
         if tiltAvailable && !dragOnly && !controllerReady {
             steering.begin(at:CACurrentMediaTime(),settling:pauseBeforeClimb)
         }
@@ -639,18 +738,27 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 glideFrom = CACurrentMediaTime()
                 goesOnAt = glideFrom!+pauseBeforeClimb
             }
-            run = Ascent(kind,seed:seed)
+            run = Ascent(kind,seed:seed,tempo:tempo)
             run.start()
             forest.beginRun()
             record = false
             mark = bestShown
+            tally = RunTally(run.tempo)
+            track = Track()
+            result = nil
+            ended = nil
             #if !PRESENTATION_TEST
             log?.begin(at:CACurrentMediaTime(),driver:presentation?.driver ?? "",display:fastDisplay ? 120 : 60,
                        thermal:ProcessInfo.processInfo.thermalState.word)
             #endif
-            recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime(),seed:kind == .endless ? seed : nil)
+            recording = audited ? nil : RunRecord.configured(at:CACurrentMediaTime(),seed:kind == .endless ? seed : nil,tempo:run.tempo)
             grow()
         }
+        enter()
+    }
+    /// The screens and clocks of a climb that begins, goes on or is practised.
+    private func enter() {
+        pointed = nil
         #if os(iOS)
         primedFor = nil     // it has gone back to sleep during a pause
         #elseif os(macOS)
@@ -678,7 +786,56 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         audio.feel(!controllerReady && !reduceMotion,paws:dragOnly || !tiltAvailable)
         audio.start()
     }
+
+    /// Whether the branch that ended the run can be tried again.
+    var canPractise: Bool {phase == .impact && result?.mishap != nil}
+    /// Back to the last clear bark below the branch that ended the run, at the speed one had there. The
+    /// count-in leaves time to look. No hearts, no records, and no account of it.
+    func practise() {
+        guard isActive, loaded, failure == nil, phase == .impact, let ended, let start = result?.mishap?.start else {return}
+        if page != nil {open(nil)}
+        let wait = 3*Self.countStep, now = CACurrentMediaTime()
+        if tiltAvailable && !dragOnly && !controllerReady {steering.begin(at:now,settling:wait)}
+        rehearsing = true
+        run = ended
+        run.rehearse(from:start.place,speed:start.speed,warm:start.warm)
+        glideFrom = nil
+        goesOnAt = now+wait
+        countIn = 3
+        cuts += 1
+        enter()
+    }
+    /// Back to the result of the run. `cleared` is nil if the player stopped it.
+    private func endPractice(_ cleared: Bool?) {
+        guard rehearsing else {return}
+        let hit = run.phase == .impact
+        rehearsing = false
+        result?.practice = cleared
+        goesOnAt = nil
+        if countIn != 0 {countIn = 0}
+        hand.stop(keepKeys:true)
+        steering.stop()
+        run.pause()
+        rateEpoch += 1
+        phase = .impact
+        endingAt = hit ? CACurrentMediaTime() : nil
+        setCadence()
+        guard hit else {audio.stop();return}
+        fadeOut()
+    }
+    /// The last sounds of a hit are heard out.
+    private func fadeOut() {
+        let lastEpoch = rateEpoch
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.72) { [weak self] in
+            guard let self, self.rateEpoch == lastEpoch else {return}
+            if self.phase == .impact || self.phase == .summit { self.audio.stop() }
+        }
+    }
+
     private func reset() {
+        result = nil
+        ended = nil
+        rehearsing = false
         audio.stop()
         previous = run
         endingAt = nil
@@ -698,7 +855,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     func toStart() {
         guard phase == .impact || phase == .summit else {return}
         warning = nil
-        run = Ascent(kind)
+        run = Ascent(kind,tempo:tempo)
         reset()
         setCadence()
         drawWhenReady()
@@ -721,13 +878,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     private var laidOut: [UInt32:[Int:Course]] = [:]
     private func layOut(_ seed: UInt32, _ number: Int) {
         guard laidOut[seed]?[number] == nil else {return}
+        let tempo = tempo
         nursery.async { [weak self] in
-            let course = Forest(seed:seed).tree(number)
+            let course = Forest(seed:seed,tempo:tempo).tree(number)
             DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}
         }
     }
     private func know(_ course: Course, seed: UInt32, number: Int) {
-        guard seed == run.seed || seed == nextSeed else {return}
+        guard seed == run.seed || seed == nextSeed, course.tempo == tempo else {return}
         laidOut[seed,default:[:]][number] = course
         if seed == run.seed && number > run.tree {run.expect(course,number:number)}
     }
@@ -736,7 +894,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     /// on, and takes about a second. The one after that is laid out, to be there on landing.
     private func grow() {
         guard kind == .endless, let render else {return}
-        let seed = run.seed, number = run.tree+1, bark = render.bark, device = render.device
+        let tempo = run.tempo, seed = run.seed, number = run.tree+1, bark = render.bark, device = render.device
         if seed == nextSeed {nextSeed = UInt32.random(in:1...UInt32.max)}
         laidOut = laidOut.filter {$0.key == seed || $0.key == nextSeed}
         laidOut[seed] = laidOut[seed]?.filter {$0.key > run.tree}
@@ -744,7 +902,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         let known = laidOut[seed]?[number]
         nursery.async { [weak self] in
             let start = CACurrentMediaTime()
-            let course = known ?? Forest(seed:seed).tree(number)
+            let course = known ?? Forest(seed:seed,tempo:tempo).tree(number)
             if known == nil {DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}}
             let model = Result {try OakModel(device,bark:Bark(bark,course:course))}
             let end = CACurrentMediaTime()
@@ -768,8 +926,51 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         know(model.course,seed:run.seed,number:number)
         // The tree that was left is out of sight long before the next is ready. A hundred megabytes are let
         // go away from the main thread.
-        let gone = render?.keep([.practice,Forest.opening,run.climb.course,model.course],adding:model) ?? []
+        let gone = render?.keep([.practice,Forest.opening(tempo),run.climb.course,model.course],adding:model) ?? []
         if !gone.isEmpty {nursery.asyncAfter(deadline:.now()+0.5) {withExtendedLifetime(gone) {}}}
+    }
+    /// Grows the first tree of a pace that has just been chosen, so that Start and every retry find it.
+    /// The start screen then stands before it. The tree of a result stays, for practice.
+    private func prepare() {
+        laidOut = [:]
+        guard kind == .endless, let render else {return}
+        preparing = true
+        let tempo = tempo, bark = render.bark, device = render.device
+        nursery.async { [weak self] in
+            let home = Forest.opening(tempo)
+            DispatchQueue.main.async {
+                guard let self, self.tempo == tempo else {return}
+                if self.render?.model(home) != nil {self.prepared(nil);return}
+                self.nursery.async { [weak self] in
+                    let model = Result {try OakModel(device,bark:Bark(bark,course:home))}
+                    DispatchQueue.main.async {
+                        guard let self, self.tempo == tempo else {return}
+                        switch model {
+                        case .success(let model): self.prepared(model)
+                        case .failure(let error): self.fail("The first tree could not be drawn. "+String(describing:error))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private func prepared(_ model: OakModel?) {
+        preparing = false
+        if phase == .ready {
+            run = Ascent(kind,tempo:tempo)
+            previous = run
+            cuts += 1
+        }
+        if let model {
+            let kept = [.practice,model.course,run.climb.course]+(ended?.next.map {[$0]} ?? [])
+            let gone = render?.keep(kept,adding:model) ?? []
+            if !gone.isEmpty {nursery.asyncAfter(deadline:.now()+0.5) {withExtendedLifetime(gone) {}}}
+        }
+        layOut(nextSeed,1)
+        if wanted {
+            wanted = false
+            action()
+        }
     }
     private func fail(_ message: String) {
         pause()
@@ -824,6 +1025,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #if !PRESENTATION_TEST
         capture?.interrupted()
         #endif
+        if rehearsing {endPractice(nil);return}
         goesOnAt = nil
         if countIn != 0 {countIn = 0}
         hand.stop(keepKeys:true)
@@ -853,7 +1055,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         } else {
             if phase == .ready {audio.pause()}
             #if !PRESENTATION_TEST
-            let running = phase == .climbing || phase == .paused
+            let running = (phase == .climbing || phase == .paused) && !rehearsing
             #endif
             pause()
             #if !PRESENTATION_TEST
@@ -911,9 +1113,34 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
     }
     func pulse(_ direction: Float) { hand.pulse(direction,at:CACurrentMediaTime()) }
 
+    /// What is held down on a controller. The stick counts as the cross on the screens.
+    private struct PadButtons: OptionSet {
+        let rawValue: Int
+        static let a = PadButtons(rawValue:1), b = PadButtons(rawValue:2), menu = PadButtons(rawValue:4)
+        static let up = PadButtons(rawValue:8), down = PadButtons(rawValue:16)
+        static let left = PadButtons(rawValue:32), right = PadButtons(rawValue:64)
+        init(rawValue: Int) {self.rawValue = rawValue}
+        @MainActor init(_ pad: GCExtendedGamepad) {
+            var held: PadButtons = []
+            if pad.buttonA.isPressed {held.insert(.a)}
+            if pad.buttonB.isPressed {held.insert(.b)}
+            if pad.buttonMenu.isPressed {held.insert(.menu)}
+            let x = pad.leftThumbstick.xAxis.value, y = pad.leftThumbstick.yAxis.value
+            // A stick that is pushed at a slant means the way it is pushed most.
+            if pad.dpad.up.isPressed || (y > 0.6 && y > abs(x)) {held.insert(.up)}
+            if pad.dpad.down.isPressed || (y < -0.6 && -y > abs(x)) {held.insert(.down)}
+            if pad.dpad.left.isPressed || (x < -0.6 && -x > abs(y)) {held.insert(.left)}
+            if pad.dpad.right.isPressed || (x > 0.6 && x > abs(y)) {held.insert(.right)}
+            self = held
+        }
+    }
+
     /// Touching the Siri Remote makes it the current controller, and it has no
     /// sticks. Stay with the gamepad in use, or take any other that is connected.
     private var gamepad: GCExtendedGamepad? {
+        #if PANEL_CHECK
+        if testWithoutPads {return nil}
+        #endif
         guard let current = GCController.current else {return nil}
         if let pad = current.extendedGamepad {return pad}
         let connected = GCController.controllers().compactMap(\.extendedGamepad)
@@ -927,12 +1154,14 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             controller = identity
             hand.disconnect(at:now)
             controllerReady = pad != nil
-            oldButton = pad.map { $0.buttonA.isPressed || $0.buttonMenu.isPressed } ?? false
+            oldPad = pad.map(PadButtons.init) ?? PadButtons()
             #if os(iOS)
             updateMotion()
             #endif
             if phase == .climbing && !audited {
+                let practising = rehearsing
                 pause()
+                if practising {return}
                 warning = pad == nil ? "Controller disconnected. Resume when ready." : "Controller connected. Resume when ready."
                 return
             }
@@ -950,9 +1179,22 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             // tvOS sends Select and Menu through the focus system. Polling A
             // here as well would start and pause on a single press.
             #if !os(tvOS)
-            let pressed=pad.buttonA.isPressed || pad.buttonMenu.isPressed
-            if pressed && !oldButton {action()}
-            oldButton = pressed
+            let now = PadButtons(pad), new = now.subtracting(oldPad)
+            oldPad = now
+            if phase == .climbing {
+                if !new.isDisjoint(with:[.a,.menu]) {action()}
+            } else {
+                if new.contains(.up) {point(-1)}
+                if new.contains(.down) {point(1)}
+                if new.contains(.left) {change(-1)}
+                if new.contains(.right) {change(1)}
+                if new.contains(.b) || (new.contains(.menu) && page != nil) {back()}
+                else if new.contains(.menu) {action()}
+                // Until something is pointed at, A starts the climb as it always did.
+                else if new.contains(.a) {
+                    if let pointed {press(pointed)} else if page == nil {action()} else {point(1)}
+                }
+            }
             #endif
             let x = pad.leftThumbstick.xAxis.value, d = pad.dpad.xAxis.value
             hand.pad(stick:x,dpad:d,at:CACurrentMediaTime())
@@ -1041,6 +1283,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 #if !PRESENTATION_TEST
                 capture?.check(news,in:run)
                 #endif
+                if kind == .endless && !rehearsing {
+                    track.note(run)
+                    if !news.isEmpty {tally.note(news,in:run)}
+                }
                 let source = reading == nil ? delivered.source : .tilt
                 if kind == .practice {
                     recording?.append(run.climb,events:events,due:deadline,input:demand,source:source,
@@ -1062,25 +1308,28 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #endif
             audio.move(run.climb,forestTime:forestTime)
             audio.flight(run.crossing?.progress)
-            if run.phase != phase {
+            if rehearsing {
+                if run.phase != .climbing {
+                    endPractice(false)
+                } else if let start = result?.mishap?.start, run.climb.height >= start.done {
+                    endPractice(true)
+                }
+            } else if run.phase != phase {
                 let completed = recording
                 recording = nil
                 completed?.finish()
                 hand.stop(keepKeys:true)
                 steering.stop()
+                settle()
                 phase = run.phase
                 endingAt = now
                 #if !PRESENTATION_TEST
                 log?.note("run ended",at:began)
                 endLog("ended",ends:true)
                 #endif
-                keepBest()
+                if kind == .practice {keepBest()}
                 setCadence()
-                let lastEpoch = rateEpoch
-                DispatchQueue.main.asyncAfter(deadline:.now()+0.72) { [weak self] in
-                    guard let self, self.rateEpoch == lastEpoch else {return}
-                    if self.phase == .impact || self.phase == .summit { self.audio.stop() }
-                }
+                fadeOut()
             }
         }
         #if !PRESENTATION_TEST
@@ -1128,6 +1377,12 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         // keep their own time through ready, result and retry transitions.
         pose.time = forestTime
         look(&pose,at:now,after:frame)
+        if paint != coat.paint {
+            // A third of a second, evenly, on the screen where one looks at it.
+            paint = phase == .ready && !reduceMotion && frame < 0.3 && turning < 1 ? paint.towards(coat.paint,frame/(0.35*(1-turning)+frame)) : coat.paint
+            turning = paint == coat.paint ? 0 : min(1,turning+frame/0.35)
+        }
+        pose.coat = paint
         if phase == .ready {audio.move(run.climb,forestTime:forestTime)}
         audio.surroundings(around(pose))
         audio.listen(Ear(run))
@@ -1184,7 +1439,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             #endif
             #if !PRESENTATION_TEST && !targetEnvironment(simulator)
             var ticket: RunLog.Ticket?
-            if phase == .climbing, let log {
+            if phase == .climbing, !rehearsing, let log {
                 let main = CACurrentMediaTime()-began, size = drawable.texture
                 ticket = log.submitted(at:began,main:main,rate:requestedRate ?? 60,samples:render.sampling,width:size.width,height:size.height)
                 if let ticket {
@@ -1235,7 +1490,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         drawnSize = size
         readDisplay()
         if phase == .climbing {
+            let practising = rehearsing
             pause()
+            if practising {return}
             warning = "The screen changed. Resume when ready."
         }
         #endif

@@ -115,7 +115,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     uint a=s.bones&31, b=(s.bones>>5)&31;
     bool lone=(s.bones>>29)&1, brush=a>=19;
     SquirrelBone m=squirrelBone(a,b,float((s.bones>>10)&127)/127.f,rig);
-    float3 N=normalize(squirrelTurn(m,squirrelWay(float2(as_type<char2>(s.normal))/127.f)));
+    float3 own_=squirrelWay(float2(as_type<char2>(s.normal))/127.f), N=normalize(squirrelTurn(m,own_));
     float3 place=strandSigned(s.root[0],s.root[1],s.root[2])*.32f, root=squirrelMove(m,place);
     SquirrelBone end=squirrelBone(a,b,float((s.bones>>17)&127)/127.f,rig);
     float own=float(s.far>>24)/255.f, wet=lone ? 0.f : f.weather.y;
@@ -148,7 +148,7 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float open=float(s.near>>24)/255.f;
     // Where the brush points at the eye one looks down on its tips, not in at the roots.
     float high=brush ? max(t,.55f*smoothstep(.70f,.97f,dot(normalize(tip),view))) : t;
-    float3 base=squirrelTint(squirrelOwn(mix(near,far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),at.tone.xyz),f,at.tone.w);
+    float3 base=squirrelTint(squirrelOwn(coatDye(mix(near,far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),brush,coatFlank(a,own_),rig),at.tone.xyz),f,at.tone.w);
     // No two hairs are quite the same, and the last third of most is paler. From afar one stands for a
     // few, so there they come closer to each other.
     float apart=lone ? 0.f : mix(1.f,.55f,saturate((clump.z-1.f)*.8f)), tone=fract(own*7.31f);
@@ -235,8 +235,10 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
         float q=floor(v.uv.z/4096.f);
         o.restWay=squirrelWay(float2(v.uv.z-q*4096.f,q)/4095.f*2.f-1.f);
         o.way=squirrelTurn(m,o.restWay);
-        o.colour=squirrelTint(squirrelOwn(o.colour,at.tone.xyz),f,at.tone.w);
-        o.far=squirrelTint(squirrelOwn(squirrelColour(v.uv.w),at.tone.xyz),f,at.tone.w);
+        uint bone=uint(fmod(floor(v.uv.x),32.f));
+        float flank=coatFlank(bone,v.n.xyz);
+        o.colour=squirrelTint(squirrelOwn(coatDye(o.colour,bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
+        o.far=squirrelTint(squirrelOwn(coatDye(squirrelColour(v.uv.w),bone>=19,flank,rig),at.tone.xyz),f,at.tone.w);
     }
     o.gaze=0;
     float bones=floor(v.uv.x), first=fmod(bones,32.f), second=floor(bones/32.f);

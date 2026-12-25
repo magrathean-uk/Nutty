@@ -22,6 +22,8 @@ motion() {
     "$p/lines"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord,SampleRun,AuditDriver}.swift Tests/RecordChecks.swift -o "$p/record"
     "$p/record"
+    xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,RunRecord,AuditDriver,Rehearsal,Records,Goals}.swift Tests/PlayChecks.swift -o "$p/play"
+    "$p/play"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/FrameAudit.swift Tests/FrameAuditChecks.swift -o "$p/scoring"
     "$p/scoring"
     python3 -B Tests/TargetChecks.py

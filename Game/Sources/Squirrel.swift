@@ -519,7 +519,7 @@ final class SquirrelModel {
     }
     private static func rigs(_ device: MTLDevice, _ clumps: Int) throws -> [MTLBuffer] {
         try (0..<copies).map { _ in
-            guard let rig = device.makeBuffer(length:(bones+clumps)*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
+            guard let rig = device.makeBuffer(length:(bones+CoatPaint.count+clumps)*MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)
             else {throw Renderer.Failure.noBuffer}
             rig.label = "Squirrel bones"
             return rig
@@ -615,13 +615,13 @@ final class SquirrelModel {
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         if without == "squirrel" {return}
         #endif
-        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,colour:colour)
+        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,coat:pose.coat,colour:colour)
     }
 
     /// The same for any set of bones. `tone` is this animal's own colour, as a share of the one in the file,
     /// and `size` how large it is.
     func draw(_ e: some ForestDrawing, bones skeleton: [Rig.Segment], shown: Float, eye: SIMD3<Float>, fov: Float, height: Int,
-              tone: F4 = F4(1,1,1,0), size: Float = 1, colour: MTLRenderPipelineState? = nil) {
+              tone: F4 = F4(1,1,1,0), size: Float = 1, coat: CoatPaint = .chestnut, colour: MTLRenderPipelineState? = nil) {
         #if PROFILE_SCENE
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         #endif
@@ -631,6 +631,7 @@ final class SquirrelModel {
             let m = (bone.matrix*inverse).transpose
             rows += [m.columns.0,m.columns.1,m.columns.2]
         }
+        rows += coat.rows
         let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
         var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []
         if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown,size:size*small)}

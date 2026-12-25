@@ -18,6 +18,7 @@ inline Raster seenAt(float3 p,float3 n,Vertex v,constant Frame& f) {
 
 // The rows after the bones of ArmPose in ArmsModel.swift.
 constant uint armBones=16, armStir=armBones*3, armSolids=19;
+static_assert(armStir+1+armSolids*2==coatRow,"The coat stands behind the rows of an arm");
 
 // Nothing of an arm goes into a branch or into the bark. Around each branch lies the oval that
 // the climb itself steers by, drawn outwards. What comes near it eases aside over `band` of its
@@ -236,8 +237,8 @@ vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],con
     o.turned=half(abs(dot(v.n.xyz,beside)));
     float shade=armMottle(v.p.xyz);
     ArmDye d=armDye(along,smoothstep(-.15f,-.8f,v.n.z));
-    o.root=half3(armTint(squirrelColour(d.root)*shade,f));
-    o.far=half3(armTint(squirrelColour(d.far)*shade,f));
+    o.root=half3(armTint(coatDye(squirrelColour(d.root),0,0,rig)*shade,f));
+    o.far=half3(armTint(coatDye(squirrelColour(d.far),0,0,rig)*shade,f));
     o.open=half(v.n.w);
     o.direct=half(underCrown(o.world,f,sky,field)*visibility(o.world+o.normal*.0045f+f.light.xyz*.0035f,f,shadows));
     o.shown=at.origin.w;
@@ -320,7 +321,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
     float open=float(s.near>>24)/255.f;
     // It leaves the coat in the coat's own mean colour.
-    float3 base=armTint(mix(near,far,.55f+.45f*smoothstep(.1f,.7f,t)),f)*armMottle(strandSigned(s.root[0],s.root[1],s.root[2])*.32f);
+    float3 base=armTint(coatDye(mix(near,far,.55f+.45f*smoothstep(.1f,.7f,t)),0,0,rig),f)*armMottle(strandSigned(s.root[0],s.root[1],s.root[2])*.32f);
     FurPlace h={c.lock.way,N,c.view,t,mix(.74f,1.f,smoothstep(.1f,.7f,t))*mix(.62f,1.f,open),open*.85f,c.lock.own,.8f};
     float3 lit=furLight(h,base,c.p,l,f);
     // Water on the coat holds a cold line of sky.

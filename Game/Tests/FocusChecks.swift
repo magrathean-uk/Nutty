@@ -14,8 +14,6 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
     var panel: NSPanel!
     var steps: [(String, () -> Void, () -> Bool)] = []
     var deadline = 0.0
-    /// The settings menu while it is open.
-    var menu: NSMenu?
 
     static func main() {
         precondition(Bundle.main.bundleIdentifier == "dev.nutty.panel-test")
@@ -51,8 +49,6 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
         panel.contentView = NSHostingView(rootView:ForestView(session:session,capturedSurface:nil))
         panel.makeKeyAndOrderFront(nil)
-        NotificationCenter.default.addObserver(self,selector:#selector(opened),name:NSMenu.didBeginTrackingNotification,object:nil)
-        NotificationCenter.default.addObserver(self,selector:#selector(closed),name:NSMenu.didEndTrackingNotification,object:nil)
         let session = session
         session.kind = .practice
         steps = [
@@ -62,18 +58,24 @@ final class FocusChecks: NSObject, NSApplicationDelegate {
             // The main button may have the focus first, and more than one can follow it.
             ("Tab",tab,{true}),
             ("Tab reaches Options",{[weak self] in if !session.buttonFocused {self?.tab()}},{session.buttonFocused}),
-            ("Space opens its menu",space,{[weak self] in self?.menu != nil}),
-            ("the menu closes",{[weak self] in self?.menu?.cancelTracking()},{[weak self] in self?.menu == nil}),
+            ("Space opens it",space,{session.page == .all}),
+            ("Escape closes it",{[weak self] in self?.press(53,"\u{1b}")},{session.page == nil}),
             ("the climb did not resume",{},{session.phase == .paused}),
             ("Return resumes",{[weak self] in self?.press(36,"\r")},{session.phase == .climbing}),
             ("Space pauses while a hidden button had the focus",space,{session.phase == .paused}),
             ("Space resumes without another Tab",space,{session.phase == .climbing}),
+            ("Space pauses again",space,{session.phase == .paused}),
+            // Without Tab, the arrows alone reach everything.
+            ("Down points at Resume",{[weak self] in self?.press(125,"")},{session.pointed == .start}),
+            ("Down points at Options",{[weak self] in self?.press(125,"")},{session.pointed == .options}),
+            ("Return opens them",{[weak self] in self?.press(36,"\r")},{session.page == .all && session.pointed == .view}),
+            ("Right changes the view",{[weak self] in self?.press(124,"")},{session.behind}),
+            ("Left changes it back",{[weak self] in self?.press(123,"")},{!session.behind}),
+            ("Escape goes back to the button",{[weak self] in self?.press(53,"\u{1b}")},{session.page == nil && session.pointed == .options}),
+            ("Up and Return resume",{[weak self] in self?.press(126,"");self?.press(36,"\r")},{session.phase == .climbing}),
         ]
         next()
     }
-
-    @objc func opened(_ note: Notification) {menu = note.object as? NSMenu}
-    @objc func closed(_ note: Notification) {menu = nil}
 
     func next() {
         guard !steps.isEmpty else {

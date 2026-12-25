@@ -28,6 +28,22 @@ inline float3 squirrelColour(float packed) {
     uint c=uint(packed);
     return squirrelColour(float3(float(c&255),float((c>>8)&255),float(c>>16))/255.f);
 }
+// The coat that was chosen: CoatPaint in SquirrelRig.swift, behind the bones of a body or an arm. Only what
+// is russet or brown takes it. Cream and grey hair stays as it is, and with the chestnut coat so does all.
+// `brush` is 1 on the tail, `flank` where winter turns the coat grey.
+constant uint coatRow=87;
+inline float3 coatDye(float3 base,float brush,float flank,device const float4* rig) {
+    float4 grey=rig[coatRow+2];
+    float most=max(base.x,max(base.y,base.z)), least=min(base.x,min(base.y,base.z));
+    float russet=saturate((most-least)/max(most,1e-4f)*2.4f-.55f);
+    float3 dyed=base*mix(float3(1),mix(rig[coatRow].xyz,rig[coatRow+1].xyz,brush),russet);
+    return mix(dyed,dot(dyed,float3(.25f,.62f,.13f))*grey.xyz,grey.w*flank*russet);
+}
+// How far a place of the body is flank rather than back, belly or head. `n` is its way out at rest.
+inline float coatFlank(uint bone,float3 n) {
+    float part=bone<3 ? 1.f : bone<5 ? .45f : (bone>=13 && bone<19) ? .8f : .25f;
+    return part*mix(.45f,1.f,smoothstep(.15f,.70f,abs(n.x)));
+}
 inline float3 squirrelWay(float2 e) {
     float z=1.f-abs(e.x)-abs(e.y);
     if(z<0.f)e=(1.f-abs(e.yx))*select(float2(1),float2(-1),e<0.f);

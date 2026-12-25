@@ -6,7 +6,7 @@ enum AuditDriver {
     private static let cell = 2 * Float.pi / Float(cells), slice: Float = 0.25
     /// At speed the slices are longer, so that each still takes as long as crossing `reach` cells.
     private static func slice(_ climb: Climb) -> Float {
-        slice*max(1,max(climb.speed,climb.legs == .quick ? Climb.Pace.speed(climb.warm) : 0)/Climb.Tuning.climbSpeed/climb.legs.turn)
+        slice*max(1,max(climb.speed,climb.legs == .quick ? climb.fullPace : 0)/Climb.Tuning.climbSpeed/climb.legs.turn)
     }
     /// Cells it can cross while climbing one slice, a little under what the paws manage.
     private static let reach = 2

@@ -414,6 +414,16 @@ struct Inspect {
         if let goes = Int(ProcessInfo.processInfo.environment["VISITOR_COST"] ?? "") {
             return try visitorCost(staged,goes:goes,renderer,pass,aspect:Float(width)/Float(height))
         }
+        if let coats = ProcessInfo.processInfo.environment["COATS"] {
+            // The first view once for each coat: body, brush and flank as ten numbers. Tools/coats.sh asks for it.
+            views = coats.split(separator:";").map { coat in
+                let v = coat.split(separator:",").compactMap {Float($0)}
+                precondition(v.count == 10,"A coat takes ten numbers")
+                var p = views[0]
+                p.coat = CoatPaint(body:SIMD4(v[0],v[1],v[2],0),tail:SIMD4(v[3],v[4],v[5],0),flank:SIMD4(v[6],v[7],v[8],v[9]))
+                return p
+            }
+        }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
         // Any of the views from behind the squirrel.

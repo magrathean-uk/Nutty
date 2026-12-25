@@ -398,6 +398,17 @@ struct Climb: Equatable, Sendable {
         if legs == .quick {steps = Steps(at: place)}
     }
 
+    /// How fast this tree is climbed as warm as the squirrel is now, without a boost.
+    var fullPace: Float { Pace.speed(warm) * course.tempo.speed }
+
+    /// Back on a lower place of the same tree, for practice. What a fireball broke stays broken.
+    mutating func again(from place: Hold, speed: Float, warm: Float) {
+        let gone = broken
+        land(at: place, speed: speed, ticks: ticks)
+        self.warm = warm
+        for limb in gone { shatter(limb) }
+    }
+
     /// Takes back the end that a square hit brought, so that the squirrel can slide clear.
     mutating func catchHold() {
         guard phase == .impact else { return }
@@ -419,7 +430,7 @@ struct Climb: Equatable, Sendable {
         height = place.height
         angle = place.angle
         warm = min(Pace.ramp, max(0, course.warm + place.height))
-        speed = Pace.speed(warm)
+        speed = fullPace
         angularVelocity = steer * Tuning.turnSpeed * legs.turn
         lean = angularVelocity
         passed = limbs.prefix { $0.height + $0.radius < place.height - Tuning.bodyHalfLength }.count
@@ -462,7 +473,7 @@ struct Climb: Equatable, Sendable {
             speed = speed <= target ? min(target, speed + change) : max(target, speed - change)
             return
         }
-        let change = Pace.speed(warm) * pace - speed
+        let change = fullPace * pace - speed
         let eased = min(Pace.gain, max(Pace.settling, abs(change) * Pace.response)) * Tuning.dt
         speed += copysign(min(abs(change), eased), change)
         let felt = max(0, speed - Tuning.climbSpeed) / (Pace.full - Tuning.climbSpeed)

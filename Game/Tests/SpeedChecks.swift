@@ -160,7 +160,7 @@ struct SpeedChecks {
         while run.phase == .climbing && Float(run.ticks) < limit*120 {
             if given == run.tree {
                 given += 1
-                if trees.count == given {trees.append(Forest(seed:seed).tree(given))}
+                if trees.count == given {trees.append(Forest(seed:seed,tempo:trees[0].tempo).tree(given))}
                 run.expect(trees[given],number:given)
             }
             for event in run.step(steer:run.crossing == nil && run.slip == nil ? steer(run) : 0) {
@@ -179,8 +179,10 @@ struct SpeedChecks {
         return out
     }
 
+    /// TEMPO=easy or hard plays the other paces.
+    static let tempo = ProcessInfo.processInfo.environment["TEMPO"].flatMap(Tempo.init) ?? .standard
     static func wood(_ seed: UInt32) -> Wooded {
-        var trees = [Forest.opening], wood = Wooded()
+        var trees = [Forest.opening(tempo)], wood = Wooded()
         for player in Player.all {
             var human = Human(player,seed:seed &* 31 &+ UInt32(player.react*1000))
             // The hand and the eye are closures' own, so that the run stays a pure function of steering.
@@ -232,7 +234,7 @@ struct SpeedChecks {
         print(String(format:"from landing to leap: least %.1f s, median %.1f s",legs.first ?? 0,legs.isEmpty ? 0 : legs[legs.count/2]))
         print(String(format:"longest run without steering %.1f s, holding a full turn right %.1f s, left %.1f s",held[0],held[1],held[2]))
         #if !OLD
-        table()
+        if tempo == .standard {table()}
         // Bounds with room for the luck of the woods. The models were at 99% and 0.13 in the old climb.
         expect(alive[1][0] >= 0.98 && alive[1][2] >= 0.95,"the middling player lasts")
         expect(alive[2][2] >= 0.985,"the good player lasts")
