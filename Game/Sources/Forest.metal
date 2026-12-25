@@ -13,6 +13,7 @@
 #include "Robin.h"
 #include "Bee.h"
 #include "Tracing.h"
+#include "Pine.h"
 
 // The parts of the picture have files of their own. Here they are put into place, and here one
 // light falls on all that is drawn as solid things.
@@ -100,7 +101,7 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
 
 // `solid` is for whole wood in play. It throws no pixel away, so the chip can settle what lies in front
 // before it works out any light.
-inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
+template<int KIND=0> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,texture2d<float> bare,
     texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,bool solid) {
@@ -149,7 +150,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
+    } else if(wood) barkSurface<KIND>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
@@ -272,6 +273,8 @@ fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> crown [[texture(3)]]) {
     return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,lapSky,lapSun,crown,true);
 }
+
+#include "Kinds.h"
 
 // MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view
 // at exact pixel centres. The display target performs the final sRGB encode.

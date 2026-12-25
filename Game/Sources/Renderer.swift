@@ -290,7 +290,8 @@ struct Placement {
     var origin = F4(0,0,0,1)
     /// Turn about the trunk, size, and for flying chips the seconds since the break.
     var spin = F4(0,1,0,0)
-    /// 0 for trees, 1 and 2 for the paws, 3 for finds, 4 for chips.
+    /// 0 for trees, 1 and 2 for the paws, 3 for finds, 4 for chips. For a tree the second says which kind it
+    /// is, and the third where the light that was traced for it begins.
     var part = SIMD4<UInt32>(0,0,0,0)
     /// The colour of this tree's bark, as a share of the scanned one, and how far its leaves
     /// have turned.
@@ -298,7 +299,7 @@ struct Placement {
     static func tree(_ course: Course, _ foot: SIMD3<Float> = .zero, _ shown: Float = 1, autumn: Float) -> Placement {
         var tone = course.tone
         tone.w = autumn
-        return Placement(origin:F4(foot,shown),spin:course.habit.shown,tone:tone)
+        return Placement(origin:F4(foot,shown),spin:course.habit.shown,part:[0,course.kind.rawValue,0,0],tone:tone)
     }
     static func paw(_ index: UInt32) -> Placement {Placement(part:[index,0,0,0])}
 }
@@ -858,7 +859,7 @@ final class OakModel: @unchecked Sendable {
     let bark: Bark
     let radialSamples: MTLBuffer
     fileprivate let wood: GpuMesh
-    fileprivate let leaves: LeafMesh
+    fileprivate let leaves: LeafMesh?, needles: NeedleMesh?
     fileprivate let life: LifeMesh
     let robins: RobinPerches
     let bramble: Bramble
@@ -884,8 +885,8 @@ final class OakModel: @unchecked Sendable {
         radii.label = "Bark radii for claw placement"
         radialSamples = radii
         let bed = MossBeds(bark:bark,radii:samples)
-        guard !bed.shoots.isEmpty,
-              let fronds = device.makeBuffer(bytes:bed.shoots,length:bed.shoots.count*MemoryLayout<MossBeds.Shoot>.stride)
+        // A dry tree may have none at all, and a buffer cannot be empty.
+        guard let fronds = device.makeBuffer(bytes:bed.shoots+[.init(root:.zero,picture:0,axis:.zero,across:.zero,shade:0)],length:(bed.shoots.count+1)*MemoryLayout<MossBeds.Shoot>.stride)
         else {throw Renderer.Failure.noBuffer}
         fronds.label = "Moss by height"
         mossBuffer = fronds
@@ -897,7 +898,8 @@ final class OakModel: @unchecked Sendable {
         #endif
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood))
-        leaves = try LeafMesh(device, grove)
+        leaves = grove.leaves.vertices.isEmpty ? nil : try LeafMesh(device, grove)
+        needles = try NeedleMesh(device, grove)
         if let tracer = LightTracer.shared(device), let sway = wood.movement {
             tracer.light(.init(trunk:strips.vertices,rows:grove.trunkTop,limbs:wood.vertices,order:wood.indices,
                                corners:grove.wood.vertices.count,triangles:wood.count/3,leaves:grove.leaves.vertices),
@@ -909,7 +911,10 @@ final class OakModel: @unchecked Sendable {
         residency = Residency.ready(device,buffers)
     }
 
-    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers+robins.buffers+bramble.buffers}
+    var buffers: [MTLBuffer] {
+        let crown: [MTLBuffer] = (leaves?.buffers ?? [])+(needles?.buffers ?? [])
+        return strips.buffers+[mossBuffer,radialSamples]+wood.buffers+crown+life.buffers+robins.buffers+bramble.buffers
+    }
 
     fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
         let last = bedStarts.count-1
@@ -991,7 +996,8 @@ final class Renderer {
     private let life: LifeModel
     let robin: RobinModel
     let bee: BeeModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee]}
+    private let kinds: KindModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -1114,6 +1120,7 @@ final class Renderer {
         (none.textureType,none.arrayLength,none.pixelFormat) = (.type2DArray,3,.r8Unorm)
         guard let blank = device.makeTexture(descriptor:none) else {throw Failure.noBuffer}
         self.blank = blank
+        kinds = try KindModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1145,6 +1152,8 @@ final class Renderer {
     /// One piece of the next tree: whose wood it borrows, where that stands, and what of it is drawn.
     private struct Part {
         let model: OakModel
+        /// The kind of tree it is dressed as, which need not be that of the model.
+        let kind: TreeKind
         let place: Placement
         let volume: ClipVolume?
         /// Heights in the wood.
@@ -1172,7 +1181,9 @@ final class Renderer {
             }
             var place = Placement.tree(next.course,SIMD3(foot.x,up,foot.z),autumn:autumn)
             place.origin.w = 1
-            return Part(model:model,place:place,volume:volume,low:low,high:high)
+            // The paper of a pine begins far above its foot. What stands in for the trunk below that is all plates.
+            if up != foot.y, next.course.kind == .pine {place.spin.w = 1e6}
+            return Part(model:model,kind:next.course.kind,place:place,volume:volume,low:low,high:high)
         }
         var list = [part(upper,foot.y,-.infinity,.infinity)]
         // One piece rests on the floor and the other ends at its own wood. They meet half way.
@@ -1438,7 +1449,7 @@ final class Renderer {
     func drawWorld(_ encoder: some ForestDrawing, pose: ViewPose, frame: ForestFrame, near: Bool) {
         encoder.depth(depthState)
         let (own,other) = standing(pose)
-        let wood = own.wood, leaves = own.leaves, strips = own.strips, rows = own.trunkTop
+        let wood = own.wood, strips = own.strips, rows = own.trunkTop
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         let ground = Placement.tree(own.course,autumn:pose.autumn(pose.tree+(arrived ? 1 : 0))), gone = pose.broken.map(\.limb)
         // In the air the eye looks down as well, so nothing below it may be left out.
@@ -1468,8 +1479,8 @@ final class Renderer {
         let clip = ClipVolume(frame,shadow:near)
         #endif
         // Wood that is there in full, with no blur of the lens over it, needs no holes.
-        func wooden(_ shown: Float) {
-            if !near {encoder.pipeline(shown >= 1 && frame.look.w <= 0 ? whole : main)}
+        func wooden(_ shown: Float, _ kind: TreeKind) {
+            if !near {encoder.pipeline(shown >= 1 && frame.look.w <= 0 ? kinds[kind]?.whole ?? whole : kinds[kind]?.open ?? main)}
         }
         let shown = Self.shown(pose)
         func drawArms(_ e: some ForestDrawing) {
@@ -1491,7 +1502,7 @@ final class Renderer {
             if near {life.shade(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,solid:shade)}
             else {life.draw(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,colour:main)}
         }
-        wooden(1)
+        wooden(1,own.course.kind)
         if drawStrips && draws("trunk") {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:clip,every:every)
         }
@@ -1503,7 +1514,7 @@ final class Renderer {
             if !near, frame.clear.w > 0, wood.has(inTheWay) {
                 // The few pieces of a limb about the line of sight go out grain by grain.
                 wood.draw(encoder,place:ground,volume:clip,without:left) {!inTheWay($0)}
-                encoder.pipeline(main)
+                encoder.pipeline(kinds[own.course.kind]?.open ?? main)
                 wood.draw(encoder,place:ground,volume:clip,without:left,only:inTheWay)
             } else {wood.draw(encoder,place:ground,volume:clip,without:left)}
         }
@@ -1520,10 +1531,7 @@ final class Renderer {
             encoder.pipeline(main)
         }
         if near {drawSquirrel(encoder,pose:pose,frame:frame,colour:nil)}
-        if !draws("leaves") {} else if !near { foliage.draw(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
-                                  eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main) }
-        else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
-                             eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
+        if !draws("leaves") {} else {drawCrown(encoder,own,place:ground,volume:clip,without:here ? [] : gone,eye:sight,near:near)}
         if !near && draws("life") {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
         if draws("robin") {
             let number = pose.tree+(arrived ? 1 : 0)
@@ -1553,31 +1561,38 @@ final class Renderer {
                     if near {life.shade(encoder,model.life,place:place,volume:volume,without:[],eye:sight,solid:shade)}
                     else {life.draw(encoder,model.life,place:place,volume:volume,without:[],eye:sight,colour:main)}
                 }
-                wooden(1)
+                wooden(1,part.kind)
                 model.strips.draw(encoder,from:max(row(part.low),near ? 0 : rooted(place.origin.y,model.bark.grid.base)),to:row(part.high),
                                   eye:frame.eyeTime,shadow:near,place:place,volume:volume)
                 model.wood.draw(encoder,place:place,volume:volume)
                 if !near {encoder.pipeline(main)}
-                if draws("next leaves") {
-                    if near {foliage.shade(encoder,model.leaves,place:place,volume:volume,without:[],eye:sight,solid:shade)}
-                    else {foliage.draw(encoder,model.leaves,place:place,volume:volume,without:[],eye:sight,colour:main)}
-                }
+                if draws("next leaves") {drawCrown(encoder,model,place:place,volume:volume,without:[],eye:sight,near:near)}
                 if !near && draws("life") {life.skins(encoder,model.life,place:place,volume:volume,without:[],colour:main)}
             }
             return
         }
         guard let (model,place) = other else {return}
         if !near && draws("life") {life.draw(encoder,model.life,place:place,volume:clip,without:here ? gone : [],eye:sight,colour:main)}
-        wooden(place.origin.w)
+        wooden(place.origin.w,model.course.kind)
         model.strips.draw(encoder,from:near ? 0 : rooted(place.origin.y,model.bark.grid.base),to:model.trunkTop,eye:frame.eyeTime,shadow:near,place:place,volume:clip)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [])
         if !near {encoder.pipeline(main)}
         guard draws("next leaves") else {return}
-        if near {foliage.shade(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],
-                               eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade)}
-        else {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],
-                               eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main)}
+        drawCrown(encoder,model,place:place,volume:clip,without:here ? gone : [],eye:sight,near:near)
         if !near && draws("life") {life.skins(encoder,model.life,place:place,volume:clip,without:here ? gone : [],colour:main)}
+    }
+
+    /// The leaves of a tree, or its needles. `near` is for the sun's map.
+    private func drawCrown(_ encoder: some ForestDrawing, _ tree: OakModel, place: Placement, volume: ClipVolume?, without gone: [Int],
+                           eye: SIMD3<Float>, near: Bool) {
+        if let leaves = tree.leaves {
+            if near {foliage.shade(encoder,leaves,place:place,volume:volume,without:gone,eye:eye,solid:shade)}
+            else {foliage.draw(encoder,leaves,place:place,volume:volume,without:gone,eye:eye,colour:main)}
+        }
+        if let needles = tree.needles {
+            if near {kinds.needles.shade(encoder,needles,place:place,volume:volume,without:gone,eye:eye,then:shade)}
+            else {kinds.needles.draw(encoder,needles,place:place,volume:volume,without:gone,eye:eye,then:main)}
+        }
     }
 
     /// How much of the squirrel is drawn, from 0 in its own eyes to 1 from behind.

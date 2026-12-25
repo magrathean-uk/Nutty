@@ -80,6 +80,16 @@ struct CostChecks {
             if tick%32 == 16 {climb.append(ViewPose(run:state))}
             _ = state.step(steer:traceSteer(tick))
         }
+        if env["COST_TREE"] == "1" {
+            // The second tree instead of the practice oak, at 47 places from its foot to its top. With
+            // NUTTY_KIND=oak and NUTTY_KIND=pine that is the same climb on two kinds of tree.
+            climb = (0..<47).map { i in
+                let height = 2.3+(new.length-4)*Float(i)/46
+                var p = ViewPose(height:height,angle:0.4+0.37*Float(i),stride:height/0.42,time:Float(i)*0.7)
+                (p.course,p.boughs,p.finds,p.tree) = (new,new.boughs,new.finds,1)
+                return p
+            }
+        }
         func poses(_ view: View) -> [ViewPose] {
             switch view {
             case .eyes: return climb

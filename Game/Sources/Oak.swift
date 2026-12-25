@@ -47,6 +47,12 @@ struct Habit {
     var burrs: Float = 0
     /// The girth of the limbs beyond their shoulders, dead twigs on each and stubs of lost ones.
     var girth: Float = 1, twigs = 7, stubs = 0
+    /// How much of the oak's furrows and of the figure of its trunk the wood itself has. See Pine.swift.
+    var relief: Float = 1, figure: Float = 1
+    /// The share of limbs that a storm has broken off beyond their shoulders.
+    var torn: Float = 0
+    /// Which way the crown leans, to the open side, and how far its limbs reach there and fall short behind.
+    var open: Float = 0, lean: Float = 0
 
     /// What barkSurface in Bark.h needs to know. It travels in `Placement.spin`, which trees do not use.
     var shown: SIMD4<Float> {SIMD4(grain,plates,moss,crust)}
@@ -84,7 +90,19 @@ struct Habit {
     }
 }
 extension Course {
-    var habit: Habit {Habit(seed)}
+    var habit: Habit {
+        if kind == .pine {return Habit(pine:self)}
+        var own = Habit(seed)
+        // The practice oak and the first tree of a run keep the crowns they have. One oak in five after them
+        // has been through a storm, and one in five stands at an edge with its crown to one side.
+        guard top == .broken, ground > 1 else {return own}
+        switch (seed ^ (seed >> 11))%5 {
+        case 1: own.torn = 0.42; own.twigs += 3
+        case 3: (own.open,own.lean) = (Float(seed%628)*0.01,0.34)
+        default: break
+        }
+        return own
+    }
 }
 
 /// A vertex of the climbed trunk in 28 bytes instead of 48, for a tall tree has over a million. The
@@ -185,7 +203,7 @@ struct Bark {
         func between(_ a: Float, _ b: Float) -> Float {a+(b-a)*random.next()}
         func either() -> Float {random.next()<0.5 ? -1 : 1}
         // The old oak keeps a quieter figure.
-        let share: Float = course.seed == 0 ? 0.7 : 1
+        let share: Float = (course.seed == 0 ? 0.7 : 1)*habit.figure
         figure.oval = SIMD3(share*between(0.022,0.028),between(0,turn),either()*between(0.45,0.75))
         figure.waves = [SIMD4(share*between(0.022,0.028),1,between(3.6,4.4),between(0,turn)),
                         SIMD4(share*between(0.014,0.018),2,either()*between(6.8,8.2),between(0,turn)),
@@ -359,9 +377,9 @@ struct Bark {
 
     /// The radius worked out from the scan and the form of the tree.
     private func carved(_ theta: Float, _ height: Float) -> Float {
-        let detail = (sample(heightField,theta,height) / 255 - 0.5) * 0.036
+        let detail = (sample(heightField,theta,height) / 255 - 0.5) * (0.036*habit.relief)
         let rib = sin(9 * theta + 0.58 * height) * 0.003 + cos(17 * theta - height * 1.3) * 0.0016
-        return Course.radius + detail + rib + form(theta,height) + taper(height) + root(theta,height)
+        return Course.radius + detail + rib*habit.relief + form(theta,height) + taper(height) + root(theta,height)
     }
 
     /// A crown thins out above the finish. A broken trunk is as thick at the top as it was climbed.
@@ -402,6 +420,22 @@ struct Bark {
         let x = (theta - limb.angle).remainder(dividingBy: turn) * Course.radius
         let a = limb.halfWidth * Course.radius
         return (hypot(x / a, (height - limb.height) / limb.radius) - 1) * min(a, limb.radius)
+    }
+
+    /// Where resin has run down from a wound of a pine, 0 to 1. It starts at the old wound and at the burls,
+    /// and goes down in a few narrow tongues.
+    func resin(_ theta: Float, _ height: Float) -> Float {
+        var most: Float = 0
+        for (i,at) in ([figure.wound]+figure.burls).enumerated() where height < at.y+0.10 && height > at.y-1.0 {
+            let x = (theta-at.x).remainder(dividingBy:turn)*Course.radius, down = at.y-height
+            let own = simd_fract(at.y*7.31+Float(i)*0.37)
+            for k in 0..<3 {
+                let shift = 0.030*(Float(k)-1)+0.012*sin(own*40+Float(k)*3), long = 0.25+0.6*simd_fract(own*(3.7+Float(k)*2.9))
+                let off = (x-shift-0.010*sin(height*17+own*20+Float(k)*2))/(0.011+0.010*max(0,1-down/0.10))
+                most = max(most,exp(-off*off)*(1-ease(long*0.55,long,down))*ease(-0.05,0.02,down))
+            }
+        }
+        return most*open(theta,height)
     }
 
     /// 0 within 12 cm of a limb's outline, where the shape that was tested stays, and 1 well away.
@@ -692,11 +726,17 @@ struct Grove {
     private(set) var collars: [(limb: Limb, base: Int)] = []
     var leafAnchors: [SIMD3<Float>] = []
     #endif
+    /// The needles of a pine, which has no leaves.
+    var tufts = [Tuft](), tuftWind = [OakBreeze.Weight]()
     var random = CanopySeed()
     /// Rows of the trunk grid that are wood. Above a broken top there is nothing to draw.
     private(set) var trunkTop: Int
     /// Where each limb with its twigs and leaves ends in the index lists, for a limb that breaks.
     private(set) var limbRanges = [(wood:Int,leaves:Int)]()
+    /// The limbs that a storm has broken off.
+    private(set) var torn = [Limb]()
+    /// Where the needles of each limb end in the list.
+    private(set) var tuftEnds = [Int]()
 
     /// On another tree the same twelve growth patterns come in another order.
     private func profile(_ i: Int) -> Int {(i + Int(bark.course.seed % 12)) % Self.leaders.count}
@@ -715,7 +755,11 @@ struct Grove {
             #if CHECK_COLLARS
             collars.append((limb, wood.vertices.count))
             #endif
-            bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
+            switch course.kind {
+            case .pine: pineLimb(limb,i,first:i < course.limbs.count)
+            default: bough(start, r + tangent * (0.15 * reach) + up * 0.18, limb.radius, 2.85, i < course.limbs.count ? 3 : 2, limb.height, reach, collar: limb, leader: leader(i))
+            }
+            tuftEnds.append(tufts.count)
             limbRanges.append((wood:wood.indices.count,leaves:leaves.indices.count))
         }
         // A crowned extension above the measured run keeps the finish inside the canopy.
@@ -740,7 +784,7 @@ struct Grove {
     }
 
     private mutating func growTrunk() {
-        let cols = Self.trunkColumns, rows = bark.grid.rows, bark = bark
+        let cols = Self.trunkColumns, rows = bark.grid.rows, bark = bark, course = bark.course
         // A tall tree has over a million of these, and it grows while the squirrel runs.
         trunk.vertices = [OakVertex](unsafeUninitializedCapacity:(cols+1)*(rows+1)) { buffer, filled in
             nonisolated(unsafe) let out = buffer
@@ -748,6 +792,7 @@ struct Grove {
                 let y = Float(j)/TrunkGrid.perMetre+bark.grid.base
                 // The scar goes to the shader as a direction from the axis, as long as it is wide. Round the
                 // trunk it is the same everywhere, so no seam can cut it.
+                let wept = course.kind == .pine
                 let scar = bark.scar(y), struck = scar.y*SIMD2(sin(scar.x),cos(scar.x)), burrs = bark.burrs(near:y)
                 for k in 0...cols {
                     // Keep two UV values at the join but give them identical
@@ -757,7 +802,8 @@ struct Grove {
                     // Like the blend of a limb, a burr has the first quarter above the whole number to itself.
                     let burr = burrs.isEmpty ? 0 : 0.25*bark.burr(burrs,a,y)
                     out.initializeElement(at:j*(cols+1)+k,to:OakVertex(bark.point(a,y),bark.normal(a,y),
-                        [u+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],material:burr,occlusion:bark.shade(a,y),aux:struck))
+                        [u+bark.course.barkTurn/turn,(18-Bark.scan(y))/18],material:burr,occlusion:bark.shade(a,y),
+                                                                          aux:wept ? SIMD2(0.1*bark.resin(a,y),0) : struck))
                 }
             }
             filled = (cols+1)*(rows+1)
@@ -1037,7 +1083,9 @@ struct Grove {
 
     /// Small, torn-off secondary limb. The dark bark rim and broken core
     /// share the same irregular contour. Face the fracture towards the base.
-    private mutating func snag(_ root:V,_ dir:V,_ length:Float,_ r:Float) {
+    /// With `slant` it has torn from below: the upper side reaches that many radii further, and the face
+    /// of the break looks down at whoever climbs there.
+    private mutating func snag(_ root:V,_ dir:V,_ length:Float,_ r:Float,slant:Float = 0) {
         let n = simd_normalize(dir)
         let rim = root+n*length
         let middle = root+n*(length*0.74)+up*0.010
@@ -1047,6 +1095,7 @@ struct Grove {
              widths:[r*1.2,r*1.62,r*1.40,r*1.10,r*0.94,r*0.80],sides:count,elevation:root.y,shade:0.86)
         let base = wood.vertices.count-count-1
         let grain = simd_normalize(rim-middle)
+        let over = up-grain*grain.y, high = over/max(0.2,simd_length(over)), face = simd_normalize(grain-high*(0.5*slant))
         let wind = OakBreeze.weight(rim)
         let seed = turn*random.next()
         let centre = UInt32(wood.vertices.count)
@@ -1067,7 +1116,7 @@ struct Grove {
             let teeth = abs(sin(theta*2.5+seed))*0.5+abs(sin(theta*5.5-seed*2))*0.3+abs(sin(theta*12+seed*3))*0.2
             return held*held*1.5+teeth*0.85-0.75
         }
-        wood.vertices.append(OakVertex(rim+grain*(r*split(.zero)),grain,.zero,material:7,occlusion:0.8,aux:[1,0]))
+        wood.vertices.append(OakVertex(rim+grain*(r*(split(.zero)+0.5*slant)),face,.zero,material:7,occlusion:0.8,aux:[1,0]))
         woodWind.append(wind)
         for j in 1...bands {
             let t = Float(j)/Float(bands)
@@ -1076,10 +1125,10 @@ struct Grove {
                 let uv = SIMD2<Float>(cos(theta),sin(theta))*t
                 let scar = split(uv)
                 let point = wood.vertices[base+i].position
-                let p = rim+(V(point.x,point.y,point.z)-rim)*t + grain*(r*(scar+tongue(theta)*t*t*t))
+                let p = rim+(V(point.x,point.y,point.z)-rim)*t + grain*(r*(scar+tongue(theta)*t*t*t+0.5*slant*(1+t*simd_dot(simd_normalize(V(point.x,point.y,point.z)-rim),high))))
                 if j==bands {wood.vertices[base+i].position = SIMD4(p,1)}
                 let id = UInt32(wood.vertices.count)
-                wood.vertices.append(OakVertex(p,grain,[(uv.x+0.4*uv.y)*r,r*scar*2+uv.y*r*0.3],material:7,occlusion:0.8-0.24*t*t,aux:[1-t,0.25+0.6*t*t]))
+                wood.vertices.append(OakVertex(p,face,[(uv.x+0.4*uv.y)*r,r*scar*2+uv.y*r*0.3],material:7,occlusion:0.8-0.24*t*t,aux:[1-t,0.25+0.6*t*t]))
                 woodWind.append(wind)
                 if i==0 {continue}
                 if j==1 {
@@ -1095,7 +1144,7 @@ struct Grove {
         for _ in 0..<26 {
             let a = turn*own.next(), t = 0.72*own.next().squareRoot(), luck = own.next()
             let out = e*cos(a)+f*sin(a), side = 0.5+0.5*cos(a-seed)
-            splinter(rim+out*(r*0.8*t)-grain*(r*0.10),simd_normalize(grain+out*(0.22*own.next())),r*(0.35+1.15*side*luck+0.3*own.next()),
+            splinter(rim+out*(r*0.8*t)+grain*(r*(0.5*slant*(1+t*simd_dot(out,high))-0.10)),simd_normalize(grain+out*(0.22*own.next())),r*(0.35+1.15*side*luck+0.3*own.next()),
                      r*(0.09+0.16*own.next()),turn*own.next(),1-t,own.next(),wind,0.8)
         }
     }
@@ -1146,7 +1195,7 @@ struct Grove {
 
     /// The squirrel leaps off a broken top in any direction. Boughs that grow this high level off
     /// below its path instead of crossing it.
-    private func underLeap(_ p: V) -> V {
+    func underLeap(_ p: V) -> V {
         guard bark.course.top == .broken else {return p}
         // The trees around stand well clear of it and may grow on.
         let out = hypotf(p.x,p.z), far = max(0,out-3.4)
@@ -1177,6 +1226,41 @@ struct Grove {
             tube(points:[start,start+out*(widths[at]*0.22),mid,end],widths:[r*1.9,r*1.15,r*0.8,n%3 == 0 ? r*0.55 : 0.0015],
                  sides:7,elevation:start.y,shade:0.9)
         }
+    }
+
+    /// Limbs on the open side reach further and those behind stay short. The shoulder stays as it is.
+    private func lopsided(_ points: inout [V], _ angle: Float) {
+        let reach = 1+bark.habit.lean*cos(angle-bark.habit.open), foot = points[8], heavy = max(0,reach-1)
+        for j in 9..<points.count {
+            let out = points[j]-foot, share = min(1,Float(j-8)/7)
+            points[j] = underLeap(foot+out*(1+(reach-1)*share)-up*(0.9*heavy*share*share))
+        }
+    }
+
+    /// The rest of a limb beyond a break. The rings that are not needed fold away inside the stump, since
+    /// all that grows on limbs counts on finding them.
+    private mutating func stormed(_ points: inout [V], _ widths: inout [Float], _ limb: Limb, _ cut: Int, _ side: V, _ phase: Float) {
+        let along = simd_normalize(points[cut]-points[cut-1]), end = points[cut]
+        for j in (cut+1)..<points.count {
+            points[j] = end-along*(0.004*Float(j-cut))
+            widths[j] = widths[cut]*max(0.02,0.80-0.16*Float(j-cut))
+        }
+        tube(points:points,widths:widths,sides:Self.collarSides,elevation:limb.height,shade:1,collar:limb)
+        landmarks(limb,Array(points[0...cut])+[V](repeating:points[cut-2],count:max(0,12-cut)))
+        let first = wood.vertices.count
+        // Drawn over the end, so that new bark has rolled up round the old break as a lip.
+        snag(end-along*0.05,along,0.17,widths[cut]*0.92,slant:2.2)
+        for i in first..<wood.vertices.count where wood.vertices[i].position.w == 7 {
+            // It has stood in the weather for years: grey to the bottom.
+            wood.vertices[i].uvAux.w = 0.72+0.28*wood.vertices[i].uvAux.w
+        }
+        let out = simd_normalize(V(end.x,0,end.z))
+        for n in 0..<3 {
+            let at = cut-1-n*2, hand: Float = n%2 == 0 ? 1 : -1
+            guard hypotf(points[at].x,points[at].z) > 0.95 else {continue}
+            bough(points[at],up*1.0+out*0.45+side*(hand*(0.25+0.2*sin(phase+Float(n)))),0.021-0.003*Float(n),0.95-0.16*Float(n),1,limb.height,hand)
+        }
+        deadwood(points,widths.enumerated().map {$0.offset > cut ? 0.012 : $0.element},side)
     }
 
     mutating func bough(_ base:V,_ dir:V,_ radius:Float,_ length:Float,
@@ -1236,6 +1320,16 @@ struct Grove {
             }
             points.append(underLeap(p))
             widths.append(width)
+        }
+        if collar != nil, bark.habit.lean > 0 {lopsided(&points,collar!.angle)}
+        // A limb that the storm took: a stump as long as an arm, with a few upright shoots from below the break.
+        if let collar, bark.habit.torn > 0, hypotf(points[20].x,points[20].z) > 1.45 {
+            let luck = simd_fract(abs(sin(collar.height*12.99+collar.angle*78.2))*4375.85)
+            if luck < bark.habit.torn {
+                torn.append(collar)
+                stormed(&points,&widths,collar,14+Int(luck/bark.habit.torn*5.99),side,phase)
+                return
+            }
         }
         let sides = collar != nil ? Self.collarSides : (depth>=2 ? 16 : 7)
         tube(points:points,widths:widths,sides:sides,elevation:y,shade:1,collar:collar)
@@ -1362,6 +1456,12 @@ struct MossBeds {
         }
         let liking = Self.liking(bark.course)
         rows = Int(bark.course.length*128)
+        // A pine has moss at its foot only. `barkSurface` in Bark.h has the same.
+        let pine = bark.course.kind == .pine
+        func foot(_ y: Float) -> Float {
+            let t = min(1,max(0,(y-2)/12))
+            return pine ? 1-t*t*(3-2*t) : 1
+        }
         plants.reserveCapacity(56*rows)
         for row in 0..<rows {
             indices.append(plants.count)
@@ -1370,7 +1470,7 @@ struct MossBeds {
                 let y = (Float(row)+rng.next())/128
                 let theta = ((Float(k)+rng.next())/256-0.5)*turn
                 let amount = bark.growth(theta,y)
-                let chance = rng.next(), bed = Self.bed(amount,liking,sin(theta)*0.873-cos(theta)*0.488)
+                let chance = rng.next(), bed = foot(y)*Self.bed(amount,liking,sin(theta)*0.873-cos(theta)*0.488)
                 guard amount > 0.20 && chance < bed*(0.19+amount*0.64) else {continue}
                 // None on bare wood, on its lips or on the knobs of a burr.
                 if scar.y > 0 && abs((theta-scar.x).remainder(dividingBy:turn))*Course.radius < scar.y+0.035 {continue}

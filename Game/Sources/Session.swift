@@ -296,6 +296,15 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
     }
 
+    /// What the ear has about it. The voice of a kind of tree goes over into that of the next one in a leap.
+    private func around(_ pose: ViewPose) -> Surroundings {
+        var all = Surroundings(pose)
+        let here = pose.course.kind, there = pose.next?.course.kind ?? here
+        let u = pose.crossing?.progress ?? 0, over = u*u*(3-2*u)
+        func share(_ kind: TreeKind) -> Float {(here == kind ? 1-over : 0)+(there == kind ? over : 0)}
+        (all.pine,all.birch) = (share(.pine),share(.birch))
+        return all
+    }
     /// Since when the graphics chip has not taken a frame.
     private var busySince: Double?
     private func drawWhenReady() {
@@ -662,8 +671,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         setCadence()
         audio.flight(run.crossing?.progress)
         audio.boost(run.boostLeft > 0)
-        let around = Surroundings(ViewPose(from:run,to:run,blend:1))
-        audio.surroundings(around)
+        audio.surroundings(around(ViewPose(from:run,to:run,blend:1)))
         audio.listen(Ear(run))
         audio.feel(!controllerReady && !reduceMotion,paws:dragOnly || !tiltAvailable)
         audio.start()
@@ -1119,8 +1127,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         pose.time = forestTime
         look(&pose,at:now,after:frame)
         if phase == .ready {audio.move(run.climb,forestTime:forestTime)}
-        let around = Surroundings(pose)
-        audio.surroundings(around)
+        audio.surroundings(around(pose))
         audio.listen(Ear(run))
         if phase == .climbing {voices.follow(render,audio,at:forestTime)}
         #if PANEL_CHECK
