@@ -1458,11 +1458,12 @@ Two tracks run side by side. **A** makes the game longer. **B** makes the wood l
 | --- | --- | --- |
 | **A1 · Past the finish** | A second climb beside the practice oak that does not stop at 18 m. | Built. The practice oak still gives the same 6,157 contact and 1,039 course results. |
 | **A2 · Hearts and acorns** | Three hearts, recovery after a hit, curved acorn trails, the best mark beside the height, a count-in after a pause. | Built. A hit costs exactly one heart. |
-| **A3 · The next tree** | One short automatic leap to another oak. | Built, straight off the broken top instead of along a bough. No loading and no cut. |
+| **A3 · The next tree** | One short automatic leap to another oak. | Built, straight off the broken top instead of along a bough. There is no cut, but on 25 December the owner saw the next tree come in as if it loaded. That is put right in C0. |
 | **A4 · No end** | Linked trees made from tested layouts, with a boost and a charge. | Built. [What was tested](#what-was-tested). |
 | **B1 · One real fork** | Trunks with a body of their own, deeper furrows, a cleaner underside, a shadow under each paw. | Built, and the fork still pinches where the limb meets the trunk. |
 | **B2 · Leaves and hair** | Near leaves swing on their own stalks. One gust crosses the crown. Hairs bend and spring back. | Built. |
 | **B3 · All forks** | The better wood on every tree in the run. | Built with B1. Twelve growth patterns in changing order, and since 25 December seven characters of oak that can be told apart at a glance. |
+| **C0 · Nothing appears in sight** | Whatever is there was there before one could see it. The next tree stands beside the one being climbed all the way up. The wood round about does not change its tops or its colour in a leap. Leaves and ivy are full before one can tell them apart. Trees are grown two ahead. No frame comes late. | **In hand** since 25 December, asked for by the owner after the first run at full speed. The fades were made for a pace of 1.5 m/s and the run is now 5 m/s. |
 | **C · On the phone** | After every step above: a build on the owner's iPhone. First a steady 60, then 80, with 120 optional. | **Next.** [The phone list](#what-only-a-phone-can-show). |
 | **D · Variety** | A leaning oak and a storm-damaged oak, then pine and birch. Three paces. The view from behind with the full animal. | Started: the view from behind is built. Seven characters of oak are built, among them one with a lightning scar. All are oaks and all stand straight, because the squirrel and the collision stand on one shape. |
 | **E · Living wood** | Day to night, rain and drying, wind that is heard first, autumn, snow. One robin. | Started: day and night, showers, wet bark, autumn trees and falling leaves, all for the eye and ear only, with wind that is heard before it arrives. Grip, snow and [wildlife](#10-wildlife-at-the-edge-of-the-climb) are open. [Weather pairs](#09-weather-and-seasons) still apply. |
@@ -1527,7 +1528,7 @@ Nothing here is lost. **Built** means it is in the game. **Keep** means it has a
 | [Leaves that move apart, one gust](#06-making-the-woodland-look-real) | Built · B2 | The owner saw the leaves move together. |
 | [Hair that parts in the wind](#16-fur-wind-and-woodland-variety) | Built · B2 | By bending the hairs already drawn. |
 | Simulated hair, 24 or 48 groups | Drop | Failed its own checks. |
-| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Later · D | The next tree comes out of the haze without them. |
+| [Near twigs, separate crowns and haze behind them](#06-making-the-woodland-look-real) | Later · D | The next tree no longer comes out of the haze: it stands there from the start, see C0. |
 | [The sky opening at a crossing](#15-effects-and-immersion) | Later · D | With several crossings to compare. |
 | [Close-up of the hollow with an acorn](#06-making-the-woodland-look-real) | Drop | It is off the climb. |
 | [Wet fur](#16-fur-wind-and-woodland-variety) | Built · E | Darker streaks and beads of water in the coat. |
