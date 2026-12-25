@@ -58,7 +58,13 @@ inline SquirrelLight squirrelLamps(float3 p,float3 N,constant Frame& f,texture2d
     SquirrelLight l;
     float direct=underCrown(p,f,sky,field)*visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows);
     // On the start screen a gap in the leaves lets the morning sun through to it.
-    if(f.look.w>0.f)direct=mix(direct,visibility(p+N*.0030f+f.light.xyz*.0035f,f,shadows)*(.72f+.28f*direct),f.look.w*.85f);
+    if(f.look.w>0.f) {
+        // It is close enough there to see that light creeps round a limb into the fur: its own shade has
+        // a wide soft edge.
+        float3 q=p+N*.0060f+f.light.xyz*.0050f, A=normalize(cross(float3(0,1,0),f.light.xyz))*.0075f, B=cross(f.light.xyz,A);
+        float own=.2f*(visibility(q,f,shadows)+visibility(q+A,f,shadows)+visibility(q-A,f,shadows)+visibility(q+B,f,shadows)+visibility(q-B,f,shadows));
+        direct=mix(direct,own*(.72f+.28f*direct),f.look.w*.85f);
+    }
     l.sun=f.sun.xyz*direct;
     // Violet dusk on russet hair would turn it crimson, so less of the sky's colour reaches it.
     // At night it keeps more of what light there is, as the forepaws do, or it is lost on the bark.
@@ -106,8 +112,9 @@ inline float3 furLight(FurPlace h,float3 base,float3 p,SquirrelLight l,constant 
     float rim=saturate(1.f-abs(dot(h.out,h.view))*1.25f);
     float through=pow(saturate(dot(-h.view,L)*.5f+.5f),5.f)*rim;
     float3 deepened=mix(base*.5f,sqrt(base)*base,.6f);
-    float3 c=base*l.sun*(across*facing*mix(.45f,1.f,facing))*h.deep;
-    c+=l.sun*(one*.022f+base*two*.26f)*(facing*h.deep);
+    float3 c=base*l.sun*(across*facing*mix(.55f,.90f,facing))*h.deep;
+    // The first shine is pale but never white: the hair is thin and the next one shows through it.
+    c+=l.sun*(one*(sqrt(base)*.030f)+base*two*.20f)*(facing*h.deep);
     // Light that has been through its neighbours comes back in a deeper colour.
     c+=deepened*l.sun*((1.f-h.deep)*.16f*facing+through*2.4f*mix(.3f,1.f,h.t)*h.thin);
     float3 soft=normalize(h.out+h.way*(.35f*dot(h.way,h.view)));

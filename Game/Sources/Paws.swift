@@ -11,6 +11,7 @@ import simd
 /// Every triangle carries one material, so interpolating `position.w` is safe:
 /// 2 skin under fur, 3 claw, 4 bare pad. `normal.w` is how open the place is. `uv.x` holds two bones
 /// and the share of the second, `uv.y` runs 0 shoulder, 1 elbow, 2 wrist, 3 knuckles, 4 finger tip.
+/// On skin `uvAux` is its place on the arm laid out straight, see `laid`.
 /// On claws `uvAux.x` runs round and `uvAux.y` from root to point.
 enum Paws {
     typealias V = SIMD3<Float>
@@ -171,6 +172,35 @@ enum Paws {
         return made
     }
 
+    /// The arm laid out straight, for the coat drawn on its skin: across, out of its back, and along
+    /// from the shoulder to the finger tips. Neighbouring bones run into each other softly.
+    private static let chart: [(a: V, b: V, way: V, side: V, from: V)] = {
+        func bone(_ a: V, _ b: V, _ from: V) -> (a: V, b: V, way: V, side: V, from: V) {
+            let way = unit(b-a)
+            return (a,b,way,unit(simd_cross(way,V(0,0,1))),from)
+        }
+        let one = simd_distance(shoulder,elbow), two = one+simd_distance(elbow,wrist), three = two+simd_distance(wrist,crown)
+        var all = [bone(flank,shoulder,V(0,0,-simd_distance(flank,shoulder))),bone(shoulder,elbow,.zero),bone(elbow,wrist,V(0,0,one)),
+                   bone(wrist,crown,V(0,0,two))]
+        for d in digits {all.append(bone(d.knuckle,d.knuckle+d.heading*18,V(d.knuckle.x,d.knuckle.z-crown.z,three+d.knuckle.y-crown.y)))}
+        return all
+    }()
+    private static func laid(_ p: V) -> V {
+        var sum = V.zero, all: Float = 0
+        for l in chart {
+            let line = l.b-l.a, t = min(1,max(0,simd_dot(p-l.a,line)/simd_length_squared(line)))
+            let d = simd_length_squared(p-l.a-line*t)+0.4, w = 1/(d*d*d), q = p-l.a
+            sum += (l.from+V(simd_dot(q,l.side),simd_dot(q,simd_cross(l.side,l.way)),simd_dot(q,l.way)))*w
+            all += w
+        }
+        return sum/all
+    }
+    /// Two of its lengths in one number, a hundredth of a unit apart.
+    private static func paired(_ q: V) -> Float {
+        func step(_ v: Float) -> Float {min(4095,max(0,((v+20.48)*100).rounded()))}
+        return step(q.x)+4096*step(q.y)
+    }
+
     // MARK: - Shape
 
     private static func fingers(_ p: V) -> Float {
@@ -181,7 +211,7 @@ enum Paws {
             var t = cone(p,f.knuckle,f.middle,1.34*r,1.12*r)
             t = smin(t,cone(p,f.middle,f.last,1.12*r,0.96*r),0.6)
             t = smin(t,cone(p,f.last,f.pad,0.98*r,1.04*r),0.6)
-            t = smin(t,sphere(p,f.middle+V(0,0,0.05),1.19*r),0.9)
+            t = smin(t,sphere(p,f.middle+V(0,0,0.03),1.13*r),0.9)
             t = smin(t,ellipsoid(p,f.pad+V(0,0,-0.10),V(1.12,1.22,1.04)*r),0.6)
             d = min(d,t)
         }
@@ -208,8 +238,8 @@ enum Paws {
         d = smin(d,ellipsoid(p,elbow+way*9.5-V(0,0,0.5),V(5.0,10.5,5.2)*girth),4)
         // The point of the elbow stands out behind.
         d = smin(d,sphere(p,elbow-way*1.8+up*0.8,4.0*girth),2.2)
-        d = smin(d,cone(p,elbow,shoulder,5.4*girth,7.6*girth),4)
-        return smin(d,cone(p,shoulder,flank,7.6*girth,8.4*girth),6)
+        d = smin(d,cone(p,elbow,shoulder,4.9*girth,5.9*girth),4)
+        return smin(d,cone(p,shoulder,flank,5.9*girth,6.6*girth),6)
     }
     private static func distance(_ p: V) -> Float {
         smin(smin(palm(p),fingers(p),0.9),arm(p),2.6)
@@ -324,9 +354,9 @@ enum Paws {
         func vertex(_ i: Int, _ pad: Bool) -> UInt32 {
             if let made = known[i*2+(pad ? 1 : 0)] {return made}
             let p = net.points[i], n = net.normals[i], at = Self.place(p)
-            let made = UInt32(mesh.vertices.count)
+            let made = UInt32(mesh.vertices.count), flat = laid(p)
             mesh.vertices.append(OakVertex(place(p)*scale,place(n),SIMD2(at.packed,at.along),material:pad ? 4 : 2,
-                                           occlusion:openness(p,n),aux:SIMD2(0.5+0.5*noise(p*0.45),0)))
+                                           occlusion:openness(p,n),aux:SIMD2(paired(flat),flat.z)))
             known[i*2+(pad ? 1 : 0)] = made
             return made
         }
@@ -367,14 +397,18 @@ enum Paws {
     // MARK: - Coat
 
     private static func srgb(_ r: Float, _ g: Float, _ b: Float) -> V {V(r,g,b)/255}
-    /// A lock of three hairs, as `Strand` in Fur.h has it. `long` ones lie on the arm and have more
-    /// joints than those of the hand and the fingers.
+    /// Small tufts that stand out of the coat, as `Strand` in Fur.h has them. The coat itself is drawn on
+    /// the skin (Coat.ktx); a tuft is a narrow strip of Locks.ktx, some fifteen hairs wide. They give the
+    /// coat its depth and break its outline. `long` ones lie on the arm and have more joints than those of
+    /// the hand and the fingers.
     struct Coat {var short: [SquirrelRig.Strand] = [], long: [SquirrelRig.Strand] = []}
+    /// The widest tuft, in metres: ArmCorner in Arms.h.
+    static let widest: Float = 0.0016
     static func coat(side: Float) -> Coat {
         let net = skin
         var random = Random(state:side > 0 ? 0x5C1_0B5 : 0xA11_CE5)
         let places = net.points.map {place($0)}
-        // Locks to a square millimetre from shoulder to finger tip.
+        // Tufts to a square unit from shoulder to finger tip.
         func table(_ v: [Float], _ a: Float) -> Float {
             let x = min(3.999,max(0,a)), i = Int(x)
             return mix(v[i],v[i+1],x-Float(i))
@@ -387,7 +421,7 @@ enum Paws {
             // The cut faces where the two nets meet lie inside the arm.
             let middle = (net.points[a]+net.points[b]+net.points[c])/3
             let inside = distance(middle) < -0.3
-            total += inside ? 0 : area*table([3.1,5.3,8.7,13.8,17.5],along)*(along < 0.01 ? 0.7 : 1)
+            total += inside ? 0 : area*table([0.60,1.05,1.9,3.0,3.6],along)*(along < 0.01 ? 0.5 : 1)
             sums.append(total)
         }
         struct Lock {var strand: SquirrelRig.Strand; var along: Float}
@@ -404,65 +438,40 @@ enum Paws {
             let at = place(p), a = at.along
             if bare(p,n,a) {continue}
             let f = flow(p), way = unit(f-n*simd_dot(f,n),f), across = simd_cross(n,way)
-            // Fine locks inside broad ones. Both gather their hairs only at the tips.
-            func middle(_ size: Float, _ salt: Int32) -> (V,Float) {
-                let u = p/size, base = u.rounded(.down)
-                var near = V.zero, best = Float.infinity, own: Float = 0
-                for x in -1...1 {for y in -1...1 {for z in -1...1 {
-                    let cell = base+V(Float(x),Float(y),Float(z)), a = Int32(cell.x) &+ salt, b = Int32(cell.y), e = Int32(cell.z)
-                    let m = cell+V(hash(a,b,e),hash(a &+ 91,b,e),hash(a,b &+ 57,e)), d = simd_length_squared(m-u)
-                    if d < best {(best,near,own) = (d,m,hash(a,b,e &+ 33))}
-                }}}
-                let pull = (near-u)*size
-                return (pull-n*simd_dot(pull,n),own)
-            }
-            let size = table([3.4,2.7,1.5,0.9,0.7],a)
-            let (small,own) = middle(size,0), (broad,ownBroad) = middle(size*3.0,400)
-            let stray = random.next() > 0.93
-            var reach = table([5.6,5.4,2.9,1.75,1.15],a)*(0.58+0.52*random.next())*(0.88+0.24*own)
-            if stray {reach *= 1.22}
-            // Long loose hair behind the elbow.
-            reach *= 1+0.35*exp(-(a-0.95)*(a-0.95)*18)
-            let lift = table([0.30,0.27,0.17,0.17,0.20],a)*(0.45+1.1*random.next())*(stray ? 1.9 : 1)
-            let loose = table([0.13,0.13,0.12,0.14,0.16],a)
-            let lean = unit(way+n*lift+across*((own-0.5)*0.36+(ownBroad-0.5)*0.40)+V(random.signed(),random.signed(),random.signed())*loose)
-            let hold = table([0.66,0.62,0.44,0.28,0.20],a)
-            var tip = lean*reach+small*hold+broad*(hold*0.42*min(1,reach/6))
+            // Length and lean change over a few millimetres, not from tuft to tuft.
+            let swirl = noise(p*0.21+V(7,3,1)), long_ = noise(p*0.27+V(1,9,4)), up = noise(p*0.33+V(5,2,8))
+            let stray = random.next() > 0.92
+            var reach = table([4.6,4.4,2.7,1.6,1.05],a)*(1+0.28*long_)*(0.86+0.28*random.next())
+            // Longer and looser behind the elbow, and a small ruffle where the wrist bends.
+            let elbow_ = exp(-(a-0.95)*(a-0.95)*18), wrist_ = exp(-(a-2)*(a-2)*60)
+            reach *= 1+0.30*elbow_+0.12*wrist_
+            if stray {reach *= 1.25}
+            let lift = table([0.17,0.16,0.13,0.13,0.15],a)*(1+0.75*up+0.7*elbow_+0.6*wrist_)*(0.7+0.6*random.next())*(stray ? 1.7 : 1)
+            let lean = unit(way+n*lift+across*(swirl*0.26+random.signed()*0.09))
+            var tip = lean*reach
             // Hair is pressed flat along the bark. It does not grow into it.
             let end = p+tip
             if end.z < 0.15 {tip.z += min(0.15-end.z,reach*0.8)}
 
-            // Dark root, red-brown band, pale tip; browner and darker towards the claws.
-            let hand = ramp(1.6,3.5,a), mottle = noise(p*0.14)*0.6+noise(p*0.40)*0.4
-            var root = mix(srgb(72,54,45),srgb(58,44,37),hand)
-            var far = mix(mix(srgb(122,92,74),srgb(133,96,73),ramp(0.4,1.6,a)),srgb(114,88,72),hand)
-            // Warmer over the forearm, greyer on the inner side.
-            far = mix(far,srgb(196,160,122),0.55*ramp(-0.15,-0.8,n.z)*ramp(2.0,0.9,a))
-            // No two locks have quite the same brown: some are nearer to rust, some to grey.
-            far = mix(far,ownBroad > 0.5 ? srgb(134,86,62) : srgb(118,99,84),abs(ownBroad-0.5)*1.1)
-            let shade = 1+(own-0.5)*0.34+(ownBroad-0.5)*0.30+mottle*0.22+random.signed()*0.12
-            let pick = random.next()
-            if pick < 0.16 {far = mix(far,root,0.60)}
-            else if pick > 0.82 {far = mix(far,srgb(198,172,146),0.55);root = mix(root,far,0.25)}
-            far *= shade
-            root *= shade
+            let (root,far) = dye(a,across:n.z)
+            let shade = 1+random.signed()*0.10
             let o = octahedron(V(n.x*side,n.y,n.z))
-            let foot = V((p.x-n.x*0.12)*side,p.y-n.y*0.12,p.z-n.z*0.12)*scale/SquirrelRig.room
+            let foot = V((p.x-n.x*0.10)*side,p.y-n.y*0.10,p.z-n.z*0.10)*scale/SquirrelRig.room
             let way_ = V(tip.x*side,tip.y,tip.z)*scale/SquirrelRig.reach
             func whole(_ v: Float) -> Int16 {Int16((min(1,max(-1,v))*32767).rounded())}
             func byte(_ v: Float) -> UInt32 {UInt32(min(255,max(0,(v*255).rounded())))}
             func turn(_ v: Float) -> UInt16 {UInt16(UInt8(bitPattern:Int8((min(1,max(-1,v))*127).rounded())))}
-            let width = table([0.20,0.27,0.26,0.21,0.16],a)*(0.72+0.56*random.next())*scale
-            let arch = reach*(0.05+0.09*random.next())*scale
+            let width = table([0.66,0.62,0.48,0.37,0.28],a)*(0.80+0.40*random.next())*scale
+            let arch = reach*(0.03+0.05*random.next())*scale
             // A hair near a joint takes the bend of the skin its tip lies on.
             let there = place(p+tip)
             let tipShare = there.first == at.first && there.second == at.second ? there.share
                 : there.first == at.second ? 1-(there.second == at.first ? there.share : 0) : at.share
             let strand = SquirrelRig.Strand(x:whole(foot.x),y:whole(foot.y),z:whole(foot.z),normal:turn(o.x)|turn(o.y)<<8,
-                tipX:whole(way_.x),tipY:whole(way_.y),tipZ:whole(way_.z),width:UInt16(min(65535,max(0,width/SquirrelRig.widest*65535))),
+                tipX:whole(way_.x),tipY:whole(way_.y),tipZ:whole(way_.z),width:UInt16(min(65535,max(0,width/widest*65535))),
                 bones:UInt32(at.first)|UInt32(at.second)<<5|(byte(at.share)>>1)<<10|(byte(tipShare)>>1)<<17|(byte(arch/SquirrelRig.highest)>>3)<<24|(stray ? 1 : 0)<<30,
-                root:byte(root.x)|byte(root.y)<<8|byte(root.z)<<16|byte(openness(p,n))<<24,
-                tip:byte(far.x)|byte(far.y)<<8|byte(far.z)<<16|byte(random.next())<<24)
+                root:byte(root.x*shade)|byte(root.y*shade)<<8|byte(root.z*shade)<<16|byte(openness(p,n))<<24,
+                tip:byte(far.x*shade)|byte(far.y*shade)<<8|byte(far.z*shade)<<16|byte(random.next())<<24)
             if a < 2.05 {long.append(Lock(strand:strand,along:a))} else {short.append(Lock(strand:strand,along:a))}
         }
         // From the claws back to the shoulder: each hair lies over the ones before it.
@@ -470,6 +479,15 @@ enum Paws {
             list.enumerated().sorted {($0.element.along,$0.offset) > ($1.element.along,$1.offset)}.map(\.element.strand)
         }
         return Coat(short:ordered(short),long:ordered(long))
+    }
+    /// The hair's colour near the root and further out: red-brown on the arm, browner and darker towards the
+    /// claws, paler on the inner side. armDye in Arms.h is the same for the coat on the skin.
+    private static func dye(_ a: Float, across: Float) -> (V,V) {
+        let hand = ramp(1.75,3.3,a)
+        let root = mix(srgb(66,47,38),srgb(48,38,33),hand)
+        var far = mix(srgb(140,88,64),srgb(92,68,55),hand)
+        far = mix(far,srgb(168,142,116),0.55*ramp(-0.15,-0.8,across)*ramp(2.0,0.9,a))
+        return (root,far)
     }
     private static func octahedron(_ d: V) -> SIMD2<Float> {
         var p = SIMD2(d.x,d.y)/(abs(d.x)+abs(d.y)+abs(d.z))

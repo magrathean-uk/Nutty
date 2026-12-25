@@ -133,9 +133,9 @@ struct ArmPose {
         let beside = V(chest.z,0,-chest.x)*side
         // In a narrow gap the other hand may stand right under the chin. This shoulder makes room for it.
         let other = Climb.wrap((side < 0 ? f.right : f.left).x-body)*Course.radius*side
-        let apart = 0.021+0.5*(max(0,other+0.0105)+max(0,other+0.0155))
-        var root = chest*(f.feedback.y+0.037)+axis*(eye.y-0.030)+beside*apart
-        var pole = beside*0.75-axis*0.55+chest*0.42
+        let apart = 0.034+0.5*(max(0,other+0.0105)+max(0,other+0.0155))
+        var root = chest*(f.feedback.y+0.037)+axis*(eye.y-0.046)+beside*apart
+        var pole = beside*1.45-axis*0.30+chest*0.26
         var air = f.skyShift.w
         if air > 0 {
             // The hands of a squirrel that jumps off stay out in front, where it sees them, as soon as
@@ -194,7 +194,10 @@ struct ArmPose {
         }
 
         let ribs = air > 0 ? simd_normalize(simd_mix(-axis,-V(f.look.x,f.look.y,f.look.z),V(repeating:air))) : -axis
-        bones.append(Segment(a:root+(ribs*0.036+beside*0.006),b:root,up:simd_normalize(chest+axis*0.2)))
+        // It runs on from the upper arm, but never inwards, where the other arm is.
+        var on = simd_normalize(root-elbow)+ribs*0.45
+        on += beside*(0.12-min(0,simd_dot(on,beside)))
+        bones.append(Segment(a:root+simd_normalize(on)*0.036,b:root,up:simd_normalize(chest+axis*0.2)))
 
         // Hair trails behind the swing. When the hand stops it swings on, twice, and is still.
         let since = max(0,(0.128-ahead)/Climb.Tuning.climbSpeed)
@@ -234,13 +237,16 @@ struct ArmPose {
 
 /// The squirrel's own arms, seen through its eyes.
 final class ArmsModel: ScenePart {
-    private static let copies = 4, batch = 64
+    private static let copies = 16, batch = 64
     private let skins: [GpuMesh]
     private let short, long: [MTLBuffer]
     private let counts: [(short: Int, long: Int)]
     private let ribbons: [Int:MTLBuffer]
     private let shade, shadeOrder: MTLBuffer
-    private let hair, contact: MTLRenderPipelineState
+    private let fur, hair, contact: MTLRenderPipelineState
+    private let locks: MTLTexture
+    /// How many of a skin's indices are skin with a coat. Pads and claws come after them.
+    private let coated: [Int]
     /// A few copies in turn, so that a picture still being drawn keeps its own.
     private let rigs: [[MTLBuffer]]
     private var turn = 0
@@ -263,12 +269,19 @@ final class ArmsModel: ScenePart {
                 lock.withLock {meshes[i-2] = made}
             }
         }
+        coated = meshes.indices.map {i in
+            let all = meshes[i].indices, list = meshes[i].vertices
+            let corners = stride(from:0,to:all.count,by:3).map {Array(all[$0..<$0+3])}
+            let skin = corners.filter {list[Int($0[0])].position.w == 2}
+            meshes[i].indices = (skin+corners.filter {list[Int($0[0])].position.w != 2}).flatMap {$0}
+            return skin.count*3
+        }
         skins = try meshes.map {try GpuMesh(kit.device,$0,label:"Skin of an arm")}
         short = try coats.map {try kit.buffer($0.short,"Hair of a hand")}
         long = try coats.map {try kit.buffer($0.long,"Hair of an arm")}
         counts = coats.map {($0.short.count,$0.long.count)}
         var made: [Int:MTLBuffer] = [:]
-        for steps in [2,3,4] {
+        for steps in [2,3] {
             var list: [UInt16] = []
             for i in 0..<Self.batch {for k in 0..<steps {
                 let a = UInt16(i*2*(steps+1)+k*2)
@@ -285,12 +298,15 @@ final class ArmsModel: ScenePart {
         }}
         shadeOrder = try kit.buffer(order,"Shade of a hand")
         shade = try kit.buffer([SIMD4<Float>.zero],"Nothing")
-        hair = try kit.pipeline("armHairVertex","armHairPixel",blended:true)
+        fur = try kit.pipeline("armFurVertex","armFurPixel")
+        hair = try kit.pipeline("armHairVertex","armHairPixel")
+        locks = try kit.texture("Locks")
         contact = try kit.pipeline("armShadeVertex","armShadePixel",blended:true)
         thin = kit.device.supportsFamily(.apple8) ? 1 : 2
         rigs = try (0..<Self.copies).map {_ in try sides.map {_ in try kit.buffer([SIMD4<Float>](repeating:.zero,count:ArmPose.rows),"Bones of an arm")}}
     }
-    var pipelines: [MTLRenderPipelineState] {[hair,contact]}
+    var pipelines: [MTLRenderPipelineState] {[fur,hair,contact]}
+    var textures: [Int:MTLTexture] {[19:locks]}
     var buffers: [MTLBuffer] {skins.flatMap(\.buffers)+short+long+ribbons.values+[shade,shadeOrder]+rigs.flatMap {$0}}
 
     /// `shown` below one lets them go grain by grain as the camera leaves the head. `colour` is the
@@ -311,7 +327,12 @@ final class ArmsModel: ScenePart {
         }
         for i in 0...1 {
             e.mesh(skins[i].vertices,offset:0,place:place(i),wind:rigs[turn][i])
-            e.indexed(skins[i].indices,count:skins[i].count,type:.uint32,offset:0,base:0)
+            e.indexed(skins[i].indices,count:skins[i].count-coated[i],type:.uint32,offset:coated[i]*4,base:0)
+        }
+        e.pipeline(fur)
+        for i in 0...1 {
+            e.mesh(skins[i].vertices,offset:0,place:place(i),wind:rigs[turn][i])
+            e.indexed(skins[i].indices,count:coated[i],type:.uint32,offset:0,base:0)
         }
         let (across,along) = Self.patch
         if frame.skyShift.w < 1 {
@@ -324,7 +345,7 @@ final class ArmsModel: ScenePart {
         e.pipeline(hair)
         let pass = max(thin,Int((1500/Float(height)).rounded(.down)))
         for i in 0...1 {
-            for (list,count,steps) in [(short[i],counts[i].short,2),(long[i],counts[i].long,4)] {
+            for (list,count,steps) in [(short[i],counts[i].short,2),(long[i],counts[i].long,3)] {
                 let drawn = (count+pass-1)/pass
                 e.mesh(list,offset:0,place:place(i,F4(Float(steps),Float(pass),pow(Float(pass),0.9),Float(height)),count),wind:rigs[turn][i])
                 e.indexed(ribbons[steps]!,count:Self.batch*steps*6,type:.uint16,offset:0,base:0,instances:(drawn+Self.batch-1)/Self.batch)

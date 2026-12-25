@@ -96,9 +96,9 @@ enum SquirrelRig {
         var steps: (near: Int, far: Int) {
             switch self {
             case .whiskers: (7,5)
-            case .trunk, .head: (4,3)
+            case .trunk, .head: (4,2)
             case .leftArm, .rightArm, .leftLeg, .rightLeg: (3,2)
-            default: (5,4)
+            default: (5,3)
             }
         }
         /// Out of the middle of a bone, in its own directions, to the middle of the tuft.

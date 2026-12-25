@@ -319,7 +319,7 @@ enum Tail {
 /// into the next of a few copies of the rig, so that a frame still being drawn keeps its own.
 final class SquirrelModel {
     private typealias Rig = SquirrelRig
-    private static let copies = 4, batch = 64
+    private static let copies = 16, batch = 64
     private let vertices, indices, strands: MTLBuffer
     /// Triangles along 64 hairs of so many steps, the same for every batch.
     private let ribbons: [Int:MTLBuffer]
@@ -423,8 +423,7 @@ final class SquirrelModel {
         // Hairs are to be about a pixel wide. Where they would be finer, as in play or in a small
         // window, fewer and wider ones cover the same.
         let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
-        let pass = max(thin,Int((0.52/(0.000080*scale)).rounded(.up))), near = scale > 5000
-        let wider = pow(Float(pass),0.95)
+        let near = scale > 5000
         e.pipeline(hair)
         let order = Rig.Tuft.allCases.sorted {
             func far(_ t: Rig.Tuft) -> Float {
@@ -435,8 +434,17 @@ final class SquirrelModel {
             return far($0) > far($1)
         }
         for tuft in order {
-            let range = tufts[tuft.rawValue], steps = near ? tuft.steps.near : tuft.steps.far
-            let pass = tuft == .whiskers ? 1 : pass, wider = tuft == .whiskers ? max(1,0.5/(0.0001*scale)) : wider
+            // The first third of a coat is the wool below its guard hairs. From afar the hair drawn on the
+            // skin does for it. The tail has no such skin.
+            var range = tufts[tuft.rawValue]
+            let steps = near ? tuft.steps.near : tuft.steps.far
+            if !near && !tuft.isTail && tuft != .whiskers {
+                let wool = range.count*3/10
+                range = (range.offset+wool*MemoryLayout<Rig.Strand>.stride,range.count-wool)
+            }
+            let fine: Float = near ? 0.52 : tuft.isTail ? 0.7 : 0.8
+            let pass = tuft == .whiskers ? 1 : max(thin,Int((fine/(0.000080*scale)).rounded(.up)))
+            let wider = tuft == .whiskers ? max(1,0.5/(0.0001*scale)) : pow(Float(pass),near ? 0.95 : 0.88)
             let drawn = (range.count+pass-1)/pass
             e.mesh(strands,offset:range.offset,place:Placement(origin:F4(0,0,0,shown),
                    spin:F4(Float(steps),Float(pass),wider,Float(height)),part:[5,0,UInt32(range.count),0]),wind:rigs[turn])

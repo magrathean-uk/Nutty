@@ -61,7 +61,7 @@ inline Raster armPlace(Vertex v,constant Frame& f,uint object,device const float
     return o;
 }
 
-// Claws, pads and the skin under the coat: kinds 2 to 4.
+// Claws and pads, kinds 3 and 4. The skin with its coat has a pipeline of its own below.
 inline void armSurface(thread Surface& s,Raster i,constant Frame& f,texture2d<float> coat) {
     if(i.kind==3) {
         // Horn: brown and a little clear at the root, all but black along the hook.
@@ -77,13 +77,6 @@ inline void armSurface(thread Surface& s,Raster i,constant Frame& f,texture2d<fl
         s.rough=.62f;
         return;
     }
-    // Hair below hair: the roots of the coat, in shade.
-    float fine=squirrelNoise(i.local*float3(5200.f,900.f,5200.f))*.6f+squirrelNoise(i.local*float3(2100.f,420.f,2100.f))*.4f;
-    float3 base=mix(float3(.064f,.038f,.024f),float3(.050f,.030f,.020f),smoothstep(1.9f,3.6f,i.rim));
-    base=mix(base,dot(base,float3(.25f,.62f,.13f))*float3(1.15f,1.02f,.72f),.7f*reddening(f));
-    s.base=base*(.60f+.80f*fine);
-    s.ao*=.62f;
-    s.rough=.9f;
 }
 // Rain gets under the coat last.
 inline void armWet(thread Surface& s,thread Wetness& w,Raster i,constant Frame& f,texture2d<float> coat) {
@@ -122,18 +115,17 @@ inline ArmLock armLock(Strand s,float t,constant Frame& f,uint object,device con
     o.p=p;
     return o;
 }
-// A lock is a ribbon that faces the eye. This is one of its corners; `half_` and `drawn` are half
-// its width as it is and with the soft edge, in pixels.
-struct ArmCorner { ArmLock lock; float3 p, view; float half_, drawn; };
+// A tuft is a strip that faces the eye. This is one of its corners; `drawn` is half its width in
+// pixels.
+struct ArmCorner { ArmLock lock; float3 p, view; float drawn; };
 inline ArmCorner armCorner(Strand s,float t,float side,float wider,float pixels,constant Frame& f,uint object,
                            device const float* radii,device const float4* rig) {
     ArmCorner c;
     c.lock=armLock(s,t,f,object,radii,rig);
     c.view=normalize(f.eyeTime.xyz-c.lock.p);
     float scale=pixels*.5f/(f.upY.w*max(.02f,dot(c.lock.p-f.eyeTime.xyz,f.look.xyz)));
-    float width=float(s.width)/65535.f*.0005f*wider*(1.f-.30f*f.weather.y);
-    c.half_=width*.5f*scale*mix(.72f,1.f,smoothstep(0.f,.3f,t))*(1.f-.45f*smoothstep(.45f,1.f,t));
-    c.drawn=c.half_+.75f;
+    float width=float(s.width)/65535.f*.0016f*wider*(1.f-.30f*f.weather.y);
+    c.drawn=width*.5f*scale;
     float3 p=c.lock.p+normalize(cross(c.lock.way,c.view))*(side*c.drawn/scale);
     if(f.skyShift.w<1.f) {
         uint a=s.bones&31;
@@ -143,16 +135,140 @@ inline ArmCorner armCorner(Strand s,float t,float side,float wider,float pixels,
     return c;
 }
 
+// MARK: Light and colour, the same for the coat on the skin and the tufts that stand out of it
+
+// squirrelLamps with the sun already worked out at the corner.
+inline SquirrelLight armLight(float direct,float3 p,constant Frame& f) {
+    SquirrelLight l;
+    l.sun=f.sun.xyz*direct;
+    float grey=dot(f.skylight.xyz,float3(.25f,.62f,.13f));
+    l.sky=mix(float3(grey)*float3(1.05f,1.f,.90f),f.skylight.xyz,.20f+.45f*f.skylight.w)*(1.f+1.1f*f.skylight.w*f.skylight.w);
+    l.ground=f.ground.xyz;
+    l.side=mix(l.sky*float3(.74f,.70f,.48f)+f.sun.xyz*.03f,l.sky,f.skylight.w);
+    l.wood=f.skyShift.w<.5f ? smoothstep(-.02f,.075f,length(p.xz)-f.feedback.y) : 1.f;
+    return l;
+}
+// A low sun or a violet sky must not turn russet into red. Rain darkens it.
+inline float3 armTint(float3 base,constant Frame& f) {
+    float grey=dot(base,float3(.25f,.62f,.13f));
+    base=mix(float3(grey),base,.60f)*.86f;
+    base=mix(base,grey*float3(1.40f,.98f,.55f),.70f*reddening(f));
+    return base*(1.f-.36f*f.weather.y);
+}
+inline float3 armFinish(float3 lit,constant Frame& f) {
+    if(f.skylight.w>0.f) {
+        lit*=1.f+.70f*f.skylight.w*f.skylight.w;
+        lit=mix(lit,dot(lit,float3(.21f,.72f,.07f))*float3(.78f,.98f,1.42f),.60f*f.skylight.w);
+    }
+    return finishLight(lit,f.ground.w);
+}
+// `Paws.dye` in Paws.swift. `inner` is 1 on the pale inner side.
+// Soft lighter and darker places, a few millimetres wide, by the place in the resting arm. Coat and tufts
+// ask the same, or the tufts would stand out as spots.
+inline float armMottle(float3 rest) {
+    return .58f+.62f*squirrelNoise(rest*float3(300.f,170.f,300.f)+3.f)+.30f*squirrelNoise(rest*float3(900.f,420.f,900.f)+11.f);
+}
+struct ArmDye { float3 root, far; };
+inline ArmDye armDye(float along,float inner) {
+    float hand=smoothstep(1.75f,3.3f,along);
+    ArmDye d;
+    d.root=mix(float3(66,47,38),float3(48,38,33),hand)/255.f;
+    d.far=mix(float3(140,88,64),float3(92,68,55),hand)/255.f;
+    d.far=mix(d.far,float3(168,142,116)/255.f,.55f*inner*smoothstep(2.f,.9f,along));
+    return d;
+}
+// The way the hair lies in the resting arm, from the shoulder to the claws. Chart in Paws.swift.
+inline float3 armFlow(uint bone,float along,float side) {
+    constexpr float3 upper=float3(.551f,.742f,-.382f), fore=float3(-.202f,.949f,-.242f), hand=float3(-.036f,.983f,-.184f);
+    constexpr float heading[4]={-.42f,-.12f,.15f,.47f};
+    float3 way=mix(mix(upper,fore,smoothstep(.8f,1.2f,along)),hand,smoothstep(1.8f,2.2f,along));
+    if(bone>2 && bone<15) {float a=heading[(bone-3)/3];way=float3(sin(a),cos(a),-.12f);}
+    return normalize(way*float3(side,1,1));
+}
+
+// MARK: The coat on the skin
+
+struct ArmFurRaster {
+    float4 clip [[position]];
+    float3 world;
+    float3 normal;
+    float3 way;
+    // The arm laid out straight, in millimetres: across, out of its back, along.
+    float3 chart;
+    half3 root, far;
+    // How far the skin faces sideways on the chart, how open the place is, and the sun on it.
+    half turned, open, direct;
+    float shown [[flat]];
+};
+vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],device const float* radii [[buffer(3)]],
+                                 device const float4* rig [[buffer(4)]],
+                                 texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
+                                 texture3d<float> field [[texture(8)]],uint i [[vertex_id]]) {
+    Vertex v=vertices[i];
+    Raster r=armPlace(v,f,at.part.x,radii,rig);
+    ArmFurRaster o;
+    float side=at.part.x==1 ? -1.f : 1.f, along=v.uv.y;
+    float packed=floor(v.uv.x);
+    uint bone=uint(fmod(packed,32.f));
+    o.clip=r.clip;
+    o.world=r.world;
+    o.normal=r.normal.xyz;
+    o.way=squirrelTurn(squirrelBone(v.uv.x,rig),armFlow(bone,along,side));
+    float high=floor(v.uv.z/4096.f);
+    o.chart=float3(v.uv.z-high*4096.f,high,0)*.0125f-float3(25.6f,25.6f,0);
+    o.chart.z=v.uv.w*1.25f;
+    // The chart's sideways axis turns with the upper arm.
+    float3 beside=normalize(mix(float3(.80f*side,-.60f,0),float3(side,0,0),smoothstep(.8f,1.2f,along)));
+    o.turned=half(abs(dot(v.n.xyz,beside)));
+    float shade=armMottle(v.p.xyz);
+    ArmDye d=armDye(along,smoothstep(-.15f,-.8f,v.n.z));
+    o.root=half3(armTint(squirrelColour(d.root)*shade,f));
+    o.far=half3(armTint(squirrelColour(d.far)*shade,f));
+    o.open=half(v.n.w);
+    o.direct=half(underCrown(o.world,f,sky,field)*visibility(o.world+o.normal*.0045f+f.light.xyz*.0035f,f,shadows));
+    o.shown=at.origin.w;
+    return o;
+}
+fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
+                           texture2d<float> coat [[texture(5)]]) {
+    squirrelArrive(i.clip,i.shown);
+    float3 N=normalize(i.normal), V=normalize(f.eyeTime.xyz-i.world);
+    // One picture for the back of the arm and one for its sides. Where they meet, the hair that lies
+    // higher is seen, so that neither is smeared into the other.
+    constexpr float2 size=1.f/float2(16.f,24.f);
+    float4 a=coat.sample(tile,i.chart.xz*size), b=coat.sample(tile,(i.chart.yz+float2(5.3f,9.1f))*size);
+    float w=smoothstep(-.22f,.22f,float(i.turned)-.707f+(b.a+.5f*b.r-a.a-.5f*a.r)*.16f);
+    float4 hair=mix(a,b,w);
+    float t=hair.a, tone=hair.r, own=hair.b;
+    float3 T=normalize(i.way-N*dot(i.way,N)), B=cross(N,T);
+    // Its tip stands up a little from the skin; its round side leans the light to left and right.
+    T=normalize(T+N*(.10f+.22f*t)+B*((own-.5f)*.16f));
+    float3 out=normalize(N+B*((hair.g-.5f)*.9f));
+    float3 base=mix(float3(i.root),float3(i.far),smoothstep(.12f,.72f,t));
+    // Some hairs are ticked with a pale tip and some are nearly black, as in every wild coat.
+    base=mix(base,base*1.7f+float3(.030f,.023f,.015f),smoothstep(.62f,.88f,own)*smoothstep(.40f,.80f,t));
+    base*=mix(.66f,1.f,smoothstep(.02f,.22f,own))*(.78f+.44f*fract(own*7.3f));
+    float wet=f.weather.y;
+    SquirrelLight l=armLight(float(i.direct),i.world,f);
+    float deep=saturate(1.65f*tone-.08f)*mix(.70f,1.f,smoothstep(0.f,.6f,t));
+    FurPlace h={T,out,V,t,deep*mix(.62f,1.f,float(i.open)),float(i.open)*mix(.60f,1.f,tone),own,.45f};
+    float3 lit=furLight(h,base,i.world,l,f);
+    if(wet>0.f)lit+=f.skylight.xyz*(wet*.030f*pow(saturate(1.f-abs(dot(T,normalize(V+f.upY.xyz)))),18.f)*t*tone);
+    return half4(half3(armFinish(lit,f)),1);
+}
+
+// MARK: Tufts
+
 struct ArmHairRaster {
     float4 clip [[position]];
     half3 colour;
-    float across;
-    float half_;
-    float t;
-    float own [[flat]];
+    float2 uv;
+    half t;
+    half away;
     float shown [[flat]];
 };
-// `at.spin` is the number of steps along a lock, how many to pass over for each one drawn, how much
+// `at.spin` is the number of steps along a tuft, how many to pass over for each one drawn, how much
 // wider that makes it, and the height of the picture in pixels. `at.part.z` is how many there are.
 vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],constant Frame& f [[buffer(1)]],
                                    constant Place& at [[buffer(2)]],device const float* radii [[buffer(3)]],
@@ -163,7 +279,8 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     ArmHairRaster o;
     o.clip=float4(0,0,-1,1);
     o.colour=0;
-    o.across=o.half_=o.t=o.own=0;
+    o.uv=0;
+    o.t=o.away=0;
     o.shown=at.origin.w;
     uint steps=uint(at.spin.x), row=2*(steps+1), number=(instance*64+i/row)*uint(at.spin.y);
     if(number>=at.part.z)return o;
@@ -173,54 +290,43 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     float3 root=squirrelMove(m,strandSigned(s.root[0],s.root[1],s.root[2])*.32f);
     float3 out=normalize(squirrelTurn(m,squirrelWay(float2(as_type<char2>(s.normal))/127.f)));
     float4 where=squirrelClip(root,f);
-    if(where.w<.012f || abs(where.x)>where.w*1.25f || where.y<-where.w*1.3f || dot(out,normalize(f.eyeTime.xyz-root))<-.26f)return o;
+    float facing=dot(out,normalize(f.eyeTime.xyz-root));
+    if(where.w<.012f || abs(where.x)>where.w*1.12f || where.y<-where.w*1.12f || facing<-.30f)return o;
     float t=float((i%row)/2)/float(steps), side=(i&1) ? 1.f : -1.f;
     ArmCorner c=armCorner(s,t,side,at.spin.z,at.spin.w,f,at.part.x,radii,rig);
     o.clip=squirrelClip(c.p,f);
-    o.across=side*c.drawn;
-    o.half_=c.half_;
-    o.t=t;
-    o.own=c.lock.own;
+    o.uv=float2((floor(c.lock.own*7.99f)+.5f+side*.46f)*.125f,t);
+    o.t=half(t);
+    // Seen from above a tuft is one with the coat. Seen from the side it is the outline.
+    o.away=half(smoothstep(.85f,.35f,facing));
 
     float3 N=c.lock.out;
-    SquirrelLight l=squirrelLamps(root+N*.003f,N,f,sky,shadows,field);
+    float direct=underCrown(root,f,sky,field)*visibility(root+N*.0045f+f.light.xyz*.0035f,f,shadows);
+    SquirrelLight l=armLight(direct,root,f);
     float3 near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
     float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
     float open=float(s.near>>24)/255.f;
-    float3 base=mix(near,far,smoothstep(.08f,.62f,t));
-    // A low sun or a violet sky must not turn russet into red.
-    float grey=dot(base,float3(.25f,.62f,.13f));
-    base=mix(float3(grey),base,.86f);
-    base=mix(base,grey*float3(1.40f,.98f,.55f),.80f*reddening(f));
-    base*=1.f-.36f*f.weather.y;
-    FurPlace h={c.lock.way,N,c.view,t,mix(.30f,1.f,smoothstep(0.f,.70f,t))*mix(.55f,1.f,open),open,c.lock.own,saturate(c.lock.long_*160.f)};
+    // It leaves the coat in the coat's own mean colour.
+    float3 base=armTint(mix(near,far,.55f+.45f*smoothstep(.1f,.7f,t)),f)*armMottle(strandSigned(s.root[0],s.root[1],s.root[2])*.32f);
+    FurPlace h={c.lock.way,N,c.view,t,mix(.74f,1.f,smoothstep(.1f,.7f,t))*mix(.62f,1.f,open),open*.85f,c.lock.own,.8f};
     float3 lit=furLight(h,base,c.p,l,f);
     // Water on the coat holds a cold line of sky.
-    if(f.weather.y>0.f)lit+=f.skylight.xyz*(f.weather.y*.10f*pow(saturate(1.f-abs(dot(c.lock.way,normalize(c.view+f.upY.xyz)))),6.f)*step(.62f,c.lock.own)*t);
-    if(f.skylight.w>0.f) {
-        lit*=1.f+.7f*f.skylight.w*f.skylight.w;
-        lit=mix(lit,dot(lit,float3(.21f,.72f,.07f))*float3(.72f,.98f,1.55f),.55f*f.skylight.w);
-    }
-    o.colour=half3(finishLight(lit,f.ground.w));
+    if(f.weather.y>0.f)lit+=f.skylight.xyz*(f.weather.y*.07f*pow(saturate(1.f-abs(dot(c.lock.way,normalize(c.view+f.upY.xyz)))),18.f)*step(.62f,c.lock.own)*t);
+    o.colour=half3(lit);
     return o;
 }
-fragment half4 armHairPixel(ArmHairRaster i [[stage_in]]) {
+fragment half4 armHairPixel(ArmHairRaster i [[stage_in]],constant Frame& f [[buffer(1)]],
+                            texture2d<float> locks [[texture(19)]]) {
     squirrelArrive(i.clip,i.shown);
-    // Hairs that part at the root and lean together at the tip, each with an end of its own: three,
-    // or five or seven where the lock is so near that three would be blades of grass.
-    float cover=0, tone=1;
-    int count=i.half_>4.4f ? 7 : i.half_>2.6f ? 5 : 3;
-    float pitch=count==7 ? .29f : count==5 ? .40f : .64f, fine=count==7 ? .135f : count==5 ? .185f : .30f;
-    for(int k=0;k<count;k++) {
-        float own=fract(i.own*(7.13f+3.71f*float(k))+.37f*float(k)), end=.70f+.30f*own;
-        float middle=(float(k-count/2)*pitch+(own-.5f)*pitch*.5f)*(1.f-.45f*i.t)+(own-.5f)*.35f*i.t*i.t;
-        float left=saturate((end-i.t)/end);
-        float thick=fine*sqrt(left)*i.half_;
-        float here=saturate(thick+.5f-abs(i.across-middle*i.half_))*saturate(thick*2.f+.25f)*step(.001f,left);
-        if(here>cover) {cover=here;tone=.66f+.62f*fract(own*13.7f);}
-    }
-    if(cover<.12f)discard_fragment();
-    return half4(i.colour*half(tone),half(cover));
+    float4 hair=locks.sample(leafSampler,i.uv);
+    // It grows out of the coat without a seam.
+    float cover=hair.a*smoothstep(.02f,.42f,float(i.t)+.30f*float(i.away));
+    // Coverage goes to the samples of the pixel, not into a blend: what is drawn behind it later still
+    // shows between the hairs.
+    if(cover<(f.feedback.w<0.f ? .10f : .5f))discard_fragment();
+    float3 c=float3(i.colour)*(.14f+1.62f*hair.r)*(.72f+.50f*fract(hair.b*7.3f)+.35f*smoothstep(.75f,.95f,hair.b));
+    // With one sample there is nothing to share out, and the picture must stay solid.
+    return half4(half3(armFinish(c,f)),f.feedback.w<0.f ? half(cover) : 1.h);
 }
 
 // MARK: Shade on the bark
