@@ -1727,6 +1727,25 @@ Collected for other kinds of tree, snow and animals. All are marked CC0 by their
 | `Sound/Animals/0208.wav` | [Sound 0208](https://bigsoundbank.com/UPLOAD/bwf-en/0208.wav) by Joseph Sardin, CC0 | Steps in snow | 3,381,270 | `2930dfe1989b89ecca6df926c5c52c923590b9b16c7e3b4ab8918a3dbd1537f4` |
 | `Sound/Animals/3363.wav` | [Sound 3363](https://bigsoundbank.com/UPLOAD/bwf-en/3363.wav) by Joseph Sardin, CC0 | Steps in snow | 4,380,074 | `4e1ac25a697a1ea7ef913ab21fba280683ca36a82156c62576551819b7896275` |
 
+### What was made on 25 December 2026
+
+Everything here is made by a tool in the repository from the CC0 scans of this register or from numbers alone. No photograph and no picture of somebody else is in the game.
+
+| In `Game/Assets` | Made from | By |
+| --- | --- | --- |
+| `Clouds.ktx` | Numbers. Two skies of cumulus with high ice clouds above, path traced once for six heights of the sun | [clouds/README.md](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/clouds/README.md), [clouds.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/clouds.sh) |
+| `Air.bin` | Numbers, after Hillaire 2020: what the air scatters at every height of the sun | [air.py](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/air.py) |
+| `Moon.bin` | Numbers: the places of its seas and craters | [moon.py](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/moon.py) |
+| `PinePlates`, `PineForm`, `PinePaper`, `PinePaperForm` | `Pine/pine_bark` | [pine-bark.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/pine-bark.sh) |
+| `BirchPaper`, `BirchForm`, `BirchMarks`, `CherrySkin` | `Birch/sakura_bark`, the oak's own scans for the black foot | [birch-bark.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/birch-bark.sh) |
+| `Ropes`, `Flakes`, `Blocks`, `Net`, `Young`, each with its form, and `Growths` | The oak and pine scans of this register, quilted anew. The lichens are numbers | [rinds.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/rinds.sh) |
+| `Twigs`, `TwigForm` | Numbers, path traced | [twigs.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/twigs.sh) |
+| `SnowForm` | `Snow/Snow014` | [twigs.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/twigs.sh) |
+| `RingWood.bin` | Numbers: nineteen trees grown towards the light where they stand | [ringwood.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/ringwood.sh) |
+| `FarStrip`, `FarSprays`, `FarOaks.bin` | `RingWood.bin`, the oak's scans | [farwood.py](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/farwood.py) |
+| `Squirrel.bin`, `Marten.bin` | Numbers: skin and every hair | [SquirrelBake.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/SquirrelBake.swift), [MartenBake.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/MartenBake.swift) |
+| `robin.wav`, `bee.wav`, `needles.wav`, `snow.wav` | `Sound/Animals`, by Joseph Sardin, CC0 | [animals.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/animals.sh) |
+
 ### Exact file register
 
 All paths are relative to `Assets/`. The file links return to the publisher. Keep each glTF beside its buffer and textures. The hashes describe the local originals, so a future publisher revision can be identified.
@@ -2600,6 +2619,35 @@ To rebake from the full source library use `Tools/prepare-assets.sh` with Xcode'
 ---
 
 ## Development checkpoint
+
+### 25 December 2026, day · a whole year in one wood
+
+The owner set the goal: build everything in the plans, real life first. Some thirty parts were made side by side, each in files of its own, and joined one after another.
+
+| What a player meets now | Where |
+| --- | --- |
+| Nothing appears in sight. The next tree stands there from the start, the wood round about does not change in a leap, trees are grown two ahead. | [RunLog.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/RunLog.swift), [pops.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/pops.sh), [hitch.sh](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/hitch.sh) |
+| Five kinds of tree: oak, Scots pine, silver birch, cherry, beech. Nine sorts of bark, lichens, hollows, rain tracks. Trees of a kind stand together. | `TreeKind` in [World.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/World.swift), [Pine.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Pine.swift), [Birch.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Birch.swift), [Cherry.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Cherry.swift), [RindModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/RindModel.swift) |
+| No trunk is straight. The wood bends in the shaders. The rules, the hands and the shade of the crown live on a straight trunk. | [TrunkLine.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/TrunkLine.swift), [TrunkFrame.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/TrunkFrame.swift) |
+| The trees round about are grown from trunk to twig, with every leaf on its stalk and a gap of sky between crowns. | [RingWood.cpp](https://github.com/magrathean-uk/Nutty/blob/main/Game/Tools/RingWood.cpp), [FarWoodModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/FarWoodModel.swift) |
+| A sky worked out from the air, path-traced clouds that drift and glow at dusk, a moon with its face. | [Sky.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Sky.h), [SkyModel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/SkyModel.swift) |
+| A sun that moves. Light under the crown is drawn as the sun sees it, in layers that sway. Rays trace the light of a tree while it is made, and the shade under the animal live. | [Dapple.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Dapple.swift), [Daylight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Daylight.swift), [Tracing.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Tracing.swift) |
+| A camera behind the scene: sun rays, soft glow, slow exposure, bright and dark held in one picture, HDR on a screen that has it. | [Lens.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Lens.swift), [Lens.h](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Lens.h) |
+| A year: spring buds, summer, autumn, snow, ice, fog and thaw, 450 m to a season. Wet bark, ice, moss, wet leaves and drifts let claws slide a little, gusts push. No heart is ever lost to them, and Options turns it off. | [Season.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Season.swift), [Winter.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Winter.swift), [Ascent.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Ascent.swift) |
+| A robin, a bumblebee, a second squirrel, a pine marten at dusk, each with its sound. | [Visitor.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Visitor.swift), [Robin.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Robin.swift), [Bee.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Bee.swift), [Voices.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Voices.swift) |
+| A leaner squirrel with a back of one piece, a bound that gathers and stretches, a leap in one long line. | [Squirrel.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Squirrel.swift), [Flight.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Flight.swift) |
+| Three paces, practice of a missed branch, what ended the run, 32 goals, records, eight coats. | [Options.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Options.swift), [Goals.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Goals.swift), [Records.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Records.swift), [Coats.swift](https://github.com/magrathean-uk/Nutty/blob/main/Game/Sources/Coats.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% | that morning, median |
+| --- | --- | --- | --- |
+| Through its eyes | 6.91 ms | 7.33 ms | 3.35 ms |
+| From behind | 7.60 ms | 8.00 ms | 3.91 ms |
+| Leap, through its eyes and from behind | 5.27 and 5.51 ms | 7.10 and 7.46 ms | 2.33 and 2.63 ms |
+| Start screen | 5.22 ms | 5.25 ms | 3.13 ms |
+
+The proof of the weather ran at all three paces on a machine with 32 cores: 960,000 climbs of the latest player that the rules allow, in the worst weather, without a heart lost.
+
+**Not known.** Heat, frame rate and battery on a phone. The picture costs about twice what it did in the morning, and bringing that down is in hand.
 
 ### 25 December 2026, night · the wood and the squirrel made anew
 

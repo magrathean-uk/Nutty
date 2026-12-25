@@ -1,5 +1,34 @@
 # Development checkpoint
 
+## 25 December 2026, day · a whole year in one wood
+
+The owner set the goal: build everything in the plans, real life first. Some thirty parts were made side by side, each in files of its own, and joined one after another.
+
+| What a player meets now | Where |
+| --- | --- |
+| Nothing appears in sight. The next tree stands there from the start, the wood round about does not change in a leap, trees are grown two ahead. | [RunLog.swift](Sources/RunLog.swift), [pops.sh](Tools/pops.sh), [hitch.sh](Tools/hitch.sh) |
+| Five kinds of tree: oak, Scots pine, silver birch, cherry, beech. Nine sorts of bark, lichens, hollows, rain tracks. Trees of a kind stand together. | `TreeKind` in [World.swift](Sources/World.swift), [Pine.swift](Sources/Pine.swift), [Birch.swift](Sources/Birch.swift), [Cherry.swift](Sources/Cherry.swift), [RindModel.swift](Sources/RindModel.swift) |
+| No trunk is straight. The wood bends in the shaders. The rules, the hands and the shade of the crown live on a straight trunk. | [TrunkLine.swift](Sources/TrunkLine.swift), [TrunkFrame.swift](Sources/TrunkFrame.swift) |
+| The trees round about are grown from trunk to twig, with every leaf on its stalk and a gap of sky between crowns. | [RingWood.cpp](Tools/RingWood.cpp), [FarWoodModel.swift](Sources/FarWoodModel.swift) |
+| A sky worked out from the air, path-traced clouds that drift and glow at dusk, a moon with its face. | [Sky.h](Sources/Sky.h), [SkyModel.swift](Sources/SkyModel.swift) |
+| A sun that moves. Light under the crown is drawn as the sun sees it, in layers that sway. Rays trace the light of a tree while it is made, and the shade under the animal live. | [Dapple.swift](Sources/Dapple.swift), [Daylight.swift](Sources/Daylight.swift), [Tracing.swift](Sources/Tracing.swift) |
+| A camera behind the scene: sun rays, soft glow, slow exposure, bright and dark held in one picture, HDR on a screen that has it. | [Lens.swift](Sources/Lens.swift), [Lens.h](Sources/Lens.h) |
+| A year: spring buds, summer, autumn, snow, ice, fog and thaw, 450 m to a season. Wet bark, ice, moss, wet leaves and drifts let claws slide a little, gusts push. No heart is ever lost to them, and Options turns it off. | [Season.swift](Sources/Season.swift), [Winter.swift](Sources/Winter.swift), [Ascent.swift](Sources/Ascent.swift) |
+| A robin, a bumblebee, a second squirrel, a pine marten at dusk, each with its sound. | [Visitor.swift](Sources/Visitor.swift), [Robin.swift](Sources/Robin.swift), [Bee.swift](Sources/Bee.swift), [Voices.swift](Sources/Voices.swift) |
+| A leaner squirrel with a back of one piece, a bound that gathers and stretches, a leap in one long line. | [Squirrel.swift](Sources/Squirrel.swift), [Flight.swift](Sources/Flight.swift) |
+| Three paces, practice of a missed branch, what ended the run, 32 goals, records, eight coats. | [Options.swift](Sources/Options.swift), [Goals.swift](Sources/Goals.swift), [Records.swift](Sources/Records.swift), [Coats.swift](Sources/Coats.swift) |
+
+| Measured on an M3 Pro at 1,206 × 2,622, four samples | median | 95% | that morning, median |
+| --- | --- | --- | --- |
+| Through its eyes | 6.91 ms | 7.33 ms | 3.35 ms |
+| From behind | 7.60 ms | 8.00 ms | 3.91 ms |
+| Leap, through its eyes and from behind | 5.27 and 5.51 ms | 7.10 and 7.46 ms | 2.33 and 2.63 ms |
+| Start screen | 5.22 ms | 5.25 ms | 3.13 ms |
+
+The proof of the weather ran at all three paces on a machine with 32 cores: 960,000 climbs of the latest player that the rules allow, in the worst weather, without a heart lost.
+
+**Not known.** Heat, frame rate and battery on a phone. The picture costs about twice what it did in the morning, and bringing that down is in hand.
+
 ## 25 December 2026, night · the wood and the squirrel made anew
 
 Several people worked on the picture and the sound at once, each on files of their own, in up to four rounds, and the parts were joined after every round.

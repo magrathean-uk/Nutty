@@ -89,6 +89,25 @@ Collected for other kinds of tree, snow and animals. All are marked CC0 by their
 | `Sound/Animals/0208.wav` | [Sound 0208](https://bigsoundbank.com/UPLOAD/bwf-en/0208.wav) by Joseph Sardin, CC0 | Steps in snow | 3,381,270 | `2930dfe1989b89ecca6df926c5c52c923590b9b16c7e3b4ab8918a3dbd1537f4` |
 | `Sound/Animals/3363.wav` | [Sound 3363](https://bigsoundbank.com/UPLOAD/bwf-en/3363.wav) by Joseph Sardin, CC0 | Steps in snow | 4,380,074 | `4e1ac25a697a1ea7ef913ab21fba280683ca36a82156c62576551819b7896275` |
 
+## What was made on 25 December 2026
+
+Everything here is made by a tool in the repository from the CC0 scans of this register or from numbers alone. No photograph and no picture of somebody else is in the game.
+
+| In `Game/Assets` | Made from | By |
+| --- | --- | --- |
+| `Clouds.ktx` | Numbers. Two skies of cumulus with high ice clouds above, path traced once for six heights of the sun | [clouds/README.md](Game/Tools/clouds/README.md), [clouds.sh](Game/Tools/clouds.sh) |
+| `Air.bin` | Numbers, after Hillaire 2020: what the air scatters at every height of the sun | [air.py](Game/Tools/air.py) |
+| `Moon.bin` | Numbers: the places of its seas and craters | [moon.py](Game/Tools/moon.py) |
+| `PinePlates`, `PineForm`, `PinePaper`, `PinePaperForm` | `Pine/pine_bark` | [pine-bark.sh](Game/Tools/pine-bark.sh) |
+| `BirchPaper`, `BirchForm`, `BirchMarks`, `CherrySkin` | `Birch/sakura_bark`, the oak's own scans for the black foot | [birch-bark.sh](Game/Tools/birch-bark.sh) |
+| `Ropes`, `Flakes`, `Blocks`, `Net`, `Young`, each with its form, and `Growths` | The oak and pine scans of this register, quilted anew. The lichens are numbers | [rinds.sh](Game/Tools/rinds.sh) |
+| `Twigs`, `TwigForm` | Numbers, path traced | [twigs.sh](Game/Tools/twigs.sh) |
+| `SnowForm` | `Snow/Snow014` | [twigs.sh](Game/Tools/twigs.sh) |
+| `RingWood.bin` | Numbers: nineteen trees grown towards the light where they stand | [ringwood.sh](Game/Tools/ringwood.sh) |
+| `FarStrip`, `FarSprays`, `FarOaks.bin` | `RingWood.bin`, the oak's scans | [farwood.py](Game/Tools/farwood.py) |
+| `Squirrel.bin`, `Marten.bin` | Numbers: skin and every hair | [SquirrelBake.swift](Game/Tools/SquirrelBake.swift), [MartenBake.swift](Game/Tools/MartenBake.swift) |
+| `robin.wav`, `bee.wav`, `needles.wav`, `snow.wav` | `Sound/Animals`, by Joseph Sardin, CC0 | [animals.sh](Game/Tools/animals.sh) |
+
 ## Exact file register
 
 All paths are relative to `Assets/`. The file links return to the publisher. Keep each glTF beside its buffer and textures. The hashes describe the local originals, so a future publisher revision can be identified.
