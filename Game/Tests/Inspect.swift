@@ -103,6 +103,11 @@ struct Inspect {
                 p.course = course
                 p.boughs = course.boughs
                 p.finds = course.finds
+                if let metres = Float(ProcessInfo.processInfo.environment["CLIMBED"] ?? "") {
+                    // The leap at another hour than noon.
+                    (p.wood,p.tree,p.climbed) = (7,start,metres)
+                    p.light = Daylight(hour:Daylight.hour(metres:metres)).under(rain:p.shaded)
+                }
                 return p
             }
             views = []
@@ -144,7 +149,7 @@ struct Inspect {
                 p.finds = course.finds
                 (p.tree,p.wood,p.climbed) = (number,forest.seed,Float(i)*20)
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
-                p.light = p.light.under(rain:p.sky.x)
+                p.light = p.light.under(rain:p.shaded)
                 print("Tree",number,"at",height,"m, rain, wet, autumn",p.sky)
                 views.append(p)
             }
@@ -183,7 +188,7 @@ struct Inspect {
                 (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,v[4])
                 (p.tree,p.wood,p.climbed) = (Int(v[0]),forest.seed,v[3])
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
-                p.light = p.light.under(rain:p.sky.x)
+                p.light = p.light.under(rain:p.shaded)
                 return p
             }
         }

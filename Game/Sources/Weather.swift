@@ -52,6 +52,21 @@ struct Weather: Equatable, Sendable {
         let wet = ease(start,start+0.35,u)*(1-ease(end-0.15,end+0.95,u))
         return Weather(rain:rain,wet:wet)
     }
+
+    /// How far the grey of a shower has covered the sky. It comes up well before the first drop and goes
+    /// slowly after the last, for a sky does not change in the time of a few steps.
+    static func overcast(metres: Float, seed: UInt32) -> Float {
+        func ease(_ low: Float, _ high: Float, _ x: Float) -> Float {
+            let t = min(1,max(0,(x-low)/(high-low)))
+            return t*t*(3-2*t)
+        }
+        let here = Int(((metres-first)/block).rounded(.down))
+        return (max(0,here-1)...max(0,here+1)).map { number in
+            let u = (metres-first-Float(number)*block)/unit
+            let start = 2.3*draw(number,1,seed), length = 0.9+0.8*draw(number,2,seed), end = start+length
+            return ease(start-1.4,start+0.25*length,u)*(1-ease(end-0.35*length,end+1.5,u))
+        }.max()!
+    }
 }
 
 extension Daylight {
@@ -62,11 +77,17 @@ extension Daylight {
         var sun = sun*(1-0.55*rain), above = skylight+(SIMD4(grey,grey,grey,skylight.w)-skylight)*(0.7*rain)
         sun.w = self.sun.w*(1-0.8*rain)
         above.w = skylight.w
-        return Daylight(sun:sun,skylight:above,ground:ground)
+        return Daylight(sun:sun,skylight:above,ground:ground,high:high,mist:mist)
     }
 }
 
 extension ViewPose {
+    /// How overcast the sky is over this place.
+    var overcast: Float {course.top == .broken ? Weather.overcast(metres:climbed,seed:wood) : 0}
+    /// The height of the sun, the clouds and the mist, as Common.h takes them. After a shower the floor steams.
+    var air: F4 {F4(light.high,overcast,min(1.2,light.mist+0.45*max(0,sky.y-sky.x)),0)}
+    /// The sun is behind the clouds before the rain comes, and still for a while after it.
+    var shaded: Float {max(sky.x,0.75*overcast)}
     /// How far the leaves of a tree in this wood have turned. The practice oak's never do.
     func autumn(_ number: Int) -> Float {
         course.top == .broken ? Weather.autumn(tree:number,metres:climbed,seed:wood) : 0
@@ -119,7 +140,7 @@ struct Showers {
         fall = try pipeline("fall","fall",blended:false)
         // Seen as the drops are, only smaller and slower.
         air = try pipeline("air","rain",blended:true)
-        glow = try pipeline("glow","glow",blended:true)
+        glow = try pipeline("glare","glare",blended:true)
         find = try pipeline("findGlow","findGlow",blended:true)
         puff = try pipeline("dust","dust",blended:true)
         let ds = MTLDepthStencilDescriptor()

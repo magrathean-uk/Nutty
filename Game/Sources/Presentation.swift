@@ -167,7 +167,7 @@ extension Renderer {
             (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,chase)
             (p.wood,p.climbed,p.menu,p.perch,p.rush) = (7,Float(climbed),menu,menu,1-menu)
             p.broken = course.boughs.isEmpty ? [] : [(0,0.2)]
-            p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.sky.x)
+            p.light = Daylight(hour:Daylight.hour(metres:p.climbed)).under(rain:p.shaded)
             let command = try encode(p,into:pass,aspect:Float(size.width)/Float(size.height))
             command.commit()
             command.waitUntilCompleted()

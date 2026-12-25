@@ -173,7 +173,7 @@ extension ViewPose {
             liftFactor = 1-ease(slip/0.10)*(1-ease((slip-0.90)/0.10))
         }
         if run.kind == .endless {
-            light = Daylight(hour:Daylight.hour(metres:climbed)).under(rain:sky.x)
+            light = Daylight(hour:Daylight.hour(metres:climbed)).under(rain:shaded)
         }
         if let landed = run.landedAt, !reduced {
             // Both hands take the weight, then the head comes up.
@@ -297,6 +297,8 @@ struct ForestFrame {
     var clear = F4.zero
     /// Where the traced maps of both hands and of the body lie, and how much each counts. See Tracing.swift.
     var lapLeft = F4.zero, lapRight = F4.zero, lapBody = F4.zero, laid = F4.zero
+    /// How high the sun stands, how overcast the sky is, and the mist. See Daylight.swift.
+    var air = F4.zero
 
     /// The floor stays where it is until the eye has climbed twenty metres and looks up the trunk. Only then
     /// does it follow, because in a leap the next tree's floor takes over. Every trunk is cut off where it
@@ -1133,7 +1135,8 @@ final class Renderer {
     let bee: BeeModel
     private let kinds: KindModel
     private let birch: BirchModel
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor]}
+    private let heavens: SkyModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life,robin,bee,kinds,birch,visitor,heavens]}
     private let squirrel: SquirrelModel
     let visitor: VisitorModel
     /// Stands in for the camera of the start screen, so that tests can come close.
@@ -1259,6 +1262,7 @@ final class Renderer {
         self.blank = blank
         kinds = try KindModel(kit)
         birch = try BirchModel(kit)
+        heavens = try SkyModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
         visitor = try VisitorModel(kit,like:squirrel)
@@ -1521,10 +1525,10 @@ final class Renderer {
     /// The claws need the bark of the tree the eye is on.
     func radii(_ pose: ViewPose) -> MTLBuffer {standing(pose).own.radialSamples}
     var scenePipelines: [MTLRenderPipelineState] { [sky, main, whole, shade, plants, showers.rain, showers.fall, showers.air, showers.glow, showers.find, showers.puff] + squirrel.pipelines + partsOfScene.flatMap(\.pipelines) }
-    /// Room for the kinds of tree that are still to come. The traced maps are the last two.
+    /// Room for the kinds of tree that are still to come. 26 to 30 are the birch, 31 and 32 the sky, 36 and 37 the traced maps.
     static let textureSlots = 38
     func sceneTextures(shadowMap: MTLTexture) -> [(slot: Int, texture: MTLTexture)] {
-        // Slot 4 is free.
+        // Slot 4 is the table of the sky's colours, 26 the clouds and 27 the moon.
         let own = textures.merging([6:shadowMap,7:sprigs,8:dapple,9:cloudNoise]) {$1}
         return ([own,laps]+partsOfScene.map(\.textures)).flatMap {$0.map {(slot:$0.key,texture:$0.value)}}
     }
@@ -1575,6 +1579,7 @@ final class Renderer {
         var frame = parameters(pose,aspect:aspect)
         frame.weather = pose.sky
         frame.laid.w = WideLight.on ? WideLight.room : 1
+        frame.air = pose.air
         // Without the wind's clock the drops and leaves would hang in the air.
         if pose.reduced {(frame.weather.x,frame.weather.w) = (0,0)}
         #if CHECK_CULLING

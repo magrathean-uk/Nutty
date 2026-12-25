@@ -20,6 +20,9 @@ struct Frame {
     // Where the traced maps of the two hands and of the body lie: angle, height and half their size in
     // radians and metres. Then how much each counts, and the room above white. See Tracing.swift.
     float4 lap[3], laid;
+    // Degrees that the sun stands above the horizon, how much of the sky is overcast, and the mist near
+    // the floor. See Daylight.swift.
+    float4 air;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 struct Place { float4 origin, spin; uint4 part; float4 tone; };
@@ -222,6 +225,31 @@ inline float softVisibility(float3 p,float3 N,constant Frame& f,depth2d<float> m
 
 // MARK: Air
 
+// Where the light of the sky comes from. By day that is where the shadows say. As the evening nears the
+// sun goes down out of the picture, and what was baked for its high place no longer counts. By then the
+// moon stands there.
+constant float sunHighest=68.75f;
+inline float sunLow(constant Frame& f) { return f.air.x<-6.f ? 0.f : 1.f-smoothstep(25.f,46.f,f.air.x); }
+inline float3 sunWay(constant Frame& f) {
+    float low=sunLow(f);
+    if(low<=0.f)return f.light.xyz;
+    float high=mix(sunHighest,f.air.x,low)*.01745329f;
+    float2 to=normalize(f.light.xz)*cos(high);
+    return float3(to.x,sin(high),to.y);
+}
+// How much a mist that lies on the floor hides between the eye and a place `above` it. It thins out upwards.
+inline float mistShare(float range,float above,constant Frame& f) {
+    constexpr float thin=.55f;
+    float a=max(0.f,above)*thin, b=max(0.f,f.floor.x)*thin, d=b-a;
+    float mean=abs(d)<.02f ? exp(-a) : (exp(-a)-exp(-b))/d;
+    return 1.f-exp(-.11f*f.air.z*mean*max(0.f,range-1.5f));
+}
+// It is water and no leaf colours it: as pale as the light that falls into it from above.
+inline float3 mistColour(constant Frame& f) {
+    float grey=dot(f.skylight.rgb,float3(.25f,.62f,.13f));
+    return mix(float3(grey),f.skylight.rgb,.55f)*.37f+f.sun.rgb*mix(.042f,.012f,f.skylight.w);
+}
+
 // The colour of the air between the trees at this hour, looking along `d` through `range` metres.
 // Under the sun it is lit by the leaves round about, warm and green, and only turns blue far away.
 // The grey mist is for rain, for the ends of the day and for the night.
@@ -232,7 +260,7 @@ inline float3 airColour(float3 d,float range,constant Frame& f) {
     float3 close=f.skylight.rgb*float3(.16f,.24f,.10f)+f.sun.rgb*float3(.058f,.067f,.026f);
     float3 off=f.skylight.rgb*float3(.24f,.34f,.29f)+f.sun.rgb*float3(.042f,.052f,.046f);
     float3 air=mix(mist,mix(close,off,smoothstep(12.f,55.f,range)),fair);
-    float sun=saturate(dot(d,f.light.xyz)), s2=sun*sun, s6=s2*s2*s2, s24=s6*s6*s6*s6;
+    float sun=saturate(dot(d,sunWay(f))), s2=sun*sun, s6=s2*s2*s2, s24=s6*s6*s6*s6;
     // Lit air round the sun, wide and without an edge.
     air+=f.sun.rgb*f.sun.w*(.030f*s6+.075f*s24)*(1.f-.6f*f.skylight.w);
     return air;
@@ -248,8 +276,8 @@ inline float4 airAt(float3 p,constant Frame& f) {
     float3 way=p-f.eyeTime.xyz;
     float range=length(way), above=p.y-f.eyeTime.y+f.floor.x;
     way/=max(range,1e-4f);
-    float share=airShare(range,above);
-    float4 a=float4(airColour(way,range,f)*share,1.f-share);
+    float share=airShare(range,above), mist=mistShare(range,above,f);
+    float4 a=float4(airColour(way,range,f)*(share*(1.f-mist))+mistColour(f)*mist,(1.f-share)*(1.f-mist));
     // Lower down it is darker and damper, darkest where a trunk enters the floor.
     if(above<3.f) {
         a.w*=1.f-.55f*exp(-1.9f*max(0.f,above));
@@ -257,7 +285,7 @@ inline float4 airAt(float3 p,constant Frame& f) {
         a=float4(a.rgb*(1.f-deep)+deepMist(f)*deep,a.w*(1.f-deep));
     }
     // The glare of the sun itself spills over what stands before it.
-    float sun=saturate(dot(way,f.light.xyz)), s4=sun*sun*sun*sun, s16=s4*s4*s4*s4;
+    float sun=saturate(dot(way,sunWay(f))), s4=sun*sun*sun*sun, s16=s4*s4*s4*s4;
     float3 glare=mix(float3(.98f,.76f,.42f),float3(.40f,.56f,.90f),f.skylight.w);
     a.rgb+=glare*(s16*s16*s16*s16*.07f*f.sun.w*smoothstep(1.f,7.f,range));
     return a;
