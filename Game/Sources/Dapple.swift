@@ -8,7 +8,7 @@ import simd
 final class CrownVeils {
     typealias V = SIMD3<Float>
     /// Dapple.h has the same numbers.
-    static let from: [Float] = [0.5,1.2,2.3,3.9,8], reach = SIMD2<Float>(4.5,10), slices = 17, otherTree: Float = 512, period: Double = 25
+    static let from: [Float] = [0.5,1.2,2.3,3.9,8], reach = SIMD2<Float>(4.5,10), slices = 25, otherTree: Float = 512, period: Double = 25
     private static let size = (wide:640,high:1280)
     /// Where the wind is asked for, above and below the middle of a layer.
     private static let span: Float = 4
@@ -35,8 +35,9 @@ final class CrownVeils {
         var number = -1, layers: [Layer]
     }
     private var shades: [Shade]
-    /// Slices that no layer uses. The one that was let go last comes last, for a picture on its way may still read it.
-    /// There are as many as layers, so that even a change of both trees at once leaves the last picture alone.
+    /// Slices that no layer uses. The one that was let go last comes last, for up to three pictures on their way may still
+    /// read it. There are twice as many as layers: after a change of all of them the very next picture takes one again,
+    /// and that must not be one that the picture before the change still looks at.
     private var spare: [Int]
     private var beat = 0
     let leaves, wood, needles: MTLRenderPipelineState
