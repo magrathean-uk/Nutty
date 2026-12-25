@@ -268,7 +268,12 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
         wood=mix(wood,pale,night);
     }
     float3 skyc=0;
-    if(open>0.f)skyc=heaven(d,pixel,f,air,clouds,moon,pattern);
+    if(open>0.f) {
+        skyc=heaven(d,pixel,f,air,clouds,moon,pattern);
+        // Fog and falling snow hang before the sky as they do before the trees, thickest along the ground.
+        float thick=min(1.f,f.falls.z+.30f*f.falls.y);
+        if(thick>0.f)skyc=mix(skyc,airColour(d,40.f,f),1.f-exp(-2.6f*thick/max(.35f,d.y)));
+    }
     float3 c=mix(wood,skyc,open);
     if(photo>0.f && d.y<0.f) {
         // Roots shade the floor where they enter it.

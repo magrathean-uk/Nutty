@@ -1525,8 +1525,8 @@ struct MossBeds {
             return pine ? 1-t*t*(3-2*t) : 1
         }
         plants.reserveCapacity(56*rows)
-        // Paper that peels carries no moss.
-        for row in 0..<(bark.course.birch ? 0 : rows) {
+        // Paper that peels carries no moss, and the smooth skin of a cherry or a beech next to none.
+        for row in 0..<([.birch,.cherry,.beech].contains(bark.course.kind) ? 0 : rows) {
             indices.append(plants.count)
             let scar = bark.scar((Float(row)+0.5)/128), burrs = bark.burrs(near:(Float(row)+0.5)/128)
             for k in 0..<256 {
