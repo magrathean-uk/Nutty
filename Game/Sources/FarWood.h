@@ -2,9 +2,11 @@
 //
 // Its pictures hold no colour. Red is what the sun gives back, green what the sky does, blue is 1 on
 // leaves, and alpha is coverage. The hour, the weather and the season colour them here.
-// See Tools/farwood.py.
+// See Tools/farwood.py. Only the trees of the ring are more than pictures: every leaf, needle and twig of
+// theirs is a solid piece of its own, grown by Tools/RingWood.cpp and lit as those of the tree that is climbed.
 #pragma once
 #include "Common.h"
+#include "Leaves.h"
 
 // Nothing far off is met at a slant that calls for more than this.
 constexpr sampler farSoft(address::repeat,filter::linear,mip_filter::linear,max_anisotropy(2));
@@ -15,6 +17,8 @@ struct FarRaster {
     float2 uv;
     // Metres of the tree still above this point, and its height in the measure of the wood.
     float above, height;
+    // Half as thick as the limb is here, and 1 on a trunk.
+    float thick;
     // Worked out at the corners, for leaves lie many deep: the sun that gets here, the light of the
     // sky and the air in between, as airAt gives it.
     half3 sun, sky;
@@ -29,6 +33,7 @@ inline float farDapple(float3 p,texture2d<float> noise) {
     return noise.sample(soft,q*.0043f+.31f,level(0)).r*.62f+noise.sample(soft,q*.0117f+.77f,level(0)).r*.38f;
 }
 struct FarLight { float3 sun, sky; };
+inline float4 ringAir(float3 p,constant Frame& f);
 // Direct light and light from all round for a place with `above` metres of tree over it.
 inline FarLight farLit(float dapple,float above,float up,constant Frame& f) {
     float deep=exp(-.045f*max(0.f,above-3.f));
@@ -58,44 +63,37 @@ inline float3 farNight(float3 c,float leaf,constant Frame& f) {
 }
 
 // An old trunk is never straight. The bends come round with the period of the wood.
-// Some old ones are nearly upright and some lean twice as far. The young ones, from FarOaks.old on, are bowed.
 inline float3 farBend(float y,uint n) {
     float a=y*.392699f, k=float(n)*1.7f;
-    float far=n>=19 ? 2.1f+.8f*fract(float(n)*.618f) : .6f+1.3f*fract(float(n)*.618f);
-    return far*float3(.30f*sin(a+k)+.11f*sin(2.f*a+2.3f*k),0,.27f*cos(a+1.6f*k)+.12f*sin(2.f*a+k));
+    return float3(.30f*sin(a+k)+.11f*sin(2.f*a+2.3f*k),0,.27f*cos(a+1.6f*k)+.12f*sin(2.f*a+k));
 }
 // How stout a trunk still is with `above` metres of it to go.
 inline float farTaper(float above) { return .025f+.975f*pow(saturate(above/15.f),.72f); }
-// What a corner becomes further off, and where it shrinks to. See FarWoodModel.swift.
-struct FarShape { float4 plain, root; };
-// Nothing may appear at once. High over the eye a trunk begins as a point, a limb as a thread and each spray
+// Nothing may appear at once. High over the eye a trunk begins as a point, a limb as a thread and each leaf
 // as nothing, and all of them grow for some seconds at full speed. `from` is where one begins. It differs from
-// spray to spray, so that no edge of the wood is seen to come down, and the wood is there before its leaves. FarView.sight is the largest number here.
+// leaf to leaf, so that no edge of the wood is seen to come down, and the wood is there before its leaves.
+// FarView.sight is the largest number here.
 inline float farTrunkGrown(float over) { return 1.f-smoothstep(22.f,57.f,over); }
-inline float farGrown(float over,float from) {
-    return 1.f-smoothstep(from-16.f,from,over);
-}
-// How far a storey has gone over to its plain shape, complete before the meshes are exchanged at 15 m.
+inline float farGrown(float over,float from) { return 1.f-smoothstep(from-16.f,from,over); }
+// How far a trunk has gone over to its plain shape, complete before the meshes are exchanged at 15 m.
 inline float farPlain(float distance) { return smoothstep(7.f,14.8f,distance); }
-// Where a corner of the far wood belongs. `over` is its height above the floor.
-struct FarPoint { float3 p, n; float over, slim, grown=1.f; };
 inline float3 farTrunk(float angle,float y,float floor,constant Frame& f,constant Place& at) {
-    // Broad ribs, and roots that run out into the floor.
-    float high=y+at.origin.y;
+    // Broad ribs, and roots that run out into the floor. A birch and a pine stand rounder than an oak.
+    float high=y+at.origin.y, ribs=at.part.y>>4==0 ? 1.f : .45f;
     float girth=at.spin.w*farTaper(at.tone.y-y)*farTrunkGrown(high-f.eyeTime.y);
     float toe=.5f+.5f*cos(5.f*angle+float(at.part.x));
-    girth*=1.f+.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y)+(.35f+1.0f*toe)*exp(-2.1f*max(0.f,high-floor));
+    girth*=1.f+ribs*(.05f*sin(3.f*angle+.9f*y)+.035f*sin(5.f*angle-1.7f*y))+ribs*(.35f+1.0f*toe)*exp(-2.1f*max(0.f,high-floor));
     return float3(sin(angle)*girth,y,cos(angle)*girth);
 }
-inline FarPoint farPlace(Vertex a,uint i,device const FarShape* shapes,constant Frame& f,constant Place& at) {
+// Where a corner of a trunk or of what grows on the floor belongs. `over` is its height above the floor.
+struct FarPoint { float3 p, n; float over; };
+inline FarPoint farPlace(Vertex a,uint i,constant Frame& f,constant Place& at) {
     FarPoint o;
-    float s=sin(at.spin.x), c=cos(at.spin.x), size=at.spin.y;
     float3 p=a.p.xyz, n=a.n.xyz;
-    float attach=a.uv.z, y=p.y, floor=f.eyeTime.y-f.floor.x;
-    o.slim=1.f;
+    float floor=f.eyeTime.y-f.floor.x;
     if(at.part.z>0) {
-        // What grows on the floor.
-        p*=size;
+        float s=sin(at.spin.x), c=cos(at.spin.x);
+        p*=at.spin.y;
         float t=f.eyeTime.w*1.3f+float(at.part.x);
         p+=bearing*(.03f*p.y*p.y*sin(t+p.x*2.f));
         o.p=float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)+at.origin.xyz;
@@ -103,52 +101,20 @@ inline FarPoint farPlace(Vertex a,uint i,device const FarShape* shapes,constant 
         o.over=1.f;
         return o;
     }
-    if(a.p.w<.5f) {
-        // Fourteen sides and sixteen joints go over into half as many: every other corner moves on to the
-        // line between its neighbours.
-        constexpr float side=6.2831853f/14.f, joint=.5f;
-        uint k=i%15, j=i/15;
-        float angle=float(k)*side, bend=(at.part.y&1u)>0 ? 0.f : farPlain(at.tone.w);
-        p=farTrunk(angle,y,floor,f,at);
-        if(bend>0.f && ((k|j)&1)) {
-            float da=(k&1) ? side : 0.f, dy=(j&1) ? joint : 0.f;
-            p=mix(p,.5f*(farTrunk(angle-da,y+dy,floor,f,at)+farTrunk(angle+da,y-dy,floor,f,at)),bend);
-        }
-    } else {
-        FarShape shape=shapes[i];
-        float rank=shape.root.w, over=at.origin.y+shape.root.y-f.eyeTime.y;
-        p=mix(p,shape.plain.xyz,farPlain(at.tone.w));
-        float grown=farGrown(over,a.p.w<1.5f ? 62.f-6.f*rank : 42.f+20.f*fract(rank*61.7f));
-        // Thin twigs far off are hidden in the leaves. Each goes at a distance of its own.
-        if(shape.plain.w>0.f)grown*=1.f-smoothstep(9.f+6.f*rank,15.5f+6.f*rank,at.tone.w);
-        // The last sprays of the share are the ones that are just coming.
-        if(a.p.w>1.5f)grown*=smoothstep(0.f,.07f,as_type<float>(at.part.w)-rank);
-        p=shape.root.xyz+(p-shape.root.xyz)*grown;
-        o.grown=grown;
-        // The swollen foot of a limb was made for a trunk 0.3 m thick. High up it shrinks with the trunk.
-        o.slim=min(1.f,at.spin.w*farTaper(at.tone.y-attach)/.3f);
-        // Near the top of a tree the limbs are shorter as well.
-        float whole=mix(.74f,1.f,smoothstep(0.f,.45f,o.slim));
-        p.xz*=size*whole;
-        p.y=attach+(p.y-attach)*whole;
-        // Only wood close by the trunk is drawn in. A spray would be pulled into streaks.
-        if(a.p.w<1.5f) {
-            float near=mix(o.slim,1.f,smoothstep(0.f,.8f,length(p.xz)));
-            p.xz*=near;
-            p.y=attach+(p.y-attach)*near;
-        }
-        float free=saturate(length(p.xz)*.3f);
-        float t=f.eyeTime.w*1.1f+attach*2.f+float(at.part.x);
-        p+=(bearing*sin(t)+float3(0,.35f,0)*sin(1.7f*t+p.x))*(.05f*free*free);
+    // Fourteen sides and sixteen joints go over into half as many: every other corner moves on to the
+    // line between its neighbours.
+    constexpr float side=6.2831853f/14.f, joint=.5f;
+    float y=p.y;
+    uint k=i%15, j=i/15;
+    float angle=float(k)*side, bend=at.part.y&1 ? 0.f : farPlain(at.tone.w);
+    p=farTrunk(angle,y,floor,f,at);
+    if(bend>0.f && ((k|j)&1)) {
+        float da=(k&1) ? side : 0.f, dy=(j&1) ? joint : 0.f;
+        p=mix(p,.5f*(farTrunk(angle-da,y+dy,floor,f,at)+farTrunk(angle+da,y-dy,floor,f,at)),bend);
     }
-    p=float3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
-    o.n=float3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
-    p+=farBend(at.spin.z+(a.p.w<.5f ? y : attach),at.part.x);
-    o.p=p+at.origin.xyz;
+    o.n=n;
+    o.p=p+farBend(at.spin.z+y,at.part.x)+at.origin.xyz;
     o.over=o.p.y-floor;
-    // A limb that leaves its trunk below the floor, or close above it, is not there at all. It would
-    // stand in the litter like a dead sapling.
-    if(a.p.w>.5f && attach+at.origin.y-floor<2.6f)o.over=-1.f;
     return o;
 }
 // What stands under the floor is cut off before it is drawn. To throw it away pixel by pixel would
@@ -157,36 +123,36 @@ struct FarCorner {
     FarRaster at;
     float over [[clip_distance]];
 };
+inline float4 farClip(float3 p,constant Frame& f) {
+    float3 d=p-f.eyeTime.xyz;
+    float z=dot(d,f.look.xyz);
+    // The depth of the other shaders ends at 40 m, and the sky lies before that at .99998. Tree tops in a leap are
+    // further off and would come in all at once as the eye turns. From 25 m on the rest is pressed into what is left.
+    float deep=.99988f+.00009f*(z-25.f)/max(1.f,z-18.f);
+    return float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z<25.f ? z*1.0002f-.008f : deep*z,z);
+}
 vertex FarCorner farOakVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                              constant Place& at [[buffer(2)]],device const FarShape* shapes [[buffer(4)]],
-                              uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+                              constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
     Vertex a=v[i];
     FarCorner corner;
     thread FarRaster& o=corner.at;
-    FarPoint q=farPlace(a,i,shapes,f,at);
+    FarPoint q=farPlace(a,i,f,at);
     float y=a.p.y;
-    bool trunk=a.p.w<.5f, low=at.part.z>0;
+    bool low=at.part.z>0;
     o.world=q.p;
     o.normal=q.n;
     o.uv=a.uv.xy;
-    if(trunk) o.uv=float2(a.uv.x*max(1.f,round(at.spin.w*3.6f)),-(at.spin.z+y)/16.f)+float2(float(at.part.x)*.37f,0);
+    if(!low) o.uv=float2(a.uv.x*max(1.f,round(at.spin.w*3.6f)),-(at.spin.z+y)/16.f)+float2(float(at.part.x)*.37f,0);
     o.above=low ? 8.f : at.tone.y-y;
     o.height=at.spin.z+y;
-    float3 d=o.world-f.eyeTime.xyz;
+    o.thick=1.f;
     float3 own=float3(o.world.x+f.skyShift.x,o.height,o.world.z+f.skyShift.z);
     FarLight l=farLight(own,o.above,q.n.y,f,noise);
     o.sun=half3(l.sun);
-    // A round limb is darkest underneath, where only the floor lights it, and that is what one sees.
-    o.sky=half3(l.sky*(trunk ? 1.f : .72f+.32f*q.n.y));
-    if(!trunk && !low) {
-        // The trunk keeps light from the foot of a limb.
-        float foot=mix(1.f,smoothstep(.25f,.95f,length(a.p.xz)),q.slim*q.slim);
-        o.sun*=half(.25f+.75f*foot);
-        o.sky*=half(.72f+.28f*foot);
-    }
-    o.air=half4(airAt(o.world,f));
-    float z=dot(d,f.look.xyz);
-    o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
+    // Under so many crowns a trunk sees little of the sky.
+    o.sky=half3(l.sky*(low ? 1.f : .66f));
+    o.air=half4(ringAir(o.world,f));
+    o.clip=farClip(o.world,f);
     corner.over=q.over;
     return corner;
 }
@@ -198,77 +164,411 @@ inline float farSpots(float2 q,float wide,constant Frame& f,texture3d<float> fie
     float root=field.sample(round,float3((q+1.6f*f.wood.zw)/woodPeriod,(veilSlices-.5f)/veilSlices),level(0)).r;
     return mix(.30f+1.7f*root*root,1.f,smoothstep(.05f,.20f,wide));
 }
-inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
-                     texture2d<float> noise,texture3d<float> field) {
+// MARK: The trees of the ring
+
+// The air between here and a tree of the ring. At noon in clear weather a dozen metres of it hide nothing. In
+// mist, in rain and when the sun is low it is that of the whole wood.
+inline float4 ringAir(float3 p,constant Frame& f) {
+    float4 a=airAt(p,f);
+    float clear=(1.f-f.skylight.w)*(1.f-f.weather.x)*(1.f-saturate(f.air.z*2.f))*(1.f-warmth(f.sun.xyz));
+    float less=.80f*clear*(1.f-smoothstep(22.f,70.f,length(p-f.eyeTime.xyz)));
+    return mix(a,float4(0,0,0,1),less);
+}
+
+// One joint of a limb or twig and one leaf, as Tools/RingWood.cpp writes them. Of the eight shares of `light` the
+// first five are the sun that comes through from above and slanting from four sides, then the open sky, where
+// on its storey the limb leaves the trunk, and how free it swings.
+struct RingJoint { packed_float3 p; float r; packed_float4 q; float along; uchar light[8]; uint mark; };
+struct RingLeaf { ushort p[3], size; short q[4]; uchar light[8]; };
+struct RingShare { float lit, open, attach, sway; };
+// The share of the sun that the crown lets through to here, from where the sun stands now.
+inline RingShare ringShare(device const uchar* b,constant Frame& f) {
+    float3 L=f.light.xyz;
+    float2 w=normalize(L.xz+1e-5f), q=w*w;
+    float slant=q.y*float(w.y>0.f ? b[1] : b[3])+q.x*float(w.x>0.f ? b[2] : b[4]);
+    float high=asin(clamp(L.y,-1.f,1.f))*1.2732395f-1.f;
+    RingShare s;
+    s.lit=high>=0.f ? mix(slant,float(b[0]),high)/255.f : pow(slant/255.f,.707f/max(.2f,L.y));
+    s.open=float(b[5])/255.f;s.attach=float(b[6])/255.f*8.f;s.sway=float(b[7])/255.f;
+    return s;
+}
+// How a limb and all that hangs on it moves. It depends on the place alone, so leaf and twig go together.
+// `own` is measured from the wood, for that is what stays in a leap.
+inline float3 ringSway(float3 own,float attach,float sway,constant Frame& f,constant Place& at) {
+    float time=f.breeze.x/1.13f, late=time-.9f*sway;
+    float t=late-dot(own.xz,bearing.xz)/3.2f, phase=attach*1.9f+float(at.part.x)*2.3f;
+    float gust=smoothstep(-.3f,1.5f,sin(t*.47f+5.3f)+.7f*sin(t*.761f+4.23f)+.45f*sin(t*.2113f+.23f));
+    float main=.07f*gust+(.02f+.07f*gust)*sin(1.13f*late+phase);
+    float fine=sway*(.15f+.85f*gust)*.035f;
+    float3 q=own*2.1f;
+    return bearing*(main*sway)+float3(sin(2.9f*time+q.y+q.z),.8f*sin(2.3f*time+q.x+phase),sin(3.3f*time+q.x+q.y))*fine;
+}
+// A limb is not there at all if it would leave the trunk under the floor or close above it.
+inline bool ringThere(float attach,constant Frame& f,constant Place& at) { return attach+at.origin.y-f.eyeTime.y+f.floor.x>=2.6f; }
+
+// How far a limb has grown at `out` metres from the middle of the trunk. It goes by where it leaves the trunk and not
+// by the height of each piece, or its end would hang in the air before its root is there. It grows outwards, and
+// `from` falls from limb to twig to leaf, so that nothing is there before the wood that carries it.
+inline float ringGrown(float attach,float out,float from,constant Frame& f,constant Place& at) {
+    return farGrown(attach+at.origin.y-f.eyeTime.y+.35f*out,from);
+}
+
+// Limbs and stout branches: six sides round every joint.
+vertex FarCorner ringLimbVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    device const RingJoint& j=v[i/7];
+    FarCorner corner={};
+    thread FarRaster& o=corner.at;
+    RingShare s=ringShare(j.light,f);
+    o.clip=float4(0,0,-1,1);
+    corner.over=1.f;
+    if(!ringThere(s.attach,f,at))return corner;
+    float4 q=float4(j.q);
+    float3 X=turned(q,float3(1,0,0)), Z=turned(q,float3(0,0,1)), p=float3(j.p);
+    float turn=float(i%7)/6.f, a=6.2831853f*turn;
+    float3 n=X*cos(a)+Z*sin(a);
+    // It swells where it leaves the trunk, by as much as the trunk is stout there.
+    float stout=at.spin.w*farTaper(at.tone.y-s.attach);
+    float3 bend=farBend(at.spin.z+s.attach,at.part.x), away=p-bend;
+    float out=length(away.xz);
+    float r=j.r*(1.f+.65f*exp(-max(0.f,out-stout*.8f)*4.5f))*min(1.f,stout/.16f);
+    r*=ringGrown(s.attach,length(p.xz),53.f,f,at);
+    float3 own=float3(p.x+at.origin.x+f.skyShift.x,at.spin.z+p.y,p.z+at.origin.z+f.skyShift.z);
+    o.world=p+n*r+at.origin.xyz+ringSway(own,s.attach,s.sway,f,at);
+    o.normal=n;
+    o.uv=float2(turn*max(1.f,round(j.r*14.f))+s.attach*3.7f,j.along*.5f);
+    o.above=at.tone.y-p.y;
+    o.height=own.y;
+    o.thick=j.r;
+    FarLight l=farLight(own,o.above,n.y,f,noise);
+    // The trunk keeps light from the foot of a limb, and a limb is darkest underneath.
+    float foot=smoothstep(stout*.8f,stout+.7f,out);
+    o.sun=half3(l.sun*smoothstep(.05f,.6f,s.lit)*(.25f+.75f*foot));
+    o.sky=half3(l.sky*(.30f+.85f*s.open)*(.80f+.24f*n.y)*(.55f+.45f*foot));
+    o.air=half4(ringAir(o.world,f));
+    o.clip=farClip(o.world,f);
+    return corner;
+}
+
+struct RingRaster {
+    float4 clip [[position]];
+    half3 colour;
+    // How much of its pixels a twig covers.
+    half cover;
+};
+// How much of all there is still stands `far` metres off, and how large one is that goes with the first or last of
+// them. What is left grows by as much as the others leave open. RingThinning in FarWoodModel.swift counts by it.
+inline float ringKeep(float far,float near,float power,float least) { return clamp(pow(near/max(far,1.f),power),least,1.f); }
+inline float ringStays(float rank,float keep) { return keep>=1.f ? 1.f : saturate((keep*1.06f-rank)/(.12f*keep)); }
+// The colours of a leaf of each kind, plain, as many of them as fit into a few pixels show it.
+inline float3 ringFinish(float3 c,float3 p,float night,constant Frame& f) {
+    if(f.skylight.w>0.f)c=moonlit(c,night,f);
+    float4 air=ringAir(p,f);
+    return finishLight(c*air.a+air.rgb,f.ground.w);
+}
+// Sun on one of many leaves: it lies in the light or it does not. How many do is what was worked out for the
+// place, less what the taller trees round about keep back.
+inline float ringLit(float share,float patch,float own) {
+    float t=share*(.35f+.65f*patch);
+    return smoothstep(own*.80f,own*.80f+.16f,t);
+}
+inline float ringPatch(float3 own,float above,texture2d<float> noise) {
+    float deep=exp(-.045f*max(0.f,above-3.f));
+    return max(smoothstep(.50f-.12f*deep,.62f-.12f*deep,farDapple(own,noise)),.4f*deep*deep);
+}
+
+// Twigs are ribbons that face the eye.
+vertex RingRaster ringTwigVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    device const RingJoint& j=v[i/2];
+    RingRaster o={};
+    o.clip=float4(0,0,-1,1);
+    RingShare s=ringShare(j.light,f);
+    if(!ringThere(s.attach,f,at))return o;
+    float3 p=float3(j.p)+at.origin.xyz;
+    float3 own=float3(p.x+f.skyShift.x,at.spin.z+j.p[1],p.z+f.skyShift.z);
+    p+=ringSway(own,s.attach,s.sway,f,at);
+    float3 toEye=f.eyeTime.xyz-p;
+    float far=length(toEye), rank=float(j.mark>>16)/65535.f;
+    float keep=ringKeep(far,at.spin.x,at.spin.y,as_type<float>(at.part.w));
+    float there=ringStays(rank,keep)*ringGrown(s.attach,length(float2(j.p[0],j.p[2])),51.f-rank,f,at);
+    // A twig never gets finer than a pixel, so it has to come more gently than its leaves, or crowns stand bare up there.
+    there*=there;
+    // One end of a piece may be gone while the other is still there, so it stays in its place without a width.
+    float3 along=turned(float4(j.q),float3(0,1,0)), side=cross(along,toEye);
+    side/=max(length(side),.04f*far);
+    // Finer than a pixel of a phone, it covers only its share of one.
+    float r=j.r*(1.f+.7f*(1.f-smoothstep(.003f,.010f,j.r)))*there*min(1.5f,1.f/sqrt(keep)), wide=there>0.f ? max(r,.00028f*far) : 0.f, hand=i&1 ? 1.f : -1.f;
+    uint kind=at.part.y>>4&15;
+    float3 bark=kind==0 ? float3(.080f,.067f,.050f) : kind==1 ? float3(.150f,.088f,.050f) : float3(.082f,.046f,.034f);
+    // The stouter wood of a birch is white, and that of a pine orange.
+    if(kind==2)bark=mix(bark,float3(.40f,.37f,.33f),smoothstep(.006f,.016f,j.r));
+    if(kind==0)bark=mix(bark,float3(.115f,.100f,.080f),smoothstep(.004f,.014f,j.r));
+    if(kind==1)bark=mix(bark,float3(.235f,.120f,.055f),smoothstep(.005f,.013f,j.r));
+    bark*=1.f-.35f*f.weather.y;
+    float3 n=normalize(side*(hand*.8f)+normalize(cross(side,along))*.6f+float3(0,.02f,0));
+    if(dot(n,toEye)<0.f)n=normalize(n-toEye*(2.f*dot(n,toEye)/(far*far)));
+    // Snow and rime on every twig. From below one sees less of it.
+    if(f.bark.y+f.bark.z>0.f)bark=mix(bark,float3(.62f,.66f,.70f),saturate(.80f*f.bark.y*(.55f+.45f*n.y)+.32f*f.bark.z*(1.f-.8f*f.bark.w)));
+    float patch=ringPatch(own,at.tone.y-j.p[1],noise);
+    float lit=smoothstep(.1f,.7f,s.lit)*mix(.10f,1.f,patch);
+    float3 sky=mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*n.y))*(.18f+.72f*s.open);
+    float3 c=bark*(f.sun.rgb*(lit*saturate(dot(n,f.light.xyz)))+sky);
+    p+=side*(hand*wide);
+    o.colour=half3(ringFinish(c,p,.45f,f));
+    o.cover=half(wide>0.f ? saturate(r/wide) : 0.f);
+    o.clip=farClip(p,f);
+    return o;
+}
+
+// The outline of a leaf in rows from the stalk to the tip: how far along, and half as wide as long there. The first
+// two shapes of a kind have the same area, and the corners of the fuller one go over into the line of the plainer.
+constant float2 ringOak[6]={float2(0,.018f),float2(.34f,.215f),float2(.46f,.145f),float2(.67f,.320f),float2(.82f,.185f),float2(1.f,.075f)};
+constant float2 ringBirch[6]={float2(0,.020f),float2(.13f,.260f),float2(.33f,.400f),float2(.55f,.290f),float2(.80f,.105f),float2(1.f,.0f)};
+constant float2 ringOakPlain[3]={float2(0,.03f),float2(.62f,.275f),float2(1.f,.09f)};
+constant float2 ringBirchPlain[3]={float2(0,.05f),float2(.30f,.385f),float2(1.f,.03f)};
+inline float2 ringPlain(bool birch,float t) {
+    float2 a=birch ? ringBirchPlain[0] : ringOakPlain[0], m=birch ? ringBirchPlain[1] : ringOakPlain[1], z=birch ? ringBirchPlain[2] : ringOakPlain[2];
+    return float2(t,t<m.x ? mix(a.y,m.y,t/m.x) : mix(m.y,z.y,(t-m.x)/(1.f-m.x)));
+}
+struct RingHold { float3 p, own; float4 q; float size, chance, far, there; RingShare s; };
+// Where a leaf or a shoot of needles holds on, and how large it is from here. `there` is 0 for one that is not drawn.
+inline RingHold ringHold(device const RingLeaf& l,uint id,constant Frame& f,constant Place& at,float near,float power) {
+    RingHold h;
+    h.there=0.f;
+    h.s=ringShare(l.light,f);
+    if(!ringThere(h.s.attach,f,at))return h;
+    float3 p=float3(l.p[0],l.p[1],l.p[2])/65535.f*float3(16.f,20.f,16.f)-float3(8.f,4.f,8.f);
+    h.own=float3(p.x+at.origin.x+f.skyShift.x,at.spin.z+p.y,p.z+at.origin.z+f.skyShift.z);
+    h.p=p+at.origin.xyz+ringSway(h.own,h.s.attach,h.s.sway,f,at);
+    h.chance=float(l.size>>8)/255.f;
+    // A limb is drawn whole. What of it lies beside the picture needs no light.
+    float4 at0=farClip(h.p,f);
+    if(at0.w<-.5f || abs(at0.x)>at0.w+.55f/f.rightX.w || abs(at0.y)>at0.w+.55f/f.upY.w)return h;
+    h.far=length(f.eyeTime.xyz-h.p);
+    float rank=(float(id)+.5f)/float(at.part.z), keep=ringKeep(h.far,near,power,as_type<float>(at.part.w));
+    h.there=ringStays(rank,keep)*ringGrown(h.s.attach,length(p.xz),50.f-3.f*fract(h.chance*7.7f+rank*61.7f),f,at);
+    // As the leaves fall each goes in its own time, first those out in the wind. A place that has its girth
+    // in `spin` when a trunk is drawn has here the share of leaves that still hang.
+    h.there*=smoothstep(0.f,.08f,at.spin.w*1.08f-.75f*fract(h.chance*31.7f+rank*17.3f)-.25f*(1.f-h.s.sway));
+    h.size=float(l.size&255)/255.f*.24f*h.there/sqrt(keep);
+    h.q=normalize(float4(l.q[0],l.q[1],l.q[2],l.q[3]));
+    return h;
+}
+vertex RingRaster ringLeafVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    uint stage=at.part.y>>8&3, corners=stage==0 ? 12 : stage==1 ? 6 : 4, id=i/corners, corner=i%corners;
+    RingRaster o={};
+    o.clip=float4(0,0,-1,1);
+    RingHold h=ringHold(v[id],id,f,at,at.spin.x,at.spin.y);
+    if(h.there<=0.f)return o;
+    bool birch=(at.part.y>>4&15)==2;
+    float hand=corner&1 ? 1.f : -1.f;
+    float2 row;
+    if(stage==0) {
+        uint k=corner/2;
+        row=birch ? ringBirch[k] : ringOak[k];
+        row=mix(row,ringPlain(birch,row.x),smoothstep(11.8f,15.8f,h.far));
+    } else {
+        // Three rows go over into a kite. Its four corners are the stalk, the two sides and the tip.
+        uint k=stage==1 ? corner/2 : (corner+1)/2;
+        row=birch ? ringBirchPlain[k] : ringOakPlain[k];
+        if(k!=1)row.y*=stage==2 ? 0.f : 1.f-smoothstep(17.f,21.8f,h.far);
+        else row.y*=1.f+.10f*smoothstep(17.f,21.8f,h.far);
+        if(stage==2)hand=corner==1 ? -1.f : 1.f;
+    }
+    float3 X=turned(h.q,float3(1,0,0)), Y=turned(h.q,float3(0,1,0)), Z=turned(h.q,float3(0,0,1));
+    // Each blade trembles on its stalk, more in a gust, and a birch most of all.
+    float time=f.breeze.x/1.13f, phase=h.chance*40.f+h.own.x*3.f, loose=(birch ? .20f : .11f)*(1.f-.6f*smoothstep(15.f,30.f,h.far));
+    float gust=smoothstep(-.6f,1.4f,sin((time-dot(h.own.xz,bearing.xz)/3.2f)*.47f+5.3f));
+    float nod=loose*(.25f+.75f*gust)*sin((2.6f+1.7f*h.chance)*time+phase), roll=loose*1.3f*(.25f+.75f*gust)*sin((3.1f+1.3f*h.chance)*time+1.7f*phase);
+    Y=normalize(Y+Z*nod);X=normalize(X+Z*roll);Z=normalize(cross(X,Y));
+    // The halves rise from the midrib and the tip hangs.
+    float fold=.18f+.45f*fract(h.chance*3.3f), droop=.05f+.30f*fract(h.chance*9.1f);
+    float t=row.x, w=row.y*(.85f+.3f*fract(h.chance*5.7f));
+    float3 p=h.p+(Y*t+X*(hand*w)+Z*(w*fold-droop*t*t))*h.size;
+    float3 N=normalize(Z-X*(hand*fold*1.3f)+Y*(2.f*droop*t));
+    // From far off the crown is seen and no longer each blade.
+    float calm=smoothstep(12.f,45.f,h.far), autumn=turning(at.tone.z,h.chance,fract(h.chance*17.3f+.1f));
+    Tissue m=birch ? birchTissue(float3(.36f),.12f,.5f,h.chance,autumn,float2(h.chance,t))
+                   : tissue(float3(.36f),.12f,.5f,false,mix(.30f+.55f*fract(h.chance*2.9f+at.tone.x),.55f,.5f*calm),h.chance,autumn,float2(h.chance,t));
+    float patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
+    // Under the moon and a low sun no single blade lights up either, or the wood would glitter.
+    float even=max(.35f*calm,max(f.skylight.w,.6f*warmth(f.sun.xyz)));
+    float lit=mix(ringLit(h.s.lit,patch,fract(h.chance*11.3f+float(id)*.618f)),h.s.lit*(.35f+.65f*patch),even)*(1.f-.45f*f.skylight.w);
+    float open=.15f+.78f*h.s.open;
+    float3 V=normalize(f.eyeTime.xyz-p);
+    // Darker at the stalk, where the next blades lie over it, and no two alike.
+    float tint=mix(.74f,1.14f,t)*mix(.84f+.32f*fract(h.chance*23.7f),1.f,.6f*f.skylight.w);
+    // By night both halves of a blade are one grey.
+    N=normalize(mix(N,Z,.7f*f.skylight.w));
+    // A blade in the shade of others still gets what comes through them: after one leaf a warm green, after three
+    // or four a deep one. How many there are follows from the share of the sun that finds a way between them.
+    float over=clamp(-log(max(h.s.lit,.01f))*1.4f,.7f,5.f);
+    float3 passed=exp(-float3(1.8f,1.1f,3.0f)*over)*((1.f-lit)*(.3f+.7f*patch)*(.15f+.85f*abs(dot(N,f.light.xyz))));
+    float3 c=leafLit(m,N,V,lit,open,f.weather.y,f)+(dot(N,f.light.xyz)*dot(N,V)>0.f ? (dot(N,V)>0.f ? m.top : m.under) : m.through)*f.sun.rgb*passed;
+    o.colour=half3(ringFinish(c*tint,p,.72f,f));
+    o.cover=1;
+    o.clip=farClip(p,f);
+    return o;
+}
+// A shoot of a pine: slivers all round it, fewer and wider with the distance. Pine.h has the needles close by.
+vertex RingRaster ringNeedleVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                   constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    uint spikes=at.part.y>>8, id=i/(spikes*3), k=i/3%spikes, corner=i%3;
+    RingRaster o={};
+    o.clip=float4(0,0,-1,1);
+    RingHold h=ringHold(v[id],id,f,at,at.spin.x,at.spin.y);
+    if(h.there<=0.f)return o;
+    float count=clamp(210.f/h.far,4.f,16.f), shown=saturate(count-float(k));
+    if(shown<=0.f)return o;
+    float3 X=turned(h.q,float3(1,0,0)), Y=turned(h.q,float3(0,1,0)), Z=turned(h.q,float3(0,0,1));
+    float2 own=fract(float2(.7548777f,.5698403f)*float(k+1)+h.chance*float2(7.3f,3.1f));
+    float even=float(reverse_bits(k))/4294967296.f, along=1.f-even*.85f, a=2.39996f*float(k)+6.2831853f*h.chance;
+    float lean=mix(1.10f,.26f,along*along)+.35f*(own.y-.5f);
+    float3 out=X*cos(a)+Z*sin(a), way=normalize(Y*cos(lean)+out*sin(lean));
+    float3 foot=h.p+Y*(along*h.size), V=normalize(f.eyeTime.xyz-foot);
+    float needle=(.066f+.026f*own.x)*(h.size/.145f)*shown;
+    float3 side=cross(way,V);
+    side/=max(length(side),.05f);
+    float wide=max(.0066f,.00066f*h.far)*min(1.6f,max(1.f,h.size/.145f));
+    float3 p=corner==2 ? foot+way*needle : foot+side*((corner==0 ? -.5f : .5f)*wide);
+    float tip=corner==2 ? 1.f : 0.f, shift=h.chance-.5f+.6f*(own.x-.5f);
+    float3 N=normalize(normalize(p-h.p-Y*(.5f*h.size)+Y*.004f)+V*.45f+float3(0,.35f,0));
+    float3 base=mix(float3(.066f,.116f,.070f),float3(.046f,.090f,.070f),fract(h.chance*2.9f))*float3(1.f+.40f*shift,1.f+.24f*shift,1.f-.12f*shift);
+    base*=mix(float3(.80f,.62f,.50f),float3(1.f),max(tip,.35f))*(1.f-.25f*f.weather.y);
+    base=mix(base,float3(.60f,.64f,.68f),saturate(.60f*f.bark.y*saturate(.45f+.55f*N.y)+.20f*f.bark.z)*tip);
+    float patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
+    float lit=ringLit(h.s.lit,patch,fract(h.chance*11.3f+float(id)*.618f));
+    lit=mix(lit,h.s.lit*(.35f+.65f*patch),max(f.skylight.w,.6f*warmth(f.sun.xyz)))*mix(.45f,1.f,tip)*(1.f-.45f*f.skylight.w);
+    float open=(.34f+.66f*h.s.open)*mix(.7f,1.f,tip), against=saturate(dot(-V,f.light.xyz)), a2=against*against;
+    float3 c=base*(mix(f.ground.rgb*float3(.80f,1.f,.66f),f.skylight.rgb,saturate(.5f+.5f*N.y))*open
+                   +f.sun.rgb*(lit*saturate(dot(N,f.light.xyz)*.62f+.38f)*.95f)+lowSun(N,f)*open);
+    c+=base*float3(1.35f,1.45f,.75f)*f.sun.rgb*(lit*(.16f+1.3f*a2*a2));
+    o.colour=half3(ringFinish(c,p,.72f,f));
+    o.cover=1;
+    o.clip=farClip(p,f);
+    return o;
+}
+fragment half4 ringSolidPixel(RingRaster i [[stage_in]]) { return half4(i.colour,1); }
+// With one sample a pixel is covered or it is not, and the picture keeps no alpha.
+fragment half4 ringTwigPixel(RingRaster i [[stage_in]],constant Frame& f [[buffer(1)]]) { return half4(i.colour,f.feedback.w<0.f ? i.cover : 1.h); }
+fragment half4 ringFadingPixel(RingRaster i [[stage_in]],constant Place& at [[buffer(2)]]) { return half4(i.colour,i.cover*half(at.origin.w)); }
+
+// MARK: Bark
+
+// Colour, slope and height of the bark of each kind, from the pictures of the trees that are climbed.
+struct FarSkin { float3 base; float2 slope; float dark; };
+inline FarSkin farSkin(uint kind,FarRaster i,bool trunk,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
+                       texture2d<float> plates,texture2d<float> platesForm,texture2d<float> flakes,texture2d<float> flakesForm,
+                       texture2d<float> paper,texture2d<float> paperForm,texture2d<float> marks) {
+    FarSkin k;
+    float2 uv=i.uv, dx=dfdx(uv), dy=dfdy(uv);
+    if(kind==0) {
+        float4 g=grain.sample(farSoft,uv);
+        k.base=bark.sample(farSoft,uv).rgb*mix(float3(.90f,.88f,.86f),float3(1.55f,1.45f,1.34f),at.tone.x);
+        k.base*=mix(.28f,1.25f,smoothstep(.34f,.60f,g.z));
+        k.slope=(g.xy*2.f-1.f)*2.3f;k.dark=1.f;
+        return k;
+    }
+    // Sixteen metres of trunk hold a whole number of tiles, so that nothing changes in a leap.
+    float2 tall=trunk ? float2(1.f,24.f) : float2(1.f,.8f);
+    if(kind==2) {
+        float4 c=paper.sample(farSoft,uv*tall,gradient2d(dx*tall,dy*tall)), g=paperForm.sample(farSoft,uv*tall,gradient2d(dx*tall,dy*tall));
+        k.base=c.rgb*float3(.885f,.840f,.785f);k.slope=(g.xy*2.f-1.f);k.dark=.4f+.6f*g.w;
+        float4 m=marks.sample(farSoft,uv,gradient2d(dx,dy));
+        if(trunk) {
+            // Black where the paper has cracked open, more of it down by the foot.
+            float low=exp(-.5f*max(0.f,i.world.y-f.eyeTime.y+f.floor.x));
+            float open=smoothstep(-.06f,.06f,m.r*2.f-1.f+.9f*low+.25f*(.6f-g.z));
+            k.base*=1.f-.42f*m.g*m.g;
+            k.base=mix(k.base,float3(.050f,.043f,.037f)*(.5f+g.z),open);
+        } else {
+            float young=1.f-smoothstep(.012f,.040f,i.thick+.012f*(m.b-.5f));
+            k.base=mix(k.base,float3(.082f,.050f,.038f),young);
+        }
+        return k;
+    }
+    float papered=1.f;
+    if(trunk) {
+        // Grey plates at the foot, orange paper from a few metres on, in tongues.
+        float x=uv.x*2.f, up=(i.world.y-f.eyeTime.y+f.floor.x-6.f)/2.4f;
+        papered=smoothstep(-.4f,.4f,up+.8f*sin(6.2831853f*x+i.height*.785398f)+.5f*sin(12.566371f*x-i.height*1.570796f));
+    }
+    k.base=0;k.slope=0;k.dark=0;
+    if(papered>0.f) {
+        float2 fine=tall*float2(2.f,1.f);
+        float4 g=flakesForm.sample(farSoft,uv*fine,gradient2d(dx*fine,dy*fine));
+        k.base=flakes.sample(farSoft,uv*fine,gradient2d(dx*fine,dy*fine)).rgb*float3(.80f,.70f,.66f)*papered;
+        k.slope=(g.xy*2.f-1.f)*1.2f*papered;k.dark=(.35f+.65f*g.w)*papered;
+    }
+    if(papered<1.f) {
+        float left=1.f-papered;
+        float4 g=platesForm.sample(farSoft,uv*tall,gradient2d(dx*tall,dy*tall));
+        float3 c=plates.sample(farSoft,uv*tall,gradient2d(dx*tall,dy*tall)).rgb;
+        k.base+=mix(c,dot(c,float3(.24f,.65f,.11f))*float3(1.24f,.955f,.80f),.5f)*left;
+        k.slope+=(g.xy*2.f-1.f)*1.6f*left;k.dark+=(.25f+.75f*g.w)*left;
+    }
+    return k;
+}
+// A simulator has no pictures of the other kinds. See HIGH in Common.h.
+#ifdef __APPLE_EMBEDDED_SIMULATOR__
+#define FAR_BARK texture3d<float> field [[texture(8)]],texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],texture2d<float> noise [[texture(9)]], \
+    texture2d<float> plates [[texture(13)]],texture2d<float> platesForm [[texture(14)]],texture2d<float> flakes [[texture(15)]], \
+    texture2d<float> flakesForm [[texture(12)]],texture2d<float> paper [[texture(2)]],texture2d<float> paperForm [[texture(10)]], \
+    texture2d<float> marks [[texture(11)]]
+#else
+#define FAR_BARK texture3d<float> field [[texture(8)]],texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],texture2d<float> noise [[texture(9)]], \
+    texture2d<float> plates [[texture(22)]],texture2d<float> platesForm [[texture(23)]],texture2d<float> flakes [[texture(24)]], \
+    texture2d<float> flakesForm [[texture(25)]],texture2d<float> paper [[texture(26)]],texture2d<float> paperForm [[texture(27)]], \
+    texture2d<float> marks [[texture(28)]]
+#endif
+#define FAR_BARKS field,bark,grain,noise,plates,platesForm,flakes,flakesForm,paper,paperForm,marks
+inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture3d<float> field,texture2d<float> bark,texture2d<float> grain,texture2d<float> noise,
+                     texture2d<float> plates,texture2d<float> platesForm,texture2d<float> flakes,texture2d<float> flakesForm,
+                     texture2d<float> paper,texture2d<float> paperForm,texture2d<float> marks) {
     float3 p=i.world;
     float3 N=normalize(i.normal);
     // The height comes round with the period of the wood, sixteen metres, so eight of them count as one round here.
     float spots=dot(N,f.light.xyz)<-.5f ? 1.f : farSpots(float2(.4f*dot(N.xz,normalize(float2(f.light.z,-f.light.x)))+7.3f*at.tone.x,i.height*(woodPeriod*.125f)),
                          max(length(dfdx(p)),length(dfdy(p))),f,field);
     float3 T=surfaceU(dfdx(p),dfdy(p),dfdx(i.uv),dfdy(i.uv),float3(N.z,0,-N.x)), B=cross(N,T);
-    float4 g=grain.sample(farSoft,i.uv);
-    float2 slope=(g.xy*2.f-1.f)*2.3f;
-    N=normalize(N+T*slope.x+B*slope.y);
-    float3 base=bark.sample(farSoft,i.uv).rgb*mix(float3(.90f,.88f,.86f),float3(1.55f,1.45f,1.34f),at.tone.x);
-    base*=mix(.28f,1.25f,smoothstep(.34f,.60f,g.z));
-    // The upper bits say what kind of tree it is, as for the trees that are climbed. See TreeKind.
-    const uint kind=at.part.y>>4;
-    float bare=1.f;
-    if(kind==1u) {
-        // Orange paper, grey where old sheets still hold.
-        float l=dot(base,float3(.24f,.65f,.11f)), old=noise.sample(soft,float2(i.uv.x*.11f,i.height*.012f)+.3f,level(1)).r;
-        base=mix(l*float3(2.30f,1.24f,.84f),l*float3(1.36f,1.10f,.90f),smoothstep(.40f,.62f,old))+float3(.030f,.013f,.006f);
-        bare=.25f;
-    } else if(kind==2u) {
-        // White paper with black lips across it, and black where it broke open.
-        float lips=grain.sample(farSoft,float2(i.uv.y*5.f,i.uv.x*.7f+.2f)).z, broke=noise.sample(soft,float2(i.uv.x*.21f,i.height*.031f),level(0)).r;
-        float black=max(smoothstep(.40f,.30f,lips),smoothstep(.60f,.70f,broke+.35f*(.5f-g.z)));
-        base=mix(float3(.44f,.42f,.385f)*(.78f+.35f*g.z),float3(.055f,.047f,.040f),.88f*black);
-        bare=.12f;
-    } else if(kind==3u) {
-        float level1=noise.sample(soft,float2(i.uv.x*.03f,i.height*.11f)+.6f,level(0)).r, l=dot(base,float3(.24f,.65f,.11f));
-        base=mix(l*float3(1.75f,.98f,.78f),l*float3(1.5f,1.36f,1.25f),smoothstep(.4f,.6f,level1));
-        bare=.35f;
-    } else if(kind==4u) {
-        // Smooth and grey, with green where the damp lies.
-        float level1=noise.sample(soft,float2(i.uv.x*.05f,i.height*.021f)+.6f,level(0)).r;
-        base=mix(float3(.185f,.186f,.170f),float3(.105f,.118f,.078f),smoothstep(.4f,.62f,level1))*(.80f+.35f*g.z);
-        bare=.5f;
-    }
-    // Moss keeps to the damp side and to the lower trunk, and lies on the backs of limbs.
+    uint kind=at.part.y>>4&15;
+    bool trunk=i.thick>.9f;
+    FarSkin k=farSkin(kind,i,trunk,f,at,bark,grain,plates,platesForm,flakes,flakesForm,paper,paperForm,marks);
+    N=normalize(N+T*k.slope.x+B*k.slope.y);
+    float3 base=k.base;
+    // Moss keeps to the damp side and to the lower trunk, and lies on the backs of an oak's limbs.
     float patch=noise.sample(soft,farWander(float3(i.uv.x*4.f,i.height,at.tone.x*40.f))*.021f,level(0)).r;
     float low=exp(-.35f*max(0.f,p.y-f.eyeTime.y+f.floor.x));
-    float moss=smoothstep(.42f,.75f,patch*.7f+.35f*low+.25f*dot(N,float3(-.4f,.5f,-.75f)));
-    base=mix(base,float3(.075f,.105f,.025f)*(.5f+g.z),.75f*moss*bare);
+    float moss=smoothstep(.42f,.75f,patch*.7f+.35f*low+.25f*dot(N,float3(-.4f,.5f,-.75f))-(kind==0 ? 0.f : .35f));
+    base=mix(base,float3(.075f,.105f,.025f)*(.5f+k.dark*.6f),.75f*moss);
     base=mix(base,base*float3(.52f,.5f,.5f),.55f*f.weather.y);
     if(f.bark.y+f.bark.z>0.f) {
         // Snow on the backs of limbs, and driven against the weather side of the trunks.
         float side=smoothstep(-.1f,.9f,-dot(normalize(i.normal),float3(f.blowing.x,0,f.blowing.y)));
-        float lies=1.35f*N.y+.40f*side+.9f*side*(patch-.5f)+1.5f*(g.z-.5f)-1.10f+.72f*f.bark.y;
-        base=mix(base,float3(.42f,.45f,.48f),.16f*f.bark.z*(1.f-.8f*f.bark.w)*smoothstep(.50f,.75f,g.z)*saturate(.5f+N.y));
+        float lies=1.35f*N.y+.40f*side+.9f*side*(patch-.5f)+1.5f*(k.dark-.5f)-1.10f+.72f*f.bark.y;
+        base=mix(base,float3(.42f,.45f,.48f),.16f*f.bark.z*(1.f-.8f*f.bark.w)*smoothstep(.50f,.75f,k.dark)*saturate(.5f+N.y));
         base=mix(base,float3(.66f,.69f,.73f),f.bark.y*smoothstep(-.30f,.40f,lies));
     }
-    float3 c=base*(float3(i.sun)*(spots*saturate(dot(N,f.light.xyz)))+float3(i.sky)*(.8f+.3f*N.y));
+    float3 c=base*(float3(i.sun)*(spots*saturate(dot(N,f.light.xyz)))+float3(i.sky)*((.8f+.3f*N.y)*k.dark));
     c=farNight(c,0,f);
     c=c*float(i.air.a)+float3(i.air.rgb);
     return half4(half3(finishLight(c,f.ground.w)),1);
 }
-
-fragment half4 farBarkPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                            texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
-                            texture2d<float> noise [[texture(9)]],texture3d<float> field [[texture(8)]]) {
-    return farBark(i,f,at,bark,grain,noise,field);
+fragment half4 farBarkPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],FAR_BARK) {
+    return farBark(i,f,at,FAR_BARKS);
 }
 // Only for a tree that comes or goes. It is laid over the wood behind it, without its far side.
-fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
-                              texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
-                              texture2d<float> noise [[texture(9)]],texture3d<float> field [[texture(8)]]) {
-    half4 c=farBark(i,f,at,bark,grain,noise,field);
+fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],FAR_BARK) {
+    half4 c=farBark(i,f,at,FAR_BARKS);
     c.a=half(at.origin.w*smoothstep(-.02f,.10f,dot(normalize(i.normal),normalize(f.eyeTime.xyz-i.world))));
     return c;
 }
+#undef FAR_BARK
+#undef FAR_BARKS
 
-// Leaves lie many deep, so all their light is worked out at the corners. A pixel only looks up what
+// What grows on the floor. Its leaves lie many deep, so all their light is worked out at the corners. A pixel only looks up what
 // share of the sun and of the sky is given back, once for a blade lit from this side and once for one
 // that the light comes through.
 struct SprayRaster {
@@ -286,16 +586,15 @@ struct SprayCorner {
     float over [[clip_distance]];
 };
 vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                  constant Place& at [[buffer(2)]],device const FarShape* shapes [[buffer(4)]],
-                                  uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+                                  constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
     Vertex a=v[i];
     SprayCorner corner;
     thread SprayRaster& o=corner.at;
     o={};
-    FarPoint q=farPlace(a,i,shapes,f,at);
+    FarPoint q=farPlace(a,i,f,at);
     o.clip=float4(0,0,-1,1);
     corner.over=q.over;
-    if(q.over<0.f || q.grown<=0.f)return corner;
+    if(q.over<0.f)return corner;
     // How squarely the whole card is met. On edge its leaves would be drawn out to streaks.
     float3 face;
     face.x=fmod(a.n.w,1024.f)/511.5f-1.f;
@@ -337,9 +636,8 @@ vertex SprayCorner farSprayVertex(device const Vertex* v [[buffer(0)]],constant 
     float4 air=airAt(q.p,f);
     o.air=half4(half3(air.rgb*f.ground.w),half(air.a));
     o.uv=a.uv.xy;
-    // The first eight sprays have a second picture, of the light that comes through.
     bool through=met*dot(face,f.light.xyz)>0.f;
-    o.cell=float3(fmod(cell,4.f),floor(cell*.25f)+(through && cell<8.f ? 2.f : 0.f),through);
+    o.cell=float3(fmod(cell,4.f),0.f,through);
     o.edge=half2(half(smoothstep(.24f,.52f,abs(met))),half(clamp(2.1f-.055f*range,1.f,1.6f)));
     float z=dot(d,f.look.xyz);
     o.clip=float4(dot(d,f.rightX.xyz)/f.rightX.w,dot(d,f.upY.xyz)/f.upY.w,z*1.0002f-.008f,z);
@@ -354,7 +652,7 @@ constexpr sampler spraySampler(filter::linear,mip_filter::linear,address::clamp_
 fragment half4 farLeafPixel(SprayRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
                             texture2d<half> sprays [[texture(16)]]) {
     bool through=i.cell.z>0.f;
-    half4 s=sprays.sample(spraySampler,(i.cell.xy+i.uv)*float2(.25f,.2f),bias(-.6f));
+    half4 s=sprays.sample(spraySampler,(i.cell.xy+i.uv)*float2(.25f,1.f),bias(-.6f));
     half leaf=s.b*half(1.f-f.trees.x);
     // As the leaves go, the twigs that held them are left.
     half a=saturate((s.a-.5h)*i.edge.y+.5h)*i.edge.x*half(at.origin.w)*(1.h-leaf);
@@ -474,7 +772,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         float4 s=strip.sample(soft,uv,level(max(0.f,log2(max(step.x*4096.f,step.y*2048.f))-.15f)));
         // Between the trees there is nothing to light.
         if(s.a<.01f)continue;
-        // Their feet are lost in the low growth, and not cut off along a line.
+        // Leaves low down are lost in the low growth, and not cut off along a line. Trunks stand on the ground.
         float foot=p.y-high+f.floor.x;
         // The tops of the trees make an uneven line, ragged with leaves. It closes after a full turn.
         float line=0, stands=1.f;
@@ -483,7 +781,7 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
             float end=at.spin.x+line, reach=p.y-6.f*(s.a-.5f);
             stands=1.f-smoothstep(end-3.f,end+1.5f,reach);
         }
-        float a=s.a*stands*slant*smoothstep(-.3f,2.6f,foot+1.4f*(s.r+s.g-.8f));
+        float a=s.a*stands*slant*smoothstep(-.3f,mix(.35f,2.6f,smoothstep(.25f,.6f,s.b)),foot+mix(.3f,1.4f,smoothstep(.25f,.6f,s.b))*(s.r+s.g-.8f));
         // In winter one looks in between the twigs, less so far off, where they lie many deep.
         a*=1.f-s.b*(1.f-f.trees.x)*(k==0 ? .72f : .58f);
         if(a<.01f)continue;

@@ -1,4 +1,5 @@
-# Grows the oaks of the far wood and bakes their pictures. Offline only:
+# What grows on the floor of the far wood, the wood behind the ring and the floor itself. Offline only.
+# The trees of the ring come from RingWood.cpp.
 #   blender -b --factory-startup -P Tools/farwood.py -- STAGE OUT LEAVES BARK
 # STAGE is meshes, sprays, strip or floor. LEAVES is the folder of the finished leaf atlas, BARK the
 # colour scan of the oak. Tools/farwood.sh runs all of it and packs the result.
@@ -16,102 +17,7 @@ QUICK = os.environ.get("QUICK") == "1"
 SUN = V((-0.34, -0.19, 0.932)).normalized()   # OakSun.direction, with Z up
 UP = V((0, 0, 1))
 
-# ---- growing
-
 def rot(v, axis, a): return Matrix.Rotation(a, 3, axis) @ v
-def smooth(a, b, x):
-    t = min(1, max(0, (x-a)/(b-a))); return t*t*(3-2*t)
-
-class Tree:
-    """Wood as centre lines with widths, and the places of leaf sprays. Z is up, the foot at 0."""
-    def __init__(self, seed):
-        self.r = random.Random(seed)
-        self.lines, self.cards, self.tips = [], [], set()
-
-    def limb(self, start, direction, length, radius, level, at):
-        r = self.r
-        n = 9 if level == 0 else 6
-        d, p, pts, rad = direction.normalized(), start.copy(), [start.copy()], [radius*1.25]
-        side = d.cross(UP).normalized()
-        wander, sweep = r.uniform(0, 6.28), r.uniform(-.22, .22)
-        for i in range(1, n+1):
-            t = i/n
-            # Oak limbs go out in elbows: they sag under their weight, then turn up to the light.
-            lift = (-.16 if t < .35 else .13)*(1 if level == 0 else .5)
-            kink = r.uniform(-.24, .24)
-            d = (d + UP*(lift+.10*r.uniform(-1, 1)) + side*(sweep*.6+kink+.10*math.sin(wander+t*6))).normalized()
-            p = p + d*(length/n)
-            pts.append(p.copy())
-            rad.append(max(.005, radius*(1-.80*t**.9-.17*t**6)*(1+.10*r.uniform(-1, 1))))
-        if level == 0:
-            # A collar: the limb swells where it leaves the trunk, which is about 0.3 m thick there. Inside
-            # the trunk it is thin, or it would come out on the other sides.
-            q = pts[0].lerp(pts[1], .62); rad[0] = radius*.9; rad.insert(1, radius*1.75); pts.insert(1, q)
-        self.lines.append((pts, rad, level, at))
-        if level == 0: pts, rad = [pts[0]]+pts[2:], [rad[0]]+rad[2:]
-        if level == 0:
-            # An oak limb forks into two arms of nearly one strength, and neither runs on straight.
-            k = r.choice((5, 6)); along = (pts[k]-pts[k-1]).normalized()
-            away = rot(along, UP, r.choice((-1, 1))*r.uniform(.6, .95))+UP*r.uniform(0, .35)
-            self.limb(pts[k], away, length*r.uniform(.42, .55), rad[k]*.72, level+1, at)
-        if level < 1:
-            count = r.randint(4, 5)
-            hand = r.choice((-1, 1))
-            for k in range(count):
-                t = .28+.66*(k+r.uniform(.1, .9))/count
-                f = t*n; i = min(n-1, int(f))
-                q = pts[i].lerp(pts[i+1], f-i)
-                along = (pts[i+1]-pts[i]).normalized()
-                hand = -hand
-                away = rot(along, UP, hand*r.uniform(.55, 1.15)) + UP*r.uniform(-.15, .55)
-                self.limb(q, away, length*r.uniform(.34, .52)*(1.15-.4*t), max(.018, radius*(1-.75*t)*.55), level+1, at)
-        # Sprays sit along the outer part and close the tip.
-        first = 5 if level == 0 else 2
-        for i in range(first, n+1):
-            if level == 0 and i < n and r.random() < .5: continue
-            along = (pts[i]-pts[i-1]).normalized()
-            turn = r.uniform(-1.1, 1.1) if i < n else r.uniform(-.3, .3)
-            a = (rot(along, UP, turn)+UP*r.uniform(-.25, .3)).normalized()
-            self.spray(pts[i], a, at, r.uniform(.80, 1.18), i == n)
-
-    def spray(self, p, a, at, size=1, tip=False):
-        r = self.r
-        # Most sprays lie flat under the light. Some hang or stand.
-        n = (UP + V((r.gauss(0, .62), r.gauss(0, .62), 0))).normalized()
-        b = a.cross(n).normalized()
-        self.cards.append((p-a*.10, a, b, size, r.randrange(8), at))
-        if tip:
-            # Seen level, a spray that lies flat is only a line. The end of a limb has a standing one too.
-            self.tips.add(len(self.cards)-1)
-            q = r.uniform(0, 6.28); n = (V((math.cos(q), math.sin(q), .32))).normalized()
-            a = (a+UP*.35); a = (a-n*a.dot(n)).normalized()
-            self.cards.append((p-a*.25, a, a.cross(n).normalized(), size*.92, r.randrange(8), at))
-            self.tips.add(len(self.cards)-1)
-
-def storey(seed, top=False):
-    """One storey of a tall oak. The trunk itself is added by whoever uses it."""
-    t = Tree(seed); r = t.r
-    if not top:
-        n = 5
-        for k in range(n):
-            z = STOREY*(k+r.uniform(.15, .85))/n
-            a = k*2.4+r.uniform(-.5, .5)+seed
-            e = r.uniform(.25, .95)
-            t.limb(V((0, 0, z)), V((math.cos(a), math.sin(a), e)), r.uniform(3.4, 5.4), r.uniform(.075, .15), 0, z)
-    else:
-        # The leader forks and forks again, and the crown closes round it.
-        n = 9
-        for k in range(n):
-            z = STOREY*(.05+.88*k/(n-1))
-            a = k*2.4+r.uniform(-.4, .4)+seed
-            t.limb(V((0, 0, z)), V((math.cos(a), math.sin(a), .35+1.5*k/n)), 4.4-2.0*k/n, .13-.075*k/n, 0, z)
-        # The leader itself ends in leaves.
-        for k in range(3):
-            a = k*2.1+seed
-            t.spray(V((0, 0, 7.3+.2*k)), V((math.cos(a), math.sin(a), 1.6)).normalized(), 7.4, 1.0, True)
-    return t
-
-SEEDS = [(11, False), (23, False), (37, False), (41, True), (59, True)]
 
 def frames(pts):
     e = None; res = []
@@ -124,30 +30,7 @@ def frames(pts):
 
 # ---- meshes for the game
 
-def outline(cell):
-    """Nine places on a spray's square, drawn in to its leaves. What is empty costs as much to draw as
-    what is not."""
-    lines, acc = spray_parts(cell)
-    pts = [(p.x/CARD, p.y/CARD) for p in acc[0]]
-    x0, x1 = max(-.5, min(p[0] for p in pts)), min(.5, max(p[0] for p in pts))
-    y0, y1 = max(0, sorted(p[1] for p in pts)[len(pts)//200]-.02), min(1, max(p[1] for p in pts))
-    xm, ym = (x0+x1)/2, (y0+y1)/2
-    grid = [[(x, y) for x in (x0, xm, x1)] for y in (y0, ym, y1)]
-    for j, k in ((0, 0), (0, 2), (2, 0), (2, 2)):
-        a, b, c = grid[j][k], grid[1][k], grid[j][1]
-        for step in range(9, 0, -1):
-            t = step*.05
-            q = (a[0]+(xm-a[0])*t, a[1]+(ym-a[1])*t)
-            def beyond(p):
-                # Outside either of the two edges that meet at the corner drawn in.
-                if (p[0]-xm)*(a[0]-xm) < 0 or (p[1]-ym)*(a[1]-ym) < 0: return False
-                def side(u, v, w): return (v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0])
-                m = (xm, ym)
-                return side(b, q, p)*side(b, q, m) < 0 or side(q, c, p)*side(q, c, m) < 0
-            if sum(map(beyond, pts)) <= len(pts)*.004: grid[j][k] = q; break
-    return grid
-
-# What grows on the floor. Cells 16 to 19 of the sprays: two fern fronds, a hazel shoot, a bramble.
+# What grows on the floor. Cells 16 to 19: two fern fronds, a hazel shoot, a bramble.
 WIDTHS = {16: (-.24, .24), 17: (-.24, .24), 18: (-.40, .40), 19: (-.34, .34)}
 
 def fern():
@@ -228,7 +111,7 @@ def packed(n):
     return float(round((n.x*.5+.5)*1023)+1024*round((-n.y*.5+.5)*1023))
 
 def meshes():
-    table = []; cuts = [outline(k) for k in range(8)]
+    table = []
     verts, idx = [], []
     def put(p, n, uv, attach, kind, ao):
         # Y up in the game. w of the place is the kind, w of the normal is how a card faces, the last
@@ -247,55 +130,6 @@ def meshes():
             for k in range(sides):
                 m = base+j*(sides+1)+k; b = m+sides+1
                 idx.extend((m, b, m+1, b, b+1, m+1))
-    for seed, top in SEEDS:
-        t = storey(seed, top)
-        starts = [len(idx)]
-        # The same limbs with a third of the corners, for trees further off.
-        for pts, rad, lv, at in t.lines:
-            if lv == 0: tube(pts[:2]+pts[2::2]+([] if len(pts) % 2 else pts[-1:]), rad[:2]+rad[2::2]+([] if len(pts) % 2 else rad[-1:]), 4, at)
-        starts.append(len(idx))
-        for level in (0, 1):
-            for pts, rad, lv, at in t.lines:
-                if lv == level: tube(pts, rad, 7 if lv == 0 else 4, at)
-            starts.append(len(idx))
-        # Only the first part is drawn. It begins with the ends of the limbs, so that none ends bare.
-        order = list(range(len(t.cards))); random.Random(seed).shuffle(order)
-        order.sort(key=lambda i: i not in t.tips)
-        for i in order:
-            p, a, b, size, cell, at = t.cards[i]
-            n = b.cross(a).normalized()
-            # The front of every card is the side towards the sky.
-            if n.z < 0: n = -n; b = -b
-            s = CARD*size; base = len(verts)
-            for j in range(3):
-                # A spray droops towards its tip and folds a little along the twig.
-                for k in range(3):
-                    u, v = cuts[cell][j][k]
-                    q = p+a*(s*v)+b*(s*u)-UP*(s*.10*v*v)-n*(s*.16*abs(u))
-                    m = (n+b*(u*.55)+a*(.22*v)).normalized()
-                    put(q, m, (cell+.0, 0), at, 2.0, packed(n))
-                    verts[-1] = verts[-1][:8]+(u+.5, 1-v, at, float(cell))
-            for j in range(2):
-                for k in range(2):
-                    m = base+j*3+k
-                    idx.extend((m, m+3, m+1, m+3, m+4, m+1))
-        starts.append(len(idx))
-        # The same cards in the same order as plain squares round all of their leaves, for trees further
-        # off. The corners above are drawn in, and would cut the leaves along a straight line.
-        for i in order:
-            p, a, b, size, cell, at = t.cards[i]
-            n = b.cross(a).normalized()
-            if n.z < 0: n = -n; b = -b
-            s = CARD*size; base = len(verts); grid = cuts[cell]
-            x0, x1, y0, y1 = grid[1][0][0], grid[1][2][0], grid[0][1][1], grid[2][1][1]
-            for v in (y0, y1):
-                for u in (x0, x1):
-                    put(p+a*(s*v)+b*(s*u)-UP*(s*.10*v*v), (n+b*(u*.55)+a*(.22*v)).normalized(), (u+.5, 1-v), at, 2.0, packed(n))
-                    verts[-1] = verts[-1][:11]+(float(cell),)
-            idx.extend((base, base+2, base+1, base+2, base+3, base+1))
-        starts.append(len(idx))
-        table.append(starts)
-        print("storey", seed, "far", (starts[1]-starts[0])//3, "wood", (starts[2]-starts[1])//3, "+", (starts[3]-starts[2])//3, "cards", len(t.cards))
     for grow in (fern, thicket, fallen):
         lines, cards = grow()
         starts = [len(idx), len(idx)]
@@ -362,6 +196,9 @@ def image(path, data=False):
     if data: i.colorspace_settings.name = "Non-Color"
     return i
 
+# What the light of a leaf or of wood is in the wood behind: thrown back, then let through.
+PLAIN = {"oakleaf": ((.12, .20, .05), (.20, .36, .05)), "birchleaf": ((.14, .23, .06), (.24, .40, .05)), "needle": ((.05, .095, .045), (.05, .085, .03)),
+         "oakwood": ((.20, .17, .13), None), "pinewood": ((.34, .20, .11), None), "birchwood": ((.62, .58, .52), None)}
 def material(kind):
     m = bpy.data.materials.get(kind)
     if m: return m
@@ -378,6 +215,23 @@ def material(kind):
         c.color_ramp.elements[0].position = .3; c.color_ramp.elements[0].color = (.012, .008, .005, 1)
         c.color_ramp.elements[1].position = .75; c.color_ramp.elements[1].color = (.075, .048, .028, 1)
         t.links.new(n.outputs[0], c.inputs[0]); t.links.new(c.outputs[0], d.inputs[0]); t.links.new(d.outputs[0], o.inputs[0])
+        return m
+    if kind in PLAIN:
+        # Too small in the picture for more than a colour. The nodes stand as in a scanned leaf, for `three`.
+        colour, through = PLAIN[kind]
+        d = t.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs[0].default_value = (*(c*(1 if through else .9) for c in colour), 1)
+        if not through:
+            n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 9; n.inputs["Detail"].default_value = 6
+            g = t.nodes.new("ShaderNodeTexCoord"); k = t.nodes.new("ShaderNodeVectorMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = (2, 2, .35) if kind != "birchwood" else (.4, .4, 3)
+            c = t.nodes.new("ShaderNodeValToRGB"); c.color_ramp.elements[0].position = .36; c.color_ramp.elements[1].position = .60
+            c.color_ramp.elements[0].color = (*(x*.35 for x in colour), 1); c.color_ramp.elements[1].color = (*colour, 1)
+            t.links.new(g.outputs["Object"], k.inputs[0]); t.links.new(k.outputs[0], n.inputs["Vector"]); t.links.new(n.outputs[0], c.inputs[0])
+            t.links.new(c.outputs[0], d.inputs[0]); t.links.new(d.outputs[0], o.inputs[0]); return m
+        l = t.nodes.new("ShaderNodeBsdfTranslucent"); l.inputs[0].default_value = (*through, 1)
+        a = t.nodes.new("ShaderNodeMixShader"); a.inputs[0].default_value = .5
+        t.links.new(d.outputs[0], a.inputs[1]); t.links.new(l.outputs[0], a.inputs[2])
+        c = t.nodes.new("ShaderNodeBsdfTransparent"); x = t.nodes.new("ShaderNodeMixShader"); x.inputs[0].default_value = 1
+        t.links.new(c.outputs[0], x.inputs[1]); t.links.new(a.outputs[0], x.inputs[2]); t.links.new(x.outputs[0], o.inputs[0])
         return m
     if kind in ("leaf", "dry"):
         tex = t.nodes.new("ShaderNodeTexImage"); tex.image = image(LEAVES+"/leaf-colour.png")
@@ -403,10 +257,10 @@ def build(name, verts, faces, uvs, kind):
     m = bpy.data.meshes.new(name); m.from_pydata(verts, [], faces)
     l = m.uv_layers.new(name="uv"); l.data.foreach_set("uv", [c for uv in uvs for c in uv])
     m.materials.append(material(kind))
-    for p in m.polygons: p.use_smooth = kind == "bark"
+    for p in m.polygons: p.use_smooth = kind == "bark" or kind.endswith("wood")
     m.update(); return m
 
-def wood_mesh(name, lines, sides=10):
+def wood_mesh(name, lines, sides=10, kind="bark"):
     vs, fs, uvs = [], [], []
     for pts, rad in lines:
         base = len(vs); dist = 0; ds = []
@@ -422,7 +276,7 @@ def wood_mesh(name, lines, sides=10):
                 k2 = (k+1) % sides
                 fs.append((base+j*sides+k, base+j*sides+k2, base+(j+1)*sides+k2, base+(j+1)*sides+k))
                 uvs += [(k/sides*w, ds[j]/2), ((k+1)/sides*w, ds[j]/2), ((k+1)/sides*w, ds[j+1]/2), (k/sides*w, ds[j+1]/2)]
-    return build(name, vs, fs, uvs, "bark")
+    return build(name, vs, fs, uvs, kind)
 
 def leaf_cells():
     import csv
@@ -449,52 +303,6 @@ def add_leaf(acc, p, a, n, cell, length, r):
             for (jj, kk) in ((j, k), (j, k+1), (j+1, k+1), (j+1, k)):
                 uvs.append(((c+.01+.98*kk/2)/8, 1-(row+1-.01-.98*jj/2)/6))
 
-def spray_parts(seed):
-    """A twig system in a square: base at the origin, growing along +Y, light from +Z."""
-    r = random.Random(1000+seed)
-    lines, acc = [], ([], [], [])
-    green, _ = leaf_cells()
-    half = CARD*.5
-    def rosette(p, d, count):
-        for k in range(count):
-            a = k*2.4+r.uniform(-.4, .4)
-            tilt = r.uniform(.5, 1.25)
-            out_ = (rot(d, V((0, 0, 1)), math.sin(a)*tilt*1.25)+V((0, 0, 1))*(math.cos(a)*.35)).normalized()
-            n = (V((0, 0, 1))+V((r.gauss(0, .33), r.gauss(0, .33), 0))).normalized()
-            cell, length = r.choice(green)
-            # Somewhat larger than life. At true size a spray ten metres off is only a grey-green blur
-            # beside the crown of the climb.
-            length *= r.uniform(.72, 1.05)*1.42
-            tip = p+out_*length
-            if abs(tip.x) > half*.97 or tip.y > CARD*.985 or tip.y < .02: continue
-            add_leaf(acc, p+V((0, 0, r.uniform(-.02, .02))), out_, n, cell, length, r)
-    def twig(p, d, length, rad, level):
-        n = 6; pts = [p.copy()]; rs = [rad]
-        for i in range(1, n+1):
-            d = (d+V((r.uniform(-.24, .24), r.uniform(-.12, .16), r.uniform(-.16, .14)))).normalized()
-            p = p+d*(length/n)
-            # Twigs near the edge of the square turn back in, as an outline and not as a wall.
-            q = max(0, abs(p.x)-half*.55)/half; d.x -= math.copysign(q*1.7, p.x)
-            d.y -= max(0, p.y-CARD*.72)*1.6; d.normalize(); p.z *= .92
-            if abs(p.x) > half*.93 or p.y > CARD*.95 or p.y < 0: break
-            pts.append(p.copy()); rs.append(max(.0016, rad*(1-.75*i/n)))
-        if len(pts) < 3: return
-        lines.append((pts, rs)); n = len(pts)-1
-        if level < 2:
-            hand = r.choice((-1, 1))
-            for i in range(1, n):
-                for _ in range(1 if level else 2):
-                    hand = -hand
-                    q = pts[i].lerp(pts[i+1], r.random())
-                    dd = rot((pts[i+1]-pts[i]).normalized(), V((0, 0, 1)), hand*r.uniform(.5, 1.1))
-                    twig(q, dd, length*(r.uniform(.34, .60) if level == 0 else r.uniform(.3, .5)), rs[i]*.6, level+1)
-        else:
-            rosette(pts[len(pts)//2], d, 2)
-        rosette(pts[-1], d, r.randint(4, 6))
-        if level == 1: rosette(pts[-2], d, 2); rosette(pts[len(pts)//2], d, 3)
-    twig(V((0, 0, 0)), V((r.uniform(-.2, .2), 1, 0)), CARD*.80, .013, 0)
-    return lines, acc
-
 def lights(s, sun=None, sky=0.0):
     bg = s.world.node_tree.nodes["Background"]
     bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = sky
@@ -516,11 +324,12 @@ def three(s, name, sun, sky_under=1.0):
     # Leaves white and wood black, unlit.
     old = {}
     for m in bpy.data.materials:
-        if m.name not in ("leaf", "dry", "bark"): continue
+        if m.name not in ("leaf", "dry", "bark") and m.name not in PLAIN: continue
         t = m.node_tree; o = [n for n in t.nodes if n.type == "OUTPUT_MATERIAL"][0]
         old[m.name] = o.inputs[0].links[0].from_socket
-        e = t.nodes.new("ShaderNodeEmission"); e.inputs[0].default_value = (1, 1, 1, 1) if m.name != "bark" else (0, 0, 0, 1)
-        if m.name == "bark": t.links.new(e.outputs[0], o.inputs[0])
+        e = t.nodes.new("ShaderNodeEmission"); wood = m.name == "bark" or m.name.endswith("wood")
+        e.inputs[0].default_value = (0, 0, 0, 1) if wood else (1, 1, 1, 1)
+        if wood: t.links.new(e.outputs[0], o.inputs[0])
         else:
             mix = old[m.name].node; t.links.new(e.outputs[0], mix.inputs[2])
     keep = s.cycles.samples; s.cycles.samples = 32
@@ -529,7 +338,7 @@ def three(s, name, sun, sky_under=1.0):
     for m in bpy.data.materials:
         if m.name not in old: continue
         t = m.node_tree; o = [n for n in t.nodes if n.type == "OUTPUT_MATERIAL"][0]
-        if m.name == "bark": t.links.new(old[m.name], o.inputs[0])
+        if m.name == "bark" or m.name.endswith("wood"): t.links.new(old[m.name], o.inputs[0])
         else:
             mix = [n for n in t.nodes if n.type == "MIX_SHADER" and n is not old[m.name].node][0]
             t.links.new(mix.outputs[0], old[m.name].node.inputs[2])
@@ -567,71 +376,124 @@ def link(s, mesh, m=None, name="o"):
     return o
 
 def sprays():
+    """Two fern fronds, a hazel shoot and a bramble, side by side."""
     cell = 256 if QUICK else 512
-    sheet = np.zeros((5*cell, 4*cell, 4), np.float32)
-    for k in range(12):
+    sheet = np.zeros((cell, 4*cell, 4), np.float32)
+    for k in range(4):
         s = fresh(cell, cell, 96)
-        lines, acc = spray_parts(k) if k < 8 else growth(8+k)
+        lines, acc = growth(16+k)
         link(s, wood_mesh("twig", lines, 6)); link(s, build("leaves", *acc, "leaf"))
-        # The leaves of the same crown just above take some of the light away.
         cam = s.camera; cam.data.ortho_scale = CARD
-        sun = V((.25, -.2, .95)).normalized()
-        for side in (0, 1) if k < 8 else (0,):
-            z = 1 if side == 0 else -1
-            cam.location = (0, CARD/2, z*5)
-            cam.rotation_euler = (0, 0, 0) if side == 0 else (0, math.pi, 0)
-            a = three(s, "spray", sun)
-            if side: a = a[:, ::-1]        # the same outline seen from below
-            col, row = k % 4, (k//4)+2*side if k < 8 else 4
-            y = (4-row)*cell
-            sheet[y:y+cell, col*cell:(col+1)*cell] = spread(a)
-        print("spray", k, "leaves", len(acc[1])//4)
+        cam.location = (0, CARD/2, 5); cam.rotation_euler = (0, 0, 0)
+        sheet[:, k*cell:(k+1)*cell] = spread(three(s, "spray", V((.25, -.2, .95)).normalized()))
+        print("herb", k, "leaves", len(acc[1])//4)
     save(sheet, os.path.join(out, "Sprays.png"))
 
+RING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "RingWood.bin")
+
+def ring_trees():
+    """The trees of the ring as RingWood.cpp grew them: for each its kind and two storeys as arrays."""
+    b = open(os.environ.get("RING", RING), "rb").read()
+    _, chunks, joints, leaves = struct.unpack("<4I", b[:16])
+    C = np.frombuffer(b, dtype=np.dtype([("i", "<u4", 8), ("f", "<f4", 4)]), count=chunks, offset=48)
+    at = 48+chunks*48
+    J = np.frombuffer(b, dtype=np.dtype([("p", "<f4", 3), ("r", "<f4"), ("q", "<f4", 4), ("along", "<f4"), ("light", "u1", 8), ("mark", "<u4")]), count=joints, offset=at)
+    L = np.frombuffer(b, dtype=np.dtype([("p", "<u2", 3), ("size", "u1"), ("own", "u1"), ("q", "<i2", 4), ("light", "u1", 8)]), count=leaves, offset=at+joints*48)
+    trees = {}
+    for c in C:
+        tree, part, kind, j, tubes, twigs, l, n = (int(x) for x in c["i"])
+        if part == 2: continue
+        t = trees.setdefault(tree, {"kind": kind, 0: [], 1: []})
+        t[part].append((J[j:j+tubes+twigs], L[l:l+n]))
+    return trees
+
+def spun(q, v):
+    """Many turns of many places at once. The game has Y up, Blender Z."""
+    t = 2*np.cross(q[:, None, :3], v)
+    return v+q[:, None, 3:]*t+np.cross(np.broadcast_to(q[:, None, :3], t.shape), t)
+def upright(p): return np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
+
+def many(name, corners, faces, kind):
+    """A mesh of many pieces of one shape: corners[n, k, 3] and the faces of one."""
+    n, k = corners.shape[:2]
+    m = bpy.data.meshes.new(name)
+    f = (faces[None]+np.arange(n)[:, None, None]*k).reshape(-1, faces.shape[1])
+    m.vertices.add(n*k); m.vertices.foreach_set("co", corners.reshape(-1).astype(np.float32))
+    m.loops.add(f.size); m.loops.foreach_set("vertex_index", f.reshape(-1).astype(np.int32))
+    m.polygons.add(len(f)); m.polygons.foreach_set("loop_start", np.arange(0, f.size, f.shape[1], dtype=np.int32))
+    m.materials.append(material(kind)); m.update(); return m
+
+ROWS = {0: ((0, .018), (.34, .215), (.46, .145), (.67, .320), (.82, .185), (1, .075)), 2: ((0, .02), (.13, .26), (.33, .40), (.55, .29), (.80, .105), (1, .005))}
+def leaf_mesh(name, kind, L):
+    q = L["q"]/32767.0; q = q/np.linalg.norm(q, axis=1, keepdims=True)
+    foot = L["p"]/65535.0*np.array((16, 20, 16))-np.array((8, 4, 8)); size = L["size"]/255.0*.24; own = L["own"]/255.0
+    if kind == 1:
+        parts = 17; k = np.arange(parts)
+        even = np.array([int("{:05b}".format(i)[::-1], 2)/32 for i in k]); along = 1-even*.85
+        a = 2.39996*k[None]+6.2831853*own[:, None]
+        lean = 1.15+(.30-1.15)*along**2+.35*(((.5698403*(k+1))[None]+own[:, None]*3.1) % 1-.5)
+        way = np.stack([np.cos(a)*np.sin(lean), np.cos(lean), np.sin(a)*np.sin(lean)], -1)
+        root = np.stack([np.zeros_like(a), np.broadcast_to(along, a.shape)*size[:, None], np.zeros_like(a)], -1)
+        side = np.cross(way, np.array((.31, .2, .93))); side /= np.linalg.norm(side, axis=-1, keepdims=True)
+        tri = np.stack([root-side*.0075, root+side*.0075, root+way*.07], 2)
+        v = spun(q, tri.reshape(len(L), -1, 3))+foot[:, None]
+        return many(name, upright(v.reshape(-1, 3, 3)), np.array([[0, 1, 2]]), "needle")
+    fold = .18+.45*((own*3.3) % 1); droop = .05+.30*((own*9.1) % 1); wide = .85+.3*((own*5.7) % 1)
+    c = []
+    for t, w in ROWS[kind]:
+        for h in (-1, 1): c.append(np.stack([h*w*wide, np.full(len(L), t), w*wide*fold-droop*t*t], -1))
+    v = spun(q, np.stack(c, 1)*size[:, None, None])+foot[:, None]
+    return many(name, upright(v), np.array([[2*i, 2*i+1, 2*i+3, 2*i+2] for i in range(5)]), "oakleaf" if kind == 0 else "birchleaf")
+
+def limb_mesh(name, kind, J):
+    q = J["q"].astype(float); a = np.arange(5)*2*math.pi/5; j = np.nonzero((J["mark"] & 1) == 0)[0]
+    ring = np.stack([np.cos(a), 0*a, np.sin(a)], -1)[None]*np.maximum(J["r"], .0016)[:, None, None]
+    v = upright(spun(q, ring)+J["p"][:, None])
+    return many(name, np.concatenate([v[j-1], v[j]], 1), np.array([[k, (k+1) % 5, 5+(k+1) % 5, 5+k] for k in range(5)]), ("oakwood", "pinewood", "birchwood")[kind])
+
+def seed_offsets():
+    """How high the joints of each tree lie. FarOaks.ring draws its numbers in this order."""
+    s, res = 0x51f0a6c3, []
+    def nxt():
+        nonlocal s; s = (s*1664525+1013904223) & 0xffffffff; return (s >> 8)/16777216
+    for i in range(19):
+        d = [nxt() for _ in range(7)]; res.append(STOREY*d[5])
+    return res
+
+def trunk_bend(y, n):
+    a, k = y*.392699, n*1.7
+    return V((.30*math.sin(a+k)+.11*math.sin(2*a+2.3*k), -(.27*math.cos(a+1.6*k)+.12*math.sin(2*a+k)), 0))
+
 def strip():
-    """A piece of the wood behind, 32 m wide and 16 m high, that goes on in all four directions.
-    It is seen from below, as the climb sees it."""
+    """A piece of the wood behind, 32 m wide and 16 m high, that goes on in all four directions. It is made of
+    the trees of the ring, each turned another way, and seen from below, as the climb sees it."""
     WIDE, TALL, TILT = 32.0, 16.0, .62
     w = 1024 if QUICK else 4096
-    s = fresh(w, w//2, 128)
-    leaves = []
-    for k in range(8):
-        lines, acc = spray_parts(k)
-        leaves.append((wood_mesh("twig%d" % k, lines, 4), build("leaves%d" % k, *acc, "leaf")))
+    s = fresh(w, w//2, 160)
     r = random.Random(5)
-    trunks = []
-    for i in range(7):
-        trunks.append((WIDE*(i+r.uniform(.12, .88))/7, r.uniform(-4.5, 4.5), r.uniform(.17, .40), r.uniform(0, 6.28), i))
-    parts = []
-    for x, y, rad, turn_, i in trunks:
-        bend = V((math.cos(turn_*3), math.sin(turn_*3), 0))*r.uniform(.25, .75)
-        def centre(z): return bend*math.sin(math.pi*z/TALL)**2+V((-bend.y, bend.x, 0))*(.35*math.sin(2*math.pi*z/TALL))
-        pts = [centre(TALL*j/32)+UP*(TALL*j/32) for j in range(33)]
-        rs = [rad*(1+.05*math.sin(j*2.1+i)*(0 < j < 32)) for j in range(33)]
-        parts.append((V((x, y, 0)), wood_mesh("trunk%d" % i, [(pts, rs)], 20), Matrix.Identity(4)))
+    trees = ring_trees(); offsets = seed_offsets(); parts = []
+    row = (4, 1, 8, 0, 6, 3, 11, 13, 17)
+    for i, n in enumerate(row):
+        t = trees[n]; kind = t["kind"]
+        x, y, a = WIDE*(i+r.uniform(.15, .85))/len(row), r.uniform(-4.5, 4.5), r.uniform(0, 6.28)
+        turn_ = Matrix.Rotation(a, 4, "Z"); rad = r.uniform(.17, .36)
+        pts = [trunk_bend(TALL*j/48, n)+UP*(TALL*j/48) for j in range(49)]
+        rs = [rad*(1+.05*math.sin(j*2.1+i)*(0 < j < 48)) for j in range(49)]
+        trunk = wood_mesh("trunk%d" % i, [(pts, rs)], 20, ("oakwood", "pinewood", "birchwood")[kind])
+        parts.append((V((x, y, 0)), trunk, turn_))
         for half in (0, 1):
-            t = storey(100+i*2+half)
-            a = Matrix.Rotation(turn_+half*2.1, 4, "Z"); size = .85+.3*r.random()
-            base = V((x, y, half*8))
-            m = a @ Matrix.Diagonal((size, size, 1, 1))
-            back = m.inverted().to_3x3()
-            # Each limb keeps its foot on the bent trunk.
-            limbs = wood_mesh("limbs%d-%d" % (i, half), [([q+back @ centre(half*8+at) for q in p], rr) for p, rr, _, at in t.lines], 8)
-            parts.append((base, limbs, m))
-            for p, d, b, sz, cell, at in t.cards:
-                if r.random() < .45: continue
-                n = b.cross(d).normalized()
-                if n.z < 0: n = -n; b = -b
-                f = Matrix((b, d, n)).transposed().to_4x4()
-                f.translation = p+back @ centre(half*8+at)
-                for mesh in leaves[cell]: parts.append((base, mesh, m @ f @ Matrix.Scale(sz, 4)))
+            J = [c[0] for c in t[half]]; L = [c[1] for c in t[half] if len(c[1])]
+            base = V((x, y, (offsets[n]+half*8) % TALL))
+            # The bones of each quarter begin anew, so they can lie one after the other.
+            parts.append((base, limb_mesh("limbs%d-%d" % (i, half), kind, np.concatenate(J)), turn_))
+            if L: parts.append((base, leaf_mesh("leaves%d-%d" % (i, half), kind, np.concatenate(L)), turn_))
     n = 0
     for ox in (-1, 0, 1):
-        for oz in (-1, 0, 1):
+        for oz in (-2, -1, 0, 1):
             for base, mesh, m in parts:
-                q = base+V((ox*WIDE, 0, oz*TALL))+m.translation
-                if q.x < -7 or q.x > WIDE+7 or q.z < -21 or q.z > TALL+13: continue
-                link(s, mesh, Matrix.Translation(base+V((ox*WIDE, 0, oz*TALL))) @ m); n += 1
+                q = base+V((ox*WIDE, 0, oz*TALL))
+                if q.x < -7 or q.x > WIDE+7 or q.z < -26 or q.z > TALL+13: continue
+                link(s, mesh, Matrix.Translation(q) @ m); n += 1
     print("pieces", n)
     cam = s.camera
     # Looking up at the wood without parallax: a slanted parallel view, stretched back to upright.
@@ -653,6 +515,8 @@ def strip():
     # Light half from the side, so that trunks have a lit edge and a dark one.
     sun = V((-.45, -.10, .86)).normalized()
     sheared = (shear.to_3x3() @ sun).normalized()
+    # Only to see whether the scene can be built.
+    if os.environ.get("DRY") == "1": return
     a = three(s, "strip", sheared)
     save(spread(a), os.path.join(out, "Strip.png"))
 
