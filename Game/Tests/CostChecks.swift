@@ -12,7 +12,7 @@ import Foundation
 struct CostChecks {
     private enum Failure: Error {case noCounters, invalid, missingImage}
     private enum View: String, CaseIterable {case eyes, behind, leap, leapBehind = "leap-behind", menu}
-    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","glow"]
+    private static let parts = ["shadow","sky","trunk","boughs","arms","squirrel","body shade","leaves","next","next leaves","far","moss","life","glow"]
     private static let stages = ["command","shadow_vertex","shadow_fragment","colour_vertex","colour_fragment"]
     private struct Key: Hashable {let view: View, variant: String}
 

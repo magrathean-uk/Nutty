@@ -769,6 +769,7 @@ final class OakModel: @unchecked Sendable {
     let radialSamples: MTLBuffer
     fileprivate let wood: GpuMesh
     fileprivate let leaves: LeafMesh
+    fileprivate let life: LifeMesh
     fileprivate let strips: TrunkStrips
     fileprivate let trunkTop: Int
     private let mossBuffer: MTLBuffer
@@ -802,9 +803,10 @@ final class OakModel: @unchecked Sendable {
         wood = try GpuMesh(device, grove.wood, label: "Boughs", batchSize:384, wind:grove.woodWind,
                            limbs:grove.limbRanges.map(\.wood))
         leaves = try LeafMesh(device, grove)
+        life = try LifeMesh(device, grove)
     }
 
-    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers}
+    var buffers: [MTLBuffer] {strips.buffers+[mossBuffer,radialSamples]+wood.buffers+leaves.buffers+life.buffers}
 
     fileprivate func moss(near height: Float) -> (buffer: MTLBuffer, offset: Int, count: Int)? {
         let last = bedStarts.count-1
@@ -878,7 +880,8 @@ final class Renderer {
     private let foliage: FoliageModel
     private let farWood: FarWoodModel
     private let bodyShade: BodyShade
-    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade]}
+    private let life: LifeModel
+    private var partsOfScene: [any ScenePart] {[arms,bough,foliage,farWood,bodyShade,life]}
     private let squirrel: SquirrelModel
     /// Stands in for the camera of the start screen, so that tests can come close.
     var closeUp: MenuView?
@@ -991,6 +994,7 @@ final class Renderer {
         foliage = try FoliageModel(kit)
         farWood = try FarWoodModel(kit)
         bodyShade = try BodyShade(kit)
+        life = try LifeModel(kit)
         let coat = (skin:try kit.pipeline("squirrelVertex","squirrelSkin"),hair:try kit.pipeline("strandVertex","strandPixel"))
         squirrel = try SquirrelModel(device,bundle:bundle,pipelines:coat)
     }
@@ -1270,11 +1274,17 @@ final class Renderer {
             drawArms(Sieve(encoder,open:true,wanted:isSkin))
             drawSquirrel(Sieve(encoder,open:false,wanted:isSkin),pose:pose,frame:frame,colour:main)
         }
+        let here = other?.place.origin.w == 1 && pose.crossing.map({$0.progress >= Flight.rebase}) == true
+        // Ivy goes before the bark that it hides, so that no pixel of bark is worked out under it.
+        let sight = SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z)
+        if draws("life") {
+            if near {life.shade(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,solid:shade)}
+            else {life.draw(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,eye:sight,colour:main)}
+        }
         wooden(1)
         if drawStrips && draws("trunk") {
             strips.draw(encoder,from:bottom,to:top,eye:frame.eyeTime,shadow:near,place:ground,volume:clip,every:every)
         }
-        let here = other?.place.origin.w == 1 && pose.crossing.map({$0.progress >= Flight.rebase}) == true
         if draws("boughs") {wood.draw(encoder,place:ground,volume:clip,without:here ? [] : gone)}
         if !near {encoder.pipeline(main)}
         if !near && shown > 0 && draws("body shade") {
@@ -1293,8 +1303,10 @@ final class Renderer {
                                   eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main) }
         else { foliage.shade(encoder,leaves,place:ground,volume:clip,without:here ? [] : gone,
                              eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade) }
+        if !near && draws("life") {life.skins(encoder,own.life,place:ground,volume:clip,without:here ? [] : gone,colour:main)}
         drawFinds(encoder,pose:pose)
         guard draws("next"), let (model,place) = other, !near || pose.crossing != nil else {return}
+        if !near && draws("life") {life.draw(encoder,model.life,place:place,volume:clip,without:here ? gone : [],eye:sight,colour:main)}
         wooden(place.origin.w)
         model.strips.draw(encoder,from:near ? 0 : rooted(place.origin.y,model.bark.grid.base),to:model.trunkTop,eye:frame.eyeTime,shadow:near,place:place,volume:clip)
         model.wood.draw(encoder,place:place,volume:clip,without:here ? gone : [])
@@ -1304,6 +1316,7 @@ final class Renderer {
                                eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),solid:shade)}
         else {foliage.draw(encoder,model.leaves,place:place,volume:clip,without:here ? gone : [],
                                eye:SIMD3(frame.eyeTime.x,frame.eyeTime.y,frame.eyeTime.z),colour:main)}
+        if !near && draws("life") {life.skins(encoder,model.life,place:place,volume:clip,without:here ? gone : [],colour:main)}
     }
 
     /// How much of the squirrel is drawn, from 0 in its own eyes to 1 from behind.

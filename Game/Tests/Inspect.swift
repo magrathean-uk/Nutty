@@ -83,7 +83,9 @@ struct Inspect {
         }
         if ProcessInfo.processInfo.environment["LEAP_VIEWS"] == "1" {
             // The end of one tree, twelve moments of the leap and the first grip on the next.
-            let forest = Forest(seed:7), old = forest.tree(0), new = forest.tree(1)
+            // LEAP_FROM=1 is the leap from the second tree to the third.
+            let start = Int(ProcessInfo.processInfo.environment["LEAP_FROM"] ?? "") ?? 0
+            let forest = Forest(seed:7), old = forest.tree(start), new = forest.tree(start+1)
             let from = Climb.Hold(height:old.length,angle:0.5), to = Climb.Hold(height:Crossing.landingHeight,angle:0.2)
             let began = CACurrentMediaTime()
             let first = try OakModel(gpu,bark:Bark(renderer.bark,course:old))
@@ -175,7 +177,7 @@ struct Inspect {
                 precondition(v.count == 5,"AT takes five numbers for each place")
                 let course = forest.tree(Int(v[0]))
                 if renderer.model(course) == nil {
-                    renderer.keep(renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
+                    renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))
                 }
                 var p = ViewPose(height:v[1],angle:v[2],stride:v[1]/0.42,time:v[3]/1.5)
                 (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,v[4])
@@ -183,6 +185,49 @@ struct Inspect {
                 p.light = Daylight(hour:Daylight.hour(metres:p.climbed))
                 p.light = p.light.under(rain:p.sky.x)
                 return p
+            }
+        }
+        if let trees = ProcessInfo.processInfo.environment["LIFE_VIEWS"] {
+            // What lives on the trees named here, as "0,2": for each kind of thing the first two, a
+            // good metre below them, through its eyes and from behind. Then the thickest ivy.
+            let forest = Forest(seed:UInt32(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 7)
+            views = []
+            for number in trees.split(separator:",").compactMap({Int($0)}) {
+                let course = forest.tree(number), bark = Bark(renderer.bark,course:course), life = Life(Grove(bark:bark))
+                renderer.keep([course]+renderer.trees.map(\.course),adding:try OakModel(gpu,bark:bark))
+                var places = [(String,SIMD3<Float>)](), count = [String:Int]()
+                let leaves = life.leaves.filter {$0.limb<0}, fronds = life.leaves.filter(\.isFrond)
+                for mark in life.marks {
+                    let name = "\(mark.kind) \(mark.limb)"
+                    guard places.last?.0 != name, count["\(mark.kind)",default:0] < 2 else {continue}
+                    count["\(mark.kind)",default:0] += 1
+                    places.append((name,mark.place))
+                }
+                if let one = fronds.first {places.append(("fern \(one.limb)",one.anchor))}
+                for share in [0.2,0.55] where !leaves.isEmpty {places.append(("ivy",leaves[Int(Double(leaves.count)*share)].anchor))}
+                for (name,place) in places {
+                    for behind: Float in [0,1] {
+                        let height = max(0.3,place.y-(name.hasPrefix("ivy") || name.hasPrefix("seep") ? (behind > 0 ? 0.75 : 1.05) : behind > 0 ? 1.25 : 2.0)), angle = atan2(place.x,place.z)
+                        let climbed = Float(ProcessInfo.processInfo.environment["CLIMBED"] ?? "") ?? Float(number)*4+3
+                        var p = ViewPose(height:height,angle:angle+0.16,stride:height/0.42,time:climbed/1.5)
+                        (p.course,p.boughs,p.finds,p.chase) = (course,course.boughs,course.finds,behind)
+                        (p.tree,p.wood,p.climbed) = (number,forest.seed,climbed)
+                        p.light = Daylight(hour:Daylight.hour(metres:climbed))
+                        print("View",views.count,"tree",number,name,"at",place)
+                        views.append(p)
+                    }
+                }
+            }
+            // STEPS=1 shows the last ivy again and again, 5 mm higher each time, to see what crawls.
+            if ProcessInfo.processInfo.environment["STEPS"] == "1", let last = views.dropLast().last, let behind = views.last {
+                views = [last,behind].flatMap { view in
+                    (0..<6).map { k in
+                        var p = ViewPose(height:view.height+0.005*Float(k),angle:view.angle,stride:view.stride,time:view.time)
+                        (p.course,p.boughs,p.finds,p.chase) = (view.course,view.boughs,view.finds,view.chase)
+                        (p.tree,p.wood,p.climbed,p.light) = (view.tree,view.wood,view.climbed,view.light)
+                        return p
+                    }
+                }
             }
         }
         if ProcessInfo.processInfo.environment["GAIT_VIEWS"] == "1" {
