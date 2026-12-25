@@ -389,19 +389,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
     }
 
-    /// What the ear has about it. The voice of a kind of tree goes over into that of the next one in a leap.
-    private func around(_ pose: ViewPose) -> Surroundings {
-        var all = Surroundings(pose)
-        let here = pose.course.kind, there = pose.next?.course.kind ?? here
-        let u = pose.crossing?.progress ?? 0, over = u*u*(3-2*u)
-        func share(_ kind: TreeKind) -> Float {(here == kind ? 1-over : 0)+(there == kind ? over : 0)}
-        (all.pine,all.birch) = (share(.pine),share(.birch))
-        // Frost makes a crust on snow, and ice where there is none. A bare crown has nothing that could rustle.
-        let now = pose.season
-        (all.snow,all.crust,all.ice,all.thaw) = (now.snow,now.frost,now.frost*(1-now.snow),now.thaw)
-        all.winter = 1-now.leaf
-        return all
-    }
+    /// What the ear has about it.
+    private func around(_ pose: ViewPose) -> Surroundings {Surroundings(pose)}
     /// Since when the graphics chip has not taken a frame.
     private var busySince: Double?
     private func drawWhenReady() {
@@ -1339,7 +1328,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 }
                 hear(news)
                 for event in events {
-                    audio.play(event, surface: ContactSurface(event, in:run.climb, growth:bark.growth, relief:bark.radius), tick: run.ticks)
+                    audio.play(event, surface: ContactSurface(event, in:run, growth:bark.growth, relief:bark.radius), tick: run.ticks)
                     if event == .collision {tap(0.66)}
                 }
             }

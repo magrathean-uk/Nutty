@@ -15,6 +15,8 @@ final class KindModel: ScenePart {
         let trunk, limbs: MTLRenderPipelineState
         /// For what is more than three metres off. A birch and a cherry leave out by themselves what is not seen there.
         var farTrunk, farLimbs: MTLRenderPipelineState?
+        /// The trunk of an oak where neither a burr nor the scar of a limb is.
+        var clean: MTLRenderPipelineState?
         /// Near by without relief, for a hot phone.
         var flatTrunk, flatLimbs: MTLRenderPipelineState?
     }
@@ -22,10 +24,11 @@ final class KindModel: ScenePart {
     func plain(_ kind: TreeKind, trunk: Bool, flat: Bool) -> MTLRenderPipelineState? {
         plain[kind].map {(flat ? trunk ? $0.flatTrunk : $0.flatLimbs : nil) ?? (trunk ? $0.trunk : $0.limbs)}
     }
+    func clean(_ kind: TreeKind) -> MTLRenderPipelineState? {plain[kind]?.clean}
     func far(_ kind: TreeKind, trunk: Bool) -> MTLRenderPipelineState? {plain[kind].flatMap {trunk ? $0.farTrunk : $0.farLimbs}}
     let needles: NeedleModel
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+plain.values.flatMap {[$0.trunk,$0.limbs]+[$0.farTrunk,$0.farLimbs,$0.flatTrunk,$0.flatLimbs].compactMap {$0}}+needles.pipelines}
+    var pipelines: [MTLRenderPipelineState] {looks.values.flatMap {[$0.open,$0.whole]}+plain.values.flatMap {[$0.trunk,$0.limbs]+[$0.clean,$0.farTrunk,$0.farLimbs,$0.flatTrunk,$0.flatLimbs].compactMap {$0}}+needles.pipelines}
     var buffers: [MTLBuffer] {needles.buffers}
 
     init(_ kit: SceneKit) throws {
@@ -39,6 +42,7 @@ final class KindModel: ScenePart {
                 (one.farTrunk,one.farLimbs) = (try kit.pipeline("sceneVertex",name+"FarTrunkSolidPixel"),try kit.pipeline("sceneVertex",name+"FarSolidPixel"))
                 (one.flatTrunk,one.flatLimbs) = (try kit.pipeline("sceneVertex",name+"FlatTrunkSolidPixel"),try kit.pipeline("sceneVertex",name+"FlatSolidPixel"))
             }
+            if name == "oak" {one.clean = try kit.pipeline("sceneVertex","oakCleanTrunkSolidPixel")}
             return one
         }
         let skin = try dry("cherry")
@@ -124,7 +128,10 @@ final class NeedleModel {
     }
     private let levels: [Level]
     private let shadow, layer: Level
-    var pipelines: [MTLRenderPipelineState] {[levels[0],levels[1],shadow].map(\.pipeline)}
+    /// Out of the object and mesh stages, where each shoot finds its own level.
+    private let clusters: MTLRenderPipelineState?
+    private let tasks: ClusterTasks?
+    var pipelines: [MTLRenderPipelineState] {[levels[0],levels[1],shadow].map(\.pipeline)+(clusters.map {[$0]} ?? [])}
     var buffers: [MTLBuffer] {(levels+[shadow,layer]).map(\.order)}
     /// The furthest shoot that throws a shadow of its own.
     private static let throwing: Float = 2.6
@@ -137,6 +144,8 @@ final class NeedleModel {
         }
         let bent: [UInt16] = [0,1,2,1,3,2,2,3,4,3,5,4], plain: [UInt16] = [0,1,2,1,3,2]
         let near = try kit.pipeline("needleNearVertex","needlePixel"), far = try kit.pipeline("needleFarVertex","needlePixel")
+        tasks = kit.tasks
+        clusters = try kit.clusters("needles","needleObject","needleMesh","needlePixel")
         // The slots are the needles that needlesAt in Pine.h asks for at the near end of each level, and the shoot.
         levels = [try level(near,0,113,bent),try level(far,2.2,106,plain),try level(far,3.6,65,plain),
                   try level(far,6,39,plain),try level(far,10,21,plain),try level(far,17,11,plain)]
@@ -163,9 +172,27 @@ final class NeedleModel {
 
     /// `then` is set again afterwards, as in FoliageModel.
     func draw(_ e: some ForestDrawing, _ needles: NeedleMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
-              eye: SIMD3<Float>, then: MTLRenderPipelineState) {
+              eye: SIMD3<Float>, post: TrunkPost, then: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         var place = place
+        if let clusters, let tasks {
+            // Runs of pieces side by side, for the chip asks for each shoot by itself.
+            let list = needles.pieces.filter {piece in (volume?.touches(piece.centre+foot,piece.half,line:place.grow.x) ?? true) && !gone.contains(piece.limb)}
+            var i = 0
+            tasks.add(post.within(place))
+            while i < list.count {
+                let first = list[i].first
+                var count = 0
+                while i < list.count && list[i].first == first+count {(count,i) = (count+list[i].count,i+1)}
+                tasks.add(first:first,count:count)
+            }
+            if let batch = tasks.batch() {
+                e.pipeline(clusters)
+                e.clusters(needles.records,batch,wind:needles.wind,threads:48)
+            }
+            e.pipeline(then)
+            return
+        }
         var groups = [[NeedleMesh.Piece]](repeating:[],count:levels.count)
         for piece in needles.pieces {
             if let volume, !volume.touches(piece.centre+foot,piece.half,line:place.grow.x) || gone.contains(piece.limb) {continue}

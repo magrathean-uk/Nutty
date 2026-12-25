@@ -6,6 +6,7 @@
 // theirs is a solid piece of its own, grown by Tools/RingWood.cpp and lit as those of the tree that is climbed.
 #pragma once
 #include "Common.h"
+#include "Clusters.h"
 #include "Leaves.h"
 
 // Nothing far off is met at a slant that calls for more than this.
@@ -213,40 +214,55 @@ inline float ringGrown(float attach,float out,float from,constant Frame& f,const
     return farGrown(attach+at.origin.y-f.eyeTime.y+.35f*out,from);
 }
 
-// Limbs and stout branches: six sides round every joint.
-vertex FarCorner ringLimbVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
-    device const RingJoint& j=v[i/7];
-    FarCorner corner={};
-    thread FarRaster& o=corner.at;
-    RingShare s=ringShare(j.light,f);
-    o.clip=float4(0,0,-1,1);
-    corner.over=1.f;
-    if(!ringThere(s.attach,f,at))return corner;
+// Limbs and stout branches: six sides round every joint. What is the same all round a joint comes first.
+struct RingLimb { float3 X, Z, p, middle; float r, thick, above, height, reach, u, v, foot, lit, open; };
+inline RingLimb ringLimb(device const RingJoint& j,RingShare s,constant Frame& f,constant Place& at) {
+    RingLimb l;
     float4 q=float4(j.q);
-    float3 X=turned(q,float3(1,0,0)), Z=turned(q,float3(0,0,1)), p=float3(j.p);
-    float turn=float(i%7)/6.f, a=6.2831853f*turn;
-    float3 n=X*cos(a)+Z*sin(a);
+    float3 p=float3(j.p);
+    l.X=turned(q,float3(1,0,0));l.Z=turned(q,float3(0,0,1));
     // It swells where it leaves the trunk, by as much as the trunk is stout there.
     float stout=at.spin.w*farTaper(at.tone.y-s.attach);
     float3 bend=farBend(at.spin.z+s.attach,at.part.x), away=p-bend;
     float out=length(away.xz);
-    float r=j.r*(1.f+.65f*exp(-max(0.f,out-stout*.8f)*4.5f))*min(1.f,stout/.16f);
-    r*=ringGrown(s.attach,length(p.xz),53.f,f,at);
+    l.r=j.r*(1.f+.65f*exp(-max(0.f,out-stout*.8f)*4.5f))*min(1.f,stout/.16f);
+    l.r*=ringGrown(s.attach,length(p.xz),53.f,f,at);
     float3 own=float3(p.x+at.origin.x+f.skyShift.x,at.spin.z+p.y,p.z+at.origin.z+f.skyShift.z);
-    o.world=p+n*r+at.origin.xyz+ringSway(own,s.attach,s.sway,f,at);
-    o.normal=n;
-    o.uv=float2(turn*max(1.f,round(j.r*14.f))+s.attach*3.7f,j.along*.5f);
-    o.above=at.tone.y-p.y;
-    o.height=own.y;
-    o.thick=j.r;
-    FarLight l=farLight(own,o.above,n.y,f,noise);
+    l.p=own;l.middle=p+at.origin.xyz+ringSway(own,s.attach,s.sway,f,at);
+    l.thick=j.r;l.above=at.tone.y-p.y;l.height=own.y;
+    l.reach=max(1.f,round(j.r*14.f));l.u=s.attach*3.7f;l.v=j.along*.5f;
     // The trunk keeps light from the foot of a limb, and a limb is darkest underneath.
-    float foot=smoothstep(stout*.8f,stout+.7f,out);
-    o.sun=half3(l.sun*smoothstep(.05f,.6f,s.lit)*(.25f+.75f*foot));
-    o.sky=half3(l.sky*(.30f+.85f*s.open)*(.80f+.24f*n.y)*(.55f+.45f*foot));
+    l.foot=smoothstep(stout*.8f,stout+.7f,out);
+    l.lit=s.lit;l.open=s.open;
+    return l;
+}
+inline FarRaster ringRound(RingLimb l,uint k,float dapple,constant Frame& f) {
+    FarRaster o;
+    float turn=float(k)/6.f, a=6.2831853f*turn;
+    float3 n=l.X*cos(a)+l.Z*sin(a);
+    o.world=l.middle+n*l.r;
+    o.normal=n;
+    o.uv=float2(turn*l.reach+l.u,l.v);
+    o.above=l.above;
+    o.height=l.height;
+    o.thick=l.thick;
+    FarLight light=farLit(dapple,l.above,n.y,f);
+    o.sun=half3(light.sun*smoothstep(.05f,.6f,l.lit)*(.25f+.75f*l.foot));
+    o.sky=half3(light.sky*(.30f+.85f*l.open)*(.80f+.24f*n.y)*(.55f+.45f*l.foot));
     o.air=half4(ringAir(o.world,f));
     o.clip=farClip(o.world,f);
+    return o;
+}
+vertex FarCorner ringLimbVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    device const RingJoint& j=v[i/7];
+    FarCorner corner={};
+    RingShare s=ringShare(j.light,f);
+    corner.at.clip=float4(0,0,-1,1);
+    corner.over=1.f;
+    if(!ringThere(s.attach,f,at))return corner;
+    RingLimb l=ringLimb(j,s,f,at);
+    corner.at=ringRound(l,i%7,farDapple(l.p,noise),f);
     return corner;
 }
 
@@ -278,13 +294,13 @@ inline float ringPatch(float3 own,float above,texture2d<float> noise) {
 }
 
 // Twigs are ribbons that face the eye.
-vertex RingRaster ringTwigVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
-    device const RingJoint& j=v[i/2];
-    RingRaster o={};
-    o.clip=float4(0,0,-1,1);
+// One joint of a twig with its light. `there` is how much of its width it has here.
+struct RingTwig { float3 p, side, along, own, toEye; float far, r, wide; RingShare s; };
+inline RingTwig ringTwig(device const RingJoint& j,constant Frame& f,constant Place& at) {
+    RingTwig w={};
     RingShare s=ringShare(j.light,f);
-    if(!ringThere(s.attach,f,at))return o;
+    w.s=s;
+    if(!ringThere(s.attach,f,at))return w;
     float3 p=float3(j.p)+at.origin.xyz;
     float3 own=float3(p.x+f.skyShift.x,at.spin.z+j.p[1],p.z+f.skyShift.z);
     p+=ringSway(own,s.attach,s.sway,f,at);
@@ -298,7 +314,15 @@ vertex RingRaster ringTwigVertex(device const RingJoint* v [[buffer(0)]],constan
     float3 along=turned(float4(j.q),float3(0,1,0)), side=cross(along,toEye);
     side/=max(length(side),.04f*far);
     // Finer than a pixel of a phone, it covers only its share of one.
-    float r=j.r*(1.f+.7f*(1.f-smoothstep(.003f,.010f,j.r)))*there*min(1.5f,1.f/sqrt(keep)), wide=there>0.f ? max(r,.00028f*far) : 0.f, hand=i&1 ? 1.f : -1.f;
+    w.r=j.r*(1.f+.7f*(1.f-smoothstep(.003f,.010f,j.r)))*there*min(1.5f,1.f/sqrt(keep));
+    w.wide=there>0.f ? max(w.r,.00028f*far) : 0.f;
+    w.p=p;w.side=side;w.along=along;w.own=own;w.toEye=toEye;w.far=far;
+    return w;
+}
+inline RingRaster ringTwigSide(RingTwig w,device const RingJoint& j,float hand,float patch,constant Frame& f,constant Place& at) {
+    RingRaster o;
+    RingShare s=w.s;
+    float3 side=w.side, along=w.along, toEye=w.toEye;
     uint kind=at.part.y>>4&15;
     float3 bark=kind==0 ? float3(.080f,.067f,.050f) : kind==1 ? float3(.150f,.088f,.050f) : float3(.082f,.046f,.034f);
     // The stouter wood of a birch is white, and that of a pine orange.
@@ -307,18 +331,26 @@ vertex RingRaster ringTwigVertex(device const RingJoint* v [[buffer(0)]],constan
     if(kind==1)bark=mix(bark,float3(.235f,.120f,.055f),smoothstep(.005f,.013f,j.r));
     bark*=1.f-.35f*f.weather.y;
     float3 n=normalize(side*(hand*.8f)+normalize(cross(side,along))*.6f+float3(0,.02f,0));
-    if(dot(n,toEye)<0.f)n=normalize(n-toEye*(2.f*dot(n,toEye)/(far*far)));
+    if(dot(n,toEye)<0.f)n=normalize(n-toEye*(2.f*dot(n,toEye)/(w.far*w.far)));
     // Snow and rime on every twig. From below one sees less of it.
     if(f.bark.y+f.bark.z>0.f)bark=mix(bark,float3(.62f,.66f,.70f),saturate(.80f*f.bark.y*(.55f+.45f*n.y)+.32f*f.bark.z*(1.f-.8f*f.bark.w)));
-    float patch=ringPatch(own,at.tone.y-j.p[1],noise);
     float lit=smoothstep(.1f,.7f,s.lit)*mix(.10f,1.f,patch);
     float3 sky=mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*n.y))*(.18f+.72f*s.open);
     float3 c=bark*(f.sun.rgb*(lit*saturate(dot(n,f.light.xyz)))+sky);
-    p+=side*(hand*wide);
+    float3 p=w.p+side*(hand*w.wide);
     o.colour=half3(ringFinish(c,p,.45f,f));
-    o.cover=half(wide>0.f ? saturate(r/wide) : 0.f);
+    o.cover=half(w.wide>0.f ? saturate(w.r/w.wide) : 0.f);
     o.clip=farClip(p,f);
     return o;
+}
+vertex RingRaster ringTwigVertex(device const RingJoint* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    device const RingJoint& j=v[i/2];
+    RingRaster o={};
+    o.clip=float4(0,0,-1,1);
+    if(!ringThere(float(j.light[6])/255.f*8.f,f,at))return o;
+    RingTwig w=ringTwig(j,f,at);
+    return ringTwigSide(w,j,i&1 ? 1.f : -1.f,ringPatch(w.own,at.tone.y-j.p[1],noise),f,at);
 }
 
 // The outline of a leaf in rows from the stalk to the tip: how far along, and half as wide as long there. The first
@@ -355,73 +387,284 @@ inline RingHold ringHold(device const RingLeaf& l,uint id,constant Frame& f,cons
     h.q=normalize(float4(l.q[0],l.q[1],l.q[2],l.q[3]));
     return h;
 }
-vertex RingRaster ringLeafVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
-    uint stage=at.part.y>>8&3, corners=stage==0 ? 12 : stage==1 ? 6 : 4, id=i/corners, corner=i%corners;
-    RingRaster o={};
-    o.clip=float4(0,0,-1,1);
-    RingHold h=ringHold(v[id],id,f,at,at.spin.x,at.spin.y);
-    if(h.there<=0.f)return o;
-    bool birch=(at.part.y>>4&15)==2;
+// All of a leaf that is the same at each of its corners.
+struct RingBlade { float3 p, own, X, Y, Z; float size, chance, far, fold, droop, broad, calm, autumn, patch, lit, open, dim; bool birch; };
+inline RingBlade ringBlade(RingHold h,uint id,constant Frame& f,constant Place& at,texture2d<float> noise) {
+    RingBlade b;
+    b.birch=(at.part.y>>4&15)==2;
+    b.p=h.p;b.own=h.own;b.size=h.size;b.chance=h.chance;b.far=h.far;
+    float3 X=turned(h.q,float3(1,0,0)), Y=turned(h.q,float3(0,1,0)), Z=turned(h.q,float3(0,0,1));
+    // Each blade trembles on its stalk, more in a gust, and a birch most of all.
+    float time=f.breeze.x/1.13f, phase=h.chance*40.f+h.own.x*3.f, loose=(b.birch ? .20f : .11f)*(1.f-.6f*smoothstep(15.f,30.f,h.far));
+    float gust=smoothstep(-.6f,1.4f,sin((time-dot(h.own.xz,bearing.xz)/3.2f)*.47f+5.3f));
+    float nod=loose*(.25f+.75f*gust)*sin((2.6f+1.7f*h.chance)*time+phase), roll=loose*1.3f*(.25f+.75f*gust)*sin((3.1f+1.3f*h.chance)*time+1.7f*phase);
+    b.Y=normalize(Y+Z*nod);b.X=normalize(X+Z*roll);b.Z=normalize(cross(b.X,b.Y));
+    // The halves rise from the midrib and the tip hangs.
+    b.fold=.18f+.45f*fract(h.chance*3.3f);b.droop=.05f+.30f*fract(h.chance*9.1f);
+    b.broad=.85f+.3f*fract(h.chance*5.7f);
+    // From far off the crown is seen and no longer each blade.
+    b.calm=smoothstep(12.f,45.f,h.far);b.autumn=turning(at.tone.z,h.chance,fract(h.chance*17.3f+.1f));
+    b.patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
+    // Under the moon and a low sun no single blade lights up either, or the wood would glitter.
+    float even=max(.35f*b.calm,max(f.skylight.w,.6f*warmth(f.sun.xyz)));
+    b.lit=mix(ringLit(h.s.lit,b.patch,fract(h.chance*11.3f+float(id)*.618f)),h.s.lit*(.35f+.65f*b.patch),even)*(1.f-.45f*f.skylight.w);
+    b.open=.15f+.78f*h.s.open;
+    b.dim=h.s.lit;
+    return b;
+}
+// What it is made of `t` of the way to its tip.
+inline Tissue ringTissue(RingBlade b,float t,constant Place& at) {
+    return b.birch ? birchTissue(float3(.36f),.12f,.5f,b.chance,b.autumn,float2(b.chance,t))
+                   : tissue(float3(.36f),.12f,.5f,false,mix(.30f+.55f*fract(b.chance*2.9f+at.tone.x),.55f,.5f*b.calm),b.chance,b.autumn,float2(b.chance,t));
+}
+constant uint ringCorners[3]={12,6,4};
+// How far along a corner lies and how far to the side, with the side in z.
+inline float3 ringRow(uint stage,uint corner,bool birch,float far) {
     float hand=corner&1 ? 1.f : -1.f;
     float2 row;
     if(stage==0) {
         uint k=corner/2;
         row=birch ? ringBirch[k] : ringOak[k];
-        row=mix(row,ringPlain(birch,row.x),smoothstep(11.8f,15.8f,h.far));
+        row=mix(row,ringPlain(birch,row.x),smoothstep(11.8f,15.8f,far));
     } else {
         // Three rows go over into a kite. Its four corners are the stalk, the two sides and the tip.
         uint k=stage==1 ? corner/2 : (corner+1)/2;
         row=birch ? ringBirchPlain[k] : ringOakPlain[k];
-        if(k!=1)row.y*=stage==2 ? 0.f : 1.f-smoothstep(17.f,21.8f,h.far);
-        else row.y*=1.f+.10f*smoothstep(17.f,21.8f,h.far);
+        if(k!=1)row.y*=stage==2 ? 0.f : 1.f-smoothstep(17.f,21.8f,far);
+        else row.y*=1.f+.10f*smoothstep(17.f,21.8f,far);
         if(stage==2)hand=corner==1 ? -1.f : 1.f;
     }
-    float3 X=turned(h.q,float3(1,0,0)), Y=turned(h.q,float3(0,1,0)), Z=turned(h.q,float3(0,0,1));
-    // Each blade trembles on its stalk, more in a gust, and a birch most of all.
-    float time=f.breeze.x/1.13f, phase=h.chance*40.f+h.own.x*3.f, loose=(birch ? .20f : .11f)*(1.f-.6f*smoothstep(15.f,30.f,h.far));
-    float gust=smoothstep(-.6f,1.4f,sin((time-dot(h.own.xz,bearing.xz)/3.2f)*.47f+5.3f));
-    float nod=loose*(.25f+.75f*gust)*sin((2.6f+1.7f*h.chance)*time+phase), roll=loose*1.3f*(.25f+.75f*gust)*sin((3.1f+1.3f*h.chance)*time+1.7f*phase);
-    Y=normalize(Y+Z*nod);X=normalize(X+Z*roll);Z=normalize(cross(X,Y));
-    // The halves rise from the midrib and the tip hangs.
-    float fold=.18f+.45f*fract(h.chance*3.3f), droop=.05f+.30f*fract(h.chance*9.1f);
-    float t=row.x, w=row.y*(.85f+.3f*fract(h.chance*5.7f));
-    float3 p=h.p+(Y*t+X*(hand*w)+Z*(w*fold-droop*t*t))*h.size;
-    float3 N=normalize(Z-X*(hand*fold*1.3f)+Y*(2.f*droop*t));
-    // From far off the crown is seen and no longer each blade.
-    float calm=smoothstep(12.f,45.f,h.far), autumn=turning(at.tone.z,h.chance,fract(h.chance*17.3f+.1f));
-    Tissue m=birch ? birchTissue(float3(.36f),.12f,.5f,h.chance,autumn,float2(h.chance,t))
-                   : tissue(float3(.36f),.12f,.5f,false,mix(.30f+.55f*fract(h.chance*2.9f+at.tone.x),.55f,.5f*calm),h.chance,autumn,float2(h.chance,t));
-    float patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
-    // Under the moon and a low sun no single blade lights up either, or the wood would glitter.
-    float even=max(.35f*calm,max(f.skylight.w,.6f*warmth(f.sun.xyz)));
-    float lit=mix(ringLit(h.s.lit,patch,fract(h.chance*11.3f+float(id)*.618f)),h.s.lit*(.35f+.65f*patch),even)*(1.f-.45f*f.skylight.w);
-    float open=.15f+.78f*h.s.open;
+    return float3(row,hand);
+}
+inline RingRaster ringCorner(RingBlade b,Tissue m,float3 row,constant Frame& f) {
+    RingRaster o;
+    float t=row.x, w=row.y*b.broad, hand=row.z;
+    float3 p=b.p+(b.Y*t+b.X*(hand*w)+b.Z*(w*b.fold-b.droop*t*t))*b.size;
+    float3 N=normalize(b.Z-b.X*(hand*b.fold*1.3f)+b.Y*(2.f*b.droop*t));
     float3 V=normalize(f.eyeTime.xyz-p);
     // Darker at the stalk, where the next blades lie over it, and no two alike.
-    float tint=mix(.74f,1.14f,t)*mix(.84f+.32f*fract(h.chance*23.7f),1.f,.6f*f.skylight.w);
+    float tint=mix(.74f,1.14f,t)*mix(.84f+.32f*fract(b.chance*23.7f),1.f,.6f*f.skylight.w);
     // By night both halves of a blade are one grey.
-    N=normalize(mix(N,Z,.7f*f.skylight.w));
+    N=normalize(mix(N,b.Z,.7f*f.skylight.w));
     // A blade in the shade of others still gets what comes through them: after one leaf a warm green, after three
     // or four a deep one. How many there are follows from the share of the sun that finds a way between them.
-    float over=clamp(-log(max(h.s.lit,.01f))*1.4f,.7f,5.f);
-    float3 passed=exp(-float3(1.8f,1.1f,3.0f)*over)*((1.f-lit)*(.3f+.7f*patch)*(.15f+.85f*abs(dot(N,f.light.xyz))));
-    float3 c=leafLit(m,N,V,lit,open,f.weather.y,f)+(dot(N,f.light.xyz)*dot(N,V)>0.f ? (dot(N,V)>0.f ? m.top : m.under) : m.through)*f.sun.rgb*passed;
+    float over=clamp(-log(max(b.dim,.01f))*1.4f,.7f,5.f);
+    float3 passed=exp(-float3(1.8f,1.1f,3.0f)*over)*((1.f-b.lit)*(.3f+.7f*b.patch)*(.15f+.85f*abs(dot(N,f.light.xyz))));
+    float3 c=leafLit(m,N,V,b.lit,b.open,f.weather.y,f)+(dot(N,f.light.xyz)*dot(N,V)>0.f ? (dot(N,V)>0.f ? m.top : m.under) : m.through)*f.sun.rgb*passed;
     o.colour=half3(ringFinish(c*tint,p,.72f,f));
     o.cover=1;
     o.clip=farClip(p,f);
     return o;
 }
-// A shoot of a pine: slivers all round it, fewer and wider with the distance. Pine.h has the needles close by.
-vertex RingRaster ringNeedleVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
-                                   constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
-    uint spikes=at.part.y>>8, id=i/(spikes*3), k=i/3%spikes, corner=i%3;
+vertex RingRaster ringLeafVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    uint stage=at.part.y>>8&3, corners=ringCorners[stage], id=i/corners;
     RingRaster o={};
     o.clip=float4(0,0,-1,1);
     RingHold h=ringHold(v[id],id,f,at,at.spin.x,at.spin.y);
     if(h.there<=0.f)return o;
-    float count=clamp(210.f/h.far,4.f,16.f), shown=saturate(count-float(k));
-    if(shown<=0.f)return o;
+    RingBlade b=ringBlade(h,id,f,at,noise);
+    float3 row=ringRow(stage,i%corners,b.birch,h.far);
+    return ringCorner(b,ringTissue(b,row.x,at),row,f);
+}
+
+// MARK: The ring in clusters
+
+// A piece of a twig runs from one joint to the next. A group looks at 64 joints and the pieces that end there.
+[[object,max_total_threadgroups_per_mesh_grid(2)]]
+void ringTwigObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const RingJoint* v [[buffer(0)]],
+                    constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],
+                    uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint id=task.first+lane;
+    bool seen=false;
+    if(lane<task.many && !(v[at.grow.x+id].mark&1) && ringThere(float(v[at.grow.x+id].light[6])/255.f*8.f,f,at)) {
+        RingTwig a=ringTwig(v[at.grow.x+id-1],f,at), b=ringTwig(v[at.grow.x+id],f,at);
+        float3 middle=(a.p+b.p)*.5f;
+        float reach=length(a.p-b.p)*.5f+max(a.wide,b.wide);
+        seen=max(a.wide,b.wide)>0.f && inPicture(middle,reach,f) && !behindPost(middle,reach,postOf(at),f);
+    }
+    if(seen)mark(marks,0,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(seen)out.list[placeOf(marks,0,lane)]=uchar(lane);
+    if(lane==0) {
+        uint n=howMany(marks,0);
+        out.first=task.first;out.place=ushort(task.place);
+        out.count[0]=uchar(n);
+        count_triangles(n*2);
+        grid.set_threadgroups_per_grid(uint3((n+31)/32,1,1));
+    }
+}
+using RingTwigMesh=metal::mesh<RingRaster,void,128,64,topology::triangle>;
+[[mesh]] void ringTwigMesh(RingTwigMesh out,object_data const Sorted& in [[payload]],device const RingJoint* v [[buffer(0)]],
+                           constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],texture2d<float> noise [[texture(9)]],
+                           uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint count=min(32u,in.count[0]-group*32);
+    if(lane==0)out.set_primitive_count(count*2);
+    if(lane>=count*2)return;
+    // Two threads to a piece, one for each end.
+    uint piece=lane/2, end=lane&1, id=in.first+in.list[group*32+piece]-1+end;
+    RingTwig w=ringTwig(v[at.grow.x+id],f,at);
+    float patch=ringPatch(w.own,at.tone.y-v[at.grow.x+id].p[1],noise);
+    out.set_vertex(lane*2,ringTwigSide(w,v[at.grow.x+id],-1.f,patch,f,at));
+    out.set_vertex(lane*2+1,ringTwigSide(w,v[at.grow.x+id],1.f,patch,f,at));
+    uint a=piece*4, i=lane*3;
+    uchar3 t=end==0 ? uchar3(a,a+2,a+1) : uchar3(a+2,a+3,a+1);
+    out.set_index(i,t.x);out.set_index(i+1,t.y);out.set_index(i+2,t.z);
+}
+
+// A piece of a limb runs from one joint to the next as well. Of its six sides no more than three are ever turned to
+// the eye, and four that lie next to each other always hold those, so the other two are not made.
+struct RingBark {
+    float4 clip [[position]];
+    float3 world, normal;
+    float2 uv;
+    float above, height, thick;
+    half3 sun, sky;
+    half4 air;
+    // All limbs go out in one draw, so each tells the pixels which tree it is of.
+    ushort place [[flat]];
+};
+[[object,max_total_threadgroups_per_mesh_grid(4)]]
+void ringLimbObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const RingJoint* v [[buffer(0)]],
+                    constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],
+                    uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint id=task.first+lane;
+    bool seen=false;
+    if(lane<task.many && !(v[at.grow.x+id].mark&1)) {
+        device const RingJoint& j=v[at.grow.x+id];
+        device const RingJoint& i=v[at.grow.x+id-1];
+        RingShare s=ringShare(j.light,f), t=ringShare(i.light,f);
+        if(ringThere(s.attach,f,at) && ringThere(t.attach,f,at)) {
+            RingLimb a=ringLimb(i,t,f,at), b=ringLimb(j,s,f,at);
+            float3 middle=(a.middle+b.middle)*.5f;
+            float reach=length(a.middle-b.middle)*.5f+max(a.r,b.r);
+            seen=max(a.r,b.r)>0.f && inPicture(middle,reach,f) && !behindPost(middle,reach,postOf(at),f);
+        }
+    }
+    if(seen)mark(marks,0,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(seen)out.list[placeOf(marks,0,lane)]=uchar(lane);
+    if(lane==0) {
+        uint n=howMany(marks,0);
+        out.first=task.first;out.place=ushort(task.place);
+        out.count[0]=uchar(n);
+        count_triangles(n*8);
+        grid.set_threadgroups_per_grid(uint3((n+15)/16,1,1));
+    }
+}
+using RingLimbMesh=metal::mesh<RingBark,void,192,128,topology::triangle>;
+[[mesh]] void ringLimbMesh(RingLimbMesh out,object_data const Sorted& in [[payload]],device const RingJoint* v [[buffer(0)]],
+                           constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],texture2d<float> noise [[texture(9)]],
+                           uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint count=min(16u,in.count[0]-group*16);
+    if(lane==0)out.set_primitive_count(count*8);
+    if(lane>=count*2)return;
+    // Two threads to a piece, one for each end. Both have to begin at the same side, so the lower one decides.
+    uint piece=lane/2, end=lane&1, id=at.grow.x+in.first+in.list[group*16+piece]-1;
+    RingLimb low=ringLimb(v[id],ringShare(v[id].light,f),f,at), l=low;
+    if(end==1)l=ringLimb(v[id+1],ringShare(v[id+1].light,f),f,at);
+    float3 eye=f.eyeTime.xyz-low.middle;
+    int side=int(round(atan2(dot(eye,low.Z),dot(eye,low.X))*.95492966f-2.f));
+    side=(side+12)%6;
+    // The bark's picture is joined at one side. A row of corners that crosses it has two there, the last of the round
+    // and the first: `side` to 6, then 0 and on. Any other row has its last corner twice.
+    int before=min(4,6-side);
+    float dapple=farDapple(l.p,noise);
+    uint base=piece*12+end*6;
+    for(int k=0;k<6;k++) {
+        int corner=k<=before ? side+k : before==4 ? side+4 : k-before-1;
+        FarRaster r=ringRound(l,uint(corner),dapple,f);
+        out.set_vertex(base+k,RingBark{r.clip,r.world,r.normal,r.uv,r.above,r.height,r.thick,r.sun,r.sky,r.air,in.place});
+    }
+    for(uint k=0;k<4;k++) {
+        uint a=piece*12+k+(int(k)>=before ? 1 : 0), i=(piece*8+end*4+k)*3;
+        // As FarWoodModel lays them: below, here, below and one on; then here, here and one on, below and one on.
+        uchar3 t=end==0 ? uchar3(a,a+6,a+1) : uchar3(a+6,a+7,a+1);
+        out.set_index(i,t.x);out.set_index(i+1,t.y);out.set_index(i+2,t.z);
+    }
+}
+
+// Whether anything of a leaf or of a shoot can be seen.
+inline bool ringSeen(RingHold h,float reach,constant Frame& f,constant Place& at) {
+    return h.there>0.f && inPicture(h.p,reach,f) && !behindPost(h.p,reach,postOf(at),f);
+}
+// How many leaves of each shape one group of the mesh stage takes: always 192 corners at the most.
+constant uint ringPack[3]={16,32,48};
+[[object,max_total_threadgroups_per_mesh_grid(8)]]
+void ringLeafObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const RingLeaf* v [[buffer(0)]],
+                    constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],
+                    uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint id=task.first+lane, kind=3;
+    if(lane<task.many) {
+        RingHold h=ringHold(v[at.grow.x+id],id,f,at,at.spin.x,at.spin.y);
+        // Each shape goes over into the next before that takes its place, so every leaf can change by itself.
+        if(ringSeen(h,h.size*1.1f,f,at))kind=h.far<15.8f ? 0 : h.far<21.8f ? 1 : 2;
+    }
+    if(kind<3)mark(marks,kind,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(kind<3)out.list[placeOf(marks,kind,lane)]=uchar(lane);
+    if(lane==0) {
+        uint all=0;
+        out.first=task.first;out.place=ushort(task.place);
+        for(uint k=0;k<3;k++){uint n=howMany(marks,k);out.count[k]=uchar(n);all+=(n+ringPack[k]-1)/ringPack[k];count_triangles(n*(ringCorners[k]-2));}
+        grid.set_threadgroups_per_grid(uint3(all,1,1));
+    }
+}
+using RingMesh=metal::mesh<RingRaster,void,192,160,topology::triangle>;
+[[mesh]] void ringLeafMesh(RingMesh out,object_data const Sorted& in [[payload]],device const RingLeaf* v [[buffer(0)]],
+                           constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],texture2d<float> noise [[texture(9)]],
+                           uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint stage=0, from=0;
+    for(;stage<2;stage++) {
+        uint n=in.count[stage], packs=(n+ringPack[stage]-1)/ringPack[stage];
+        if(group<packs)break;
+        group-=packs;from+=n;
+    }
+    uint first=group*ringPack[stage], count=min(ringPack[stage],in.count[stage]-first);
+    uint corners=ringCorners[stage], faces=corners-2;
+    if(lane==0)out.set_primitive_count(count*faces);
+    if(lane>=count)return;
+    uint id=in.first+in.list[from+first+lane], base=lane*corners;
+    RingBlade b=ringBlade(ringHold(v[at.grow.x+id],id,f,at,at.spin.x,at.spin.y),id,f,at,noise);
+    Tissue m;
+    for(uint k=0;k<corners;k++) {
+        float3 row=ringRow(stage,k,b.birch,b.far);
+        // Only a leaf that turns is not the same all along.
+        if(k==0 || (b.autumn>0.f && !(k&1)) || (b.autumn>0.f && stage==2))m=ringTissue(b,row.x,at);
+        out.set_vertex(base+k,ringCorner(b,m,row,f));
+    }
+    for(uint k=0;k<faces;k++) {
+        uint i=(lane*faces+k)*3;
+        // Two triangles between two rows, as FarWoodModel lays them.
+        uint a=base+(k&~1u);
+        uchar3 t=stage==2 ? (k==0 ? uchar3(base,base+2,base+1) : uchar3(base+1,base+2,base+3))
+                          : (k&1 ? uchar3(a+1,a+3,a+2) : uchar3(a,a+1,a+2));
+        out.set_index(i,t.x);out.set_index(i+1,t.y);out.set_index(i+2,t.z);
+    }
+}
+
+// A shoot of a pine: slivers all round it, fewer and wider with the distance. Pine.h has the needles close by.
+inline float ringSpikes(float far) {return clamp(210.f/far,4.f,16.f);}
+inline RingRaster ringSpike(RingHold h,uint id,uint k,uint corner,float shown,float patch,constant Frame& f,constant Place& at) {
+    RingRaster o;
     float3 X=turned(h.q,float3(1,0,0)), Y=turned(h.q,float3(0,1,0)), Z=turned(h.q,float3(0,0,1));
     float2 own=fract(float2(.7548777f,.5698403f)*float(k+1)+h.chance*float2(7.3f,3.1f));
     float even=float(reverse_bits(k))/4294967296.f, along=1.f-even*.85f, a=2.39996f*float(k)+6.2831853f*h.chance;
@@ -438,7 +681,6 @@ vertex RingRaster ringNeedleVertex(device const RingLeaf* v [[buffer(0)]],consta
     float3 base=mix(float3(.066f,.116f,.070f),float3(.046f,.090f,.070f),fract(h.chance*2.9f))*float3(1.f+.40f*shift,1.f+.24f*shift,1.f-.12f*shift);
     base*=mix(float3(.80f,.62f,.50f),float3(1.f),max(tip,.35f))*(1.f-.25f*f.weather.y);
     base=mix(base,float3(.60f,.64f,.68f),saturate(.60f*f.bark.y*saturate(.45f+.55f*N.y)+.20f*f.bark.z)*tip);
-    float patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
     float lit=ringLit(h.s.lit,patch,fract(h.chance*11.3f+float(id)*.618f));
     lit=mix(lit,h.s.lit*(.35f+.65f*patch),max(f.skylight.w,.6f*warmth(f.sun.xyz)))*mix(.45f,1.f,tip)*(1.f-.45f*f.skylight.w);
     float open=(.34f+.66f*h.s.open)*mix(.7f,1.f,tip), against=saturate(dot(-V,f.light.xyz)), a2=against*against;
@@ -449,6 +691,72 @@ vertex RingRaster ringNeedleVertex(device const RingLeaf* v [[buffer(0)]],consta
     o.cover=1;
     o.clip=farClip(p,f);
     return o;
+}
+vertex RingRaster ringNeedleVertex(device const RingLeaf* v [[buffer(0)]],constant Frame& f [[buffer(1)]],
+                                   constant Place& at [[buffer(2)]],uint i [[vertex_id]],texture2d<float> noise [[texture(9)]]) {
+    uint spikes=at.part.y>>8, id=i/(spikes*3), k=i/3%spikes, corner=i%3;
+    RingRaster o={};
+    o.clip=float4(0,0,-1,1);
+    RingHold h=ringHold(v[id],id,f,at,at.spin.x,at.spin.y);
+    if(h.there<=0.f)return o;
+    float shown=saturate(ringSpikes(h.far)-float(k));
+    if(shown<=0.f)return o;
+    return ringSpike(h,id,k,corner,shown,ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise),f,at);
+}
+// The needles of a shoot: 16 of them close by, 8 and then 4 further off. A group of the mesh stage takes 64 needles.
+constant uint ringTuft[3]={16,8,4};
+[[object,max_total_threadgroups_per_mesh_grid(20)]]
+void ringNeedleObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const RingLeaf* v [[buffer(0)]],
+                      constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],
+                      uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint id=task.first+lane, kind=3;
+    if(lane<task.many) {
+        RingHold h=ringHold(v[at.grow.x+id],id,f,at,at.spin.x,at.spin.y);
+        // A shoot is as long as `size`, and its needles stand out by two thirds of that.
+        if(ringSeen(h,h.size*1.7f,f,at)) {
+            float n=ringSpikes(h.far);
+            kind=n>8.f ? 0 : n>4.f ? 1 : 2;
+        }
+    }
+    if(kind<3)mark(marks,kind,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(kind<3)out.list[placeOf(marks,kind,lane)]=uchar(lane);
+    if(lane==0) {
+        uint all=0;
+        out.first=task.first;out.place=ushort(task.place);
+        for(uint k=0;k<3;k++){uint n=howMany(marks,k);out.count[k]=uchar(n);all+=(n*ringTuft[k]+63)/64;count_triangles(n*ringTuft[k]);}
+        grid.set_threadgroups_per_grid(uint3(all,1,1));
+    }
+}
+using RingTuftMesh=metal::mesh<RingRaster,void,192,64,topology::triangle>;
+[[mesh]] void ringNeedleMesh(RingTuftMesh out,object_data const Sorted& in [[payload]],device const RingLeaf* v [[buffer(0)]],
+                             constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],texture2d<float> noise [[texture(9)]],
+                             uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint stage=0, from=0;
+    for(;stage<2;stage++) {
+        uint n=in.count[stage], packs=(n*ringTuft[stage]+63)/64;
+        if(group<packs)break;
+        group-=packs;from+=n;
+    }
+    uint count=min(64u,in.count[stage]*ringTuft[stage]-group*64);
+    if(lane==0)out.set_primitive_count(count);
+    if(lane>=count)return;
+    uint needle=group*64+lane, k=needle%ringTuft[stage], id=in.first+in.list[from+needle/ringTuft[stage]];
+    RingHold h=ringHold(v[at.grow.x+id],id,f,at,at.spin.x,at.spin.y);
+    float shown=saturate(ringSpikes(h.far)-float(k)), patch=ringPatch(h.own,at.tone.y-(h.own.y-at.spin.z),noise);
+    for(uint corner=0;corner<3;corner++) {
+        RingRaster o={};
+        o.clip=float4(0,0,-1,1);
+        if(shown>0.f)o=ringSpike(h,id,k,corner,shown,patch,f,at);
+        out.set_vertex(lane*3+corner,o);
+        out.set_index(lane*3+corner,uchar(lane*3+corner));
+    }
 }
 fragment half4 ringSolidPixel(RingRaster i [[stage_in]]) { return half4(i.colour,1); }
 // With one sample a pixel is covered or it is not, and the picture keeps no alpha.
@@ -558,6 +866,10 @@ inline half4 farBark(FarRaster i,constant Frame& f,constant Place& at,texture3d<
 }
 fragment half4 farBarkPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],FAR_BARK) {
     return farBark(i,f,at,FAR_BARKS);
+}
+fragment half4 ringBarkPixel(RingBark i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],FAR_BARK) {
+    FarRaster r={i.clip,i.world,i.normal,i.uv,i.above,i.height,i.thick,i.sun,i.sky,i.air};
+    return farBark(r,f,places[i.place],FAR_BARKS);
 }
 // Only for a tree that comes or goes. It is laid over the wood behind it, without its far side.
 fragment half4 farFadingPixel(FarRaster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],FAR_BARK) {
@@ -813,7 +1125,9 @@ fragment half4 farLayersPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]]
         float dim=max(f.bark.y,f.falls.z)*smoothstep(22.f,70.f,ground);
         float3 under=farNight(floorLook(lies,dx,dy,f,at.tone.z,litter,noise,field),.3f,f);
         under=mix(under,mix(close,air,smoothstep(10.f,45.f,ground))*mix(1.f,.86f,dim),mix(.8f,1.f,dim)*hazeShare(ground,0.f,f));
-        sum+=open*mix(under,mistColour(f),mistShare(ground,0.f,f));
+        // Far out it takes on the colour of the air behind the last round, or it would end in a line where the wood begins.
+        float3 beyond=mix(air*.86f,mistColour(f),mistShare(70.f,f.floor.x,f));
+        sum+=open*mix(mix(under,mistColour(f),mistShare(ground,0.f,f)),beyond,smoothstep(24.f,80.f,ground));
         open=0;
     }
     if(open>0.f) {

@@ -48,6 +48,12 @@ struct Frame {
     struct Veil { float4 way, middle, sway; } veil[8];
     // How far up the picture of the wood round about each of the two trees stands, then its sway.
     float4 wood;
+    // Snow on the bark: four drifts of the tree the eye is on and four of the other one, then the paw prints, two to a
+    // row. SnowMarks in Winter.swift packs them, snowOnBark in Snow.h reads them.
+    uint4 drifts[2], prints[12];
+    // The fire on the squirrel: heat, how burnt the coat is, embers and seconds since it caught. Then its middle in
+    // this frame's space, and how strong its light is on what stands about.
+    float4 fire, flame;
 };
 // Where one draw belongs. Matches Placement in Renderer.swift.
 // `dress` is for trees: how far in leaf, buds, how young the leaves are, and how bare it is.
@@ -239,6 +245,8 @@ inline float3 bendOak(float4 weight,float4 clock) {
     float main=a*(.4f*g+(.1f+.38f*g)*sin(1.13f*time+phase));
     float across=a*.2f*g*sin(1.87f*time+1.3f*phase);
     float fine=b*(.15f+.85f*g)*sin(2.74f*time+ripple);
+    // A leap that ends on the trunk runs up it and shakes what grows there. ViewPose.shiver in Flight.swift.
+    if(clock.y>0.f)fine+=clock.y*exp2(-abs(p.y-clock.z)*.17f)*sin(clock.w*46.f-abs(p.y-clock.z)*1.6f+3.f*phase);
     return float3(bearing.x*main-bearing.z*across+.6f*fine,
                   -.13f*main+.8f*fine,
                   bearing.z*main+bearing.x*across+.5f*fine)*weight.x;

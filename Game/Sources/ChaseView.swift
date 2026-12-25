@@ -12,9 +12,11 @@ struct ChaseView {
 
     /// Seconds for a whole move between the two views.
     static let changeTime: Float = 0.6
-    /// From the chest: back down the trunk and out from the bark. This puts the chest about two
-    /// thirds of the way down the screen, with the whole animal above the bottom edge.
-    static let back: Float = 0.50, out: Float = 0.31
+    /// From the chest: back down the trunk and out from the bark. From 45 degrees above its back the whole
+    /// animal is seen, and not its brush alone. The chest lies about two thirds of the way down the screen.
+    static let back: Float = 0.42, out: Float = 0.42
+    /// How far it looks down on the bark ahead. The more, the more of the back is seen and the less of the way.
+    static let pitch: Float = 0.54
     /// The most that the back of the animal lies to the side, to a metre of depth. The rim is at 0.42.
     private static let aside: Float = 0.17
     /// How far it swings round the animal in a leap, in radians.
@@ -37,7 +39,7 @@ struct ChaseView {
         let chest = body.origin+body.forward*0.025+body.back*0.055
         // In a leap it drops back and lifts, to take in the outstretched animal.
         let swell = flight?.swell ?? 0
-        let far = chest-body.forward*(Self.back+0.24*swell)+body.back*(Self.out+0.20*swell)
+        let far = chest-body.forward*(Self.back+pose.sway.x*(1-pose.menu)+0.24*swell)+body.back*(Self.out+0.20*swell)
         self.chest = chest
         // The animal goes over every hump of the bark, the camera over their mean. By a leap and after a
         // landing it is back at the measure of the flight.
@@ -45,16 +47,20 @@ struct ChaseView {
         if flight == nil && pose.menu == 0 {
             let h = pose.height, a = pose.angle
             let mean = (bark.stance(a,h-0.16)+bark.stance(a,h-0.08)+bark.stance(a,h)+bark.stance(a,h+0.08)+bark.stance(a,h+0.16))/5
-            ride = (mean-bark.stance(a,h))*Self.ease((pose.course.length-h)/0.6)*Self.ease((h-Crossing.landingHeight)/0.6)
+            ride = (mean-bark.stance(a,h))*Self.ease((pose.course.length-h)/0.6)*Self.ease((h-(pose.touchdown?.hold.height ?? Crossing.landingHeight))/0.6)
         }
         var place = far+body.back*ride
-        let shift = body.pose.reaction
+        // It sinks after the animal as that comes down, a little more than the eyes do.
+        var shift = body.pose.reaction
+        if flight == nil && pose.slip == 0 && pose.height < (pose.touchdown?.hold.height ?? -9)+1.5 {shift.y *= 1.6}
         place += body.right*shift.x+body.forward*shift.y+body.back*shift.z
-        let pitch = ViewPose.pitch+shift.w
+        // The flight holds its own frame. The camera comes over to it and back again with the swell of the leap.
+        let pitch = Self.pitch+shift.w
         let look = body.forward*cos(pitch)-body.back*sin(pitch)
         let top = body.back*cos(pitch)+body.forward*sin(pitch)
         // In the air the flight already holds the frame, so only the place moves.
-        var aim = flight == nil ? look : forward, crown = flight == nil ? top : up, beside = right
+        let more = (Self.pitch-ViewPose.pitch)*(1-swell)
+        var aim = flight == nil ? look : forward*cos(more)-up*sin(more), crown = flight == nil ? top : up*cos(more)+forward*sin(more), beside = right
         // It goes round the trunk where the squirrel went, half a metre later. That way is free of limbs, and in
         // a turn the animal swings out to the side it runs to before the picture follows. Over the edge the two
         // come together again.
@@ -65,10 +71,10 @@ struct ChaseView {
         if flight == nil && pose.menu == 0 {
             let height = place.y, angle = pose.angle+lag
             for limb in pose.boughs {
-                let along = (height-limb.height-0.06)/0.95
+                let along = (height-limb.height-0.06)/1.20
                 guard abs(along) < 1 else {continue}
                 // A limb grows a little to one side, see Grove.
-                let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = 0.70-abs(away), soft: Float = 0.12
+                let away = Climb.wrap(angle-limb.angle-(limb.angle >= 0 ? 0.06 : -0.06)), need = 0.75-abs(away), soft: Float = 0.12
                 guard need > -soft else {continue}
                 let more = need > soft ? need : (need+soft)*(need+soft)/(4*soft), near = (1-along*along)*(1-along*along)
                 aside += copysign(more*Self.ease(abs(away)/0.25)*near,away)
@@ -104,6 +110,12 @@ struct ChaseView {
             (aim,beside) = (across.act(aim),across.act(beside))
             let nod = simd_quatf(angle:hold*(rise-0.60*tanh(rise/0.60)),axis:beside)
             (aim,crown) = (nod.act(aim),nod.act(crown))
+            swung = true
+        }
+        // It leans into a turn, as whoever runs behind would.
+        if pose.sway.y != 0 && pose.menu == 0 {
+            let lean = simd_quatf(angle:pose.sway.y,axis:aim)
+            (crown,beside) = (lean.act(crown),lean.act(beside))
             swung = true
         }
         self.eye = eye+(place-eye)*t

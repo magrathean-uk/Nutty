@@ -5,7 +5,7 @@
 // `bark` is the oak's broad colour chart, which no close bark reads. A pine hands in its paper there, and
 // the form of the paper in the place of bare wood, for it never has a scar.
 #pragma once
-#define CASE_PIXEL(NAME,KIND,SOLID,PLAIN,TRUNK,LESS,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
+#define CASE_PIXEL(NAME,KIND,SOLID,PLAIN,TRUNK,LESS,MARKS,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
 fragment half4 NAME(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]], \
     texture2d<half> second [[texture(SECOND)]],texture2d<float> grain [[texture(1)]], \
     texture2d<float> detail [[texture(2)]],texture2d<float> coat [[texture(5)]], \
@@ -15,19 +15,21 @@ fragment half4 NAME(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],consta
     texture2d_array<float> lapSky [[texture(HIGH(36))]],texture2d_array<float> lapSun [[texture(HIGH(37))]], \
     texture2d<float> crown [[texture(3)]],texture2d_array<half> rinds [[texture(HIGH(38))]], \
     texture2d_array<half> rindForms [[texture(HIGH(39))]],texture2d<half> growths [[texture(HIGH(40))]]) { \
-    return sceneLight<KIND,PLAIN,TRUNK,LESS>(i,f,at,second,grain,detail,coat,shadows,field,plates,form,cushion,secondForm,lapSky,lapSun,crown,rinds,rindForms,growths,SOLID); \
+    return sceneLight<KIND,PLAIN,TRUNK,LESS,MARKS>(i,f,at,second,grain,detail,coat,shadows,field,plates,form,cushion,secondForm,lapSky,lapSun,crown,rinds,rindForms,growths,SOLID); \
 }
 #define KIND_PIXEL(NAME,KIND,SOLID,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
-CASE_PIXEL(NAME,KIND,SOLID,false,false,0,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
+CASE_PIXEL(NAME,KIND,SOLID,false,false,0,true,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
 // Whole wood on a dry day: the trunk by itself, and the limbs.
 #define PLAIN_PIXELS(TRUNKNAME,LIMBNAME,KIND,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
-CASE_PIXEL(TRUNKNAME,KIND,true,true,true,0,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
-CASE_PIXEL(LIMBNAME,KIND,true,true,false,0,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
+CASE_PIXEL(TRUNKNAME,KIND,true,true,true,0,true,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
+CASE_PIXEL(LIMBNAME,KIND,true,true,false,0,true,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
 // The same with less, see sampleWood: more than three metres off, and near by on a hot phone.
 #define LESS_PIXELS(TRUNKNAME,LIMBNAME,KIND,LESS,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
-CASE_PIXEL(TRUNKNAME,KIND,true,true,true,LESS,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
-CASE_PIXEL(LIMBNAME,KIND,true,true,false,LESS,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
+CASE_PIXEL(TRUNKNAME,KIND,true,true,true,LESS,true,PLATES,FORM,SECOND,SECONDFORM,CUSHION) \
+CASE_PIXEL(LIMBNAME,KIND,true,true,false,LESS,true,PLATES,FORM,SECOND,SECONDFORM,CUSHION)
 PLAIN_PIXELS(oakDryTrunkSolidPixel,oakDrySolidPixel,0,13,14,0,12,15)
+// A piece of the trunk without burrs and scars, as most are.
+CASE_PIXEL(oakCleanTrunkSolidPixel,0,true,true,true,0,false,13,14,0,12,15)
 LESS_PIXELS(oakFarTrunkSolidPixel,oakFarSolidPixel,0,2,13,14,0,12,15)
 LESS_PIXELS(oakFlatTrunkSolidPixel,oakFlatSolidPixel,0,1,13,14,0,12,15)
 #ifdef __APPLE_EMBEDDED_SIMULATOR__

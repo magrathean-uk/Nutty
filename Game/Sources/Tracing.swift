@@ -225,10 +225,12 @@ final class ContactTracer {
     /// By the number of corners: the arms, the body, and both while the camera moves from one to the other.
     private var shapes: [Int:Shape] = [:]
     private let device: MTLDevice
-    private let pose, open, middle, sun, warm: MTLComputePipelineState
+    private let pose, open, calm, middle, sun, warm: MTLComputePipelineState
     private var list: [Copy]
     /// The middle of the sun, at every other point. Only one picture at a time uses it.
     private let coarse: MTLTexture
+    /// The sky as the rays have it, before its edges are made soft. Used by one picture at a time as well.
+    private let rough: MTLTexture
     #if PROFILE_SCENE
     /// Marks before and after the skin, its boxes and the rays, for Tests/CostChecks.swift.
     var marks: MTLCounterSampleBuffer?
@@ -254,12 +256,13 @@ final class ContactTracer {
     init?(_ library: MTLLibrary) {
         device = library.device
         guard Rays.wanted(device),
-              let coarse = Self.map(device,Self.sun.wide/2,Self.sun.high/2,"Middle of the sun") else {return nil}
-        let made = ["poseSkin","traceSky","traceSunFirst","traceSun","warmUnder"].compactMap {library.makeFunction(name:$0)}
+              let coarse = Self.map(device,Self.sun.wide/2,Self.sun.high/2,"Middle of the sun"),
+              let rough = Self.map(device,Self.sky.wide,Self.sky.high,"Sky under the animal, rough") else {return nil}
+        let made = ["poseSkin","traceSky","calmSky","traceSunFirst","traceSun","warmUnder"].compactMap {library.makeFunction(name:$0)}
             .compactMap {[device] in try? device.makeComputePipelineState(function:$0)}
-        guard made.count == 5 else {return nil}
-        (pose,open,middle,sun,warm) = (made[0],made[1],made[2],made[3],made[4])
-        self.coarse = coarse
+        guard made.count == 6 else {return nil}
+        (pose,open,calm,middle,sun,warm) = (made[0],made[1],made[2],made[3],made[4],made[5])
+        (self.coarse,self.rough) = (coarse,rough)
         list = []
         for _ in 0..<Self.copies {
             guard let sky = Self.map(device,Self.sky.wide,Self.sky.high,"Sky under the animal",layers:4),
@@ -344,9 +347,11 @@ final class ContactTracer {
                                   threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
             }
         }
-        run(open,maps.sky,rays.sky)
+        run(open,rough,rays.sky)
         run(middle,coarse,1)
         t.memoryBarrier(scope:.textures)
+        t.setTexture(rough,index:1)
+        run(calm,maps.sky,0)
         t.setTexture(coarse,index:1)
         run(sun,maps.sun,rays.sun)
         if laps.contains(where:{$0.layer == 2}) {

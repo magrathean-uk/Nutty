@@ -136,7 +136,7 @@ inline float2 underAnimal(float3 p,constant Frame& f,texture2d_array<float> sky,
 // A PLAIN day has neither rain nor snow nor a moon, and TRUNK is for the climbed grid, that never has a limb in it. Such
 // a pixel need not ask, and nobody pays for what is not there. The pictures are the same, so one may follow the other at
 // any moment. LESS is for wood far off, see sampleWood. See KindModel.
-template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
+template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0,bool MARKS=true> inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<half> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
     texture2d<half> plates,texture2d<half> form,texture2d<half> cushion,texture2d<half> bare,
     texture2d_array<float> lapSky,texture2d_array<float> lapSun,texture2d<float> crown,
@@ -211,7 +211,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0> inline half4 s
         s.glow=look.glow;
     } else if(wood && birch) birchSurface(s,i,spot,f,at.spin,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths},PaperBark{bare,cushion,bark});
     else if(wood && KIND==3) cherrySurface(s,i,spot,f,at.spin,bark,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
-    else if(wood) barkSurface<(KIND==1 ? 1 : 0),LESS>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
+    else if(wood) barkSurface<(KIND==1 ? 1 : 0),LESS,MARKS>(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,bare,detail,rinds,rindForms,growths});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     if(wood)s.normal=leant(lean,s.normal);
@@ -234,7 +234,7 @@ template<int KIND=0,bool PLAIN=false,bool TRUNK=false,int LESS=0> inline half4 s
         float clear=wood ? float(i.light.x)*under.x : 1.f;
         s.glow+=f.skylight.rgb*(fresnel*w.shine*wet*s.ao*mirrored*clear);
     }
-    if(wood && !PLAIN)snowOnBark(s,i,spot,f,detail,direct);
+    if(wood && !PLAIN)snowOnBark(s,i,spot,f,detail,direct,at.grow.x);
     N=s.normal;
     float3 lift=N*.0013f;
     if(direct>0.f) {

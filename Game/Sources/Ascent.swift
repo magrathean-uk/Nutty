@@ -7,10 +7,18 @@ struct Crossing: Equatable, Sendable {
     static let ticks = 168
     /// Trunk to trunk, how far the squirrel drops, and where it lands above the new tree's foot.
     static let distance: Float = 5.6, drop: Float = 2.0, landingHeight: Float = 1.7
+    /// No landing is higher than this. What changes slowly on the way up a tree begins here, and so never jumps.
+    static let highest: Float = 3.2
     /// Where it leaves the old bark. `landing` is on the new trunk, on the side that faces the
     /// old one, so the angle and the feel of left and right carry over.
     private(set) var launch: Climb.Hold
     let landing: Climb.Hold
+    /// The bolder landing, when the player has asked for it at the edge, and the tick at which they let go of it.
+    /// The tree stands where `landing` says in any case.
+    var bold: Climb.Hold?
+    var gaveUp: Int?
+    /// Ticks in the air for which the turn was not held.
+    var lapses = 0
     /// How fast it ran up to the edge, m/s.
     var speed = Climb.Tuning.climbSpeed
     /// How fast it still went round the trunk there, rad/s.
@@ -20,6 +28,9 @@ struct Crossing: Equatable, Sendable {
     var early: Float = 0
     var tick = 0
     var progress: Float {Float(tick)/Float(Self.ticks)}
+    /// Where it comes down as things stand, and how fast it runs on from there.
+    var goal: Climb.Hold {gaveUp == nil ? bold ?? landing : landing}
+    var entrySpeed: Float {gaveUp == nil && bold != nil ? Dare.speed : Ascent.landingSpeed}
     /// For the picture: it came over the edge so much of a turn earlier.
     mutating func edge(turned: Float) {launch.angle -= turned}
     /// For the picture: how far the leap is `blend` of the way through the present tick, below zero while that
@@ -28,6 +39,94 @@ struct Crossing: Equatable, Sendable {
         let since = Float(tick)-1+blend, all = Float(Self.ticks)
         return (since+early*(1-max(0,since)/all))/all
     }
+}
+
+/// The choice before a leap. The usual landing is always there and always safe. Now and then a string of acorns
+/// leads another way: round the last metres of bark to one side, through the air, and on up the next trunk. Who
+/// follows it holds the turn to that side, over the edge and a little longer, and lands higher up. Who lets go too
+/// soon lands where one always lands.
+struct Dare: Equatable, Sendable {
+    /// The side of the picture to which one has to hold.
+    let side: Float
+    /// Where it ends on the next tree.
+    let landing: Climb.Hold
+    /// The string: on the old bark, in the air at these ticks of the leap, and on the new bark.
+    let lead, flown, beyond: [Find]
+    static let moments = [14,36,66,96]
+    /// Where round the old trunk one is expected to leave it. The first two hang right above that place, to be seen from
+    /// below, and only who comes over the edge near it has them. All ways through the air have met by the third.
+    static let leaves: Float = 0.35, near: Float = 0.5, open = 2
+    var count: Int {lead.count+flown.count+beyond.filter {$0.kind == .acorn}.count}
+
+    /// It is held for the last metre of bark, but for a fifth of it, and for so many ticks in the air, but for a few.
+    static let metre: Float = 1, share: Float = 0.8, air = 36, slack = 7
+    /// This much of a full turn counts as held.
+    static let held: Float = 0.45
+    /// It comes in faster than on the usual place, m/s.
+    static let speed: Float = 1.8
+    /// Over so much bark below the edge the lead runs, and there nobody draws the squirrel back from it.
+    static let run: Float = 2
+    /// A whole string is worth so many acorns more.
+    static let bonus = 3
+    /// Their numbers and that of their trail begin here, apart from those of the tree.
+    static let first = 1000
+
+    /// `course` is left at `from`, the side of the usual leap, for `next`.
+    init?(_ course: Course, from angle: Float, to next: Course, tree: Int) {
+        guard let perch = next.perch else {return nil}
+        side = perch.side
+        landing = .init(height:perch.height,angle:angle+perch.side*perch.turn)
+        let trail = Self.first+tree, start = Self.first+tree%2*20
+        func acorn(_ i: Int, _ height: Float, _ angle: Float) -> Find {
+            Find(id:start+i,kind:.acorn,height:height,angle:Climb.wrap(angle),trail:trail)
+        }
+        // It bends away as the paws do that follow it.
+        let edge = course.length, way = perch.side
+        lead = [(2.6,0.0),(1.9,0.05),(1.2,0.15),(0.5,0.32)].enumerated().map {acorn($0.offset,edge-$0.element.0,angle+way*$0.element.1)}
+        let up = perch.height, round = landing.angle
+        flown = Self.moments.indices.map {acorn(4+$0,up,round)}
+        var there = [(0.55,0.03),(1.05,0.10),(1.55,0.20)].enumerated().map {acorn(8+$0.offset,up+$0.element.0,round+way*$0.element.1)}
+        if perch.heart {there.append(Find(id:start+11,kind:.heart,height:up+2.1,angle:Climb.wrap(round+way*0.30)))}
+        beyond = there
+        // Nothing of the tree's own may lie among them.
+        for find in there {
+            if next.finds.contains(where:{abs($0.height-find.height) < 0.3 && abs(Climb.wrap($0.angle-find.angle)) < 0.45}) {return nil}
+        }
+    }
+    /// A wind that pushes makes it unfair, and so does bark that is all ice, snow or water, however short they last.
+    static func fair(_ metres: Float, _ seed: UInt32) -> Bool {
+        stride(from:-6 as Float,through:12,by:3).allSatisfy {
+            let there = Season(metres:metres+$0,seed:seed)
+            return there.gust < 0.35 && max(there.wet,there.snow,there.frost) < 0.8
+        }
+    }
+    /// The turn that takes it, for the checks. Nil while there is nothing to hold.
+    static func steer(_ run: Ascent) -> Float? {
+        guard let dare = run.dare else {return nil}
+        if let air = run.crossing {return air.tick <= Self.air+2 ? dare.side : nil}
+        return run.climb.height > run.climb.course.length-1.5 ? dare.side : nil
+    }
+}
+
+/// What the camera behind the squirrel feels of its run. A push leaves it behind and a turn leans it over, both on
+/// soft springs, so that nothing the squirrel does can jerk it. Only the picture uses it.
+struct Sway: Equatable, Sendable {
+    /// Metres behind and radians over, each with its speed.
+    private(set) var back: Float = 0, over: Float = 0
+    private var backing: Float = 0, leaning: Float = 0, pace: Float = 0
+    private static let hardest: Float = 9, give: Float = 0.30, slow: Float = 5, quick: Float = 6.5, lean: Float = 0.050
+
+    mutating func go(speed: Float, turning: Float) {
+        let dt = Climb.Tuning.dt, most = Self.hardest*dt, gain = min(most,max(-most,speed-pace))
+        pace += gain
+        backing += (Self.give*gain/dt-2*Self.slow*backing-Self.slow*Self.slow*back)*dt
+        back += backing*dt
+        let full = Climb.Tuning.turnSpeed*Climb.Legs.quick.turn, want = Self.lean*max(-1,min(1,turning/full))
+        leaning += ((want-over)*Self.quick*Self.quick-2*Self.quick*leaning)*dt
+        over += leaning*dt
+    }
+    /// Already at this speed, so that a landing is no push.
+    mutating func meet(_ speed: Float) {pace = speed}
 }
 
 /// Where round the trunk the squirrel was over the last metre of its way, for the camera that follows it.
@@ -139,6 +238,16 @@ struct Ascent: Equatable, Sendable {
     private(set) var ticks = 0
     /// For the picture only, see `Trail`.
     private(set) var trail = Trail()
+    private(set) var sway = Sway()
+    /// The bolder leap to the next tree, if there is one, known as soon as that tree is.
+    private(set) var dare: Dare?
+    /// What is left of the last string on the bark of this tree, and how many of the present one were taken.
+    private(set) var strewn: [Find] = []
+    private var strung = 0, stringLength = 0, stringTrail = -1
+    /// Ticks in the last metre of the bark, and for how many of them the turn was held.
+    private var asked = 0, held = 0
+    /// Where and how fast it came down on this tree.
+    private(set) var touchdown: (hold: Climb.Hold, speed: Float)?
     /// When limbs of this tree broke and when it was reached, for the picture.
     private(set) var breaks: [(limb: Int, tick: Int)] = []
     private(set) var landedAt: Int?
@@ -191,6 +300,16 @@ struct Ascent: Equatable, Sendable {
     private static func legs(_ kind: Kind) -> Climb.Legs {kind == .practice ? .steady : .quick}
     /// The next tree, as soon as it is grown, and past the last limb of this one in any case.
     var next: Course? {upcoming ?? grown[tree+1]}
+    /// Everything that was laid on the bark of this tree.
+    var laid: [Find] {climb.course.finds+strewn+(dare?.lead ?? [])}
+
+    /// Looks for a bolder leap as soon as the next tree is known. It depends on the wood alone, not on when that is.
+    private mutating func look() {
+        guard dare == nil, kind == .endless, crossing == nil, let next, next.perch != nil, let side = crossingAngle else {return}
+        // The metres at the edge, which are the same however one got there.
+        let edge = Float(climbed)+climb.course.length-(tree == 0 ? 0 : Crossing.landingHeight)
+        if Dare.fair(edge,seed) {dare = Dare(climb.course,from:side,to:next,tree:tree)}
+    }
 
     /// The trees stand nearly in a line. As a leap ends, the trunk ahead then hides the place of the one
     /// after it from both cameras, and that one can be there without ever having come.
@@ -206,6 +325,8 @@ struct Ascent: Equatable, Sendable {
     /// Above the last row nothing is left to dodge, and the squirrel runs round to the side from which it
     /// leaps, as fast as its paws can turn. Close to that side the player steers as ever.
     private func led(_ steer: Float) -> Float {
+        // Nobody draws it back from a string of acorns that it follows.
+        if let dare, climb.height > climb.course.length-Dare.run, steer*dare.side >= Dare.held {return steer}
         guard kind == .endless, climb.course.top == .broken, climb.passed == climb.course.limbs.count,
               let last = climb.course.limbs.last, let side = crossingAngle else {return steer}
         // The side limbs of the row may reach a little higher than the one that counts.
@@ -219,7 +340,12 @@ struct Ascent: Equatable, Sendable {
         return steer+(round-steer)*share
     }
     /// Fresh metres of bark climbed. Falling, slipping and flying add nothing.
-    var metres: Double {climbed+Double(high)-Double(entry)}
+    var metres: Double {
+        // What a bolder leap saves is counted in the air, little by little, since the hour goes by the metres.
+        guard let crossing, crossing.gaveUp == nil, let bold = crossing.bold else {return climbed+Double(high)-Double(entry)}
+        let t = Double(max(0,crossing.tick-Dare.air-Dare.slack))/Double(Crossing.ticks-Dare.air-Dare.slack)
+        return climbed+Double(high)-Double(entry)+Double(bold.height-crossing.landing.height)*t*t*(3-2*t)
+    }
     var phase: RunPhase {climb.phase}
     /// The pace at which the whole wood is climbed.
     var tempo: Tempo {first.tempo}
@@ -230,12 +356,15 @@ struct Ascent: Equatable, Sendable {
         climb.goesOn = kind == .endless
     }
     /// Hands over `Forest(seed:seed).tree(number)`, so that the climb never waits for it.
-    mutating func expect(_ course: Course, number: Int) {grown[number] = course}
+    mutating func expect(_ course: Course, number: Int) {
+        grown[number] = course
+        look()
+    }
     static func == (a: Ascent, b: Ascent) -> Bool {
         a.kind == b.kind && a.seed == b.seed && a.ticks == b.ticks && a.tree == b.tree && a.hearts == b.hearts
             && a.acorns == b.acorns && a.charged == b.charged && a.boostLeft == b.boostLeft && a.taken == b.taken
             && a.crossing == b.crossing && a.slip == b.slip && a.climbed == b.climbed && a.high == b.high
-            && a.climb == b.climb && a.upcoming == b.upcoming && a.weather == b.weather && a.skid == b.skid
+            && a.strung == b.strung && a.held == b.held && a.climb == b.climb && a.upcoming == b.upcoming && a.weather == b.weather && a.skid == b.skid
     }
     /// Back below a branch of the same tree, to try it once more. The first hit ends it, and nothing in
     /// it counts. The clock runs on, so that what broke stays broken for as long as it was.
@@ -252,7 +381,7 @@ struct Ascent: Equatable, Sendable {
     mutating func step(steer: Float) -> [RunEvent] {
         guard phase == .climbing else {return []}
         ticks += 1
-        if crossing != nil {return fly()}
+        if crossing != nil {return fly(steer)}
         var events: [RunEvent] = []
         if boostLeft > 0 {
             boostLeft -= 1
@@ -275,6 +404,10 @@ struct Ascent: Equatable, Sendable {
                 contacts.append(.scrape)
             }
             high = max(high,climb.height)
+            if let dare, climb.height > climb.course.length-Dare.metre {
+                asked += 1
+                if steer*dare.side >= Dare.held {held += 1}
+            }
             for contact in contacts {
                 events.append(contact == .finish && kind == .endless ? .leapt : .contact(contact))
             }
@@ -285,6 +418,7 @@ struct Ascent: Equatable, Sendable {
             }
         }
         trail.go(climb.height-from.height,climb.angle-from.angle)
+        sway.go(speed:slipping ? 0 : climb.speed,turning:slipping ? 0 : climb.angularVelocity)
         guard kind == .endless else {
             if phase != .climbing {events.append(.ended)}
             return events
@@ -315,11 +449,13 @@ struct Ascent: Equatable, Sendable {
         if upcoming == nil && climb.passed == climb.course.limbs.count {
             // Grown here only if nobody else has done it in all the time of the climb.
             upcoming = grown[tree+1] ?? Forest(seed:seed,tempo:tempo).tree(tree+1)
+            look()
         }
         if contacts.contains(.finish) {
             crossing = Crossing(launch:.init(height:climb.height,angle:climb.angle),
                                 landing:.init(height:Crossing.landingHeight,angle:crossingAngle ?? climb.angle),
                                 speed:climb.speed,turning:climb.angularVelocity)
+            if let dare, asked > 0, Float(held) >= Dare.share*Float(asked) {crossing?.bold = dare.landing}
             crossing?.early = 1-min(1,(climb.height-from.height)/max(1e-6,climb.speed*Climb.Tuning.dt))
         }
         return events
@@ -346,12 +482,28 @@ struct Ascent: Equatable, Sendable {
 
     // MARK: - Between the trees
 
-    private mutating func fly() -> [RunEvent] {
+    private mutating func fly(_ steer: Float) -> [RunEvent] {
         crossing?.tick += 1
+        sway.go(speed:crossing?.speed ?? 0,turning:0)
+        if let dare, let air = crossing, air.bold != nil, air.gaveUp == nil {
+            if air.tick <= Dare.air && steer*dare.side < Dare.held {
+                crossing?.lapses += 1
+                if air.lapses >= Dare.slack {crossing?.gaveUp = air.tick}
+            }
+            // They hang in its way, so whoever flies there has them.
+            let off = abs(Climb.wrap(air.launch.angle-air.landing.angle-dare.side*Dare.leaves))
+            if let i = Dare.moments.firstIndex(of:air.tick), i >= Dare.open || off < Dare.near {return take(dare.flown[i])}
+        }
         guard let flight = crossing, flight.tick >= Crossing.ticks, let course = upcoming else {return []}
-        climbed = metres
+        let goal = flight.goal, speed = flight.entrySpeed
+        climbed += Double(high)-Double(entry)
+        // Heights count from the usual landing, so whoever comes down above it has those metres already.
         entry = flight.landing.height
-        high = entry
+        high = goal.height
+        touchdown = (goal,speed)
+        strewn = dare?.beyond ?? []
+        (asked,held,dare) = (0,0,nil)
+        sway.meet(speed)
         tree += 1
         taken = []
         breaks = []
@@ -369,8 +521,9 @@ struct Ascent: Equatable, Sendable {
         climb = Climb(course:course,legs:Self.legs(kind))
         // It is as warm as it was before the leap, so the pace is back within a second.
         (climb.warm,climb.rush) = (warm,rush)
-        climb.land(at:flight.landing,speed:Self.landingSpeed,ticks:clock)
+        climb.land(at:goal,speed:speed,ticks:clock)
         climb.goesOn = true
+        look()
         return [.landed]
     }
 
@@ -380,9 +533,14 @@ struct Ascent: Equatable, Sendable {
         var events: [RunEvent] = []
         let to = Climb.Hold(height:climb.height,angle:climb.angle)
         let reach = Climb.Tuning.bodyHalfLength+Self.findSize
-        for find in climb.course.finds where find.height > min(from.height,to.height)-reach
-            && find.height < max(from.height,to.height)+reach && !taken.contains(find.id)
-            && Climb.sweeps(from:from,to:to,over:.init(height:find.height,angle:find.angle),margin:Self.findSize) {
+        func touches(_ find: Find) -> Bool {
+            find.height > min(from.height,to.height)-reach
+                && find.height < max(from.height,to.height)+reach && !taken.contains(find.id)
+                && Climb.sweeps(from:from,to:to,over:.init(height:find.height,angle:find.angle),margin:Self.findSize)
+        }
+        for find in strewn where touches(find) {events += take(find)}
+        if let dare {for find in dare.lead where touches(find) {events += take(find)}}
+        for find in climb.course.finds where touches(find) {
             taken.insert(find.id)
             events.append(.took(find))
             switch find.kind {
@@ -404,6 +562,27 @@ struct Ascent: Equatable, Sendable {
         }
         return events
     }
+
+    /// One of the string that leads to a bolder landing.
+    private mutating func take(_ find: Find) -> [RunEvent] {
+        taken.insert(find.id)
+        var events = [RunEvent.took(find)]
+        if find.kind == .heart {
+            if hearts < Self.fullHearts {hearts += 1} else {acorns += 1}
+            return events
+        }
+        // A new string begins. What is left over on the bark from one that was let go is never the whole of it.
+        if find.trail != stringTrail {(stringTrail,strung,stringLength) = (find.trail,0,dare?.count ?? 0)}
+        acorns += 1
+        strung += 1
+        if strung == stringLength {
+            acorns += Dare.bonus
+            events.append(.trail(find.trail))
+        }
+        return events
+    }
+    /// How far along its string an acorn is, for the ear. Nil for one of the tree's own.
+    func place(inString find: Find) -> Int? {find.trail < Dare.first ? nil : find.id%20}
 
     // MARK: - Slips
 

@@ -129,10 +129,16 @@ struct CostChecks {
                 }
             }
         }
+        /// What the processor took to put the last picture together: only the time that this thread really ran, for the
+        /// clock on the wall also counts what else the Mac does meanwhile.
+        var encoding = 0.0
+        var busy = [View:[Double]]()
         /// Command time in milliseconds and the eight marks of the counter.
         func render(_ pose: ViewPose) throws -> (ms: Double, ticks: [UInt64]) {
             try autoreleasepool {
+                let before = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                 let cmd = try renderer.encode(pose,into:pass,aspect:Float(w)/Float(h))
+                encoding = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-before)/1e6
                 cmd.commit()
                 cmd.waitUntilCompleted()
                 if let error = cmd.error {throw error}
@@ -173,22 +179,23 @@ struct CostChecks {
             let seen = SceneCount(device), sun = SceneCount(device)
             (renderer.count,renderer.shadowCount) = (seen,sun)
             for view in views {
-                var sums = [[String:(Double,Double)]](repeating:[:],count:2)
+                var sums = [[String:(Double,Double)]](repeating:[:],count:2), draws = [[String:Double]](repeating:[:],count:2)
                 let list = poses(view)
                 for pose in list {
                     _ = try render(pose)
                     for (k,(tally,area)) in [(sun,1536*1536),(seen,w*h*renderer.samples)].enumerated() {
                         for (i,name) in tally.names.enumerated() {
                             let old = sums[k][name] ?? (0,0)
-                            sums[k][name] = (old.0+Double(tally.triangles[i])/Double(list.count),
+                            sums[k][name] = (old.0+Double(tally.triangles[i]+tally.passed(i))/Double(list.count),
                                              old.1+Double(tally.samples(i))/Double(area*list.count))
+                            draws[k][name,default:0] += Double(tally.draws[i])/Double(list.count)
                         }
                     }
                 }
                 for (k,title) in ["sun's map","picture"].enumerated() {
                     let all = sums[k].values.reduce((0,0)) {($0.0+$1.0,$0.1+$1.1)}
-                    print(view.rawValue,title,String(format:"%.0f triangles, covered %.2f times:",all.0,all.1),
-                          sums[k].sorted {$0.value.1 > $1.value.1}.map {$0.key+String(format:" %.0fk/%.2f",$0.value.0/1000,$0.value.1)}.joined(separator:"  "))
+                    print(view.rawValue,title,String(format:"%.0f triangles, %.0f draws, covered %.2f times:",all.0,draws[k].values.reduce(0,+),all.1),
+                          sums[k].sorted {$0.value.1 > $1.value.1}.map {$0.key+String(format:" %.0fk/%.0f/%.2f",$0.value.0/1000,draws[k][$0.key]!,$0.value.1)}.joined(separator:"  "))
                 }
             }
             (renderer.count,renderer.shadowCount) = (nil,nil)
@@ -260,6 +267,10 @@ struct CostChecks {
                             guard now.ticks.allSatisfy({ $0 != UInt64.max && $0 > 0 }),
                                   (0..<marks/2).allSatisfy({ now.ticks[2*$0+1] >= now.ticks[2*$0] }) else {throw Failure.invalid}
                         }
+                        if variant.isEmpty {
+                            if busy[view,default:[]].count <= i {busy[view,default:[]].append(encoding)}
+                            else {busy[view]![i] = min(busy[view]![i],encoding)}
+                        }
                         if i == best.count {best.append(now)} else if now.ms < best[i].ms {best[i] = now}
                     }
                     quickest[key] = best
@@ -298,7 +309,8 @@ struct CostChecks {
             print(view.rawValue.padding(toLength:12,withPad:" ",startingAt:0),stages.indices.map { j in
                 let list = columns.map {$0[j]}
                 return stages[j]+String(format:" %.2f/%.2f",p(list,0.5),p(list,0.95))
-            }.joined(separator:"  "),"ms p50/p95, rays",String(format:"%.2f",p(columns.map {$0[0]-$0[1...].reduce(0,+)},0.5)))
+            }.joined(separator:"  "),"ms p50/p95, rays",String(format:"%.2f",p(columns.map {$0[0]-$0[1...].reduce(0,+)},0.5)),
+                  String(format:"processor %.2f/%.2f",p(busy[view]!,0.5),p(busy[view]!,0.95)))
             for count in [2,1] {
                 if let list = fewer[count]?[view] {print("    samples",count,String(format:"command %.2f/%.2f",p(list,0.5),p(list,0.95)))}
             }
@@ -308,6 +320,13 @@ struct CostChecks {
                 let left = quickest[Key(view:view,variant:name)]!.map(\.ms)
                 return name+String(format:" %.2f",whole-left.reduce(0,+)/Double(left.count))
             }.joined(separator:"  "),"ms each on average")
+            // The same for the vertex stage alone, by its marks.
+            let corners = {(list: [(ms: Double, ticks: [UInt64])]) in
+                let good = list.filter {$0.ticks[4] != UInt64.max && $0.ticks[5] != UInt64.max && $0.ticks[5] >= $0.ticks[4]}
+                return good.map {Double($0.ticks[5]-$0.ticks[4])*tick}.reduce(0,+)/Double(max(1,good.count))
+            }
+            let all = corners(stride(from:0,to:rows.count,by:4).map {rows[$0]})
+            print("    vertex",variants.dropFirst().map {$0+String(format:" %.2f",all-corners(quickest[Key(view:view,variant:$0)]!))}.joined(separator:"  "))
         }
         try Data(csv.utf8).write(to:output)
     }

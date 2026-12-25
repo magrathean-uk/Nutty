@@ -22,6 +22,9 @@ final class VisitorModel: ScenePart {
     var taken: (Int) -> [Float] = {_ in []}
     /// Set by the tests: the only moment there is, for close views and films.
     var staged: (place: Int, moment: Visitor.Moment)?
+    /// Who is on the tree that is climbed, for the sound: its place, whether it has food, since when it is alarmed
+    /// and when it was last looked at. The marten may be there before one can see it.
+    private(set) var present: (place: Visitor.Place, fed: Bool, alarm: Float?, time: Float)?
     /// Off, the climb goes on exactly as with it.
     var isOn = true
 
@@ -113,6 +116,7 @@ final class VisitorModel: ScenePart {
                 // In autumn there is always something to carry off.
                 let own = tree.places[place]
                 moment.fed = Visitor.draw(own.seed,22) < 0.55+0.45*frame.weather.z
+                if tree.number == pose.tree {present = (own,moment.fed,visit.alarm,pose.time)}
             }
             let place = other ? tree.places[index].otherWay : tree.places[index], (beast,tone) = Self.own(place)
             // Below five pixels it is not there yet.

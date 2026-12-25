@@ -64,7 +64,41 @@ struct Forest: Equatable, Sendable {
         course.ground = number == 0 ? 0.5 : 6
         course.warm = parts[0].warm
         course.tempo = tempo
+        course.perch = perch(number,parts[0])
         return course
+    }
+
+    // MARK: - The bolder landing
+
+    /// No leap before the one to this tree offers a choice. The player should have seen two of the plain ones.
+    static let boldest = 3
+    /// A second place to land on tree `number`, whose first stretch is `course`, or nil. It is proved from every
+    /// side like the usual one, for on which side it lies follows from all the trees before.
+    func perch(_ number: Int, _ course: Course) -> Perch? {
+        guard number >= Self.boldest else {return nil}
+        var random = Random(seed:seed,number:-3_000_000-number)
+        guard random.unit() < 0.86 else {return nil}
+        let side: Float = random.unit() < 0.5 ? -1 : 1, heart = random.unit() < 0.22
+        // Another height moves the ways in against the limbs, so a few are tried.
+        for _ in 0..<4 {
+            let perch = Perch(side:side,turn:random.within(0.45,0.70),height:random.within(2.9,Crossing.highest),heart:heart)
+            if holds(course,perch) {return perch}
+        }
+        return nil
+    }
+    /// What `stops` and `passes` ask of the usual landing, asked of the higher and faster one, from every degree
+    /// round the trunk.
+    private func holds(_ course: Course, _ perch: Perch) -> Bool {
+        for i in 0..<360 {
+            let angle = Float(i) * .pi/180
+            for steer: Float in i.isMultiple(of:5) ? [0,1,-1] : [] {
+                var climb = Entry(course,angle:angle,perch:perch).climb
+                while climb.phase == .climbing {_ = climb.step(steer:steer)}
+                if climb.phase == .summit {return false}
+            }
+            if !Driver(reaction:tempo.patience).run(Entry(course,angle:angle,perch:perch)).clean {return false}
+        }
+        return course.boughs.allSatisfy {Driver(reaction:tempo.patience).run(Entry(course,angle:$0.angle,perch:perch)).clean}
     }
 
     /// One stretch, counted through the whole wood, and how many drawings were thrown away.
@@ -439,6 +473,13 @@ struct Forest: Equatable, Sendable {
     /// at the full pace of that place, turning steadily by `rate`.
     struct Entry {
         var climb: Climb
+        /// Down from a bolder leap, and as warm as it can be there.
+        init(_ course: Course, angle: Float, perch: Perch) {
+            climb = Climb(course:course,legs:.quick)
+            climb.warm = min(Climb.Pace.ramp,course.warm+perch.height)
+            climb.land(at:.init(height:perch.height,angle:angle),speed:Dare.speed,ticks:0)
+            climb.barefoot()
+        }
         init(_ course: Course, angle: Float, rate: Float, ground: Bool) {
             climb = Climb(course:course,legs:.quick)
             if ground {

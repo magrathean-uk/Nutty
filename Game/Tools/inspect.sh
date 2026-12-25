@@ -54,7 +54,7 @@ elif [[ ${2:-} == --grips ]]; then
   xcrun swiftc -O -swift-version 6 -j 2 -parse-as-library $(Tools/scene.sh) \
     Sources/SampleRun.swift Tests/{TrunkSlice,ArmSweep,GripChecks}.swift -o "$root/MacOS/Inspect"
 else
-  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/WoodlandAudio.swift \
+  xcrun swiftc -O -swift-version 6 -j 3 -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift \
     Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/{Replay,Inspect,VisitorViews}.swift -o "$root/MacOS/Inspect"
 fi
 if [[ ${2:-} == --study ]]; then

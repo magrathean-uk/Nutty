@@ -14,7 +14,15 @@ struct AscentChecks {
         }
     }
 
+    /// "bold" as the first word looks at the choice of leaps alone, in so many woods and trees of each, from wood number so and so on.
     static func main() {
+        let words = CommandLine.arguments.dropFirst(), numbers = words.compactMap {Int($0)}
+        if words.first == "bold" {
+            bold(woods: numbers.first ?? 24, trees: numbers.count > 1 ? numbers[1] : 9, from: numbers.count > 2 ? numbers[2] : 0)
+            print("\(checks - failures)/\(checks) checks passed")
+            exit(failures == 0 ? 0 : 1)
+        }
+        bold(woods: 12, trees: 9)
         practice()
         replay()
         hearts()
@@ -337,6 +345,129 @@ struct AscentChecks {
         expect(crossed == 250, "two hundred and fifty tall trees can be crossed")
         expect(sound, "every crossing promises a tree, lands on it and costs no boost or pause")
         expect(drift < 0.001, "no drift in the score")
+    }
+
+    /// What one wood says of its bolder leaps.
+    struct Leaps: Sendable {
+        var all = 0, offered = 0, taken = 0, hearts = 0, bad: [String] = []
+        var least: Float = 9
+        mutating func expect(_ good: Bool, _ what: @autoclosure () -> String) {if !good {bad.append(what())}}
+    }
+    /// Every bolder leap can be taken, and costs nothing if it is not. From the last bark of the old tree the run is
+    /// carried on in many ways: held to the end, let go at every sort of moment, held to the wrong side, never held.
+    static func bold(woods: Int, trees: Int, from: Int = 0) {
+        let jobs = woods * 3
+        nonisolated(unsafe) var found = [Leaps](repeating: Leaps(), count: jobs)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: jobs) { job in
+            let one = wood(UInt32(truncatingIfNeeded: (from + job / 3) &* 2_654_435_761 &+ 11), Tempo.allCases[job % 3], trees)
+            lock.withLock {found[job] = one}
+        }
+        var sum = Leaps()
+        for one in found {
+            sum.all += one.all; sum.offered += one.offered; sum.taken += one.taken; sum.hearts += one.hearts
+            sum.least = min(sum.least, one.least)
+            for what in one.bad {expect(false, what)}
+        }
+        print("bolder leaps: \(sum.offered) offered on \(sum.all) leaps after the first two, \(sum.taken) ways of leaping, \(sum.hearts) with a heart, "
+              + "at least \(sum.least) s from the landing to the last turn for the first row")
+        expect(sum.offered * 4 > sum.all && sum.offered * 5 < sum.all * 2, "about one leap in three offers a choice")
+        expect(sum.taken > 0, "some were taken")
+    }
+    static func wood(_ seed: UInt32, _ tempo: Tempo, _ trees: Int) -> Leaps {
+        var told = Leaps()
+        let forest = Forest(seed: seed, tempo: tempo)
+        var run = Ascent(.endless, seed: seed, tempo: tempo, weather: seed % 2 == 0)
+        run.start()
+        run.expect(forest.tree(1), number: 1)
+        var before = run
+        while run.tree < trees && run.phase == .climbing {
+            let name = "seed \(seed) \(tempo) tree \(run.tree)"
+            // The last bark under the edge, before anything has to be held.
+            if run.crossing == nil, run.climb.height > run.climb.course.length - Dare.metre - 0.1, before.climb.height <= run.climb.course.length - Dare.metre - 0.1 {
+                // The first two of a run never offer one.
+                if run.tree >= Forest.boldest - 1 {told.all += 1}
+                if let dare = run.dare {
+                    told.offered += 1
+                    if dare.beyond.last?.kind == .heart {told.hearts += 1}
+                    told.expect(run.tree >= Forest.boldest - 1, "\(name): a choice too early in the run")
+                    leaps(run, dare, tempo, name, &told)
+                }
+            }
+            before = run
+            let events = run.step(steer: pilot(run))
+            told.expect(run.crossing?.bold == nil, "\(name): the bolder leap was taken unasked")
+            if events.contains(.landed) {run.expect(forest.tree(run.tree + 1), number: run.tree + 1)}
+        }
+        told.expect(run.tree == trees, "seed \(seed) \(tempo): the pilot fell on tree \(run.tree)")
+        return told
+    }
+    static func leaps(_ start: Ascent, _ dare: Dare, _ tempo: Tempo, _ name: String, _ told: inout Leaps) {
+        /// On from here, turning by `steer`, until it has come down.
+        func on(_ steer: (Ascent) -> Float) -> (run: Ascent, events: [RunEvent]) {
+            var run = start, events: [RunEvent] = [], last = run.metres
+            while run.tree == start.tree && run.phase == .climbing {
+                events += run.step(steer: steer(run))
+                told.expect(run.metres >= last - 1e-6 && run.metres - last < 0.06, "\(name): the metres jump")
+                last = run.metres
+            }
+            told.taken += 1
+            told.expect(run.phase == .climbing && run.hearts == start.hearts, "\(name): a leap costs a heart")
+            return (run, events)
+        }
+        let usual = start.crossingAngle!
+        func high(_ run: Ascent) -> Bool {run.climb.height == dare.landing.height && run.climb.angle == dare.landing.angle && run.climb.speed == Dare.speed}
+        func low(_ run: Ascent) -> Bool {run.climb.height == Crossing.landingHeight && run.climb.angle == usual && run.climb.speed == Ascent.landingSpeed}
+        let all = on {_ in dare.side}, none = on {_ in 0}
+        told.expect(high(all.run), "\(name): held to the end it does not reach the higher place")
+        told.expect(low(none.run) && low(on {_ in -dare.side}.run), "\(name): not held it does not land where one always lands")
+        told.expect(abs(all.run.metres - none.run.metres - Double(dare.landing.height - Crossing.landingHeight)) < 0.002, "\(name): the metres saved are not counted")
+        told.expect(all.events.filter {if case .took(let find) = $0 {return dare.flown.dropFirst(Dare.open).contains(find)} else {return false}}.count == dare.flown.count - Dare.open,
+                    "\(name): the acorns in the air are not on the way")
+        // Let go at any moment, for good.
+        for tick in stride(from: 0, through: 60, by: 3) {
+            let it = on {($0.crossing?.tick ?? -1) >= tick ? 0 : dare.side}.run
+            told.expect(tick > Dare.air ? high(it) : tick < Dare.air - Dare.slack ? low(it) : high(it) || low(it), "\(name): let go after \(tick) ticks it lands elsewhere")
+        }
+        for metres: Float in [0.1, 0.3, 0.5, 0.7] {
+            let edge = start.climb.course.length
+            let it = on {$0.crossing == nil && $0.climb.height < edge - metres ? 0 : dare.side}.run
+            told.expect(metres > 0.85 ? high(it) : low(it), "\(name): held for the last \(metres) m only it lands elsewhere")
+        }
+        // From either place a careful player gets past the first two rows with nothing lost, and so does a late one.
+        for (run, bold) in [(all.run, true), (none.run, false)] {
+            var on = run, driver = Forest.Driver(reaction: tempo.patience), clean = true, boosted = 0
+            let end = run.climb.course.limbs[1].height + 0.4
+            on.heed(false)
+            while on.phase == .climbing && on.climb.height < end {
+                // A boost picked up on the way is no part of the landing, and a touch in it costs no heart.
+                let steer = driver.steer(on.climb), touched = on.step(steer: steer).contains {$0 == .contact(.scrape) || $0 == .contact(.collision)}
+                if touched && on.climb.speed <= on.climb.fullPace * 1.001 && boosted == 0 {clean = false}
+                if on.boostLeft > 0 {boosted = 60} else {boosted = max(0, boosted - 1)}
+            }
+            told.expect(clean && on.hearts == start.hearts, "\(name): the late driver touches a limb after the \(bold ? "bolder" : "usual") leap, at \(on.climb.height) from \(run.climb.angle)")
+        }
+        // How long one has from the higher landing on.
+        let row = all.run.climb.course.limbs[0]
+        var low = 0, high = 400
+        func clears(_ wait: Int) -> Bool {
+            var climb = Forest.Entry(all.run.climb.course, angle: row.angle, perch: all.run.climb.course.perch!).climb, driver = Forest.Driver(reaction: 0), tick = 0
+            while climb.phase == .climbing && climb.height < row.height + 0.45 {
+                let steer = driver.steer(climb)
+                if climb.step(steer: tick < wait ? 0 : steer).contains(.scrape) {return false}
+                tick += 1
+            }
+            return climb.phase != .impact
+        }
+        while high - low > 1 {let middle = (low + high) / 2; if clears(middle) {low = middle} else {high = middle}}
+        told.least = min(told.least, Float(low) / Climb.Tuning.ticksPerSecond)
+        told.expect(Float(low) / Climb.Tuning.ticksPerSecond >= tempo.warning, "\(name): only \(low) ticks to turn after the bolder leap")
+        // The same wood and the same hand give the same run, stops or no stops.
+        var one = start, two = start
+        for tick in 0..<400 where one.phase == .climbing {
+            if tick % 37 == 0 {two.pause(); _ = two.step(steer: 1); two.resume()}
+            told.expect(one.step(steer: dare.side) == two.step(steer: dare.side) && one == two, "\(name): the same leap differs")
+        }
     }
 
     static func cost() {

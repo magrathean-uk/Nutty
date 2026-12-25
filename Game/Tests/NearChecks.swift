@@ -58,7 +58,12 @@ extension SoundChecks {
         expect(birch.patterLeaves > 1.5 * birch.leaves && birch.needles == 0, "a birch does not patter")
         let autumn = gusty(Surroundings(autumn: 1)), soaked = gusty(Surroundings(wet: 1, autumn: 1)), winter = gusty(Surroundings(winter: 1))
         expect(autumn.dryLeaves > 0.02 && soaked.dryLeaves < 0.2 * autumn.dryLeaves && autumn.forest < 0.7 * oak.forest, "autumn")
-        expect(winter.leaves == 0 && winter.dryLeaves == 0 && winter.forest < 0.12 * oak.forest && winter.dusk > 0, "winter has leaves or birds")
+        expect(winter.leaves == 0 && winter.forest < 0.12 * oak.forest && winter.dusk > 0, "winter has leaves or birds")
+        // An oak keeps some of its dead leaves, a birch and a cherry none.
+        var cherry = Surroundings(winter: 1)
+        cherry.cherry = 1
+        expect(winter.dryLeaves > 0.02 && winter.dryLeaves < autumn.dryLeaves && gusty(Surroundings(birch: 1, winter: 1)).dryLeaves == 0
+               && gusty(Surroundings(pine: 1, winter: 1)).dryLeaves == 0 && gusty(cherry).dryLeaves == 0, "dead leaves on the wrong tree in winter, \(winter.dryLeaves)")
         expect(gusty(Surroundings(pine: 1, winter: 1)).needles == pine.needles, "a pine loses its needles")
         let snow = gusty(Surroundings(snow: 1, winter: 1))
         expect(snow.dusk < 0.7 * winter.dusk && snow.crowns < 0.8 * winter.crowns, "snow does not hush the wood")

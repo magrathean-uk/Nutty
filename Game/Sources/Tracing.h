@@ -199,6 +199,21 @@ kernel void traceSky(constant Frame& f [[buffer(1)]],constant uint4& job [[buffe
     }
     map.write(float4(open/all),at,job.x);
 }
+// Some fifty rays are fifty hard outlines of the animal, one beside the other, each with the teeth of the map. On rough
+// bark nobody sees them, on snow and on a beech they were a flight of steps. This takes a mean over about
+// a centimetre, which is no more than the sky itself would soften.
+kernel void calmSky(constant uint4& job [[buffer(2)]],texture2d_array<float,access::write> map [[texture(0)]],
+                    texture2d_array<float,access::read> rough [[texture(1)]],uint2 at [[thread_position_in_grid]]) {
+    constexpr float share[4]={.383f,.242f,.061f,.006f};
+    int2 last=int2(rough.get_width(),rough.get_height())-1;
+    float sum=0.f, all=0.f;
+    for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++) {
+        float w=share[abs(x)]*share[abs(y)];
+        sum+=w*rough.read(uint2(clamp(int2(at)+int2(x,y),int2(0),last)),job.x).r;
+        all+=w;
+    }
+    map.write(float4(sum/all),at,job.x);
+}
 // The middle of the sun alone, at every other point each way. Where this is the same all round, so is the
 // whole disc, and the finer map needs no rays there.
 kernel void traceSunFirst(constant Frame& f [[buffer(1)]],constant uint4& job [[buffer(2)]],device const float* radii [[buffer(3)]],

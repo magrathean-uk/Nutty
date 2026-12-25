@@ -52,7 +52,7 @@ struct FarView {
         let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
         let made = Self.missing(pose.course)
         func climbed(_ height: Float) -> Float {
-            min(1,max(0,(height-Crossing.landingHeight)/(pose.course.length-Crossing.landingHeight)))
+            min(1,max(0,(height-Crossing.highest)/(pose.course.length-Crossing.highest)))
         }
         let up = arrived ? 0 : pose.crossing == nil ? made*climbed(pose.height) : made
         shift = V(frame.skyShift.x,up,frame.skyShift.z)
@@ -142,6 +142,9 @@ final class FarWoodModel: ScenePart {
     /// The share of leaves that still hang, 1 in summer and 0 in winter, each tree in its own time.
     /// NUTTY_LEAF=0 shows a bare wood.
     private static let leafage = Float(ProcessInfo.processInfo.environment["NUTTY_LEAF"] ?? "")
+    /// The same things out of the object and mesh stages, where the chip has them.
+    private let clusters: (limbs: MTLRenderPipelineState, twigs: MTLRenderPipelineState, leaves: MTLRenderPipelineState, needles: MTLRenderPipelineState)?
+    private let tasks: ClusterTasks?
     private let behind, wood, sprays: MTLRenderPipelineState
     private let limbs, twigs, leaves, needles: MTLRenderPipelineState
     /// The same for a wood that comes out of the photograph of the start screen.
@@ -153,7 +156,7 @@ final class FarWoodModel: ScenePart {
     private let thin: RingThinning
     private let solid, soft: MTLDepthStencilState
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[behind,wood,sprays,limbs,twigs,leaves,needles,paleWood,paleLimbs,paleTwigs,paleLeaves,paleNeedles]}
+    var pipelines: [MTLRenderPipelineState] {[behind,wood,sprays,limbs,twigs,leaves,needles,paleWood,paleLimbs,paleTwigs,paleLeaves,paleNeedles]+(clusters.map {[$0.limbs,$0.twigs,$0.leaves,$0.needles]} ?? [])}
     var buffers: [MTLBuffer] {[vertices,indices,trunk,trunkOrder,joints,order,blades]+blade}
 
     init(_ kit: SceneKit) throws {
@@ -169,6 +172,11 @@ final class FarWoodModel: ScenePart {
         paleTwigs = try kit.pipeline("ringTwigVertex","ringFadingPixel",blended:true)
         paleLeaves = try kit.pipeline("ringLeafVertex","ringFadingPixel",blended:true)
         paleNeedles = try kit.pipeline("ringNeedleVertex","ringFadingPixel",blended:true)
+        if let a = try kit.clusters("ring","ringTwigObject","ringTwigMesh","ringTwigPixel"),
+           let b = try kit.clusters("ring","ringLeafObject","ringLeafMesh","ringSolidPixel"),
+           let c = try kit.clusters("ring","ringNeedleObject","ringNeedleMesh","ringSolidPixel"),
+           let d = try kit.clusters("ring","ringLimbObject","ringLimbMesh","ringBarkPixel") {clusters = (d,a,b,c)} else {clusters = nil}
+        tasks = kit.tasks
         textures = [16:try kit.texture("FarSprays"),17:try kit.texture("FarStrip"),18:try kit.texture("FarFloor")]
 
         // What grows on the floor. See Tools/farwood.py.
@@ -285,18 +293,19 @@ final class FarWoodModel: ScenePart {
                          part:[UInt32(p.oak.number),p.oak.kind.rawValue<<4 | (rooted ? 1 : 0),0,0],tone:F4(own,p.above,turned,p.distance))
     }
 
-    private func inView(_ pieces: [FarView.Piece], _ far: FarView, _ frame: ForestFrame, _ veil: Float) -> [Seen] {
+    private func inView(_ pieces: [FarView.Piece], _ far: FarView, _ frame: ForestFrame, _ veil: Float, _ post: TrunkPost) -> [Seen] {
+        let stand = PostStand(frame,post)
         func xyz(_ p: F4) -> SIMD3<Float> {SIMD3(p.x,p.y,p.z)}
         let eye = xyz(frame.eyeTime), look = xyz(frame.look), right = xyz(frame.rightX), up = xyz(frame.upY)
         let wide = frame.rightX.w, tall = frame.upY.w
         let across = 1/(1+wide*wide).squareRoot(), along = 1/(1+tall*tall).squareRoot(), floor = eye.y-frame.floor.x
         var list = [Seen]()
         for p in pieces {
-            let place = place(p,far,frame,veil)
+            let place = post.within(place(p,far,frame,veil))
             for part in parts[p.oak.number*3+(p.crown ? 2 : p.number&1)] {
                 let c = part.chunk, middle = p.foot+SIMD3(c.x,c.y,c.z)-eye, z = simd_dot(middle,look), reach = c.radius
                 guard z > -reach, z*wide+reach/across > abs(simd_dot(middle,right)), z*tall+reach/along > abs(simd_dot(middle,up)),
-                      p.foot.y+c.y+reach > floor else {continue}
+                      p.foot.y+c.y+reach > floor, !stand.hides(middle,reach+0.3) else {continue}
                 list.append(Seen(part:part,place:place,near:max(0.5,simd_length(middle)-reach)))
             }
         }
@@ -304,11 +313,11 @@ final class FarWoodModel: ScenePart {
     }
 
     /// `sky` draws the sky, which belongs between the solid wood and the soft.
-    func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame, sky: () -> Void) {
+    func draw(_ e: some ForestDrawing, pose: ViewPose, frame: ForestFrame, post: TrunkPost, sky: () -> Void) {
         // On the start screen the wood is the blurred photograph of Sky.h.
         let veil = min(1,max(0,1-pose.menu*1.6))
         guard veil > 0 else {sky();return}
-        let far = FarView(pose,frame), pieces = far.pieces(frame), seen = inView(pieces,far,frame,veil)
+        let far = FarView(pose,frame), pieces = far.pieces(frame), seen = inView(pieces,far,frame,veil,post)
         func stem(_ p: FarView.Piece) {
             // The spreading roots need all corners.
             let rooted = p.foot.y < frame.eyeTime.y-frame.floor.x+1
@@ -318,6 +327,13 @@ final class FarWoodModel: ScenePart {
         }
         func arms(_ s: Seen) {
             guard !s.part.tubes.isEmpty else {return}
+            if clusters != nil && veil >= 1 {
+                var place = s.place
+                place.grow.x = s.part.chunk.joints
+                tasks?.add(place)
+                tasks?.add(first:0,count:Int(s.part.chunk.tubes))
+                return
+            }
             e.mesh(joints,offset:0,place:s.place,wind:nil)
             e.indexed(order,count:s.part.tubes.count,type:.uint32,offset:s.part.tubes.lowerBound*4,base:0)
         }
@@ -327,6 +343,15 @@ final class FarWoodModel: ScenePart {
             var place = s.place
             (place.spin.x,place.spin.y) = (thin.twigNear,thin.twigPower)
             place.part.w = thin.twigLeast.bitPattern
+            if clusters != nil && veil >= 1 {
+                // The joints of the first so many sixteenths, as the steps count them.
+                let c = s.part.chunk, joints = min(Int(c.twigs),(Int(c.twigs)*step+15)/16)
+                place.part.z = UInt32(joints)
+                place.grow.x = c.joints+c.tubes
+                tasks?.add(place)
+                tasks?.add(first:0,count:joints)
+                return
+            }
             e.mesh(joints,offset:0,place:place,wind:nil)
             e.indexed(order,count:count,type:.uint32,offset:s.part.twigs*4,base:0)
         }
@@ -339,6 +364,12 @@ final class FarWoodModel: ScenePart {
             place.part.z = c.count
             place.spin.w = p(c) ? 1 : Self.leafage ?? (summer ? 1 : Season.dress(year,own:s.place.tone.x).leaf)
             place.part.w = thin.least.bitPattern
+            if clusters != nil && veil >= 1 {
+                place.grow.x = c.leaves
+                tasks?.add(place)
+                tasks?.add(first:0,count:count)
+                return
+            }
             if p(c) {
                 let spikes = Int(RingThinning.needles(s.near).rounded(.up))
                 place.part.y |= UInt32(spikes)<<8
@@ -350,6 +381,10 @@ final class FarWoodModel: ScenePart {
                 e.mesh(blades,offset:Int(c.leaves)*24,place:place,wind:nil)
                 e.indexed(blade[stage],count:count*Self.faces[stage]*3,type:.uint32,offset:0,base:0)
             }
+        }
+        /// Sends what the three above have put down for the object stage.
+        func flush(_ list: MTLBuffer, _ threads: Int) {
+            if clusters != nil, let batch = tasks?.batch() {e.clusters(list,batch,wind:nil,threads:threads)}
         }
         func p(_ c: RingChunk) -> Bool {c.kind == TreeKind.pine.rawValue}
         let plants = far.plants(frame)
@@ -364,15 +399,19 @@ final class FarWoodModel: ScenePart {
             e.indexed(indices,count:herbs[2].limbs.count,type:.uint32,offset:herbs[2].limbs.lowerBound*4,base:0)
         }
         if veil >= 1 {
-            e.pipeline(limbs)
+            e.pipeline(clusters?.limbs ?? limbs)
             for s in seen {arms(s)}
-            e.pipeline(leaves)
+            flush(joints,32)
+            e.pipeline(clusters?.leaves ?? leaves)
             for s in seen where !p(s.part.chunk) {leaf(s)}
-            e.pipeline(needles)
+            flush(blades,48)
+            e.pipeline(clusters?.needles ?? needles)
             for s in seen where p(s.part.chunk) {leaf(s)}
+            flush(blades,64)
             // They cover only a share of a pixel, so they come after all that is solid.
-            e.pipeline(twigs)
+            e.pipeline(clusters?.twigs ?? twigs)
             for s in seen {fingers(s)}
+            flush(joints,64)
         }
         // Then all that is soft, from the back to the front, each over what lies behind it.
         sky()

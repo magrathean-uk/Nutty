@@ -171,10 +171,14 @@ final class FoliageModel: ScenePart {
     private let shadow: Level
     /// The same with every other line left out, for leaves whose shadow is only a few points of the map.
     private let shadowFar, shadowLast: Level
+    /// Out of the object and mesh stages, with the light of a near leaf and with less of it, then both with the maps of
+    /// the birch. There each leaf finds its own shape.
+    private let clusters: [MTLRenderPipelineState]
+    private let tasks: ClusterTasks?
     let textures: [Int:MTLTexture]
     /// The same four ways with the maps of the birch.
     private let birch: [MTLRenderPipelineState]
-    var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)+birch}
+    var pipelines: [MTLRenderPipelineState] {(levels+[shadow]).map(\.pipeline)+birch+clusters}
     var buffers: [MTLBuffer] {(levels+[shadow,shadowFar,shadowLast]).map(\.order)}
 
     init(_ kit: SceneKit) throws {
@@ -193,6 +197,8 @@ final class FoliageModel: ScenePart {
         birch = try [kit.pipeline("leafNearVertex","birchNearPixel"),kit.pipeline("leafMiddleVertex","birchNearPixel"),
                      kit.pipeline("leafMiddleVertex","birchFarPixel"),
                      kit.pipeline("leafFarVertex","birchFarPixel")]
+        tasks = kit.tasks
+        clusters = try ["leafNearPixel","leafFarPixel","birchNearPixel","birchFarPixel"].compactMap {try kit.clusters("leaves","leafObject","leafMesh",$0)}
         let outline = (0..<17).flatMap {row -> [UInt16] in [0,1,2,2,1,3].map {UInt16(row*2)+$0}}
         shadow = Level(pipeline:try kit.pipeline("leafShadowVertex"),corners:36,order:try order(36,outline),each:102)
         let rows = [0,2,4,6,8,10,12,14,16,17]
@@ -205,7 +211,7 @@ final class FoliageModel: ScenePart {
 
     /// `colour` is the pipeline of the solid things. It is set before this and expected after it.
     func draw(_ e: some ForestDrawing, _ leaves: LeafMesh, place: Placement, volume: ClipVolume?, without gone: [Int],
-              eye: SIMD3<Float>, colour: MTLRenderPipelineState) {
+              eye: SIMD3<Float>, post: TrunkPost, colour: MTLRenderPipelineState) {
         let foot = SIMD3(place.origin.x,place.origin.y,place.origin.z)
         let classes = LeafLevels.thinned.count+1
         let shift = Float(place.part.z)*0.01
@@ -224,6 +230,14 @@ final class FoliageModel: ScenePart {
                 let count = leaves.there(piece.parts[part],dress:place.dress)
                 if count>0 {groups[level][part].append((piece.parts[part].first,count,gap))}
             }
+        }
+        if clusters.count == 4 {
+            let own = place.part.y>>4 >= TreeKind.birch.rawValue ? 2 : 0
+            for (i,near) in [groups[0]+groups[1],groups[2]+groups[3]].enumerated() {
+                send(e,leaves,near.flatMap {$0}.sorted {$0.first < $1.first},post.within(place),clusters[own+i])
+            }
+            e.pipeline(colour)
+            return
         }
         for (i,(level,parts)) in zip(levels,groups).enumerated() {
             send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y>>4 >= TreeKind.birch.rawValue ? birch[i] : level.pipeline)
@@ -269,6 +283,27 @@ final class FoliageModel: ScenePart {
             }
             e.indexed(level.order,count:count*level.each,type:.uint16,offset:0,base:first*level.corners)
         }
+    }
+
+    /// The same for the object stage, which takes a run of any length and asks for each leaf by itself.
+    private func send(_ e: some ForestDrawing, _ leaves: LeafMesh, _ list: [(first: Int, count: Int, far: Float)], _ place: Placement,
+                      _ pipeline: MTLRenderPipelineState) {
+        guard !list.isEmpty, let tasks else {return}
+        tasks.add(place)
+        var i = 0
+        while i < list.count {
+            let first = list[i].first
+            var count = list[i].count
+            i += 1
+            while i < list.count && list[i].first == first+count {
+                count += list[i].count
+                i += 1
+            }
+            tasks.add(first:first,count:count)
+        }
+        guard let batch = tasks.batch() else {return}
+        e.pipeline(pipeline)
+        e.clusters(leaves.records,batch,wind:leaves.wind,threads:48)
     }
 
     /// The leaves that hang between two distances up the light, for one layer of the crown's shade. As many of

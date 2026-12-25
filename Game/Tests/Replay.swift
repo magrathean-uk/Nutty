@@ -75,7 +75,17 @@ enum Replay {
     /// An endless run with the pilot at the controls: tree after tree, with every sound of it.
     private static func exportRun(_ renderer: Renderer, _ pass: MTLRenderPassDescriptor, _ texture: MTLTexture,
                                   _ folder: URL, encoder: String, seed: UInt32, trees: Int) throws {
-        var run = Ascent(.endless,seed:seed), last = run, motion = [Passage](), hits = [Hit]()
+        // REPLAY_YEAR="metres,share" places the run in the year: it begins there, and the year goes by at that share of
+        // its pace. It is seen from behind for a minute. Tools/year-film.sh lays its own sound under it.
+        let year = ProcessInfo.processInfo.environment["REPLAY_YEAR"].map {$0.split(separator:",").compactMap {Float($0)}}
+        func placed(_ pose: ViewPose) -> ViewPose {
+            guard let year, year.count == 2 else {return pose}
+            var pose = pose
+            pose.climbed = (year[0]+pose.climbed*3*year[1])/3
+            pose.light = Daylight(hour:Daylight.hour(metres:pose.climbed)).under(rain:pose.shaded)
+            return pose
+        }
+        var run = Ascent(.endless,seed:seed,weather:year != nil), last = run, motion = [Passage](), hits = [Hit]()
         var air = [Float?](), quick = [Bool](), around = [Surroundings](), frames = [ViewPose](), runCues = [(tick:Int,cue:RunCue,side:Float)]()
         var models = [Int:OakModel](), tail = 0
         // Every second tree from behind, or the whole run through the squirrel's eyes.
@@ -103,14 +113,14 @@ enum Replay {
             around.append(Surroundings(pose))
         }
         run.start()
-        while run.ticks < 120*240 && tail < 170 {
+        while run.ticks < 120*(year == nil ? 240 : 60) && tail < 170 {
             if motion.count.isMultiple(of:2) || run.phase != .climbing {
-                frames.append(ViewPose(from:last,to:run,blend:1,tail:Float(tail)/120))
+                frames.append(placed(ViewPose(from:last,to:run,blend:1,tail:Float(tail)/120)))
                 frames[frames.count-1].time = Float(motion.count)/120
                 let behind = both && !run.tree.isMultiple(of:2) && run.climb.height > 3
                     || both && run.tree.isMultiple(of:2) && run.tree > 0 && run.climb.height < 3
                 chase = ChaseView.changing(chase,towards:behind ? 1 : 0,seconds:1/60)
-                frames[frames.count-1].chase = chase
+                frames[frames.count-1].chase = year == nil ? chase : 1
             }
             if run.phase != .climbing {
                 tail += 2
@@ -120,14 +130,14 @@ enum Replay {
             motion.append(run.crossing == nil ? Passage(run.climb,forestTime:Float(motion.count)/120) : .still)
             air.append(run.crossing?.progress)
             quick.append(run.boostLeft > 0)
-            around.append(Surroundings(ViewPose(from:last,to:run,blend:1)))
+            around.append(Surroundings(placed(ViewPose(from:last,to:run,blend:1))))
             if run.next == nil {run.expect(Forest(seed:seed).tree(run.tree+1),number:run.tree+1)}
             last = run
             let news = run.step(steer:run.tree >= trees ? 0 : AuditDriver.steer(run))
             let bark = try model(run.tree).bark
             for event in news {
                 if case .contact(let contact) = event {
-                    hits.append(Hit(tick:motion.count,contact:contact,surface:ContactSurface(contact,in:run.climb,growth:bark.growth)))
+                    hits.append(Hit(tick:motion.count,contact:contact,surface:ContactSurface(contact,in:run,growth:bark.growth)))
                 }
             }
             for item in run.cues(news) {runCues.append((motion.count,item.cue,item.side))}

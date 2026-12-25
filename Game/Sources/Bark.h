@@ -663,7 +663,8 @@ inline Wood coneWood(float2 uv,float3 N,float3 V,float3 around,float3 along) {
 // Bark, kinds 0 and 1. `tone` is the colour of this tree. KIND is that of TreeKind in World.swift: 0 for an
 // oak, 1 for a pine, whose paper comes in `bark` and `dense.bare`. In `habit` a pine has the height at which
 // its paper begins where an oak has its crusts.
-template<int KIND,int LESS=0> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,
+// MARKS is false for a piece of trunk with neither burr nor scar, see TrunkStrips.
+template<int KIND,int LESS=0,bool MARKS=true> inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,float3 tone,float4 habit,
                         texture2d<half> bark,texture2d<float> grain,DenseBark dense) {
     float3 p=i.local, own=at.own, V=at.view, L=at.light, N=s.normal;
     float ao=s.ao;
@@ -705,7 +706,7 @@ template<int KIND,int LESS=0> inline void barkSurface(thread Surface& s,Raster i
         w=KIND==1 ? pineTrunk<LESS>(grain,dense,paper,lie,i.uv.x,own.y,papered,N,V,lamp,range) : sampleWood<oakBark,LESS>(grain,dense,lie,N,V,lamp,range);
         if(KIND==1 && i.uv.z>.02f)resined(w,dense.grain,i.uv.z*10.f,float2(i.uv.x*1.885f,-own.y),float2(at.tx.x*1.885f,-at.dx.y),float2(at.ty.x*1.885f,-at.dy.y),N);
         float2 swell=float2(dfdx(i.rim),dfdy(i.rim));
-        if(KIND==0 && i.rim>.01f) {
+        if(MARKS && KIND==0 && i.rim>.01f) {
             float3 r1=cross(at.dy,N), r2=cross(N,at.dx);
             float det=dot(at.dx,r1);
             float3 rise=abs(det)>1e-14f ? (swell.x*r1+swell.y*r2)/det : 0.f;
@@ -713,7 +714,7 @@ template<int KIND,int LESS=0> inline void barkSurface(thread Surface& s,Raster i
             burred(w,i.rim,i.uv.x,own.y,max(length(at.dx),length(at.dy)),rise,N,around,-up);
         }
         float bare=length(i.uv.zw);
-        if(KIND==0 && bare>.001f) {
+        if(MARKS && KIND==0 && bare>.001f) {
             float2 middle=i.uv.zw/bare;
             if(dot(own.xz,middle)>0.f) {
                 float2 over=float2(middle.y,-middle.x);

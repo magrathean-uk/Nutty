@@ -456,6 +456,33 @@ struct Inspect {
             }
             print("Run of",frame,"frames,",run.metres,"m, hearts left",run.hearts)
         }
+        if let frames = ProcessInfo.processInfo.environment["JUMP_VIEWS"] {
+            // The first bolder leap that the wood SEED offers, taken by the pilot: these sixtieths of a second from the
+            // edge on, "-30,0,12". JUMP_LET=12 lets go after so many ticks in the air, and JUMP_NOT=1 never asks.
+            let env = ProcessInfo.processInfo.environment, seed = UInt32(env["SEED"] ?? "") ?? 7, wanted = frames.split(separator:",").compactMap {Int($0)}
+            let forest = Forest(seed:seed), let_ = Int(env["JUMP_LET"] ?? "") ?? 999, never = env["JUMP_NOT"] == "1"
+            var run = Ascent(.endless,seed:seed), kept: [ViewPose] = [], edge: Int?
+            run.start()
+            while run.phase == .climbing && run.tree < 12 {
+                if run.next == nil {run.expect(forest.tree(run.tree+1),number:run.tree+1)}
+                var last = run
+                for _ in 0..<2 {
+                    last = run
+                    let bold = never || (run.crossing?.tick ?? 0) > let_ ? nil : Dare.steer(run)
+                    _ = run.step(steer:bold ?? AuditDriver.steer(run,lapses:false))
+                }
+                guard run.dare != nil || edge != nil else {continue}
+                var p = ViewPose(from:last,to:run,blend:1)
+                p.chase = Float(env["RUN_CHASE"] ?? "") ?? 1
+                kept.append(p)
+                if edge == nil && run.crossing != nil {edge = kept.count-1}
+                if let edge, kept.count > edge+max(1,wanted.max()!)+1 {break}
+            }
+            guard let edge else {fatalError("No bolder leap in this wood")}
+            print("Leap from tree",kept[edge].tree,"to",kept[edge].dare as Any,"acorns",run.acorns)
+            views = wanted.map {kept[max(0,min(kept.count-1,edge+$0))]}
+            numbers = Array(wanted.indices)
+        }
         // Another squirrel or the marten, close to. See VisitorViews.swift.
         let staged = ProcessInfo.processInfo.environment["VISITOR"] == nil ? [] : try visitorViews(gpu,renderer)
         if !staged.isEmpty {views = staged.map(\.pose)}
@@ -471,6 +498,12 @@ struct Inspect {
                 p.coat = CoatPaint(body:SIMD4(v[0],v[1],v[2],0),tail:SIMD4(v[3],v[4],v[5],0),flank:SIMD4(v[6],v[7],v[8],v[9]))
                 return p
             }
+        }
+        // Moments of the fire, "0.2,2,7": each view at each of them, its clock going on with the fire.
+        let blazes = (ProcessInfo.processInfo.environment["BLAZE"] ?? "").split(whereSeparator:{$0 == "," || $0 == " "}).compactMap {Float($0)}, places = views.count
+        if blazes.count > 1 {
+            views = blazes.flatMap {t in views.map {var p = $0;p.time += t;return p}}
+            cameras = blazes.flatMap {_ in cameras}
         }
         var onTheWay = [[ViewPose]]()
         if let count = Int(ProcessInfo.processInfo.environment["FRAMES"] ?? "") {
@@ -492,6 +525,30 @@ struct Inspect {
         }
         let n=Int(ProcessInfo.processInfo.environment["SAMPLE_COUNT"] ?? "") ?? views.count
         var samples = [Double]()
+        if let rounds = Int(ProcessInfo.processInfo.environment["BLAZE_COST"] ?? "") {
+            // What the fire costs: each view at each moment of BLAZE in turn, so many rounds. The quickest one counts,
+            // for the Mac has other work as well. Below zero nothing burns.
+            var best = [Float](repeating:.infinity,count:views.count)
+            for _ in 0..<rounds {
+                for i in views.indices {
+                    try autoreleasepool {
+                        var p = views[i]
+                        let t = blazes.isEmpty ? -1 : blazes[i/places]
+                        p.blaze = t < 0 ? Blaze() : .at(since:t,left:Blaze.burns-t,out:t < Blaze.burns ? nil : t-Blaze.burns)
+                        p.time = 3
+                        if ProcessInfo.processInfo.environment["VIEW_BEHIND"] == "1" {p.chase = 1}
+                        let cmd = try renderer.encode(p,into:pass,aspect:Float(width)/Float(height))
+                        cmd.commit()
+                        cmd.waitUntilCompleted()
+                        best[i] = min(best[i],Float((cmd.gpuEndTime-cmd.gpuStartTime)*1000))
+                    }
+                }
+            }
+            for k in 0..<max(1,blazes.count) {
+                print("Fire at",blazes.isEmpty ? -1 : blazes[k],"ms",best[k*places..<(k+1)*places].reduce(0,+)/Float(places))
+            }
+            return
+        }
         // Any of the views from behind the squirrel.
         let behind = ProcessInfo.processInfo.environment["VIEW_BEHIND"] == "1"
         for i in 0..<n {
@@ -512,6 +569,14 @@ struct Inspect {
                     }
                 }
                 if behind {pose.chase = 1}
+                // Seconds since a fireball caught, and past the end of the fire while the coat grows again.
+                if !blazes.isEmpty {
+                    let t = blazes[(i % views.count)/places]
+                    pose.blaze = .at(since:t,left:Blaze.burns-t,out:t < Blaze.burns ? nil : t-Blaze.burns)
+                    // SINGE: how burnt it still was when it caught again. RUSH: how fast it feels.
+                    if let old = Float(ProcessInfo.processInfo.environment["SINGE"] ?? ""), t < Blaze.burns {pose.blaze.singe = max(old,pose.blaze.singe)}
+                    if let rush = Float(ProcessInfo.processInfo.environment["RUSH"] ?? "") {pose.rush = rush}
+                }
                 if numbers != nil {
                     for course in [pose.course]+(pose.next.map {[$0.course]} ?? []) where renderer.model(course) == nil {
                         renderer.keep([pose.course]+(pose.next.map {[$0.course]} ?? []),adding:try OakModel(gpu,bark:Bark(renderer.bark,course:course)))

@@ -1,5 +1,7 @@
 #pragma once
+#include "Clusters.h"
 #include "Fur.h"
+#include "Singe.h"
 
 // The red squirrel, seen from behind or waiting beside the trunk. Squirrel.swift poses it: three
 // rows for each bone. Its skin is a mesh with a picture of hair on it, lit as hair. Over it lies the
@@ -47,6 +49,9 @@ struct SquirrelRaster {
     half3 bark;
     float kind [[flat]];
     float shown [[flat]];
+    // Burnt: how sooty, how it glows, its embers, and where the skin shows. All 0 without a fire.
+    float4 singe;
+    float breath;
 };
 
 // How far the lids are down, 0 open to 1 shut: a blink every few seconds, now and then two.
@@ -97,31 +102,22 @@ struct StrandRaster {
     half3 colour;
 };
 
-// `at.spin.x` is the number of steps along a hair. From `at.part.y` on, `rig` holds a row for each clump
-// of 64 hairs that can be seen: which one it is, how many of its hairs to draw, how much wider that
-// makes them and how much of the squirrel is there.
-vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& wood [[buffer(1)]],
-                                 constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
-                                 texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
-                                 texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
-                                 uint i [[vertex_id]],uint instance [[instance_id]]) {
-    constant Frame& f=frameOf(at,wood);
-    StrandRaster o;
-    o.clip=float4(0,0,-1,1);
-    o.colour=0;
-    // Two corners at each step and one at the tip.
-    uint steps=uint(at.spin.x), row=2*steps+1, k=i/row, corner=i%row;
-    float4 clump=rig[at.part.y+instance];
-    // The last one grows in, so that none springs up.
-    float there=saturate(clump.y-float(k));
-    if(there<=0.f)return o;
-    Strand s=strands[uint(clump.x)*64+k];
-    if(s.width==0)return o;
+// All of a hair that is the same along its whole length. `there` is 0 for one that is not drawn.
+struct Hair { float3 root, N, tip, bend, dir, near, far; SquirrelLight l; float there, arch, own, wet, facing, open, long_, width, apart, tone, dust, flank; bool lone, brush; SingeHair singe; };
+// Where a hair stands and how it lies, and then the light on it.
+inline Hair hairOf(Strand s,float there,float wider,bool mine,bool seen,constant Frame& f,device const float4* rig) {
+    Hair h={};
+    if(there<=0.f || s.width==0)return h;
+    h.there=there;
     uint a=s.bones&31, b=(s.bones>>5)&31;
     bool lone=(s.bones>>29)&1, brush=a>=19;
     SquirrelBone m=squirrelBone(a,b,float((s.bones>>10)&127)/127.f,rig);
     float3 own_=squirrelWay(float2(as_type<char2>(s.normal))/127.f), N=normalize(squirrelTurn(m,own_));
-    float3 place=strandSigned(s.root[0],s.root[1],s.root[2])*.32f, root=squirrelMove(m,place);
+    float3 place=strandSigned(s.root[0],s.root[1],s.root[2])*.32f;
+    const Singe fire=singeNow(mine,f);
+    const float3 full=place;
+    if(fire.on)place=singeSlim(place,brush,fire);
+    float3 root=squirrelMove(m,place);
     SkinFold fold=squirrelFold(a,b,float((s.bones>>10)&127)/127.f,place,own_,m);
     root+=N*fold.out;
     N=normalize(N-normalize(float3(m.x.y,m.y.y,m.z.y))*fold.slope);
@@ -131,56 +127,170 @@ vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],cons
     float3 tip=squirrelMove(end,place+rest)+N*fold.out-root;
     // Drawn together the coat stands up, stretched it lies down.
     tip+=N*(fold.slack>0.f ? length(rest)*.20f*fold.slack : dot(tip,N)*.35f*fold.slack);
+    float whole=length(rest);
+    if(fire.on) {
+        // In what follows it is a hair as long as the fire has left it.
+        float share=1.f;
+        // Most of what looks away is not drawn, and the fire is much to work out.
+        if(!lone && dot(N,normalize(f.eyeTime.xyz-root))<(brush ? -.80f : -.30f)){h.there=0.f;return h;}
+        h.singe=singeHair(s,singePlace(full,brush),full,m,lone,brush,seen,fire,f,root,N,tip,share);
+        if(share*whole<.0002f){h.there=0.f;return h;}
+        rest*=share;
+    }
     // In winter the tufts of the ears are twice as long.
     if(!lone && (a==5 || a==6))tip*=1.f+.55f*max(f.bark.y,f.bark.z)*smoothstep(.006f,.014f,length(rest));
-    float long_=length(rest), arch=float((s.bones>>24)&31)/31.f*.02f*(1.f-.6f*wet), t=float(corner/2)/float(steps);
-    float facing=dot(N,normalize(f.eyeTime.xyz-root));
+    float long_=length(rest);
+    h.arch=float((s.bones>>24)&31)/31.f*.02f*(1.f-.6f*wet);
+    h.facing=dot(N,normalize(f.eyeTime.xyz-root));
     // Rain draws the coat on to the skin.
     tip-=N*(dot(tip,N)*(brush ? .35f : .55f)*wet);
     // Loose ends stir in the air.
     float now=f.eyeTime.w, gust=gustAt(now,root);
     float3 air=float3(.83f,.1f,.56f)*(gust*.16f+.03f*sin(now*2.7f+own*40.f+root.y*60.f));
     float free=saturate(long_*28.f)*(1.f-.6f*wet);
-    float3 bend=(air*free+f.rightX.xyz*(lone ? .030f*sin(now*9.f+own*6.f)*step(fract((now+.6f)/4.3f),.16f) : 0.f))*long_;
+    h.bend=(air*free+f.rightX.xyz*(lone ? .030f*sin(now*9.f+own*6.f)*step(fract((now+.6f)/4.3f),.16f) : 0.f))*long_;
     // The long ones sag.
-    bend.y-=long_*long_*(1.2f+1.2f*wet);
-    float3 p=root+tip*t+N*(arch*4.f*t*(1.f-t))+bend*(t*t);
-    float3 T=normalize(tip+N*(arch*4.f*(1.f-2.f*t))+bend*(2.f*t));
-    float3 view=normalize(f.eyeTime.xyz-p);
-    float width=float(s.width)/65535.f*.005f*clump.z*there;
-    float side=corner==2*steps ? 0.f : (corner&1) ? 1.f : -1.f;
-    // Broadest below the middle, and drawn out to a point.
-    float taper=lone ? 1.f-.55f*t : t<=0.f ? .72f : 1.f-.42f*smoothstep(.45f,.80f,t);
-    o.clip=squirrelClip(p+normalize(cross(T,view))*(side*.5f*width*taper),f);
-
-    float3 lit=root+N*min(.006f,long_*.3f);
-    SquirrelLight l=squirrelLamps(squirrelSun(lit,N,f,sky,shadows,field),lit,f);
-    l.bark=squirrelBark(lit,f,under);
-    float3 near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
-    float3 far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
-    float open=float(s.near>>24)/255.f;
-    // Where hair points at the eye one looks down on its tips, not in at the roots.
-    float high=lone ? t : max(t,(brush ? .55f : .80f)*smoothstep(brush ? .70f : .20f,.90f,dot(normalize(tip),view)));
-    float3 base=squirrelTint(squirrelOwn(coatDye(mix(near,far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),brush,coatFlank(a,own_),rig),at.tone.xyz),f,at.tone.w);
+    h.bend.y-=long_*long_*(1.2f+1.2f*wet);
+    h.width=float(s.width)/65535.f*.005f*wider*there;
+    if(h.singe.on){h.arch*=h.singe.share*(1.f-.5f*h.singe.lit);h.width*=h.singe.wide;}
+    h.root=root;h.N=N;h.tip=tip;h.own=own;h.wet=wet;h.long_=long_;h.lone=lone;h.brush=brush;
+    h.dir=normalize(tip);
+    h.flank=coatFlank(a,own_);
+    h.near=squirrelColour(float3(float(s.near&255),float((s.near>>8)&255),float((s.near>>16)&255))/255.f);
+    h.far=squirrelColour(float3(float(s.far&255),float((s.far>>8)&255),float((s.far>>16)&255))/255.f);
+    h.open=float(s.near>>24)/255.f;
     // No two hairs are quite the same, and the last third of most is paler. From afar one stands for a
     // few, so there they come closer to each other.
-    float apart=lone ? 0.f : mix(1.f,.55f,saturate((clump.z-1.f)*.8f)), tone=fract(own*7.31f);
-    base*=1.f+apart*(.46f*tone-.24f);
-    base*=1.f+apart*(.06f+.40f*tone*tone)*smoothstep(.45f,.95f,t);
+    h.apart=lone ? 0.f : mix(1.f,.55f,saturate((wider-1.f)*.8f));h.tone=fract(own*7.31f);
     // Flakes that have caught in the ends of the coat, on whatever looks up.
-    float dust=max(f.falls.y,.35f*f.bark.y)*(1.f-f.bark.w)*smoothstep(.05f,.75f,N.y)*step(.80f-.22f*f.falls.y,fract(own*3.71f+root.y*137.f))*smoothstep(.55f,.80f,t);
-    base=mix(base,float3(.74f,.78f,.83f),lone ? 0.f : dust);
+    h.dust=max(f.falls.y,.35f*f.bark.y)*(1.f-f.bark.w)*smoothstep(.05f,.75f,N.y)*step(.80f-.22f*f.falls.y,fract(own*3.71f+root.y*137.f));
+    return h;
+}
+// Hair on the far side is behind the body. The brush is thin, so there one sees some of it. SquirrelModel.choose has
+// sorted out whole clumps; this is a little more careful, for each hair alone.
+inline bool hairFaces(Hair h) {return h.lone || h.facing>(h.brush ? -.80f : -.30f);}
+inline void hairLight(thread Hair& h,constant Frame& f,texture2d<float> sky,depth2d<float> shadows,texture3d<float> field,texture2d_array<float> under) {
+    float3 lit=h.root+h.N*min(.006f,h.long_*.3f);
+    h.l=squirrelLamps(squirrelSun(lit,h.N,f,sky,shadows,field),lit,f);
+    h.l.bark=squirrelBark(lit,f,under);
+}
+// The middle of a hair at one of its steps. Both of its edges have the colour of the middle.
+struct HairStep { float3 p, across; half3 colour; };
+inline HairStep hairStep(Hair h,uint step_,uint steps,constant Frame& f,constant Place& at,device const float4* rig) {
+    HairStep o;
+    float3 N=h.N, tip=h.tip;
+    bool lone=h.lone, brush=h.brush;
+    float t=float(step_)/float(steps), long_=h.long_, own=h.own, wet=h.wet;
+    float3 p=h.root+tip*t+N*(h.arch*4.f*t*(1.f-t))+h.bend*(t*t);
+    float3 T=normalize(tip+N*(h.arch*4.f*(1.f-2.f*t))+h.bend*(2.f*t));
+    if(h.singe.on)singeKink(h.singe,t,long_,p,T);
+    float3 view=normalize(f.eyeTime.xyz-p);
+    // Broadest below the middle, and drawn out to a point.
+    float taper=lone ? 1.f-.55f*t : t<=0.f ? .72f : 1.f-.42f*smoothstep(.45f,.80f,t);
+    o.p=p;o.across=normalize(cross(T,view))*(.5f*h.width*taper);
+    // Where hair points at the eye one looks down on its tips, not in at the roots.
+    float high=lone ? t : max(t,(brush ? .55f : .80f)*smoothstep(brush ? .70f : .20f,.90f,dot(h.dir,view)));
+    float3 base=squirrelTint(squirrelOwn(coatDye(mix(h.near,h.far,lone ? t : smoothstep(brush ? .02f : -.15f,.60f,high)),brush,h.flank,rig),at.tone.xyz),f,at.tone.w);
+    base*=1.f+h.apart*(.46f*h.tone-.24f);
+    base*=1.f+h.apart*(.06f+.40f*h.tone*h.tone)*smoothstep(.45f,.95f,t);
+    base=mix(base,float3(.74f,.78f,.83f),lone ? 0.f : h.dust*smoothstep(.55f,.80f,t));
+    if(h.singe.on)base=singeBase(h.singe,base,t,h.tone);
     // Seen from above, roots lie under other hair. At the outline one looks in between them.
-    float laid=smoothstep(.15f,.80f,facing);
-    float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,open);
-    FurPlace h={T,N,view,t,deep,open*.95f,own,saturate(long_*60.f),lone || brush ? 0.f : smoothstep(.90f,.92f,own)*smoothstep(.2f,.6f,t)};
-    float3 c=furLight(h,base,p,l,f);
-    float edge=1.f-saturate(abs(facing)), edge_=edge*edge*edge;
+    float laid=smoothstep(.15f,.80f,h.facing);
+    float deep=lone ? 1.f : mix(brush ? .50f : mix(.50f,.72f,laid),1.f,smoothstep(0.f,.66f,high))*mix(.70f,1.f,h.open);
+    FurPlace place={T,N,view,t,deep,h.open*.95f,own,saturate(long_*60.f),lone || brush ? 0.f : smoothstep(.90f,.92f,own)*smoothstep(.2f,.6f,t)};
+    float3 c=furLight(place,base,p,h.l,f);
+    float edge=1.f-saturate(abs(h.facing)), edge_=edge*edge*edge;
     // Water on the coat holds a cold line of sky, and the moon an edge.
     if(wet>0.f)c+=f.skylight.xyz*(wet*.055f*edge_*t)+f.skylight.xyz*(wet*.08f*pow(saturate(1.f-abs(dot(T,normalize(view+f.upY.xyz)))),18.f)*step(.62f,own)*t);
     if(f.skylight.w>0.f)c+=float3(.018f,.030f,.050f)*(edge*edge*t*(.25f+1.5f*moonSide(N,f))*f.skylight.w);
-    o.colour=half3(squirrelFinish(c,f));
+    c=squirrelFinish(c,f);
+    if(h.singe.on)c+=singeLight(singeGlow(h.singe,t,1.f-saturate(abs(h.facing)),own),f);
+    o.colour=half3(c);
     return o;
+}
+// Two corners at each step and one at the tip.
+inline StrandRaster hairCorner(HairStep s,uint corner,uint steps,constant Frame& f) {
+    float side=corner==2*steps ? 0.f : (corner&1) ? 1.f : -1.f;
+    return {squirrelClip(s.p+s.across*side,f),s.colour};
+}
+// `at.spin.x` is the number of steps along a hair. From `at.part.y` on, `rig` holds a row for each clump
+// of 64 hairs that can be seen: which one it is, how many of its hairs to draw, how much wider that
+// makes them and how much of the squirrel is there. The last hair grows in, so that none springs up.
+vertex StrandRaster strandVertex(device const Strand* strands [[buffer(0)]],constant Frame& wood [[buffer(1)]],
+                                 constant Place& at [[buffer(2)]],device const float4* rig [[buffer(4)]],
+                                 texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
+                                 texture3d<float> field [[texture(8)]],texture2d_array<float> under [[texture(HIGH(36))]],
+                                 uint i [[vertex_id]],uint instance [[instance_id]]) {
+    constant Frame& f=frameOf(at,wood);
+    StrandRaster o;
+    o.clip=float4(0,0,-1,1);
+    o.colour=0;
+    uint steps=uint(at.spin.x), row=2*steps+1, k=i/row;
+    float4 clump=rig[at.part.y+instance];
+    float there=saturate(clump.y-float(k));
+    if(there<=0.f)return o;
+    Hair h=hairOf(strands[uint(clump.x)*64+k],there,clump.z,at.grow.y>0,true,f,rig);
+    if(h.there<=0.f || !hairFaces(h))return o;
+    hairLight(h,f,sky,shadows,field,under);
+    return hairCorner(hairStep(h,i%row/2,steps,f,at,rig),i%row,steps,f);
+}
+
+// The same in clusters: a group of the object stage is one clump, and every hair of it is asked for by itself.
+inline uint hairPack(uint steps) {return min(32u,250u/(2*steps+1));}
+[[object,max_total_threadgroups_per_mesh_grid(8)]]
+void strandObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const Strand* strands [[buffer(0)]],
+                  constant Frame& wood [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* rig [[buffer(4)]],
+                  device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    constant Frame& f=frameOf(at,wood);
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float4 clump=rig[task.first];
+    bool seen=false;
+    float there=saturate(clump.y-float(lane));
+    if(there>0.f) {
+        Hair h=hairOf(strands[uint(clump.x)*64+lane],there,clump.z,at.grow.y>0,false,f,rig);
+        seen=h.there>0.f && hairFaces(h) && inPicture(h.root,h.long_*2.2f+.005f,f);
+    }
+    if(seen)mark(marks,0,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(seen)out.list[placeOf(marks,0,lane)]=uchar(lane);
+    if(lane==0) {
+        uint n=howMany(marks,0), pack=hairPack(uint(at.spin.x));
+        out.first=task.first;out.place=ushort(task.place);
+        out.count[0]=uchar(n);
+        count_triangles(n*(2*uint(at.spin.x)-1));
+        grid.set_threadgroups_per_grid(uint3((n+pack-1)/pack,1,1));
+    }
+}
+using StrandMesh=metal::mesh<StrandRaster,void,250,256,topology::triangle>;
+[[mesh]] void strandMesh(StrandMesh out,object_data const Sorted& in [[payload]],device const Strand* strands [[buffer(0)]],
+                         constant Frame& wood [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* rig [[buffer(4)]],
+                         texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
+                         texture2d_array<float> under [[texture(HIGH(36))]],uint group [[threadgroup_position_in_grid]],
+                         uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    constant Frame& f=frameOf(at,wood);
+    uint steps=uint(at.spin.x), row=2*steps+1, faces=2*steps-1, pack=hairPack(steps), first=group*pack, count=min(pack,in.count[0]-first);
+    if(lane==0)out.set_primitive_count(count*faces);
+    if(lane>=count)return;
+    float4 clump=rig[in.first];
+    uint k=in.list[first+lane], base=lane*row;
+    Hair h=hairOf(strands[uint(clump.x)*64+k],saturate(clump.y-float(k)),clump.z,at.grow.y>0,true,f,rig);
+    hairLight(h,f,sky,shadows,field,under);
+    for(uint k=0;k<=steps;k++) {
+        HairStep s=hairStep(h,k,steps,f,at,rig);
+        for(uint c=2*k;c<min(2*k+2,row);c++)out.set_vertex(base+c,hairCorner(s,c,steps,f));
+    }
+    for(uint n=0;n<faces;n++) {
+        // As SquirrelModel lays its ribbons.
+        uint a=base+(n&~1u), i=(lane*faces+n)*3;
+        out.set_index(i,uchar(a));out.set_index(i+1,uchar(n&1 ? a+3 : a+1));
+        out.set_index(i+2,uchar(n==faces-1 ? a+2 : n&1 ? a+2 : a+3));
+    }
 }
 fragment half4 strandPixel(StrandRaster i [[stage_in]]) {return half4(i.colour,1);}
 
@@ -241,7 +351,8 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     constant Frame& f=frameOf(at,wood);
     Vertex v=vertices[i];
     SquirrelBone m=squirrelBone(v.uv.x,rig);
-    float3 rest=v.p.xyz, p=squirrelMove(m,rest), n=normalize(squirrelTurn(m,v.n.xyz));
+    const Singe fire=singeNow(at.grow.y>0,f);
+    float3 rest=v.p.xyz, stands=fire.on ? singeSlim(rest,fmod(floor(v.uv.x),32.f)>=19.f,fire) : rest, p=squirrelMove(m,stands), n=normalize(squirrelTurn(m,v.n.xyz));
     SquirrelRaster o;
     if(v.p.w<21.f) {
         float whole=floor(v.uv.x);
@@ -255,6 +366,8 @@ vertex SquirrelRaster squirrelVertex(device const Vertex* vertices [[buffer(0)]]
     }
     o.kind=v.p.w;
     o.shown=at.origin.w;
+    o.singe=fire.on ? singeSkinAt(singePlace(rest,fmod(floor(v.uv.x),32.f)>=19.f),fire) : 0.f;
+    o.breath=max(o.singe.y,o.singe.z)>0.f ? singeBreath(rest,fire.now,fire.rush) : 0.f;
     o.rest=rest;
     o.restNormal=v.n.xyz;
     o.colour=squirrelColour(v.uv.y);
@@ -295,6 +408,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
     SquirrelLight l=squirrelLamps(i.direct,p,f);
     l.bark=float3(i.bark);
     float kind=i.kind;
+    const bool burnt=SINGED && max3(i.singe.x,i.singe.y,i.singe.z)>0.f;
     float3 c;
     if(kind<21.f) {
         float4 hair=squirrelCoat(coat,i.rest,normalize(i.restNormal),i.restWay,f.look.w>0.f);
@@ -305,6 +419,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
         float3 out=normalize(N+B*((hair.g-.5f)*.8f));
         float3 base=mix(i.colour,i.far,smoothstep(.05f,.62f,t));
         base*=mix(.62f,1.16f,smoothstep(.02f,.45f,own));
+        if(burnt)base=singeHide(base,i.singe,i.rest,t,own,tone);
         // The tufts above keep some of the light from it.
         float deep=saturate(1.55f*tone-.06f)*mix(.62f,.92f,smoothstep(0.f,.6f,t));
         FurPlace h={T,out,V,t,deep*mix(.62f,1.f,i.open),i.open*mix(.52f,.88f,tone),own,.40f};
@@ -312,7 +427,9 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
         c*=1.f-.30f*i.ear;
         // The ear is thin: against the light the blood in it glows.
         c+=float3(.20f,.066f,.034f)*(l.sun*(.12f*saturate(dot(-N,L)*.6f+.4f)+.30f*pow(saturate(dot(-V,L)),4.f))+l.side*.05f)*(.6f*i.ear*(.6f+.6f*tone));
-        return half4(half3(squirrelFinish(c,f)),1);
+        c=squirrelFinish(c,f);
+        if(burnt)c+=singeLight(singeCoal(i.singe,i.breath,i.rest,t,tone),f);
+        return half4(half3(c),1);
     } else if(kind<22.5f) {
         // The eye: one dark bead. What one sees is the wood mirrored in it.
         float side=i.rest.x>0.f ? -1.f : 1.f;
@@ -364,5 +481,7 @@ fragment half4 squirrelSkin(SquirrelRaster i [[stage_in]],constant Frame& wood [
         c+=l.sun*pow(saturate(dot(N,H)),70.f)*.45f+squirrelAmbient(reflect(-V,N),p,l)*.045f;
     }
     if(f.skylight.w>0.f)c=moonlit(c,.45f,f);
-    return half4(half3(finishLight(c,f.ground.w)),1);
+    c=finishLight(c,f.ground.w);
+    if(burnt)c=singeBare(c,kind,i.singe,reflect(-V,N),saturate(dot(N,V)),f);
+    return half4(half3(c),1);
 }

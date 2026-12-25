@@ -40,6 +40,21 @@ enum FindModels {
         return maker.mesh
     }
 
+    /// An acorn that hangs by its cup from a thread of gossamer, as things do between two trees in a still wood. The
+    /// thread is thinner than a point of the picture from a little way off, and only its glint is seen.
+    static func hung() -> OakMesh {
+        var maker = Maker()
+        maker.acorn()
+        let turned = simd_quatf(from: simd_normalize(V3(-0.83, -0.22, -0.47)), to: simd_normalize(V3(0.22, -0.96, 0.17)))
+        for i in maker.mesh.vertices.indices {
+            let v = maker.mesh.vertices[i], p = turned.act(V3(v.position.x, v.position.y, v.position.z)), n = turned.act(V3(v.normal.x, v.normal.y, v.normal.z))
+            maker.mesh.vertices[i].position = SIMD4(p, v.position.w)
+            maker.mesh.vertices[i].normal = SIMD4(n, v.normal.w)
+        }
+        maker.stalk([V3(-1, 5, -1) * mm, V3(-1.5, 60, 0) * mm, V3(1, 160, 3) * mm, V3(6, 280, 1) * mm], [0.22, 0.17, 0.13, 0.05], sides: 3, Material.silk)
+        return maker.mesh
+    }
+
     private typealias V3 = SIMD3<Float>
     private typealias V2 = SIMD2<Float>
 

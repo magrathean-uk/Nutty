@@ -53,6 +53,15 @@ private struct BoundDrawing: ForestDrawing {
     func draw(_ type: MTLPrimitiveType, count: Int, instances: Int) {
         encoder.drawPrimitives(primitiveType: type, vertexStart: 0, vertexCount: count, instanceCount: instances)
     }
+    func clusters(_ vertices: MTLBuffer, _ batch: ClusterBatch, wind: MTLBuffer?, threads: Int) {
+        table.setAddress(vertices.gpuAddress, index: 0)
+        table.setAddress(batch.buffer.gpuAddress + UInt64(batch.places), index: 2)
+        table.setAddress(wind?.gpuAddress ?? still, index: 4)
+        table.setAddress(batch.buffer.gpuAddress + UInt64(batch.tasks), index: 5)
+        encoder.drawMeshThreadgroups(threadgroupsPerGrid: MTLSize(width: batch.groups, height: 1, depth: 1),
+                                     threadsPerObjectThreadgroup: MTLSize(width: Clusters.size, height: 1, depth: 1),
+                                     threadsPerMeshThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+    }
 }
 
 @available(iOS 26, macOS 26, tvOS 27.2, *)
@@ -77,7 +86,7 @@ final class Metal4Drawing: ModernDrawing {
 
         init(_ device: MTLDevice) throws {
             let bindings = MTL4ArgumentTableDescriptor()
-            bindings.maxBufferBindCount = 5
+            bindings.maxBufferBindCount = 6
             bindings.maxTextureBindCount = Renderer.textureSlots
             bindings.initializeBindings = true
             table = try device.makeArgumentTable(descriptor: bindings)
@@ -239,7 +248,7 @@ final class Metal4Drawing: ModernDrawing {
             let sun = try drawing(slot, shadow, "Contact and limb shadow")
             // Finish sampling last frame's shadow before overwriting it.
             // The squirrel's fur reads it in the vertex stage. The CPU-written frames stay separate.
-            sun.encoder.barrier(afterQueueStages: [.vertex, .fragment], beforeStages: .fragment,
+            sun.encoder.barrier(afterQueueStages: Clusters.on(scene.device) ? [.vertex, .fragment, .object, .mesh] : [.vertex, .fragment], beforeStages: .fragment,
                                 visibilityOptions: .device)
             sun.pipeline(scene.shade)
             sun.encoder.setDepthBias(0.0001, slopeScale: 1.2, clamp: 0.002)
@@ -272,7 +281,8 @@ final class Metal4Drawing: ModernDrawing {
             // With MetalFX, also wait for the previous scaler to finish
             // reading the shared colour input before it is rendered again.
             oak.encoder.barrier(afterQueueStages: image == nil ? .fragment : .all,
-                                beforeStages: [.vertex, .fragment], visibilityOptions: .device)
+                                beforeStages: Clusters.on(scene.device) ? [.vertex, .fragment, .object, .mesh] : [.vertex, .fragment],
+                                visibilityOptions: .device)
             scene.drawColour(oak, pose: pose, frame: frame)
             if let state = scene.lens?.resolve(samples: scene.sampling) {
                 oak.encoder.setRenderPipelineState(state)
@@ -336,7 +346,7 @@ final class Metal4Drawing: ModernDrawing {
     private func drawing(_ slot: Slot, _ pass: MTL4RenderPassDescriptor, _ title: String) throws -> BoundDrawing {
         guard let encoder = slot.command.makeRenderCommandEncoder(descriptor: pass) else { throw Renderer.Failure.encoding }
         encoder.label = title
-        encoder.setArgumentTable(slot.table, stages: [.vertex, .fragment])
+        encoder.setArgumentTable(slot.table, stages: Clusters.on(scene.device) ? [.vertex, .fragment, .object, .mesh] : [.vertex, .fragment])
         return BoundDrawing(encoder: encoder, table: slot.table, still: constants.gpuAddress, places: slot.places, twins: scene.twins)
     }
 

@@ -355,7 +355,7 @@ inline half3 lensFilm(half3 c,float room,float light) {
 }
 // One look for the whole game. Shade is a little cooler than light, the greens keep to the yellow side and never
 // glow, and russet stays russet.
-inline half3 lensColour(half3 c,constant LensFrame& l) {
+inline half3 lensColour(half3 c,constant LensFrame& l,half fire=0) {
     const half3 was=c;
     half y=lensLuma(c), t=saturate(log2(max(y,.0002h))/7.h+.85h);
     c*=mix(half3(.965h,1.h,1.055h),half3(1.02h,1.h,.965h),t);
@@ -365,6 +365,8 @@ inline half3 lensColour(half3 c,constant LensFrame& l) {
     c.r+=.11h*green;
     // The last light on red bark is the reddest thing there is. Film rolls it off towards amber.
     half red=saturate((c.r-1.9h*c.g)/max(c.r,.0002h));
+    // Fire is red of itself. It has next to no blue, which no lit bark is without.
+    if(fire>0.h)red*=1.h-fire*smoothstep(.13h,.06h,c.b/max(c.r,.0002h));
     c=mix(c,y*half3(1.45h,.93h,.50h),.68h*red);
     // Where that light does not fall, the bark is seen by the sky.
     c=mix(c,y*half3(1.06h,.98h,.93h),.45h*red*(1.h-smoothstep(.30h,.75h,t)));
@@ -505,7 +507,7 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
         float4 n=close.sample(lensSampler,i.at);
         c=c*(1.f-n.a)+n.rgb;
     }
-    if(l.shaft.x>0.f) {
+    if(l.shaft.x>.002f) {
         // Four neighbours, and of those the ones that lie as far off as this place.
         float2 q=i.at*float2(rays.get_width(),rays.get_height())-.5f, t=fract(q);
         float2 st=(floor(q)+1.f)/float2(rays.get_width(),rays.get_height());
@@ -521,7 +523,7 @@ fragment half4 lensFinish(Plate i [[stage_in]],constant LensFrame& l [[buffer(0)
     float open=x<0.f ? -x*l.tone.x/(1.f-.16f*x) : -x*l.tone.y/(1.f+.10f*x);
     // A little more than the light asks for, as one would print a wood.
     c*=exp2(i.ev+open+.15f)*(1.f-l.look.z*rim*rim*rim*rim);
-    half3 seen=lensFilm(lensColour(half3(min(c,200.f)),l),l.look.x,light);
+    half3 seen=lensFilm(lensColour(half3(min(c,200.f)),l,half(saturate(2.f*(f.fire.x+f.fire.z)))),l.look.x,light);
     // Grain as film has it: most in the middle greys, none in black and none in white.
     float grain=lensHash(at,uint(l.look.y))+lensHash(at,uint(l.look.y)+7u)-1.f, y=saturate(float(lensLuma(seen)));
     seen+=half(grain*(.0009f+l.tone.w*sqrt(y)*(1.f-y)));

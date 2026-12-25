@@ -35,10 +35,10 @@ if [[ ${1:-all} != textures ]]; then
   done
   convert_wood_clip wood_cracking_03 "silenceremove=start_periods=1:start_threshold=-55dB,atrim=duration=0.48,afade=t=out:st=0.32:d=0.16" crack
   ffmpeg -y -loglevel error -ss 1.5 -i "$src/Sound/1106.wav" -af 'atrim=duration=0.24,afade=t=in:d=0.006,afade=t=out:st=0.12:d=0.12' -ac 1 -ar 48000 -c:a pcm_s16le "$o/friction.wav"
-  # Forty quiet seconds of the chorus. The birds share one band, and it is held level there, so that
+  # A quiet minute of the chorus, so that no bird in it comes back within one. The birds share one band, and it is held level there, so that
   # no single call stands out and gives the loop away. What is left of the wind comes up. The last
   # two seconds are folded into the first.
-  ffmpeg -y -loglevel error -ss 178 -t 44 -i "$src/Sound/2749.wav" -filter_complex '[0:a]highpass=f=45,equalizer=f=500:t=o:w=2.4:g=7,asplit=2[x][y];[x]lowpass=f=1300,lowpass=f=1300[lo];[y]highpass=f=1300,highpass=f=1300,lowpass=f=6000,acompressor=threshold=-60dB:ratio=20:attack=3:release=200:knee=6[hi];[lo][hi]amix=inputs=2:normalize=0,asplit=3[head][body][tail];[head]atrim=duration=2,asetpts=PTS-STARTPTS[a];[body]atrim=start=2:end=42,asetpts=PTS-STARTPTS[b];[tail]atrim=start=42,asetpts=PTS-STARTPTS[c];[c][a]acrossfade=d=2:c1=qsin:c2=qsin[d];[b][d]concat=n=2:v=0:a=1' -ac 2 -ar 48000 -c:a pcm_s16le "$o/forest.wav"
+  ffmpeg -y -loglevel error -ss 162 -t 63 -i "$src/Sound/2749.wav" -filter_complex '[0:a]highpass=f=45,equalizer=f=500:t=o:w=2.4:g=7,asplit=2[x][y];[x]lowpass=f=1300,lowpass=f=1300[lo];[y]highpass=f=1300,highpass=f=1300,lowpass=f=6000,acompressor=threshold=-60dB:ratio=20:attack=3:release=200:knee=6[hi];[lo][hi]amix=inputs=2:normalize=0,asplit=3[head][body][tail];[head]atrim=duration=2,asetpts=PTS-STARTPTS[a];[body]atrim=start=2:end=61,asetpts=PTS-STARTPTS[b];[tail]atrim=start=61,asetpts=PTS-STARTPTS[c];[c][a]acrossfade=d=2:c1=qsin:c2=qsin[d];[b][d]concat=n=2:v=0:a=1' -ac 2 -ar 48000 -c:a pcm_s16le "$o/forest.wav"
   # Close studies, from the listening test in Materials/Wind-Foley: single claws, leaves in two
   # gusts and a bough that strains.
   foley=../Materials/Wind-Foley

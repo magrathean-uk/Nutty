@@ -22,6 +22,32 @@ struct Find: Equatable, Sendable {
     var trail: Int = -1
 }
 
+/// The fire that a fireball sets to the squirrel, as pictures and sound need it. The rules count the ticks, see
+/// `Ascent`, and everything seen or heard follows these few numbers, so that flames, coat and sound go together.
+struct Blaze: Equatable, Sendable {
+    /// Seconds of the whole blaze, and of the time in which the coat is whole again.
+    static let burns: Float = 6, heals: Float = 9
+    /// 0 without a flame, 1 in full fire. It rises within 0.35 s and dies down over the last second.
+    var heat: Float = 0
+    /// Seconds since it caught, and until the last flame is out.
+    var age: Float = 0, left: Float = 0
+    /// How burnt the coat is: 0 whole, 1 at the end of the fire, then back to 0 while the hair grows again.
+    var singe: Float = 0
+    /// Embers in what is left of the hair, 1 while it burns and gone about 2.5 s after the last flame.
+    var embers: Float = 0
+
+    /// `since` counts from when it caught and `out` from the last flame, both in seconds.
+    static func at(since: Float?, left: Float, out: Float?) -> Blaze {
+        func soft(_ x: Float) -> Float {let t = min(1,max(0,x));return t*t*(3-2*t)}
+        if let since, left > 0 {
+            return Blaze(heat:soft(since/0.35)*soft(left/1),age:since,left:left,singe:soft((since-0.6)/3.5),embers:soft(since/1.2))
+        }
+        guard let out, out < heals else {return Blaze()}
+        // It smokes for a moment, then the new hair comes, quickly at first.
+        return Blaze(singe:1-soft((out-1.2)/(heals-1.2)),embers:1-soft(out/2.5))
+    }
+}
+
 /// How fast the player wants the endless run to be. A wood is grown for one of these and proved at it.
 /// `standard` is the climb as it always was, to the last bit.
 enum Tempo: String, CaseIterable, Codable, Sendable {
@@ -71,6 +97,16 @@ enum Tempo: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// A second place on a tree, higher up and further round than the usual one. It is proved when the tree is grown.
+struct Perch: Equatable, Sendable {
+    /// 1 to the right of the usual landing and -1 to its left, and how far, in radians.
+    let side, turn: Float
+    /// Metres above the foot of the tree.
+    let height: Float
+    /// A strawberry lies at the end of the string.
+    let heart: Bool
+}
+
 /// One tree to climb: where its limbs are, what lies on the bark and where the climb ends.
 /// Heights are metres above the foot of this tree. Every trunk has the same nominal radius.
 struct Course: Equatable, Sendable {
@@ -99,6 +135,8 @@ struct Course: Equatable, Sendable {
     var warm: Float = 0
     /// The pace for which its rows were laid out, and at which it is climbed.
     var tempo = Tempo.standard
+    /// A second place on which a leap to this tree may end, if it has one. See `Dare` in Ascent.swift.
+    var perch: Perch?
     /// The wood has pale, grey, brown and dark oaks. The practice oak keeps the scanned colour.
     var tone: SIMD4<Float> {
         let tones: [SIMD4<Float>] = [[1.16,0.99,0.80,0],[0.90,0.98,1.10,0],[1,1,1,0],[1.32,1.29,1.22,0],

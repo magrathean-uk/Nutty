@@ -2,6 +2,7 @@
 // ArmsModel.swift bends the bones, Paws.swift grew the skin and the hair.
 #pragma once
 #include "Fur.h"
+#include "Singe.h"
 
 inline Raster seenAt(float3 p,float3 n,Vertex v,constant Frame& f) {
     Raster o;
@@ -63,6 +64,14 @@ inline Raster armPlace(Vertex v,constant Frame& f,uint object,device const float
     return o;
 }
 
+// Soot on what is bare, and the glow of the hair round about in it.
+inline void armSoot(thread Surface& s,Raster i,constant Frame& f) {
+    const Singe fire=singeNow(true,f);
+    if(!fire.on)return;
+    float4 burnt=singeSkinAt(singeArm(i.local),fire);
+    s.base*=1.f-.55f*burnt.x;
+    s.glow+=singeColour(i.kind==3 ? mix(.52f,.12f,i.uv.w) : .50f)*(burnt.y*(.15f+1.05f*singeBreath(i.local,fire.now,fire.rush))*mix(singeDay,singeNight,f.skylight.w)/max(.1f,f.ground.w));
+}
 // Claws and pads, kinds 3 and 4. The skin with its coat has a pipeline of its own below.
 inline void armSurface(thread Surface& s,Raster i,constant Frame& f,texture2d<float> coat) {
     if(i.kind==3) {
@@ -71,12 +80,14 @@ inline void armSurface(thread Surface& s,Raster i,constant Frame& f,texture2d<fl
         s.base=mix(float3(.060f,.036f,.022f),float3(.016f,.011f,.009f),smoothstep(.02f,.42f,t))*(.75f+.5f*fine);
         s.base=mix(s.base,float3(.085f,.055f,.034f),.5f*smoothstep(.80f,1.f,t));
         s.rough=.36f;
+        armSoot(s,i,f);
         return;
     }
     if(i.kind==4) {
         float grain=squirrelNoise(i.local*3800.f);
         s.base=mix(float3(.085f,.040f,.030f),float3(.150f,.078f,.060f),grain);
         s.rough=.62f;
+        armSoot(s,i,f);
         return;
     }
 }
@@ -90,7 +101,7 @@ inline void armWet(thread Surface& s,thread Wetness& w,Raster i,constant Frame& 
 // MARK: Hair
 
 // One lock as it stands in the world: a place on its middle line, `t` from root to tip.
-struct ArmLock { float3 p, way, out, root; float long_, own; };
+struct ArmLock { float3 p, way, out, root; float long_, own; SingeHair singe; };
 inline ArmLock armLock(Strand s,float t,constant Frame& f,uint object,device const float* radii,device const float4* rig) {
     ArmLock o;
     uint a=s.bones&31, b=(s.bones>>5)&31;
@@ -103,6 +114,13 @@ inline ArmLock armLock(Strand s,float t,constant Frame& f,uint object,device con
     float3 tip=squirrelMove(end,place+rest)-o.root;
     o.long_=length(rest);
     float arch=float((s.bones>>24)&31)/31.f*.02f;
+    const Singe fire=singeNow(true,f);
+    o.singe.on=fire.on;
+    if(fire.on) {
+        float share=1.f;
+        o.singe=singeHair(s,singeArm(place),place,m,false,false,true,fire,f,o.root,o.out,tip,share);
+        o.long_*=share;arch*=share;
+    }
     // Only long hair is loose enough to follow the arm late and to stir in the wind.
     float loose=smoothstep(.0022f,.0095f,o.long_)*(.65f+.7f*o.own), now=f.eyeTime.w;
     float gust=gustAt(now,o.root);
@@ -114,6 +132,7 @@ inline ArmLock armLock(Strand s,float t,constant Frame& f,uint object,device con
     float3 bend=push*(loose*o.long_*(1.f-.7f*wet));
     float3 p=o.root+tip*t+o.out*(arch*4.f*t*(1.f-t))+bend*(t*t);
     o.way=normalize(tip+o.out*(arch*4.f*(1.f-2.f*t))+bend*(2.f*t));
+    if(fire.on)singeKink(o.singe,t,o.long_,p,o.way);
     o.p=p;
     return o;
 }
@@ -213,6 +232,10 @@ struct ArmFurRaster {
     // How far the skin faces sideways on the chart, how open the place is, and the sun on it.
     half turned, open, direct;
     float shown [[flat]];
+    // Its place at rest and how burnt it is there, see Singe.h.
+    float3 rest;
+    float4 singe;
+    float breath;
 };
 vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],constant Frame& wood [[buffer(1)]],
                                  constant Place& at [[buffer(2)]],device const float* radii [[buffer(3)]],
@@ -244,6 +267,10 @@ vertex ArmFurRaster armFurVertex(device const Vertex* vertices [[buffer(0)]],con
     o.open=half(v.n.w);
     o.direct=half(underCrown(o.world,f,sky,field)*visibility(o.world+o.normal*.0045f+f.light.xyz*.0035f,f,shadows));
     o.shown=at.origin.w;
+    o.rest=v.p.xyz;
+    const Singe fire=singeNow(true,f);
+    o.singe=fire.on ? singeSkinAt(singeArm(o.rest),fire) : 0.f;
+    o.breath=max(o.singe.y,o.singe.z)>0.f ? singeBreath(o.rest,fire.now,fire.rush) : 0.f;
     return o;
 }
 fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& wood [[buffer(1)]],
@@ -266,20 +293,24 @@ fragment half4 armFurPixel(ArmFurRaster i [[stage_in]],constant Frame& wood [[bu
     // Some hairs are ticked with a pale tip and some are nearly black, as in every wild coat.
     base=mix(base,base*1.7f+float3(.030f,.023f,.015f),smoothstep(.62f,.88f,own)*smoothstep(.40f,.80f,t));
     base*=mix(.66f,1.f,smoothstep(.02f,.22f,own))*(.78f+.44f*fract(own*7.3f));
+    const bool burnt=SINGED && max3(i.singe.x,i.singe.y,i.singe.z)>0.f;
+    if(burnt)base=singeHide(base,i.singe,i.rest,t,own,tone);
     float wet=f.weather.y;
     SquirrelLight l=armLight(float(i.direct),i.world,f);
     float deep=saturate(1.65f*tone-.08f)*mix(.70f,1.f,smoothstep(0.f,.6f,t));
     FurPlace h={T,out,V,t,deep*mix(.62f,1.f,float(i.open)),float(i.open)*mix(.60f,1.f,tone),own,.45f};
     float3 lit=furLight(h,base,i.world,l,f);
     if(wet>0.f)lit+=f.skylight.xyz*(wet*.030f*pow(saturate(1.f-abs(dot(T,normalize(V+f.upY.xyz)))),18.f)*t*tone);
-    return half4(half3(armFinish(armNight(lit,N,V,f),f)),1);
+    lit=armFinish(armNight(lit,N,V,f),f);
+    if(burnt)lit+=singeLight(singeCoal(i.singe,i.breath,i.rest,t,tone),f);
+    return half4(half3(lit),1);
 }
 
 // MARK: Tufts
 
 struct ArmHairRaster {
     float4 clip [[position]];
-    half3 colour;
+    half3 colour, glow;
     float2 uv;
     half t;
     half away;
@@ -296,7 +327,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     constant Frame& f=nearFrame(wood);
     ArmHairRaster o;
     o.clip=float4(0,0,-1,1);
-    o.colour=0;
+    o.colour=o.glow=0;
     o.uv=0;
     o.t=o.away=0;
     o.shown=at.origin.w;
@@ -312,6 +343,7 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     if(where.w<.012f || abs(where.x)>where.w*1.12f || where.y<-where.w*1.12f || facing<-.30f)return o;
     float t=float((i%row)/2)/float(steps), side=(i&1) ? 1.f : -1.f;
     ArmCorner c=armCorner(s,t,side,at.spin.z,at.spin.w,f,at.part.x,radii,rig);
+    if(c.lock.singe.on && c.lock.long_<.0002f)return o;
     o.clip=squirrelClip(c.p,f);
     o.uv=float2((floor(c.lock.own*7.99f)+.5f+side*.46f)*.125f,t);
     o.t=half(t);
@@ -326,6 +358,10 @@ vertex ArmHairRaster armHairVertex(device const Strand* strands [[buffer(0)]],co
     float open=float(s.near>>24)/255.f;
     // It leaves the coat in the coat's own mean colour.
     float3 base=armTint(coatDye(mix(near,far,.55f+.45f*smoothstep(.1f,.7f,t)),0,0,rig),f)*armMottle(strandSigned(s.root[0],s.root[1],s.root[2])*.32f);
+    if(c.lock.singe.on) {
+        base=singeBase(c.lock.singe,base,t,c.lock.own);
+        o.glow=half3(singeLight(singeGlow(c.lock.singe,t,1.f-saturate(abs(facing)),c.lock.own),f));
+    }
     FurPlace h={c.lock.way,N,c.view,t,mix(.74f,1.f,smoothstep(.1f,.7f,t))*mix(.62f,1.f,open),open*.85f,c.lock.own,.8f};
     float3 lit=furLight(h,base,c.p,l,f);
     // Water on the coat holds a cold line of sky.
@@ -344,7 +380,7 @@ fragment half4 armHairPixel(ArmHairRaster i [[stage_in]],constant Frame& f [[buf
     if(cover<(f.feedback.w<0.f ? .10f : .5f))discard_fragment();
     float3 c=float3(i.colour)*(.14f+1.62f*hair.r)*(.72f+.50f*fract(hair.b*7.3f)+.35f*smoothstep(.75f,.95f,hair.b));
     // With one sample there is nothing to share out, and the picture must stay solid.
-    return half4(half3(armFinish(c,f)),f.feedback.w<0.f ? half(cover) : 1.h);
+    return half4(half3(armFinish(c,f))+i.glow*half(.30f+2.3f*hair.r*hair.r),f.feedback.w<0.f ? half(cover) : 1.h);
 }
 
 // MARK: Shade on the bark

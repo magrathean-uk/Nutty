@@ -36,8 +36,8 @@ ff -ss 37 -t 18 -i "$src/Animals/0146.wav" -ss 57.5 -t 18 -i "$src/Animals/0146.
    [h]atrim=duration=2,asetpts=PTS-STARTPTS[head];[m]atrim=start=2,asetpts=PTS-STARTPTS[body];
    [body][head]acrossfade=d=2:c1=qsin:c2=qsin,volume=6dB,alimiter=limit=0.8:level=0" "${raw[@]}" "$o/needles.wav"
 
-# The chorus at its fullest. Only the birds: the wood under them is the forest bed's own.
-ff -ss 100 -t 22 -i "$src/2749.wav" -filter_complex \
+# The chorus at its fullest, a minute of it. Only the birds: the wood under them is the forest bed's own.
+ff -ss 38 -t 64.4 -i "$src/2749.wav" -filter_complex \
   "[0:a]highpass=f=1500,highpass=f=1500,highpass=f=1500,lowpass=f=8000,acompressor=threshold=-46dB:ratio=5:attack=4:release=220:knee=6,volume=14dB,asplit=2[h][m];
    [h]atrim=duration=2,asetpts=PTS-STARTPTS[head];[m]atrim=start=2,asetpts=PTS-STARTPTS[body];
    [body][head]acrossfade=d=2:c1=qsin:c2=qsin,alimiter=limit=0.8:level=0" "${raw[@]}" "$o/dawn.wav"

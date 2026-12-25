@@ -33,14 +33,16 @@ struct FlightChecks {
                     let landing = Float(seed)*1.3+Float(number)*0.7
                     // Off the edge at the first pace, at full speed and boosted.
                     for speed in [Climb.Pace.first,Climb.Pace.full,Climb.Pace.full*Ascent.boostPace] {
-                    let leap = Crossing(launch:.init(height:old.length,angle:landing+turn),
+                    for bold: Float in turning == 0 ? [0,1,-1] : [0] {
+                    var leap = Crossing(launch:.init(height:old.length,angle:landing+turn),
                                         landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed,turning:turning)
+                    if bold != 0 {leap.bold = .init(height:3.2,angle:landing+bold*0.7)}
                     let foot = Flight.offset(top:old.length,angle:landing)
                     func out(_ b: Bark, _ h: Climb.Hold) -> Float {b.stance(h.angle,h.height)+ViewPose.eyeOffset}
-                    let far = (old:out(from,leap.launch),new:out(to,leap.landing))
+                    let far = (old:out(from,leap.launch),new:out(to,leap.landing)), high = out(to,leap.goal)
                     var last: (eye: V, forward: V)?
                     for i in 0...steps {
-                        let f = Flight(leap,progress:Float(i)/Float(steps),out:far)
+                        let f = Flight(leap,progress:Float(i)/Float(steps),out:far,high:high)
                         let eye = f.arrived ? f.eye+foot : f.eye
                         if let last {
                             fastest = max(fastest,simd_distance(eye,last.eye)*120)
@@ -57,11 +59,12 @@ struct FlightChecks {
                             expect(simd_distance(eye,start) < 0.0001 && f.reach == 0 && !f.arrived,"the leap starts where the climb ended")
                         }
                         if i == steps {
-                            let end = Course.radial(landing)*far.new+V(0,Crossing.landingHeight,0)
+                            let end = Course.radial(leap.goal.angle)*high+V(0,leap.goal.height,0)
                             expect(simd_distance(f.eye,end) < 0.001 && f.reach == 0 && f.arrived && simd_length(f.skyShift) < 0.001,"the leap ends where the climb begins")
-                            let ahead = V(0,1,0)*cos(ViewPose.pitch)-Course.radial(landing)*sin(ViewPose.pitch)
+                            let ahead = V(0,1,0)*cos(ViewPose.pitch)-Course.radial(leap.goal.angle)*sin(ViewPose.pitch)
                             expect(simd_distance(ahead,f.forward) < 0.001,"the eye looks up the new trunk")
                         }
+                    }
                     }
                     }
                 }
@@ -74,6 +77,13 @@ struct FlightChecks {
             for (turn,turning) in turns {
                 for speed in [Climb.Pace.first,Climb.Pace.full*Ascent.boostPace] {
                     camera(from,to,launch:Float(seed)*1.3+turn,landing:Float(seed)*1.3,speed:speed,turning:turning)
+                    // The bolder landing to either side, held to the end or let go early, in the middle and late.
+                    for side: Float in seed % 2 == 0 ? [1] : [-1] {
+                        for gaveUp in [nil,8,24,43] {
+                            camera(from,to,launch:Float(seed)*1.3+turn,landing:Float(seed)*1.3,speed:speed,turning:turning,
+                                   bold:.init(height:3.2,angle:Float(seed)*1.3+side*0.7),gaveUp:gaveUp)
+                        }
+                    }
                 }
             }
         }
@@ -100,26 +110,31 @@ struct FlightChecks {
 
     /// Both cameras from the last metre of the climb to half a second after the landing, as a film of
     /// sixtieths. Neither their speed nor their turning may change with a jerk, and the squirrel stays in view.
-    static func camera(_ from: Bark, _ to: Bark, launch: Float, landing: Float, speed: Float, turning: Float) {
+    static func camera(_ from: Bark, _ to: Bark, launch: Float, landing: Float, speed: Float, turning: Float,
+                       bold: Climb.Hold? = nil, gaveUp: Int? = nil) {
         let old = from.course, new = to.course, axis = V(0,1,0), step: Float = 1.0/60
-        let leap = Crossing(launch:.init(height:old.length,angle:launch),landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed,turning:turning)
+        var leap = Crossing(launch:.init(height:old.length,angle:launch),landing:.init(height:Crossing.landingHeight,angle:landing),speed:speed,turning:turning)
+        leap.bold = bold
+        let end = gaveUp == nil ? leap.goal : leap.landing, fast = gaveUp == nil ? leap.entrySpeed : Ascent.landingSpeed
         let foot = Flight.offset(top:old.length,angle:landing), frames = Crossing.ticks/2
         func out(_ b: Bark, _ h: Climb.Hold) -> Float {b.stance(h.angle,h.height)+ViewPose.eyeOffset}
-        let far = (old:out(from,leap.launch),new:out(to,leap.landing))
+        let far = (old:out(from,leap.launch),new:out(to,leap.landing)), high = bold.map {out(to,$0)}
         for behind in 0..<2 {
             var eyes = [V](), looks = [V]()
             for i in -10...frames+30 {
                 let flying = i >= 0 && i <= frames, landed = i > frames
                 let age = Float(landed ? i-frames : 0)*step, course = landed ? new : old, bark = landed ? to : from
-                let height = landed ? Crossing.landingHeight+Ascent.landingSpeed*age : old.length+speed*step*Float(min(0,i))
-                var pose = ViewPose(height:height,angle:landed ? landing : launch+turning*step*Float(min(0,i)),stride:height/0.42,time:Float(i)*step)
+                let height = landed ? end.height+fast*age : old.length+speed*step*Float(min(0,i))
+                var pose = ViewPose(height:height,angle:landed ? end.angle : launch+turning*step*Float(min(0,i)),stride:height/0.42,time:Float(i)*step)
                 (pose.course,pose.boughs,pose.chase) = (course,course.boughs,1)
                 if !landed {pose.next = (new,landing,1)}
-                if landed {pose.reaction = ViewPose.settling(age)}
+                if landed {(pose.reaction,pose.touchdown) = (ViewPose.settling(age),(end,fast))}
+                // As in a run, it is only known from the moment on at which the turn was let go.
+                leap.gaveUp = gaveUp.flatMap {i*2 >= $0 ? $0 : nil}
                 var flight: Flight?
                 if flying {
                     pose.crossing = (leap,Float(i)/Float(frames))
-                    flight = Flight(leap,progress:Float(i)/Float(frames),out:far)
+                    flight = Flight(leap,progress:Float(i)/Float(frames),out:far,high:high)
                 }
                 let arrived = landed || flight?.arrived == true, ground = arrived ? to : bark, radial = Course.radial(pose.angle)
                 let pitch = ViewPose.pitch+pose.reaction.w
@@ -138,7 +153,7 @@ struct FlightChecks {
             }
             for i in 1..<eyes.count-1 {
                 let now = simd_length(eyes[i+1]-eyes[i]*2+eyes[i-1])/step
-                if now > kick[behind] {(kick[behind],worst[behind]) = (now,"frame \(i-10) of \(frames) at \(speed) m/s, \(launch-landing) round")}
+                if now > kick[behind] {(kick[behind],worst[behind]) = (now,"frame \(i-10) of \(frames) at \(speed) m/s, \(launch-landing) round\(bold == nil ? "" : ", bold, let go \(gaveUp ?? -1)")")}
                 func turned(_ k: Int) -> V {simd_cross(looks[k],looks[k+1])/step}
                 if i+2 < looks.count {twist[behind] = max(twist[behind],simd_distance(turned(i),turned(i-1)))}
             }

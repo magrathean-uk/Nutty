@@ -200,7 +200,7 @@ inline float3 heaven(float3 d,float pixel,constant Frame& f,texture3d<float> air
     // Light that has gone through so much water has lost its blue: a rain cloud is grey.
     even=mix(even,float3(dot(even,float3(.21f,.72f,.07f)))*float3(.97f,1.f,1.05f),.8f*f.air.y);
     // One that snows is high, thin and bright, and so is mist.
-    float grey=mix(.62f,.92f,saturate(max(f.falls.y,f.falls.z)));
+    float grey=mix(.62f,.92f,saturate(max(f.falls.y,f.falls.z)))+.55f*f.falls.y;
     float3 lit=cloud.x*mix(.55f+.45f*cloud.x,1.f,f.air.y)*(even*(mix(1.05f,grey,f.air.y)*(1.f-.42f*eve-.55f*dark))+sun*float3(.030f,.036f,.024f))+cloud.y*sun*(mix(.39f,.27f,f.air.y)*(1.f+3.6f*eve));
     // Where it is thin the glow behind it comes through, and its edge blazes.
     if(thin>0.f)lit+=(hazy*(.55f*ahead(c,.86f)+.10f*ahead(c,.965f))+moony*(.5f*ahead(m,.86f)))*(thin*blue.a*(1.f-.8f*f.air.y));
@@ -271,7 +271,7 @@ fragment half4 skyPixel(Sky i [[stage_in]],constant Frame& f [[buffer(1)]],
     if(open>0.f) {
         skyc=heaven(d,pixel,f,air,clouds,moon,pattern);
         // Fog and falling snow hang before the sky as they do before the trees, thickest along the ground.
-        float thick=min(1.f,f.falls.z+.30f*f.falls.y);
+        float thick=min(1.f,f.falls.z+.85f*f.falls.y);
         if(thick>0.f)skyc=mix(skyc,airColour(d,40.f,f),1.f-exp(-2.6f*thick/max(.35f,d.y)));
     }
     float3 c=mix(wood,skyc,open);

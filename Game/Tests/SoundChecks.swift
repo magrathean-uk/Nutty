@@ -45,6 +45,7 @@ struct SoundChecks {
         weatherLevels()
         ears()
         seasons()
+        year()
         #if AUDIO_PROOF
         passages()
         #endif
@@ -61,6 +62,40 @@ struct SoundChecks {
         expect(samples(recorded.forest) != samples(made.forest), "the recorded forest was not used")
         expect(samples(recorded.collisions[1]) != samples(made.collisions[1]), "the recorded crack was not used")
         expect(weather.beds.map(samples) == weatherAgain.beds.map(samples), "the weather is not the same twice")
+        // The part that knows the year, its birds and its bark, in well under a minute. See Tools/year-check.sh.
+        if ProcessInfo.processInfo.environment["SOUND_ONLY"] == "year" {
+            inspect("assets", recorded, recorded: true)
+            weatherBeds("assets", recorded, weather)
+            farCalls("assets", recorded)
+            grounds("assets", recorded)
+            steps("assets", recorded)
+            songs("assets", weather.near)
+            neighbours("assets", weather.near)
+            yearSounds("assets", recorded, weather.near)
+            shaken("assets", weather.near)
+            #if AUDIO_PROOF
+            try weathers("assets", recorded, weather)
+            try places("assets", recorded, weather)
+            try resting("assets", recorded, weather)
+            try weighed(recorded, weather)
+            #endif
+            print("\(checks - failures)/\(checks) checks of the year passed")
+            if failures > 0 { try? files.removeItem(at: scratch); exit(1) }
+            return
+        }
+        // Everything loud at once, with what the year adds. Three parts, so that they can run side by side.
+        if let part = ProcessInfo.processInfo.environment["SOUND_ONLY"], part.hasPrefix("peaks") {
+            switch part {
+            case "peaks-wind":
+                try busiest("assets", recorded)
+                try windy("assets", recorded, weather)
+            case "peaks-weather": try busiestWeather("assets", recorded, weather)
+            default: try busiestYear("assets", recorded, weather)
+            }
+            print("\(checks - failures)/\(checks) checks of \(part) passed")
+            if failures > 0 { try? files.removeItem(at: scratch); exit(1) }
+            return
+        }
         for (name, bank, weather) in [("assets", recorded, weather), ("fallback", made, plain)] {
             // Two runs may share the work. Without the setting one run does all of it.
             if let only = ProcessInfo.processInfo.environment["SOUND_BANK"], only != name { continue }
@@ -76,14 +111,18 @@ struct SoundChecks {
             grounds(name, bank)
             songs(name, weather.near)
             neighbours(name, weather.near)
+            yearSounds(name, bank, weather.near)
+            shaken(name, weather.near)
             try touches(name, bank)
             try windy(name, bank, weather)
             try busiestWeather(name, bank, weather)
+            try busiestYear(name, bank, weather)
             #if AUDIO_PROOF
             try retries(name, bank)
             try weathers(name, bank, weather)
             try places(name, bank, weather)
             try resting(name, bank, weather)
+            if name == "assets" { try weighed(bank, weather) }
             #endif
         }
         print("\(checks - failures)/\(checks) sound checks passed")
@@ -726,7 +765,7 @@ struct SoundChecks {
             }
         }
         for loop in [weather.dusk, weather.night, weather.downpour, weather.wash, weather.leaves, weather.crowns,
-                     weather.needles, weather.birch, weather.dry, weather.dawn] {
+                     weather.needles, weather.birch, weather.dry, weather.dawn, weather.floor] {
             for x in samples(loop) {
                 // Only the dense loops: a single drop may rightly fall beside a seam.
                 let edge = rms(x.prefix(4_800) + x.suffix(4_800)), whole = rms(x)
@@ -827,6 +866,8 @@ struct SoundChecks {
             (0 ..< RunCue.takes).map { bank.run(cue, take: $0) }
                 .max { max(peak(samples($0)[0]), peak(samples($0)[1])) < max(peak(samples($1)[0]), peak(samples($1)[1])) }!
         }
+        // The loudest take of each is the same at every offset.
+        let acorns = (0 ..< 5).map { loudest(.acorn(step: $0)) }, trail = loudest(.trail), limb = loudest(.breakLimb)
         var worst: Float = 0, place = ""
         for offset in stride(from: 0.0, to: 0.3, by: 0.0107) {
             var sounds = [(Double, AVAudioPCMBuffer, Float)]()
@@ -842,11 +883,11 @@ struct SoundChecks {
                 sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), ContactCues.loudestFeet * held(0.112 * Double(n) + 0.05)))
             }
             let steps = sounds.count
-            for step in 0 ..< 5 { sounds.append((0.1 * Double(step), loudest(.acorn(step: step)), 1)) }
-            sounds.append((0.5, loudest(.trail), 1))
+            for step in 0 ..< 5 { sounds.append((0.1 * Double(step), acorns[step], 1)) }
+            sounds.append((0.5, trail, 1))
             let scrape = bank.damped(bank.scrapesCentre[0], wet: around.wet)
             sounds.append((offset, scrape, 0.46 * 1.15))
-            sounds.append((offset + 0.1, loudest(.breakLimb), 1))
+            sounds.append((offset + 0.1, limb, 1))
             var levels = MixLevels()
             let air = gust ?? Passage(speed: 1.875, height: 0, angle: 0, limbs: [])
             for _ in 0 ..< 300 {

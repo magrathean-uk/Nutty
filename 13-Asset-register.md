@@ -8,7 +8,7 @@ Collected on 22 December 2026. The working archive’s `Assets/` directory conta
 
 ## What the playable build uses
 
-The [asset preparation steps](Game/Tools/prepare-assets.sh) take four wood hits (`wood_hit_01` to `04`) and `wood_cracking_03` from the sound archive. The brush comes from 1.5 seconds into `1106.wav`. A 44-second excerpt of `2749.wav`, starting 178 seconds in, gives a 42-second stereo loop. Its birds are held level, so that no single call stands out. `birds.wav` holds five short calls from the same recording. `claws.wav`, `leaves.wav` and `creak.wav` are pieces of the generated studies in [Wind-Foley](Materials/Wind-Foley/README.md). The [mixer check](Captures/Measurements/Audio/README.md) covers the bundle and its synthesised fallbacks.
+The [asset preparation steps](Game/Tools/prepare-assets.sh) take four wood hits (`wood_hit_01` to `04`) and `wood_cracking_03` from the sound archive. The brush comes from 1.5 seconds into `1106.wav`. A 63-second excerpt of `2749.wav`, starting 162 seconds in, gives a 61-second stereo loop. Its birds are held level, so that no single call stands out. `birds.wav` holds five short calls from the same recording. `claws.wav`, `leaves.wav` and `creak.wav` are pieces of the generated studies in [Wind-Foley](Materials/Wind-Foley/README.md). The [mixer check](Captures/Measurements/Audio/README.md) covers the bundle and its synthesised fallbacks.
 
 The [nine AIRR sections](Materials/Climb-8K/README.md) supply the trunk. The [renderer](Game/Sources/Renderer.swift) uses compressed atlases, local relief, a moving panoramic canopy on a 36 m sphere and shade [drawn from the leaves of the tree itself](Game/Sources/Dapple.swift) as the sun sees them. The [moving bark comparison](Captures/Measurements/Relief/README.md) includes the 13 tested shader changes. The Metal test [measures every modelled forearm vertex](Captures/Measurements/Grips/README.md). The arm geometry is original. There is no animated full-body rig yet.
 
@@ -37,7 +37,7 @@ The selected publishers mark these assets [CC0 1.0](https://creativecommons.org/
 | Sound · ambience | [Park ambiences](https://opengameart.org/content/park-ambiences) by Thimras | Wind at 256.8 s and birds at 448.9 s. Both are stereo 48 kHz PCM WAV files. | Park recordings for reference. Audition wind for background noise before considering it for the dry run. Keep the bird recording for phase 4 and check species and location. |
 | Sound · friction | [Brush on wood](https://bigsoundbank.com/brush-on-wood-s1106.html) by Joseph Sardin | `1106.wav`, mono 16-bit 48 kHz, 12.69 s. Compare brief friction with the impact shortlist. | Indoor brush recording. Replace with real close bark before the final listening test. |
 | Sound · forest | [Forest #4](https://bigsoundbank.com/forest-4-s2749.html) by Joseph Sardin | `2749.wav`, stereo 24-bit 48 kHz, 225.87 s. Use as a distance and air reference. | Birds and wind are mixed together. The game uses it as the forest bed. The [alternative mix](Materials/Wind-Foley/README.md) turns it down. |
-| Sound · animals, pine and snow | BigSoundBank by Joseph Sardin, CC0: robin `1667` to `1673`, bumblebee `1000` and `1001`, strong wind in a pine `0146`, steps in snow `0208`, `2890` and `3363` | Mono WAV, 44.1 or 48 kHz. `Game/Tools/animals.sh` makes `robin`, `bee`, `needles` and `snow.wav` from them, and `dawn.wav` from `2749`. | The snow is under boots. The game uses only the first moments of each step, a quarter higher. |
+| Sound · animals, pine and snow | BigSoundBank by Joseph Sardin, CC0: robin `1667` to `1673`, bumblebee `1000` and `1001`, strong wind in a pine `0146`, steps in snow `0208`, `2890` and `3363` | Mono WAV, 44.1 or 48 kHz. `Game/Tools/animals.sh` makes `robin`, `bee`, `needles` and `snow.wav` from them, and `dawn.wav` from `2749` (64 seconds from 38 on, a loop of 62). No recording here holds a tawny owl, a great spotted woodpecker, a tit or a blackbird that stands alone. Those four, the squirrel's barks and breath, twigs, drops, litter, and claws on ice and moss are made by `Game/Sources/YearSounds.swift` and use nothing but the wood hits and claws listed here. A recording of each bird under CC0 would be better. | The snow is under boots. The game uses only the first moments of each step, a quarter higher. |
 
 ## Additional references
 
@@ -101,8 +101,7 @@ Everything here is made by a tool in the repository from the CC0 scans of this r
 | `PinePlates`, `PineForm`, `PinePaper`, `PinePaperForm` | `Pine/pine_bark` | [pine-bark.sh](Game/Tools/pine-bark.sh) |
 | `BirchPaper`, `BirchForm`, `BirchMarks`, `CherrySkin` | `Birch/sakura_bark`, the oak's own scans for the black foot | [birch-bark.sh](Game/Tools/birch-bark.sh) |
 | `Ropes`, `Flakes`, `Blocks`, `Net`, `Young`, each with its form, and `Growths` | The oak and pine scans of this register, quilted anew. The lichens are numbers | [rinds.sh](Game/Tools/rinds.sh) |
-| `Twigs`, `TwigForm` | Numbers, path traced | [twigs.sh](Game/Tools/twigs.sh) |
-| `SnowForm` | `Snow/Snow014` | [twigs.sh](Game/Tools/twigs.sh) |
+| `SnowForm` | `Snow/Snow014` | [snowform.sh](Game/Tools/snowform.sh) |
 | `RingWood.bin` | Numbers: nineteen trees grown towards the light where they stand | [ringwood.sh](Game/Tools/ringwood.sh) |
 | `FarStrip`, `FarSprays`, `FarOaks.bin` | `RingWood.bin`, the oak's scans | [farwood.py](Game/Tools/farwood.py) |
 | `Squirrel.bin`, `Marten.bin` | Numbers: skin and every hair | [SquirrelBake.swift](Game/Tools/SquirrelBake.swift), [MartenBake.swift](Game/Tools/MartenBake.swift) |

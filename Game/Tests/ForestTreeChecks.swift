@@ -9,7 +9,7 @@ import Foundation
 struct Tally: Sendable {
     var trees = 0, redraws = 0, mostRedraws = 0
     var rows: [Int: Int] = [:], widths = [Int](repeating:0,count:6), finds: [Int: Int] = [:]
-    var trails = 0, acorns = 0, specials = 0
+    var perches = 0, trails = 0, acorns = 0, specials = 0
     var react: [Float] = [], times: [Double] = [], lengths: [Float] = []
     var failures: [String] = []
     var failed = 0
@@ -23,7 +23,7 @@ struct Tally: Sendable {
         trees += other.trees; redraws += other.redraws; mostRedraws = max(mostRedraws,other.mostRedraws)
         rows.merge(other.rows,uniquingKeysWith:+); finds.merge(other.finds,uniquingKeysWith:+)
         for i in widths.indices {widths[i] += other.widths[i]}
-        trails += other.trails; acorns += other.acorns; specials += other.specials
+        perches += other.perches; trails += other.trails; acorns += other.acorns; specials += other.specials
         react += other.react; times += other.times; lengths += other.lengths
         failures += other.failures; failed += other.failed
     }
@@ -125,6 +125,23 @@ struct ForestTreeChecks {
                      && zip(tree.finds,tree.finds.dropFirst()).allSatisfy {$0.height <= $1.height},"\(name): finds")
         let trails = Dictionary(grouping:tree.finds.filter {$0.kind == .acorn},by:\.trail)
         tally.expect(trails.values.allSatisfy {(3...5).contains($0.count) && $0.last!.height-$0[0].height < 2.6*Self.spread(tree,$0[0].height)},"\(name): trails run together")
+        // The bolder landing is as fair as the usual one: nobody gets by without steering, and the late driver does.
+        if let perch = tree.perch {
+            tally.perches += 1
+            tally.expect(number >= Forest.boldest && perch.height >= 2.89 && perch.height <= 3.21 && perch.turn < 0.71,"\(name): perch \(perch)")
+            for steer: Float in [-1,0,1] {
+                for i in 0..<ways {
+                    var climb = Forest.Entry(tree,angle:Float(i)*2 * .pi/Float(ways),perch:perch).climb
+                    while climb.phase == .climbing && climb.height < heights[3]+0.5 {_ = climb.step(steer:steer)}
+                    tally.expect(climb.phase == .impact,"\(name): steer \(steer) gets by from the bolder landing, turn \(i)")
+                }
+            }
+            for angle in tree.boughs.filter({$0.height <= heights[3]}).map(\.angle)+(0..<ways).map({Float($0)*2 * .pi/Float(ways)}) {
+                var climb = Forest.Entry(tree,angle:angle,perch:perch).climb, driver = Forest.Driver(reaction:tempo.patience), clean = true
+                while climb.phase == .climbing && climb.height < heights[3]+0.5 {if climb.step(steer:driver.steer(climb)).contains(.scrape) {clean = false}}
+                tally.expect(climb.phase == .climbing && clean,"\(name): the late driver fails from the bolder landing at \(angle)")
+            }
+        }
         for i in 0..<6 {
             let entry = Forest.Entry(tree,angle:Float(i) * .pi/3,rate:0,ground:number == 0)
             tally.expect(Forest.Driver(reaction:Forest.reaction).run(entry).clean,"\(name): the driver does not get to the top")
@@ -314,6 +331,7 @@ struct ForestTreeChecks {
         print(String(format:"time, ms        average %.1f, p99 %.1f, worst %.1f",
                      times.reduce(0,+)/Double(times.count),times[times.count*99/100],times.last!))
         print(String(format:"whole trees     %d, %.1f to %.1f m",tally.lengths.count,tally.lengths.min() ?? 0,tally.lengths.max() ?? 0))
+        print("bolder landings \(tally.perches)")
         print("failures        \(tally.failed)")
         for line in tally.failures.prefix(12) {print("  "+line)}
     }

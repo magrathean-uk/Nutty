@@ -15,7 +15,7 @@ struct BendChecks {
 
     /// The frame of a view, as Renderer.parameters has it on an even trunk.
     static func frame(_ line: TrunkLine?, _ course: Course, _ h: Float, _ a: Float, behind: Bool, still: Bool = false) -> ForestFrame {
-        let out = Course.radial(a), up = V(0,1,0), right = Course.tangent(a), pitch = ViewPose.pitch
+        let out = Course.radial(a), up = V(0,1,0), right = Course.tangent(a), pitch = behind ? ChaseView.pitch : ViewPose.pitch
         let look = up*cos(pitch)-out*sin(pitch), top = out*cos(pitch)+up*sin(pitch), aspect: Float = 1206/2622
         let chest = out*(Course.radius+0.055)+up*(h+0.025)
         let eye = behind ? chest-up*ChaseView.back+out*ChaseView.out : out*(Course.radius+ViewPose.eyeOffset)+up*h

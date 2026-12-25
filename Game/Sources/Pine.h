@@ -1,6 +1,7 @@
 // Needles of a Scots pine: every one is a sliver of its own at every distance.
 #pragma once
 #include "Common.h"
+#include "Clusters.h"
 
 // The end of a shoot, as Tuft in Pine.swift packs it.
 struct Tuft { packed_float3 root; float length; packed_float4 turn; float needle; uint light, look, limb; };
@@ -47,22 +48,20 @@ inline Blade2 needleOf(uint k,Tuft t,float4 light,float4 look,float count,float 
     return b;
 }
 
-inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,constant Frame& f,constant Place& at,
-                         device const float4* weights,texture2d<float> sky,depth2d<float> shadows) {
-    uint each=bent ? 6 : 4, corner=id%each, slot=id/each%slots, n=id/(each*slots);
+// All of a shoot that is the same for each of its needles. `count` is 0 for one that is not drawn.
+struct Shoot { Tuft t; float4 light, look; float3 root, toEye, X, Y, Z; float far, count, left, time, gust, phase, sun; };
+inline Shoot shootOf(uint n,device const Tuft* list,constant Frame& f,constant Place& at,device const float4* weights) {
+    Shoot h={};
     Tuft t=list[n];
     float4 weight=weights[n], light=unpack_unorm4x8_to_float(t.light), look=unpack_unorm4x8_to_float(t.look);
-    Needle o={};
-    o.clip=float4(0,0,-1,1);
     float2 lean;
     float3 root=grown(float3(t.root)+at.origin.xyz,at.grow.x,f,lean)+bendOak(weight,f.breeze);
     float3 toEye=f.eyeTime.xyz-root;
     float far=length(toEye), count=needlesAt(far)*look.z;
-    if(slot>uint(count)+1u)return o;
-    if(root.y<f.eyeTime.y-f.floor.x)return o;
+    if(root.y<f.eyeTime.y-f.floor.x)return h;
     // None on the lens, and none between the eye and the squirrel.
     float left=at.origin.w*smoothstep(.16f,.42f,far);
-    if(left<=.02f)return o;
+    if(left<=.02f)return h;
     float4 q=float4(t.turn);
     if(at.grow.x>0)q=turnedBy(leaning(lean),q);
     float3 X=spun(q,float3(1,0,0)), Y=spun(q,float3(0,1,0)), Z=spun(q,float3(0,0,1));
@@ -72,7 +71,29 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     float3 push=(X*nod+Z*(nod*.6f*sin(1.7f*time+phase)))+bearing*(.03f*gust);
     Y=normalize(Y+push);
     X=normalize(X-Y*dot(X,Y));Z=cross(X,Y);
-
+    h.t=t;h.light=light;h.look=look;h.root=root;h.toEye=toEye;h.X=X;h.Y=Y;h.Z=Z;h.far=far;h.count=count;h.left=left;h.time=time;h.gust=gust;h.phase=phase;
+    return h;
+}
+// The sun that the wood round about and the limbs near by leave to the whole shoot.
+inline float shootSun(Shoot h,constant Frame& f,constant Place& at,texture2d<float> sky,depth2d<float> shadows) {
+    float3 own=inCrown(float3(h.t.root)+at.origin.xyz,at);
+    float lit=.18f+.82f*smoothstep(.07f,.64f,sky.sample(soft,inWood(own,f)*float2(.16f,.12f)+float2(.116f,.125f),level(2.7f)).g);
+    if(h.far<7.f) {
+        float3 sh=shadowNdc(h.root+h.Y*(h.t.length*.55f)+f.light.xyz*.13f,f);
+        float seen=shadows.sample_compare(cmp,sh.xy*float2(.5f,-.5f)+.5f,sh.z-.0003f,level(0));
+        lit*=mix(1.f,seen,shadowEdge(sh.xy)*(1.f-smoothstep(5.f,7.f,h.far)));
+    }
+    return lit;
+}
+// The first one is the shoot itself.
+inline Needle growNeedle(bool bent,uint slot,uint corner,Shoot h,constant Frame& f,constant Place& at) {
+    Needle o={};
+    o.clip=float4(0,0,-1,1);
+    if(h.count<=0.f || slot>uint(h.count)+1u)return o;
+    Tuft t=h.t;
+    float4 light=h.light, look=h.look;
+    float3 root=h.root, toEye=h.toEye, X=h.X, Y=h.Y, Z=h.Z;
+    float far=h.far, count=h.count, left=h.left, time=h.time, gust=h.gust, phase=h.phase;
     float width=needleWidth(far), s, x, halfWide;
     if(bent) {
         s=corner==0 ? 0.f : corner<3 ? .30f : corner<5 ? .74f : 1.f;
@@ -137,14 +158,7 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
     // Light. What stands in the middle of the tuft or on the side away from the sun lies in its shade.
     float3 inTuft=(p-root-middle)/radius;
     float self=mix(.22f,1.f,smoothstep(-.75f,.55f,dot(inTuft,L)));
-    float3 own=inCrown(float3(t.root)+at.origin.xyz,at);
-    float wood=.18f+.82f*smoothstep(.07f,.64f,sky.sample(soft,inWood(own,f)*float2(.16f,.12f)+float2(.116f,.125f),level(2.7f)).g);
-    float lit=light.x*wood*self;
-    if(far<7.f) {
-        float3 sh=shadowNdc(root+middle+L*.13f,f);
-        float seen=shadows.sample_compare(cmp,sh.xy*float2(.5f,-.5f)+.5f,sh.z-.0003f,level(0));
-        lit*=mix(1.f,seen,shadowEdge(sh.xy)*(1.f-smoothstep(5.f,7.f,far)));
-    }
+    float lit=light.x*h.sun*self;
     float sky1=light.y*open*mix(.62f,1.f,saturate(.5f+.5f*inTuft.y));
     float wet=f.weather.y;
     base*=1.f-.25f*wet;
@@ -173,11 +187,84 @@ inline Needle growNeedle(bool bent,uint slots,uint id,device const Tuft* list,co
 vertex Needle NAME(device const Tuft* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]], \
                    device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]], \
                    depth2d<float> shadows [[texture(6)]],uint i [[vertex_id]]) { \
-    return growNeedle(BENT,at.part.w,i,v,f,at,weights,sky,shadows); \
+    uint each=BENT ? 6 : 4, slots=at.part.w; \
+    Shoot h=shootOf(i/(each*slots),v,f,at,weights); \
+    if(h.count>0.f && i/each%slots<=uint(h.count)+1u)h.sun=shootSun(h,f,at,sky,shadows); \
+    return growNeedle(BENT,i/each%slots,i%each,h,f,at); \
 }
 NEEDLE_VERTEX(needleNearVertex,true)
 NEEDLE_VERTEX(needleFarVertex,false)
 #undef NEEDLE_VERTEX
+
+// The same in clusters. A group of the object stage looks at 64 shoots, and those that are seen share groups of the
+// mesh stage out among their needles: 32 bent ones or 48 plain ones to each.
+struct Tufts {
+    uint first;
+    ushort place;
+    // How many shoots have bent needles and how many plain ones, then where the needles of each begin.
+    ushort bent, plain, bentNeedles, plainNeedles;
+    ushort start[64];
+    uchar list[64];
+};
+constant uint needlePack[2]={32,48};
+[[object,max_total_threadgroups_per_mesh_grid(256)]]
+void needleObject(object_data Tufts& out [[payload]],mesh_grid_properties grid,device const Tuft* v [[buffer(0)]],
+                  constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                  device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup uchar kinds[64], needles[64];
+    uint id=task.first+lane;
+    kinds[lane]=2;needles[lane]=0;
+    if(lane<task.many) {
+        Shoot h=shootOf(id,v,f,at,weights);
+        // The needles are up to two fifths longer far off, and stand out of the shoot at both of its ends.
+        float reach=h.t.length+h.t.needle*2.f+.02f;
+        if(h.count>0.f && inPicture(h.root,reach,f) && !behindPost(h.root,reach,postOf(at),f)) {
+            kinds[lane]=h.far<2.2f ? 0 : 1;
+            needles[lane]=uchar(min(uint(h.count)+2u,113u));
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(lane==0) {
+        uint n=0, sum[2]={0,0}, many[2]={0,0};
+        for(uint kind=0;kind<2;kind++)for(uint k=0;k<64;k++)if(kinds[k]==kind) {
+            out.list[n]=uchar(k);out.start[n]=ushort(sum[kind]);
+            sum[kind]+=needles[k];many[kind]++;n++;
+        }
+        count_triangles(sum[0]*4+sum[1]*2);
+        out.first=task.first;out.place=ushort(task.place);
+        out.bent=ushort(many[0]);out.plain=ushort(many[1]);out.bentNeedles=ushort(sum[0]);out.plainNeedles=ushort(sum[1]);
+        grid.set_threadgroups_per_grid(uint3((sum[0]+needlePack[0]-1)/needlePack[0]+(sum[1]+needlePack[1]-1)/needlePack[1],1,1));
+    }
+}
+using NeedleSheaf=metal::mesh<Needle,void,192,128,topology::triangle>;
+[[mesh]] void needleMesh(NeedleSheaf out,object_data const Tufts& in [[payload]],device const Tuft* v [[buffer(0)]],
+                         constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                         texture2d<float> sky [[texture(3)]],depth2d<float> shadows [[texture(6)]],
+                         uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint packs=(in.bentNeedles+needlePack[0]-1)/needlePack[0], kind=group<packs ? 0 : 1;
+    if(kind==1)group-=packs;
+    uint pack=needlePack[kind], each=kind==0 ? 6 : 4, faces=each-2, from=group*pack, count=min(pack,(kind==0 ? in.bentNeedles : in.plainNeedles)-from);
+    if(lane==0)out.set_primitive_count(count*faces);
+    if(lane>=count)return;
+    // The last shoot that begins at this needle or before it.
+    uint low=kind==0 ? 0 : in.bent, high=low+(kind==0 ? in.bent : in.plain), needle=from+lane;
+    while(high-low>1) {
+        uint middle=(low+high)/2;
+        if(in.start[middle]<=needle)low=middle;else high=middle;
+    }
+    Shoot h=shootOf(in.first+in.list[low],v,f,at,weights);
+    h.sun=shootSun(h,f,at,sky,shadows);
+    uint slot=needle-in.start[low], base=lane*each;
+    for(uint k=0;k<each;k++)out.set_vertex(base+k,growNeedle(kind==0,slot,k,h,f,at));
+    for(uint k=0;k<faces;k++) {
+        uint i=(lane*faces+k)*3;
+        uchar3 t=k==0 ? uchar3(0,1,2) : k==1 ? uchar3(1,3,2) : k==2 ? uchar3(2,3,4) : uchar3(3,5,4);
+        for(uint c=0;c<3;c++)out.set_index(i+c,uchar(base+t[c]));
+    }
+}
 
 fragment half4 needlePixel(Needle i [[stage_in]],constant Frame& f [[buffer(1)]]) {
     #if defined(CHECK_CULLING)

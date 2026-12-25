@@ -17,29 +17,42 @@ struct TrunkStand {
     typealias V = SIMD3<Float>
     let foot: V
     private let first: Float
-    private let knots: [SIMD2<Float>]
+    /// The four knots about each place from 1 to 29, side by side. Thousands of boxes ask in every picture, so they
+    /// are made ready once, and a stand that is handed on takes only the address of them along.
+    private let fours: [SIMD8<Float>]
     init(_ stem: SIMD4<Float>, _ table: KnotTable) {
         foot = V(stem.x,stem.y,stem.z)
         first = stem.w
-        knots = withUnsafeBytes(of:table) {bytes in
-            bytes.bindMemory(to:TrunkLine.Knot.self).map {SIMD2(Float($0.x),Float($0.y))/TrunkLine.grain}
+        fours = withUnsafeBytes(of:table) {bytes in
+            (0..<29).map {SIMD8<Float>(bytes.loadUnaligned(fromByteOffset:$0*MemoryLayout<TrunkLine.Knot>.size,as:SIMD8<Int16>.self))/TrunkLine.grain}
         }
+    }
+    /// The same turn as TrunkLine.turn, with its two cross products written out.
+    private static func turn(_ tilt: SIMD2<Float>) -> simd_float3x3 {
+        let n = 1/(1+tilt.x*tilt.x+tilt.y*tilt.y).squareRoot(), a = tilt.y*n, c = -tilt.x*n, k = 1/(1+n)
+        return simd_float3x3(V(1-k*c*c,c,k*a*c),V(-c,1-k*(a*a+c*c),a),V(k*a*c,-a,1-k*a*a))
+    }
+    /// The four knots about a place between 1 and 30.
+    private func knots(_ i: Int) -> (a: SIMD2<Float>, b: SIMD2<Float>, c: SIMD2<Float>, d: SIMD2<Float>) {
+        let v = fours[i-1]
+        return (SIMD2(v[0],v[1]),SIMD2(v[2],v[3]),SIMD2(v[4],v[5]),SIMD2(v[6],v[7]))
     }
     /// The same for a height in the wood.
     func at(_ y: Float) -> (place: SIMD2<Float>, tilt: SIMD2<Float>) {
         let x = min(29.999,max(1,(y-foot.y)/TrunkLine.step-first)), i = Int(x)
-        return TrunkLine.spline(knots[i-1],knots[i],knots[i+1],knots[i+2],x-Float(i))
+        let k = knots(i)
+        return TrunkLine.spline(k.a,k.b,k.c,k.d,x-Float(i))
     }
     /// How far the line bends away in a metre, as a slope.
     func bending(_ y: Float) -> SIMD2<Float> {
         let x = min(29.999,max(1,(y-foot.y)/TrunkLine.step-first)), i = Int(x), u = x-Float(i)
-        let a = knots[i-1]-2*knots[i]+knots[i+1], b = knots[i]-2*knots[i+1]+knots[i+2]
+        let k = knots(i), a = k.a-2*k.b+k.c, b = k.b-2*k.c+k.d
         return (a+(b-a)*u)/(TrunkLine.step*TrunkLine.step)
     }
     /// The middle of the trunk at a height of the wood, and its turn there.
     func stand(_ y: Float) -> (middle: V, turn: simd_float3x3) {
         let (place,tilt) = at(y)
-        return (V(foot.x+place.x,y,foot.z+place.y),TrunkLine.turn(tilt))
+        return (V(foot.x+place.x,y,foot.z+place.y),Self.turn(tilt))
     }
     /// Where a place of the straight tree really is.
     func grown(_ p: V) -> V {
@@ -58,7 +71,7 @@ struct TrunkStand {
     }
     /// A box of the straight tree about its place on the grown one, large enough for the bend within it.
     func box(_ centre: V, _ half: V) -> (centre: V, half: V) {
-        let (place,tilt) = at(centre.y), turn = TrunkLine.turn(tilt), arm = V(centre.x-foot.x,0,centre.z-foot.z)
+        let (place,tilt) = at(centre.y), turn = Self.turn(tilt), arm = V(centre.x-foot.x,0,centre.z-foot.z)
         let (x,z) = (turn.columns.0,turn.columns.2)
         var wide = abs(x)*half.x+abs(z)*half.z
         wide += V(abs(tilt.x),1,abs(tilt.y))*half.y
@@ -117,7 +130,7 @@ extension ForestFrame {
         home = (F4(back.columns.0.x,back.columns.1.x,back.columns.2.x,shift.x),F4(back.columns.0.y,back.columns.1.y,back.columns.2.y,shift.y),
                 F4(back.columns.0.z,back.columns.1.z,back.columns.2.z,shift.z))
         func ease(_ x: Float) -> Float {let v = min(1,max(0,x));return v*v*(3-2*v)}
-        let calm = ease((height-Crossing.landingHeight)/5)*ease((length-height)/5)
+        let calm = ease((height-Crossing.highest)/5)*ease((length-height)/5)
         let way = (own.at(height+Self.ahead).place-own.at(height-Self.behind).place)/(Self.ahead+Self.behind)
         let head = TrunkLine.turn(way*((still ? Self.share/3 : Self.share)*calm))
         func xyz(_ p: F4) -> V {V(p.x,p.y,p.z)}

@@ -1,6 +1,7 @@
 // Leaves: on the twigs, and those that let go.
 #pragma once
 #include "Common.h"
+#include "Clusters.h"
 
 // MARK: The shape. LeafShape and OakBreeze in Foliage.swift have the same sums. Change both together.
 
@@ -268,18 +269,17 @@ inline float leafThere(Leaf l,float4 dress,bool birch) {
 // How much of a leaf's own shadow is thrown, by its distance from the eye.
 inline float throws(float far) {return 1.f-smoothstep(1.7f,3.6f,far);}
 
-// `stage` is 0 for a strip cut to the outline, 1 for tip and stalk with the fold between them, 2 for a flat card.
-inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,constant Frame& f,constant Place& at,
-                    device const float4* weights,texture2d<float> sky) {
+// All of a leaf or shoot that is the same at each of its corners. `there` is false for one that is not drawn.
+struct Held { Leaf l; float4 weight; float3 still, foot, toEye; float far, rank, autumn; bool there, birch; };
+inline Held held(uint id,device const Vertex* list,constant Frame& f,constant Place& at,device const float4* weights) {
+    Held h={};
     Leaf l=openLeaf(list,id);
-    Blade o={};
-    o.clip=float4(0,0,-1,1);
     // The wind never carries one further than a metre, so those long gone need no more sums.
     float2 lean;
     float3 still=grown(l.anchor+at.origin.xyz,at.grow.x,f,lean);
     // The next tree is drawn as if it stood a little further off, see Renderer.swift.
     float shift=float(at.part.z)*.01f;
-    if(l.slot>0 && length(f.eyeTime.xyz-still)+shift>leaves0(l.slot)+1.f)return o;
+    if(l.slot>0 && length(f.eyeTime.xyz-still)+shift>leaves0(l.slot)+1.f)return h;
     // The blade turns with the trunk its twig grows from.
     if(at.grow.x>0)l.turn=turnedBy(leaning(lean),l.turn);
     float4 weight=weights[id];
@@ -291,15 +291,27 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float autumn=turning(at.tone.w,l.own,l.chance);
     if(l.cell<48 && at.dress.x<1.f) {
         float left=leafThere(l,at.dress,birch);
-        if(left<=0.f)return o;
+        if(left<=0.f)return h;
         l.length*=left;
         l.age*=1.f-.92f*at.dress.z;
         autumn=max(autumn,smoothstep(.55f,.95f,at.dress.w)*(1.f-at.dress.z)*(.75f+.25f*l.own));
     }
-    float3 p,n,side;
     float stays=leafStays(l.slot,rank);
-    if(stays<=0.f)return o;
+    if(stays<=0.f)return h;
     if(l.cell<48)l.length*=stays*leafGain(rank)*(birch ? 1.f+.50f*smoothstep(4.f,13.f,far) : 1.f);
+    h.l=l;h.weight=weight;h.still=still;h.foot=foot;h.toEye=toEye;h.far=far;h.rank=rank;h.autumn=autumn;h.there=true;h.birch=birch;
+    return h;
+}
+// `stage` is 0 for a strip cut to the outline, 1 for tip and stalk with the fold between them, 2 for a flat card.
+// `shade` is what the wood round about leaves of the sun.
+inline Blade unfold(int stage,uint corner,Held h,float shade,device const Vertex* list,constant Frame& f,constant Place& at) {
+    Blade o={};
+    o.clip=float4(0,0,-1,1);
+    Leaf l=h.l;
+    float4 weight=h.weight;
+    float3 foot=h.foot, toEye=h.toEye, p, n, side;
+    float far=h.far, rank=h.rank, autumn=h.autumn;
+    const bool birch=h.birch;
     if(l.cell>=48) {
         // The shoot: a bent ribbon that faces the eye, thick where it starts from a node. The last
         // one ends in a bud.
@@ -374,7 +386,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     float calm=smoothstep(3.f,20.f,far);
     float lit=mix(saturate(l.sun*(.6f+.8f*fract(l.chance*5.3f+l.own*2.9f))),.22f+.6f*l.sun,.5f*calm);
     if(l.cell<48)o.kind.y=half(mix(birch ? .35f+.3f*l.own : l.age,.62f,.5f*calm));
-    o.light=half4(half(lit*farShade(inCrown(still,at),f,sky)),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
+    o.light=half4(half(lit*shade),half(mix(.17f+.83f*l.sky*sqrt(l.sky),.2f+.5f*l.sky,.6f*calm)),half(l.chance),half(fract(l.chance*7.9f+l.own)));
     float3 delta=p-f.eyeTime.xyz;
     o.clip=seen(onView(delta,f),dot(delta,f.look.xyz),f);
     return o;
@@ -382,12 +394,70 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
 #define LEAF_VERTEX(NAME,STAGE,CORNERS) \
 vertex Blade NAME(device const Vertex* v [[buffer(0)]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]], \
                   device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],uint i [[vertex_id]]) { \
-    return unfold(STAGE,i/CORNERS,i%CORNERS,v,f,at,weights,sky); \
+    Held h=held(i/CORNERS,v,f,at,weights); \
+    if(!h.there){Blade o={};o.clip=float4(0,0,-1,1);return o;} \
+    return unfold(STAGE,i%CORNERS,h,farShade(inCrown(h.still,at),f,sky),v,f,at); \
 }
 LEAF_VERTEX(leafNearVertex,0,16)
 LEAF_VERTEX(leafMiddleVertex,1,6)
 LEAF_VERTEX(leafFarVertex,2,4)
 #undef LEAF_VERTEX
+
+// The same in clusters. Close by, a leaf is at most three rows of the strip in the picture and further off a card.
+constant uint leafCorners[3]={15,6,4}, leafFaces[3]={16,4,2}, leafPack[3]={12,32,48};
+constant uchar3 leafStrip[16]={uchar3(0,1,3),uchar3(3,1,4),uchar3(1,2,4),uchar3(4,2,5),uchar3(3,4,6),uchar3(6,4,7),uchar3(4,5,7),uchar3(7,5,8),
+    uchar3(6,7,9),uchar3(9,7,10),uchar3(7,8,10),uchar3(10,8,11),uchar3(9,10,12),uchar3(12,10,13),uchar3(10,11,13),uchar3(13,11,14)};
+constant uchar3 leafCard[2]={uchar3(0,1,2),uchar3(2,1,3)};
+[[object,max_total_threadgroups_per_mesh_grid(8)]]
+void leafObject(object_data Sorted& out [[payload]],mesh_grid_properties grid,device const Vertex* v [[buffer(0)]],
+                constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                device const uint2* tasks [[buffer(5)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]] COUNTED) {
+    const Task task(tasks[group]);
+    constant Place& at=places[task.place];
+    threadgroup Marks marks;
+    clear(marks,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint id=task.first+lane, kind=3;
+    if(lane<task.many) {
+        Held h=held(id,v,f,at,weights);
+        // The furthest that a corner can lie from the end of the stalk, with the bow, the wind and the least width of a shoot.
+        float reach=h.l.length*1.15f+.03f+.0003f*h.far;
+        if(h.there && inPicture(h.foot,reach,f) && !behindPost(h.foot,reach,postOf(at),f))kind=h.rank<2.9f ? 0 : h.rank<10.f ? 1 : 2;
+    }
+    if(kind<3)mark(marks,kind,lane);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(kind<3)out.list[placeOf(marks,kind,lane)]=uchar(lane);
+    if(lane==0) {
+        uint all=0;
+        out.first=task.first;out.place=ushort(task.place);
+        for(uint k=0;k<3;k++){uint n=howMany(marks,k);out.count[k]=uchar(n);all+=(n+leafPack[k]-1)/leafPack[k];count_triangles(n*leafFaces[k]);}
+        grid.set_threadgroups_per_grid(uint3(all,1,1));
+    }
+}
+using LeafMesh=metal::mesh<Blade,void,192,192,topology::triangle>;
+[[mesh]] void leafMesh(LeafMesh out,object_data const Sorted& in [[payload]],device const Vertex* v [[buffer(0)]],
+                       constant Frame& f [[buffer(1)]],constant Place* places [[buffer(2)]],device const float4* weights [[buffer(4)]],
+                       texture2d<float> sky [[texture(3)]],uint group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_threadgroup]]) {
+    constant Place& at=places[in.place];
+    uint stage=0, from=0;
+    for(;stage<2;stage++) {
+        uint n=in.count[stage], packs=(n+leafPack[stage]-1)/leafPack[stage];
+        if(group<packs)break;
+        group-=packs;from+=n;
+    }
+    uint first=group*leafPack[stage], count=min(leafPack[stage],in.count[stage]-first), corners=leafCorners[stage], faces=leafFaces[stage];
+    if(lane==0)out.set_primitive_count(count*faces);
+    if(lane>=count)return;
+    uint base=lane*corners;
+    Held h=held(in.first+in.list[from+first+lane],v,f,at,weights);
+    float shade=farShade(inCrown(h.still,at),f,sky);
+    for(uint k=0;k<corners;k++)out.set_vertex(base+k,unfold(int(stage),k,h,shade,v,f,at));
+    for(uint k=0;k<faces;k++) {
+        uchar3 t=stage==2 ? leafCard[k] : leafStrip[k];
+        uint i=(lane*faces+k)*3;
+        for(uint c=0;c<3;c++)out.set_index(i+c,uchar(base+t[c]));
+    }
+}
 
 // The leaf as the sun sees it: 18 lines across, each from rim to rim. What hangs further up the light than
 // this is in the layers of Dapple.h, so it stays out.
@@ -431,7 +501,7 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
 inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,texture2d<float> scan,
                         texture2d<float> relief,depth2d<float> shadows) {
     bool shoot=i.kind.x>1.5h;
-    float4 colour=float4(.05f,.045f,.03f,1);
+    float4 colour=float4(.05f,.045f,.03f,1), r=0;
     float cover=1, near=close ? leafClose(length(f.eyeTime.xyz-i.world)) : 0.f;
     // Holes and spots are a few millimetres wide, so they come last.
     float worn=saturate(1.6f*near-.6f);
@@ -453,6 +523,10 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         float cut=mix(.5f,.36f,softness);
         if(f.feedback.w<0)cover=saturate((colour.a-cut)/max(.8f*length(float2(dfdx(colour.a),dfdy(colour.a)))*1.25f,.02f)+.5f);
         else if(colour.a<cut)discard_fragment();
+        // Looked up before anything returns, for its size on the screen comes from the pixels beside it.
+        r=relief.sample(leafSampler,i.uv);
+        // Nothing is left of these pixels, so they need no light. They are the corners of the cards round about a leaf.
+        if(f.feedback.w<0 && cover<=0.f)return half4(0);
     } else if(f.feedback.w>=0 && i.kind.w<.55h)discard_fragment();
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0)return half4(0);
@@ -478,7 +552,6 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         c=base*(mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*N.y))*open+f.sun.rgb*(lit*saturate(dot(N,f.light.xyz))));
         return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),f.feedback.w<0 ? half(there)*i.kind.w : 1.h);
     }
-    float4 r=relief.sample(leafSampler,i.uv);
     float lever=i.crease.x*.01f;
     // The two halves meet in a rounded gutter, a millimetre wide.
     N=normalize(N-T*(i.crease.y*lever/(abs(lever)+.0007f)));

@@ -26,12 +26,14 @@ enum Squirrel {
         let air, progress: Float
         /// In the air, whether everything is already measured from the foot of the new tree.
         let arrived: Bool
+        /// How far a leap is on the way to the bolder landing, 0...1.
+        let bold: Float
 
         init(_ given: ViewPose, flight: Flight?, bark: Bark) {
             var pose = given
             if let flight, flight.arrived, let leap = pose.crossing?.leap {
-                pose.height = leap.landing.height
-                pose.angle = leap.landing.angle
+                pose.height = leap.goal.height
+                pose.angle = leap.goal.angle
                 pose.stride = 0
                 pose.turning = 0
                 pose.leftHold = nil
@@ -58,6 +60,7 @@ enum Squirrel {
                 air = 0
             }
             progress = pose.crossing?.progress ?? 0
+            bold = flight?.bold ?? 0
         }
     }
 
@@ -159,6 +162,8 @@ enum Squirrel {
         var press: Float = 0
         /// The nose up from the camera's level, in radians, and the tail to the side.
         var tilt: Float = 0, rudder: Float = 0
+        /// Over to the side it leaps to, in radians, and the side on which the first hand comes down.
+        var roll: Float = 0, first: Float = 1
         /// The same as `time`, but it goes on for a moment on the new tree. Below zero before and after.
         var clock: Float = -1
         /// When the hands have hold of the new bark.
@@ -175,17 +180,23 @@ enum Squirrel {
                 past = time*max(Climb.Tuning.climbSpeed,leap.speed)
                 own = 1
                 if !body.arrived {rim = leap.launch}
-                let round = Climb.wrap(leap.landing.angle-leap.launch.angle)
-                rudder = 0.45*max(-1,min(1,round))*ramp(0.05,0.3,time)*(1-ramp(0.45,0.9,time))+0.30*sin(5.2*time)*ramp(0.2,0.5,time)*(1-ramp(0.9,1.2,time))
+                let round = Climb.wrap(leap.goal.angle-leap.launch.angle)
+                // The body turns towards the side it is bound for, and level again before the feet are asked for. The
+                // tail swings the other way first.
+                let side: Float = leap.bold.map {$0.angle > leap.landing.angle ? 1 : -1} ?? (round > 0 ? 1 : -1)
+                first = side
+                roll = (0.62*side*body.bold+0.22*max(-1,min(1,round))*(1-body.bold))*ramp(0.10,0.46,time)*(1-ramp(0.74,1.12,time))
+                rudder = 0.45*max(-1,min(1,round))*ramp(0.05,0.3,time)*(1-ramp(0.45,0.9,time))-0.55*side*body.bold*ramp(0.08,0.3,time)*(1-ramp(0.62,1.05,time))+0.30*sin(5.2*time)*ramp(0.2,0.5,time)*(1-ramp(0.9,1.2,time))
             } else if pose.course.top == .broken, pose.menu == 0, pose.slip == 0 {
                 past = pose.height-pose.course.length
                 if past > -0.6 {
                     own = ramp(-0.50,-0.14,past)
                     rim = .init(height:pose.course.length,angle:pose.angle)
                 }
-                if pose.cameFrom != nil, pose.height < 3 {
+                let low = pose.touchdown?.hold.height ?? Crossing.landingHeight
+                if pose.cameFrom != nil, pose.height < low+1.3 {
                     // It picks up speed from the landing on at a rate that is known.
-                    let up = max(0,pose.height-Crossing.landingHeight), first = Ascent.landingSpeed, gain = Climb.Pace.gain
+                    let up = max(0,pose.height-low), first = pose.touchdown?.speed ?? Ascent.landingSpeed, gain = Climb.Pace.gain
                     clock = Float(Crossing.ticks)/Climb.Tuning.ticksPerSecond+((first*first+2*gain*up).squareRoot()-first)/gain
                 }
             }
@@ -248,8 +259,9 @@ enum Squirrel {
         }*(1-air)
         // Before the bark it stands up sooner than the camera does, and its rump swings in last.
         let level = body.forward*cos(heading)+body.right*sin(heading)
-        let right = body.right*cos(heading)-body.forward*sin(heading)
-        let forward = level*cos(leap.tilt)+body.back*sin(leap.tilt), up = body.back*cos(leap.tilt)-level*sin(leap.tilt)
+        let flat = body.right*cos(heading)-body.forward*sin(heading)
+        let forward = level*cos(leap.tilt)+body.back*sin(leap.tilt), raised = body.back*cos(leap.tilt)-level*sin(leap.tilt)
+        let up = raised*cos(leap.roll)+flat*sin(leap.roll), right = flat*cos(leap.roll)-raised*sin(leap.roll)
         let middle: Float = 0.045
         func at(_ p: V) -> V {body.origin+body.back*(middle-0.010*leap.press)+right*p.x+forward*p.y+up*(p.z-middle)}
         /// A hold on the bark, `off` metres out. Through a leap it is carried along with the
@@ -293,7 +305,7 @@ enum Squirrel {
         if leap.own > 0 || leap.press > 0 {
             // Drawn together with a round back, then one long line from the nose to the tail. As it catches hold
             // the weight goes on and folds it up once more.
-            let gather = 1.7*leap.gather-1.15*leap.stretch-0.35*leap.spread+0.8*leap.press
+            let gather = 1.7*leap.gather-(1.15+0.30*body.bold)*leap.stretch-0.35*leap.spread+0.8*leap.press
             let along: [Float] = [0.015,0.008,0,-0.008,-0.010,-0.012], arch: [Float] = [-0.004,0.009,0.011,0.003,-0.001,0]
             let round = gather > 0 ? gather : 0.3*gather
             let low: [Float] = [0.007,0.004,0,0,0,0]
@@ -349,13 +361,15 @@ enum Squirrel {
             if leap.time >= 0 {
                 // Thrown out in front with the head between them, then wide, then ahead for the new bark. There
                 // they have hold while the body still comes on.
-                let long = V(s*0.024,0.137,0.026), wide = V(s*0.060,0.110,0.016), ahead = V(s*0.044,0.124,-0.012)
+                let more = 0.007*body.bold
+                let long = V(s*0.024,0.137+more,0.026), wide = V(s*0.060,0.110,0.016), ahead = V(s*0.044,0.124+more,-0.012)
                 let flying = at(long+(wide-long)*leap.spread+(ahead-long)*leap.reach)
                 paw += (flying-paw)*ramp(0,0.12,leap.time)
                 if body.arrived {
-                    // Both at once, then the first of them goes on up.
+                    // One a moment before the other, then the first of them goes on up.
+                    let late: Float = s == leap.first ? -0.018 : 0.018
                     let hold = wood(pose.angle+s*0.038/Course.radius,pose.height+0.108,0.0035)
-                    paw += (hold-paw)*ramp(1.17,1.29,leap.time)
+                    paw += (hold-paw)*ramp(1.155+late,1.275+late,leap.time)
                     paw += (given-paw)*ramp(1.33,1.40,leap.time)
                 }
             }
@@ -401,8 +415,8 @@ enum Squirrel {
                 heel = toe-along*0.0325+up*mix(0.018*(1-free),0.0095,meet)
                 if body.arrived {
                     // The feet find the bark a moment after the hands.
-                    let step = wood(pose.angle+s*0.044/Course.radius,pose.height-0.034,0.0035)
-                    toe += (step-toe)*ramp(1.24,1.34,leap.time)
+                    let step = wood(pose.angle+s*0.044/Course.radius,pose.height-0.034,0.0035), late: Float = s == leap.first ? 0.014 : -0.012
+                    toe += (step-toe)*ramp(1.24+late,1.335+late,leap.time)
                     toe += (given-toe)*ramp(1.35,1.40,leap.time)
                     heel = toe-along*0.0325+up*(0.0095*meet)
                 }
@@ -425,7 +439,7 @@ enum Squirrel {
         let landed = pose.height-pose.stride*Climb.Tuning.strideLength
         // A new tree is reached low down, and a tail spread for the landing settles in a stride.
         let settling = (1-ramp(0.05,0.9,pose.stride))
-            * (pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < 3.5 ? 1 : 0)
+            * (pose.steps == nil ? ramp(0.9,1.3,landed)*(1-ramp(2.2,2.6,landed)) : pose.tree > 0 && pose.height < (pose.touchdown?.hold.height ?? Crossing.landingHeight)+1.8 ? 1 : 0)
         let flare = max(settling*(1-air),air*ramp(0.6,0.95,u))
         // It turns against the way the body swings round, as an arm does on a wire.
         let rudder = leap.rudder*air
@@ -583,6 +597,9 @@ final class SquirrelModel {
     /// The clumps that are drawn, sorted by the steps of their hairs and by how many of these, in eighths.
     private var drawn = [[SIMD4<Float>]](repeating:[],count:8*16)
     private let skin, hair: MTLRenderPipelineState
+    /// The hair out of the object and mesh stages, where the chip has them. See Clusters.swift.
+    private let clusters: MTLRenderPipelineState?
+    private let tasks: ClusterTasks?
     /// The share of the coat that an older chip draws.
     private let thin: Float
     private let small: Float
@@ -592,7 +609,7 @@ final class SquirrelModel {
     /// Another animal in the same coat, with bones of its own.
     init(like one: SquirrelModel, _ device: MTLDevice) throws {
         (vertices,indices,strands,ribbons) = (one.vertices,one.indices,one.strands,one.ribbons)
-        (rest,parts,clumps,skin,hair,thin,small) = (one.rest,one.parts,one.clumps,one.skin,one.hair,one.thin,one.small)
+        (rest,parts,clumps,skin,hair,thin,small,clusters,tasks) = (one.rest,one.parts,one.clumps,one.skin,one.hair,one.thin,one.small,one.clusters,one.tasks)
         rigs = try Self.rigs(device,one.clumps.count)
     }
     private static func rigs(_ device: MTLDevice, _ clumps: Int) throws -> [MTLBuffer] {
@@ -607,8 +624,10 @@ final class SquirrelModel {
     /// `asset` holds an animal with these bones, which rest as `resting` says. `small` is how large a unit
     /// of its file is, for the width of its hairs.
     init(_ device: MTLDevice, bundle: Bundle = .main, asset: String = "Squirrel", resting: [Rig.Segment] = Rig.rest, small: Float = 1,
-         pipelines: (skin: MTLRenderPipelineState, hair: MTLRenderPipelineState)) throws {
+         pipelines: (skin: MTLRenderPipelineState, hair: MTLRenderPipelineState), clusters: MTLRenderPipelineState? = nil, tasks: ClusterTasks? = nil) throws {
+        self.tasks = tasks
         self.small = small
+        self.clusters = clusters
         guard let url = bundle.url(forResource:asset,withExtension:"bin"),
               let data = try? Data(contentsOf:url,options:.mappedIfSafe), data.count > 64
         else {throw Renderer.Failure.missingAsset(asset)}
@@ -660,7 +679,7 @@ final class SquirrelModel {
     }
 
     var buffers: [MTLBuffer] {[vertices,indices,strands]+ribbons.values+rigs}
-    var pipelines: [MTLRenderPipelineState] {[skin,hair]}
+    var pipelines: [MTLRenderPipelineState] {[skin,hair]+(clusters.map {[$0]} ?? [])}
 
     /// The bones of one picture, written where the shaders read them.
     private func bones(_ pose: ViewPose, _ flight: Flight?, _ bark: Bark) -> (rows: [SIMD4<Float>], skeleton: [Rig.Segment]) {
@@ -693,13 +712,15 @@ final class SquirrelModel {
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         if without == "squirrel" {return}
         #endif
-        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,coat:pose.coat,own:true,colour:colour)
+        draw(e,bones:Squirrel.skeleton(Squirrel.Body(pose,flight:flight,bark:bark),bark:bark),shown:shown,eye:eye,fov:fov,height:height,coat:pose.coat,own:true,
+             burnt:pose.blaze != Blaze(),colour:colour)
     }
 
     /// The same for any set of bones. `tone` is this animal's own colour, as a share of the one in the file,
-    /// and `size` how large it is. `own` is the player's, which is drawn on the straight trunk.
+    /// and `size` how large it is. `own` is the player's, which is drawn on the straight trunk. `burnt` is it while it
+    /// burns and until its coat has grown again: such hair is bent and needs a piece more. See Singe.h.
     func draw(_ e: some ForestDrawing, bones skeleton: [Rig.Segment], shown: Float, eye: SIMD3<Float>, fov: Float, height: Int,
-              tone: F4 = F4(1,1,1,0), size: Float = 1, coat: CoatPaint = .chestnut, own: Bool = false, colour: MTLRenderPipelineState? = nil) {
+              tone: F4 = F4(1,1,1,0), size: Float = 1, coat: CoatPaint = .chestnut, own: Bool = false, burnt: Bool = false, colour: MTLRenderPipelineState? = nil) {
         #if PROFILE_SCENE
         let without = ProcessInfo.processInfo.environment["COST_WITHOUT"]
         #endif
@@ -712,7 +733,7 @@ final class SquirrelModel {
         rows += coat.rows
         let scale = Float(height)*0.5/(fov*max(0.1,simd_distance(eye,skeleton[Rig.chest].a)))
         var draws: [(steps: Int, hairs: Int, first: Int, count: Int)] = []
-        if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown,size:size*small)}
+        if colour != nil {draws = choose(&rows,eye:eye,pixels:Float(height)*0.5/fov,near:scale > 5000,shown:shown,size:size*small,burnt:burnt)}
         // The sun's pass writes the bones, the eye's the same with the hair it sees.
         if rows != written {
             turn = (turn+1)%Self.copies
@@ -728,13 +749,21 @@ final class SquirrelModel {
             send(.shade)
             return
         }
-        e.pipeline(hair)
+        e.pipeline(clusters ?? hair)
         #if PROFILE_SCENE
         if without == "tufts" {draws = []}
         #endif
         for d in draws {
-            e.mesh(strands,offset:0,place:Placement(origin:F4(0,0,0,shown),spin:F4(Float(d.steps),0,0,0),
-                   part:[5,UInt32(d.first),0,0],tone:tone,grow:[0,own ? 1 : 0,0,0]),wind:rigs[turn])
+            let place = Placement(origin:F4(0,0,0,shown),spin:F4(Float(d.steps),0,0,0),
+                                  part:[5,UInt32(d.first),0,0],tone:tone,grow:[0,own ? 1 : 0,0,0])
+            if clusters != nil, let tasks {
+                tasks.add(place)
+                // One group to a clump. Its row in the list of bones says which hairs are its own.
+                for k in 0..<d.count {tasks.add(first:d.first+k,count:1)}
+                if let batch = tasks.batch() {e.clusters(strands,batch,wind:rigs[turn],threads:32)}
+                continue
+            }
+            e.mesh(strands,offset:0,place:place,wind:rigs[turn])
             e.indexed(ribbons[d.steps]!,count:d.hairs*(d.steps*6-3),type:.uint16,offset:0,base:0,instances:d.count)
         }
         e.pipeline(skin)
@@ -746,7 +775,7 @@ final class SquirrelModel {
     /// Adds to `rows` a line for each clump of hair that can be seen, as strandVertex reads it. A hair is
     /// to be about a pixel wide: where it would be finer, fewer and wider ones cover the same. As that
     /// goes by the distance alone, the coat thins out evenly on the camera's way back.
-    private func choose(_ rows: inout [SIMD4<Float>], eye: SIMD3<Float>, pixels: Float, near: Bool, shown: Float, size: Float)
+    private func choose(_ rows: inout [SIMD4<Float>], eye: SIMD3<Float>, pixels: Float, near: Bool, shown: Float, size: Float, burnt: Bool)
         -> [(steps: Int, hairs: Int, first: Int, count: Int)] {
         for key in drawn.indices {drawn[key].removeAll(keepingCapacity:true)}
         let kinds = Rig.Tuft.allCases
@@ -782,7 +811,7 @@ final class SquirrelModel {
                 }
                 let hairs = share*shown*c.size.w
                 if hairs < 0.05 {continue}
-                let steps = near ? kind.steps.near : kind.steps.far, eighth = min(8,Int(hairs/8)+1)
+                let steps = max(burnt ? 3 : 0,near ? kind.steps.near : kind.steps.far), eighth = min(8,Int(hairs/8)+1)
                 drawn[steps*16+eighth].append(SIMD4(Float(i),hairs,wider*size,shown))
             }
         }

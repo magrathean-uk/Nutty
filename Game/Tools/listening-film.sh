@@ -10,7 +10,7 @@ p=$(mktemp -d "${TMPDIR:-/tmp}/nutty.XXXXXXXX")
 trap 'rm -rf "$p"' EXIT
 # From a copy, so that the build is not disturbed by an edit.
 cp -R Sources Tests "$p/"
-(cd "$p" && xcrun swiftc -O -swift-version 6 -j 3 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/WoodlandAudio.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/ListeningFilm.swift -o "$p/film")
+(cd "$p" && xcrun swiftc -O -swift-version 6 -j 3 -D AUDIO_PROOF -parse-as-library $(Tools/scene.sh) Sources/{WoodlandAudio,YearSounds}.swift Sources/{SampleRun,RunRecord,AuditDriver}.swift Tests/ListeningFilm.swift -o "$p/film")
 one() {
     "$p/film" Assets "$to/listening-$1.wav" "$1"
     ffmpeg -nostdin -y -loglevel error -i "$to/listening-$1.wav" -lavfi "aformat=channel_layouts=mono,showspectrumpic=s=1800x400:legend=1:scale=log:fscale=log:gain=2:drange=80:color=viridis:start=60:stop=16000" "$to/listening-$1.png"

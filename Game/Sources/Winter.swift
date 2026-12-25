@@ -14,8 +14,12 @@ extension ForestFrame {
         let level = grey*(1+0.22*veil*(1-night))
         var above = SIMD3(skylight.x,skylight.y,skylight.z)
         above += (SIMD3(level*0.97,level*1.0,level*1.05)-above)*(0.75*veil)
-        let sunward = 1-0.62*veil
-        sun = F4(sun.x*sunward,sun.y*sunward,sun.z*sunward,sun.w*(1-0.85*veil))
+        // In thick fog the sun is a pale brightness on one side and nothing throws a hard shade. A thin one lets it
+        // through, and has the rays of Lens.h. Most of what the sun loses comes back from all round.
+        let hidden = max(0.90*Season.ease(0.30,0.70,now.fog),0.62*now.snowing,0.30*now.fog)
+        above += SIMD3(0.98,1,1.03)*((sun.x*0.25+sun.y*0.62+sun.z*0.13)*0.10*hidden*(1-night))
+        let sunward = 1-hidden
+        sun = F4(sun.x*sunward,sun.y*sunward,sun.z*sunward,sun.w*(1-min(1,1.08*hidden)))
         // Snow on the floor and in the crowns throws the light back up. It is the colour of the sky, and of the sun
         // where that falls on it. A bare wood without snow is brown below and no longer green.
         let bare = 1-now.leaf, white = now.snow
@@ -44,6 +48,90 @@ extension ViewPose {
     }
 }
 
+/// Drifts and prints as the bark takes them. Snow.h unpacks them, and Common.h has the same room for them.
+struct SnowMarks {
+    typealias Row = SIMD4<UInt32>
+    var own = Row.zero, other = Row.zero
+    var a = Row.zero, b = Row.zero, c = Row.zero, d = Row.zero, e = Row.zero, f = Row.zero
+    var g = Row.zero, h = Row.zero, i = Row.zero, j = Row.zero, k = Row.zero, l = Row.zero
+    static let prints = 24
+
+    private static func part(_ x: Float, _ low: Float, _ high: Float, _ bits: UInt32) -> UInt32 {
+        let most = Float((UInt32(1)<<bits)-1)
+        return UInt32((min(1,max(0,(x-low)/(high-low)))*most).rounded())
+    }
+    /// The four drifts nearest above the eye. One further up is lost in the air.
+    static func drifts(_ patches: [Patch], above height: Float) -> Row {
+        var row = Row.zero, n = 0
+        for patch in patches where patch.kind == .drift && patch.height+patch.halfLength > height-3 {
+            row[n] = part(patch.angle,-.pi,.pi,8)<<24 | part(patch.halfWidth,0.5,1.1,5)<<19 | part(patch.halfLength,0.3,2.2,5)<<14 | part(patch.height,0,200,14)
+            n += 1
+            if n == 4 {break}
+        }
+        return row
+    }
+    /// Angle and height, then which paw, how far the claws tore down and how it is turned.
+    mutating func print(_ n: Int, _ p: SnowTrail.Print) {
+        let first = Self.part(Climb.wrap(p.hold.angle),-.pi,.pi,16)<<16 | Self.part(p.hold.height-(p.hold.height/32).rounded(.down)*32,0,32,16)
+        let second = UInt32(1)<<31 | UInt32(p.paw)<<24 | Self.part(p.torn,0,2.55,8)<<16 | Self.part(p.turn,-1,1,8)<<8
+        withUnsafeMutablePointer(to:&self) {
+            $0.withMemoryRebound(to:Row.self,capacity:14) {$0[2+n/2][n%2*2] = first; $0[2+n/2][n%2*2+1] = second}
+        }
+    }
+}
+/// Where the squirrel has trodden. Prints stay in the snow until they are out of sight. They follow from the steps of
+/// the run, so a replay leaves the same ones.
+final class SnowTrail {
+    struct Print {var hold: Climb.Hold; let paw, beat: Int; var torn: Float; let turn: Float}
+    private(set) var prints = [Print]()
+    private var tree = -1, wood: UInt32 = 0, height: Float = 0, last = [Int](repeating:.min,count:4), slipping = false
+
+    func follow(_ pose: ViewPose) {
+        if pose.tree != tree || pose.wood != wood || pose.height < height-3 || pose.height > height+4 {
+            (prints,slipping,tree,wood) = ([],false,pose.tree,pose.wood)
+            last = [Int](repeating:.min,count:4)
+        }
+        height = pose.height
+        guard pose.crossing == nil, pose.menu <= 0 else {return}
+        if pose.slip > 0 && pose.slip < 1 {
+            // All four claws drag down the bark.
+            if !slipping {
+                for (paw,side,up): (Int,Float,Float) in [(0,-0.10,0.07),(1,0.10,0.07),(2,-0.15,-0.05),(3,0.15,-0.05)] {
+                    add(Print(hold:.init(height:pose.height+up,angle:pose.angle+side),paw:paw,beat:-1,torn:0,turn:0))
+                }
+                slipping = true
+            }
+            for i in max(0,prints.count-4)..<prints.count where prints[i].beat == -1 {
+                let up: Float = prints[i].paw < 2 ? 0.07 : -0.05
+                prints[i].torn = max(prints[i].torn,prints[i].hold.height-pose.height-up)
+            }
+            return
+        }
+        slipping = false
+        guard let steps = pose.steps else {
+            // A pose without a run behind it, as in the pictures, has only the hands that lie on the bark.
+            let grips = pose.grips()
+            for (paw,g) in [grips.0,grips.1].enumerated() where g.lift < 0.002 {
+                let known = prints.contains {$0.paw == paw && abs($0.hold.height-g.height)+abs(Climb.wrap($0.hold.angle-g.angle))*Course.radius < 0.03}
+                if !known {add(Print(hold:.init(height:g.height,angle:g.angle),paw:paw,beat:0,torn:0.008,turn:0))}
+            }
+            return
+        }
+        for (i,paw) in [Climb.Paw.leftHand,.rightHand,.leftFoot,.rightFoot].enumerated() {
+            let step = steps[paw]
+            guard step.beat != last[i], step.landed <= pose.stride else {continue}
+            last[i] = step.beat
+            // Now and then the claws tear a little before they hold.
+            let luck = Float((step.beat*7+i*5)%11)/10
+            add(Print(hold:step.hold,paw:i,beat:step.beat,torn:0.004+0.022*luck*luck,turn:min(1,max(-1,pose.turning))))
+        }
+    }
+    private func add(_ p: Print) {
+        prints.append(p)
+        if prints.count > SnowMarks.prints {prints.removeFirst()}
+    }
+}
+
 /// The slippery places of one tree, ready to draw.
 struct PatchBed {
     let patches: [Patch]
@@ -55,15 +143,17 @@ struct PatchBed {
 /// icicles, and what falls through the air.
 final class SnowModel: ScenePart {
     /// As flakes, powder, breaths and drips in Snow.h.
-    private static let motes = 2600+150+7+70
+    private static let motes = 9000+150+7+70, powder = 44, beds = 44, blooms = 36
     private struct Sheet {let wide, high: Int; let order: MTLBuffer; let count: Int}
-    private let sheet, seep, stuck, ice, flake, twig: MTLRenderPipelineState
+    private let sheet, seep, stuck, ice, flake, twig, puff, bloom, flower: MTLRenderPipelineState
     /// Close by, further off and far away, and the few corners of a leaf.
     private let near, middle, far, leaf: Sheet
-    private let twigOrder: MTLBuffer
+    /// The shoots of a spray, fewer of them with the distance.
+    private let twigOrder: [MTLBuffer]
+    private let trail = SnowTrail()
     let textures: [Int:MTLTexture]
-    var pipelines: [MTLRenderPipelineState] {[sheet,seep,stuck,ice,flake,twig]}
-    var buffers: [MTLBuffer] {[near,middle,far,leaf].map(\.order)+[twigOrder]}
+    var pipelines: [MTLRenderPipelineState] {[sheet,seep,stuck,ice,flake,twig,puff,bloom,flower]}
+    var buffers: [MTLBuffer] {[near,middle,far,leaf].map(\.order)+twigOrder}
     private var beds: [PatchBed] = []
 
     init(_ kit: SceneKit) throws {
@@ -84,10 +174,20 @@ final class SnowModel: ScenePart {
             return Sheet(wide:wide,high:high,order:try kit.buffer(list,"Sheet on the bark"),count:list.count)
         }
         (near,middle,far,leaf) = (try grid(41,81),try grid(21,41),try grid(11,17),try grid(4,4))
-        twigOrder = try kit.buffer((0..<Twigs.most).flatMap {card in
-            (1..<7).flatMap {[UInt16(card*8),UInt16(card*8+$0),UInt16(card*8+$0+1)]}
-        },"Twig corners")
-        textures = [33:try kit.texture("Twigs"),34:try kit.texture("TwigForm"),35:try kit.texture("SnowForm")]
+        twigOrder = try Twigs.shoots.map { shoots in
+            try kit.buffer((0..<Twigs.most).flatMap { card in
+                (0..<shoots).flatMap { shoot in
+                    (0..<Twigs.rows-1).flatMap { row -> [UInt32] in
+                        let a = UInt32((card*Twigs.shoots[0]+shoot)*Twigs.rows*2+row*2)
+                        return [a,a+1,a+2,a+2,a+1,a+3]
+                    }
+                }
+            },"Twig corners")
+        }
+        bloom = try kit.pipeline("bloomVertex","bloomPixel",blended:true)
+        flower = try kit.pipeline("flowerVertex","flowerPixel")
+        puff = try kit.pipeline("powderVertex","flakePixel",blended:true)
+        textures = [35:try kit.texture("SnowForm")]
     }
 
     private func bed(_ course: Course, _ wood: UInt32) -> [Patch] {
@@ -95,6 +195,19 @@ final class SnowModel: ScenePart {
         if beds.count > 3 {beds.removeFirst()}
         beds.append(PatchBed(patches:Patch.all(on:course,seed:wood),course:course,wood:wood))
         return beds.last!.patches
+    }
+
+    /// What the bark is to know of the snow in this picture.
+    func marks(_ pose: ViewPose) -> SnowMarks {
+        trail.follow(pose)
+        var marks = SnowMarks()
+        guard pose.season.snow > 0, pose.course.top == .broken, pose.menu <= 0 else {return marks}
+        let arrived = pose.crossing.map {$0.progress >= Flight.rebase} == true
+        let here = SnowMarks.drifts(bed(pose.course,pose.wood),above:pose.crossing == nil ? pose.height : pose.course.length-20)
+        let there = pose.next.map {SnowMarks.drifts(bed($0.course,pose.wood),above:pose.crossing == nil ? pose.height-pose.course.length : 0)} ?? .zero
+        (marks.own,marks.other) = arrived ? (there,here) : (here,there)
+        for (i,p) in trail.prints.enumerated() {marks.print(i,p)}
+        return marks
     }
 
     /// The patches of a tree on its bark, just where the rules have them. They are solid but for water and ice.
@@ -105,6 +218,8 @@ final class SnowModel: ScenePart {
         var list: [(patch: Patch, far: Float, place: Placement)] = []
         for patch in bed(tree.course,pose.wood) {
             // Moss is there all the year. The weather only changes how it looks.
+            // A drift is a part of the bark itself, for it fills the furrows. See snowOnBark.
+            guard patch.kind != .drift else {continue}
             let shown = patch.kind == .moss ? 1 : patch.shown(now)
             guard shown > 0.004 else {continue}
             let middle = foot+Course.radial(patch.angle)*Course.radius+SIMD3(0,patch.height,0)
@@ -129,7 +244,7 @@ final class SnowModel: ScenePart {
                 e.indexed(grid.order,count:grid.count,type:.uint16,offset:0,base:0)
             }
         }
-        if list.contains(where:{$0.patch.kind == .drift || $0.patch.kind == .moss}) {e.pipeline(sheet);send([.moss,.drift])}
+        if list.contains(where:{$0.patch.kind == .moss}) {e.pipeline(sheet);send([.moss])}
         if list.contains(where:{$0.patch.kind == .leaves}) {
             e.pipeline(stuck)
             for one in list where one.patch.kind == .leaves {
@@ -143,6 +258,14 @@ final class SnowModel: ScenePart {
             e.pipeline(seep)
             send([.seep])
             e.depth(solid)
+        }
+        // Bluebells and wood anemones about the foot, while the light still falls to the floor. floorLook has the same sum.
+        let spring = now.buds*(1-Season.ease(0.55,1,now.leaf))*(1-min(1,4*now.snow))
+        if foot == .zero, spring > 0.08, frame.floor.x < 20, frame.look.y < 0.72 {
+            let shift = FarView(pose,frame).shift
+            e.pipeline(flower)
+            e.mesh(near.order,offset:0,place:Placement(origin:F4(shift,1),spin:F4(spring,0,0,0)),wind:nil)
+            e.draw(.triangleStrip,count:8,instances:Self.beds*Self.beds*12)
         }
     }
 
@@ -160,12 +283,24 @@ final class SnowModel: ScenePart {
             if !list.isEmpty {
                 e.pipeline(twig)
                 e.mesh(cards,offset:0,place:place,wind:wind)
-                for (piece,_) in list {
-                    e.indexed(twigOrder,count:piece.count*18,type:.uint16,offset:0,base:piece.first*8)
+                for (piece,away) in list {
+                    let near = away-simd_length(piece.half), stage = near < Twigs.sight[0] ? 0 : near < Twigs.sight[1] ? 1 : 2
+                    e.indexed(twigOrder[stage],count:piece.count*Twigs.shoots[stage]*(Twigs.rows-1)*6,type:.uint32,offset:0,
+                              base:piece.first*Twigs.shoots[0]*Twigs.rows*2)
                 }
             }
         }
-        if frame.bark.y > 0.05, frame.bark.z > 0.05, let seats = twigs.seats {
+        // A cherry flowers before it is in leaf.
+        if place.part.y>>4 == TreeKind.cherry.rawValue, place.dress.y > 0.2, place.dress.z > 0, let cards = twigs.cards, let wind = twigs.cardWind {
+            e.pipeline(bloom)
+            for piece in twigs.pieces where seen(piece) && far(piece) < 40 {
+                var place = place
+                place.part.w = UInt32(piece.first)
+                e.mesh(cards,offset:0,place:place,wind:wind)
+                e.draw(.triangleStrip,count:4,instances:piece.count*Self.blooms)
+            }
+        }
+        if frame.bark.y > 0.05, max(frame.bark.z,frame.bark.w) > 0.05, let seats = twigs.seats {
             let list = twigs.hanging.filter {seen($0) && far($0) < 28}
             if !list.isEmpty {
                 e.pipeline(ice)
@@ -182,14 +317,30 @@ final class SnowModel: ScenePart {
         guard pose.menu <= 0, !pose.reduced, frame.falls.y > 0 || frame.bark.y > 0.05 || frame.bark.z > 0.05 || frame.bark.w > 0 else {return}
         e.pipeline(flake)
         e.draw(.triangleStrip,count:4,instances:Self.motes)
+        // Powder flies up where a paw comes down in snow.
+        guard let steps = pose.steps, pose.slip == 0, pose.crossing == nil, frame.bark.y > 0.05 else {return}
+        e.pipeline(puff)
+        for paw in Climb.Paw.allCases {
+            let step = steps[paw], age = (pose.stride-step.landed)*pose.length/max(1,pose.speed)
+            guard age > 0, age < 0.9 else {continue}
+            let side = Season.weathered(step.hold.angle,from:pose.season.windFrom,lee:0)
+            var deep = 0.22*side
+            for patch in bed(pose.course,pose.wood) where patch.kind == .drift {deep = max(deep,patch.cover(step.hold.height,step.hold.angle))}
+            deep *= frame.bark.y*(1-0.6*frame.bark.w)
+            guard deep > 0.04 else {continue}
+            let place = Course.radial(step.hold.angle)*(Course.radius+0.012)+SIMD3(0,step.hold.height,0)
+            e.mesh(near.order,offset:0,place:Placement(origin:F4(place,1),spin:F4(step.hold.angle,age,Float((step.beat*4+paw.rawValue)%997),deep),grow:Placement.on(1).grow),wind:nil)
+            e.draw(.triangleStrip,count:4,instances:Self.powder)
+        }
     }
 }
 
 /// The fine twigs of one tree and the seats of its icicles, on the graphics card.
 struct Twigs {
     typealias V = SIMD3<Float>
-    /// Cards in one draw.
-    static let most = 256
+    /// Sprays in one draw, the rows of corners along a shoot, and how many shoots a spray has close by, further off
+    /// and far away. Crown.h has the same numbers. `sight` is where the next lot of them has faded.
+    static let most = 24, rows = 6, shoots = [28,20,8], sight: [Float] = [7,15]
     struct Card {
         var x, y, z, size, ax, ay, az: Float
         var look: UInt32
@@ -260,10 +411,10 @@ struct Twigs {
         self.pieces = pieces(list.map(\.limb),24) {i in (V(list[i].card.x,list[i].card.y,list[i].card.z),list[i].card.size)}
         // Ice hangs under limbs as thick as a wrist, where the water runs together.
         var drops = [Seat]()
-        for (i,v) in grove.wood.vertices.enumerated() where v.position.w == 1 && v.normal.y < -0.94 && v.uvAux.z > 0.028 && Self.hash(i,7) < 0.34 {
+        for (i,v) in grove.wood.vertices.enumerated() where v.position.w == 1 && v.normal.y < -0.94 && v.uvAux.z > 0.028 && Self.hash(i,7) < 0.28 {
             guard hypotf(v.position.x,v.position.z) > 0.55 else {continue}
             let long = Self.hash(i,8), aside = Self.hash(i,9)-0.5
-            drops.append(Seat(x:v.position.x+0.03*aside,y:v.position.y+0.006,z:v.position.z+0.03*(Self.hash(i,10)-0.5),length:0.025+0.17*long*long*long,wind:grove.woodWind[i]))
+            drops.append(Seat(x:v.position.x+0.03*aside,y:v.position.y+0.006,z:v.position.z+0.03*(Self.hash(i,10)-0.5),length:0.05+0.40*long*long*long,wind:grove.woodWind[i]))
         }
         // The furthest up last, and a piece for each metre and a half.
         drops.sort {$0.y < $1.y}
