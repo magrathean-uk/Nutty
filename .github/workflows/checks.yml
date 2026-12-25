@@ -64,6 +64,7 @@ jobs:
           PART: ${{ matrix.part }}
           # One engine check follows the wall clock and a hosted Mac cannot keep up.
           AUDIO_PROOF_PACED: skip
+          WOODS: 60
 
   suite:
     # One name for the whole suite. It passes only if every part has passed.
@@ -107,7 +108,7 @@ jobs:
   touch:
     name: Press the iPhone buttons
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

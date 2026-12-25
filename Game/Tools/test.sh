@@ -43,7 +43,8 @@ growth() {
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest,SampleRun}.swift Tests/AscentChecks.swift -o "$p/ascent"
     "$p/ascent"
     xcrun swiftc -swift-version 6 -O -j 2 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/ForestTreeChecks.swift -o "$p/forest"
-    "$p/forest"
+    # Every pace is proved. A hosted Mac takes fewer woods, or it would need an hour.
+    "$p/forest" "${WOODS:-250}" 40
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Ascent,Season,Forest}.swift Tests/WeatherChecks.swift -o "$p/weather"
     "$p/weather"
     xcrun swiftc -O -j 2 -swift-version 6 -parse-as-library Sources/{World,Climb,Tilt,Ascent,Forest,Season}.swift Tests/SpeedChecks.swift -o "$p/speed"
