@@ -184,6 +184,12 @@ final class Presentation {
         }
     }
 
+    /// How long a frame may wait for its turn. On a screen it is left out after that, so that touches and
+    /// steering are still heard. A test wants every frame it asks for.
+    static func patience(_ drawable: CAMetalDrawable?) -> DispatchTimeInterval {
+        drawable == nil ? .seconds(5) : .milliseconds(100)
+    }
+
     /// Before each frame of a display link.
     private func chooseSamples(_ pose: ViewPose, rate: Int) {
         if rate != stepRate {
@@ -244,6 +250,8 @@ final class Presentation {
                         }
                     }
                 }
+            } catch Renderer.Failure.busy {
+                throw Renderer.Failure.busy
             } catch {
                 if requireModern { throw error }
                 fallback(String(describing: error))
@@ -251,7 +259,7 @@ final class Presentation {
         }
         let aspect = Float(output.width) / Float(output.height)
         let gate = underWay
-        guard gate.wait(timeout: .now() + .seconds(1)) == .success else { throw Renderer.Failure.encoding }
+        guard gate.wait(timeout: .now() + Self.patience(drawable)) == .success else { throw Renderer.Failure.busy }
         let command: MTLCommandBuffer
         do { command = try scene.encode(pose, into: pass, aspect: aspect) } catch { gate.signal();throw error }
         command.addCompletedHandler { _ in gate.signal() }

@@ -229,6 +229,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         #endif
     }
 
+    /// Since when the graphics chip has not taken a frame.
+    private var busySince: Double?
     private func drawWhenReady() {
         let stopped = !loaded || !isActive || failure != nil
         view?.isPaused = displayLink != nil || stopped
@@ -1018,6 +1020,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
             let submitted = try presentation.submit(pose, into: pass, drawable: drawable,
                 displayLink: update != nil, rate: requestedRate ?? 60,
                 limitDuration: paced && fastDisplay && !highRate, completion: completion)
+            busySince = nil
             #if PRESENTATION_TEST
             _ = submitted
             #else
@@ -1028,6 +1031,10 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                              start:now,submitted:submitted,waited:waited,update:update)
             }
             #endif
+        } catch Renderer.Failure.busy where now-(busySince ?? now) < 10 {
+            // One frame is left out. A slow moment of the graphics chip must not end a run.
+            if busySince == nil {busySince = now}
+            drawWhenReady()
         } catch {
             #if !PRESENTATION_TEST
             capture?.fail("Drawing stopped. " + String(describing:error))

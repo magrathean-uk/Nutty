@@ -158,7 +158,7 @@ final class Metal4Drawing: ModernDrawing {
               let depth = pass.depthAttachment.texture else { throw Renderer.Failure.encoding }
         let slot = slots[next]
         let gate = slot.available
-        guard gate.wait(timeout: .now() + .seconds(1)) == .success else { throw Renderer.Failure.encoding }
+        guard gate.wait(timeout: .now() + Presentation.patience(drawable)) == .success else { throw Renderer.Failure.busy }
         var submitted = false
         defer { if !submitted { gate.signal() } }
         let image = selectImage(target: target, enabled: scaled)

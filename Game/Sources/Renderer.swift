@@ -842,7 +842,8 @@ final class OakModel: @unchecked Sendable {
 }
 
 final class Renderer {
-    enum Failure: Error { case noDevice, noBuffer, noShader, missingAsset(String), encoding }
+    /// `busy` is no fault: the graphics chip has not yet finished the frames before this one.
+    enum Failure: Error { case noDevice, noBuffer, noShader, missingAsset(String), encoding, busy }
     static let colourFormat: MTLPixelFormat = .bgra8Unorm_srgb
     /// 14 m of light way in steps of a quarter of a millimetre.
     static let shadowFormat: MTLPixelFormat = .depth16Unorm
