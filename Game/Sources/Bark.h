@@ -4,8 +4,9 @@
 
 // Close bark, laid over the broad chart of the whole trunk. `plates` is colour and, in its fourth
 // channel, where pale crusts sit. `form` is slopes, height and open sky. `cushion` is a carpet of
-// moss: slopes, height and tint. See Tools/Plates.cpp and Tools/Cushion.cpp.
-struct DenseBark { texture2d<float> plates, form, cushion, grain; };
+// moss: slopes, height and tint. `bare` is old wood without bark: slopes, how silver it is and open sky.
+// See Tools/Plates.cpp, Tools/Cushion.cpp and Tools/BareWood.cpp.
+struct DenseBark { texture2d<float> plates, form, cushion, grain, bare; };
 constexpr sampler close(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(2));
 // Heights along a ray need no more than the nearest level.
 constexpr sampler step1(filter::linear, mip_filter::nearest, address::repeat);
@@ -286,63 +287,79 @@ inline float3 fibres(texture2d<float> grain,float across,float along,float2 dx,f
     float4 b=grain.sample(tile,float2(across,along)*thin+.37f,gradient2d(dx*thin,dy*thin));
     return float3(saturate(.5f+1.25f*(a.z-.5f)+1.05f*(b.z-.5f)),(a.x-.5f)+.8f*(b.x-.5f),1.f-smoothstep(.24f,.46f,min(a.w,b.w+.06f)));
 }
+// Up the trunk the eye only grazes the wood, and its grain has to stay sharp there.
+constexpr sampler grazed(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
 // A lightning scar: a strip of bare grey wood that lies deeper than the bark, and on either side of
 // it a rolled lip of new bark. `x` is metres from its middle, `wide` half the bare strip.
-inline void scarred(thread Wood& w,texture2d<float> grain,float x,float y,float wide,float2 dx,float2 dy,
-                    float3 N,float3 around,float3 V,float3 L) {
+inline void scarred(thread Wood& w,DenseBark dense,float x,float y,float wide,float2 dx,float2 dy,
+                    float3 N,float3 around,float3 V,float3 L,float night) {
     float side=x<0.f ? -1.f : 1.f;
-    // The two edges wander each in its own way.
-    float own=side*7.3f;
-    float edge=wide*(1.f+.20f*wander(y*5.1f,own)+.11f*wander(y*17.f,own+3.f)+.05f*wander(y*61.f,own+5.f));
-    float lip=.016f+.012f*smoothstep(0.f,.04f,wide), off=abs(x)-edge;
-    if(off>lip*1.5f)return;
-    // The wood lies deeper than the lips. Go on along the line of sight down to it.
-    constexpr float deep=.0085f;
-    float NoV=max(dot(N,V),.22f), low=min(1.f,wide*40.f);
-    float2 to=float2(dot(V,around),V.y)*(deep*low/NoV);
-    float at=x-to.x, down=y-to.y;
-    float far=smoothstep(.0006f,.004f,max(length(dx),length(dy)));
+    // The two edges wander each in its own way. Here and there a flake of old bark still holds.
+    float own=side*7.3f, flake=wander(y*11.f,own+9.f)+.3f*wander(y*83.f,own+2.f);
+    float edge=wide*(1.f+.24f*wander(y*4.1f,own)+.12f*wander(y*13.f,own+3.f)+.05f*wander(y*61.f,own+5.f)+.04f*wander(y*170.f,own+8.f)-.26f*smoothstep(.1f,.9f,flake));
+    // The lips are as wide as a finger. Where the wood closes they meet in a seam.
+    float low=smoothstep(0.f,.014f,wide), lip=(.019f+.004f*wander(y*2.7f,own+1.f))*(.45f+.55f*low), off=abs(x)-edge;
+    if(off>lip*1.35f)return;
+    float pixel=max(length(dx),length(dy)), soften=max(.0006f,length(float2(dx.x,dy.x)));
     float t=saturate(off/lip);
-    // The lip: smooth young bark with a few creases along it, rolled over towards the wood.
-    float crease=grain.sample(tile,float2(x*13.f,y*3.1f),gradient2d(dx*float2(13.f,3.1f),dy*float2(13.f,3.1f))).z;
-    float roll=(1.f-smoothstep(.75f,1.5f,off/lip))*low;
-    float3 young=dot(w.colour,float3(.24f,.65f,.11f))*float3(1.14f,1.f,.86f);
-    young=mix(young,float3(.135f,.108f,.080f),.55f)*(.55f+.95f*crease);
-    w.colour=mix(w.colour,young,.50f*roll);
-    // Up from the wood, over the top, and gently down into a crease against the old bark.
-    float tilt=side*(-1.25f*(1.f-smoothstep(0.f,.55f,t))+.55f*smoothstep(.5f,.95f,t));
-    w.normal=normalize(mix(w.normal,normalize(N+around*tilt+.35f*(w.normal-N)),.85f*roll));
-    w.dark=mix(w.dark,(.62f+.38f*smoothstep(0.f,.35f,t))*(1.f-.45f*smoothstep(.75f,1.f,t)*(1.f-smoothstep(1.f,1.45f,off/lip))),.85f*roll);
-    w.sun=mix(w.sun,1.f,.8f*roll);
-    float inside=edge-abs(at);
-    float soften=max(.0012f,length(float2(dx.x,dy.x)));
-    float bare=smoothstep(-soften,soften,edge-abs(x))*step(.0015f,wide);
+    // It ends against the old plates, high ones sooner than low ones, so its rim follows them.
+    float rim=off/lip+.10f*wander(y*47.f,own+2.f)+.55f*(w.dark-.6f);
+    float roll=(1.f-smoothstep(1.02f,1.14f,rim))*low;
+    if(roll>0.f && off>-soften) {
+        // New bark: smooth, a little warmer than the old, with crumbs and shallow creases.
+        float4 g=dense.grain.sample(grazed,float2(x,y)*4.24f,gradient2d(dx*4.24f,dy*4.24f));
+        float4 fold=dense.bare.sample(grazed,float2(x*2.2f,y*1.1f)+.31f,gradient2d(dx*float2(2.2f,1.1f),dy*float2(2.2f,1.1f)));
+        float3 young=mix(dot(w.colour,float3(.24f,.65f,.11f))*float3(1.12f,1.f,.86f),float3(.098f,.082f,.064f),.68f);
+        // It has grown in thin wrinkles across, and its back catches the light.
+        float wrinkle=wander(y*210.f+9.f*wander(x*60.f,own)+2.f*wander(y*31.f,own),own+4.f)*(1.f-smoothstep(.0008f,.0025f,pixel));
+        young*=(.45f+1.1f*g.z)*(.55f+.45f*fold.w)*(.74f+.48f*fold.z)*(1.f+.10f*wrinkle)*(.62f+.62f*sin(3.14159f*saturate(.12f+.88f*t)));
+        // Up out of the gap, over the top, and gently down into a crease against the old bark.
+        float tilt=side*(2.1f*(t-.45f)-1.2f*pow(1.f-t,5.f))+(fold.x-.5f)*1.1f;
+        float3 n=normalize(N+around*(tilt+.9f*(g.x-.5f))-float3(0,1,0)*(.9f*(g.y-.5f)+.16f*wrinkle));
+        float seat=1.f-.70f*smoothstep(.84f,1.08f,rim);
+        w.colour=mix(w.colour,young,.86f*roll);
+        w.normal=normalize(mix(w.normal,n,roll));
+        w.dark=mix(w.dark,(.30f+.70f*smoothstep(0.f,.22f,t))*seat*(.6f+.4f*fold.w),roll);
+        w.sun=mix(w.sun,1.f,roll);
+        w.roughness=mix(w.roughness,.78f,roll);
+    }
+    float bare=smoothstep(-soften,soften,-off)*step(.0015f,wide);
     if(bare<=0.f)return;
-    float3 f=fibres(grain,at+.004f*sin(9.f*down)+.0016f*sin(41.f*down),down,dx,dy);
-    // Weathered to silver, browner in the shelter of the lips, streaked by rain and fungus.
-    float streak=.5f+.5f*wander(at*140.f+2.f*wander(down*3.f,1.f),11.f);
-    float3 wood=mix(float3(.232f,.214f,.182f),float3(.128f,.094f,.063f),.75f*streak*(1.f-.4f*far));
-    // Damp and fungus have left long dark stains on it.
-    wood*=1.f-.42f*smoothstep(-.1f,.7f,wander(at*52.f+1.7f*wander(down*1.9f,61.f),63.f)+.6f*wander(down*2.7f,67.f));
-    wood*=.22f+1.56f*f.x;
-    // Long cracks from drying, that begin and end along the strip.
-    float run=at-.35f*wide*wander(down*1.3f,21.f)-.12f*wide*sin(down*2.1f);
-    float run2=at+.45f*wide*wander(down*1.7f,31.f);
-    float thick=.0011f+.6f*length(float2(dx.x,dy.x));
-    float run3=abs(fract(at*62.f+.8f*wander(down*2.9f,71.f))-.5f)/62.f;
-    float crack=.75f*exp(-run3/thick)*smoothstep(.15f,.6f,wander(down*5.3f+floor(at*62.f+.8f*wander(down*2.9f,71.f))*3.7f,81.f))+exp(-abs(run)/thick)*smoothstep(-.1f,.4f,wander(down*2.3f,41.f))+.8f*exp(-abs(run2)/thick)*smoothstep(0.f,.5f,wander(down*3.1f,51.f));
-    crack=max(saturate(crack)*(1.f-.5f*far),.55f*f.z*(1.f-far));
-    wood*=1.f-.82f*crack;
-    float3 n=normalize(N+around*(1.5f*f.y*(1.f-.5f*far)-.35f*at/max(wide,.01f)));
+    // The wood lies deeper than the lips. Go on along the line of sight down to it.
+    float deep=.0060f*low, NoV=max(dot(N,V),.24f);
+    float2 to=float2(dot(V,around),V.y)*(deep/NoV);
+    float at=x-to.x, down=y-to.y, inside=edge-abs(at);
+    // The grain goes with the strip. It drifts across the tile, so that the tile is not seen to repeat.
+    float2 uv=float2(at*4.f+.23f*down+.11f*sin(1.9f*down),-down*2.f), ux=float2(dx.x*4.f+.23f*dx.y,-dx.y*2.f), uy=float2(dy.x*4.f+.23f*dy.y,-dy.y*2.f);
+    float4 g=dense.bare.sample(grazed,uv,gradient2d(ux,uy));
+    // Within a hand's width a pixel is finer than the tile. The same threads once more, thinner, carry on.
+    float micro=1.f-smoothstep(.00013f,.00032f,pixel);
+    if(micro>.01f)g.xyz+=(dense.bare.sample(grazed,uv*3.3f+.43f,gradient2d(ux*3.3f,uy*3.3f)).xyz-float3(.5f,.5f,.55f))*float3(.6f,.6f,.55f)*micro;
+    float2 slope=(g.xy*2.f-1.f)*1.6f;
+    float open=smoothstep(.05f,.92f,g.w), silver=saturate((g.z-.24f)*1.45f);
+    // Bleached on the crests, brown below them, nearly black in the cracks. Rain leaves long stains.
+    float stain=.5f+.5f*wander(at*46.f+1.4f*wander(down*2.1f,61.f)+5.f,63.f);
+    stain=smoothstep(.35f,.95f,stain+.45f*wander(down*3.3f,67.f));
+    float3 wood=mix(float3(.058f,.045f,.033f),float3(.232f,.220f,.196f),silver);
+    wood=mix(wood,wood*float3(.70f,.58f,.46f),.75f*stain);
+    wood*=mix(float3(.10f,.075f,.055f),float3(1.f),open);
+    // A trace of algae where the damp rises from the ground, thicker in the shelter of the lips.
+    float damp=(1.f-smoothstep(1.f,7.f,down))*(.35f+.65f*exp(-max(0.f,inside)*110.f))*smoothstep(-.4f,.5f,wander(down*7.f,71.f)+1.2f*(g.z-.5f));
+    wood=mix(wood,dot(wood,float3(.24f,.65f,.11f))*float3(.78f,1.10f,.50f),.6f*damp);
+    // The moon would make so pale a wood shine like a lamp.
+    wood*=1.f-.32f*night;
+    float3 n=normalize(N*sqrt(max(.1f,1.f-dot(slope,slope)))+around*(slope.x-.30f*at/max(wide,.01f))-float3(0,1,0)*slope.y);
     // Under the lip it is dark, and where the ray meets the lip from inside there is only its wall.
-    float snug=smoothstep(-.001f,.0075f,inside);
-    float shade=1.f-smoothstep(-.002f,.004f,abs(at+dot(L,around)*deep*low/max(.2f,dot(N,L)))-edge);
-    wood=mix(float3(.050f,.034f,.022f),wood,smoothstep(-.003f,.003f,inside));
+    float snug=smoothstep(0.f,.0085f,inside);
+    float shade=1.f-smoothstep(-.002f,.003f,abs(at+dot(L,around)*deep/max(.2f,dot(N,L)))-edge);
+    wood=mix(float3(.030f,.022f,.016f),wood,smoothstep(-.001f,.0035f,inside));
+    // Slopes that melt into one pixel leave the wood rougher.
+    float melt=smoothstep(.0003f,.003f,pixel);
     w.colour=mix(w.colour,wood,bare);
     w.normal=normalize(mix(w.normal,n,bare));
-    w.dark=mix(w.dark,(.26f+.74f*snug)*(1.f-.5f*crack),bare);
-    w.sun=mix(w.sun,shade,bare);
-    w.roughness=mix(w.roughness,.82f,bare);
+    w.dark=mix(w.dark,(.16f+.84f*snug)*(.30f+.70f*open),bare);
+    w.sun=mix(w.sun,shade*(.25f+.75f*open),bare);
+    w.roughness=mix(w.roughness,.80f+.12f*melt,bare);
 }
 // Round lumps on a lattice that closes round the trunk, big ones among small. How high, then the
 // slope along both axes.
@@ -434,8 +451,8 @@ inline void barkSurface(thread Surface& s,Raster i,Spot at,constant Frame& f,flo
             float2 middle=i.uv.zw/bare;
             if(dot(own.xz,middle)>0.f) {
                 float2 over=float2(middle.y,-middle.x);
-                scarred(w,dense.grain,dot(own.xz,over),own.y,bare,float2(dot(at.dx.xz,over),at.dx.y),
-                        float2(dot(at.dy.xz,over),at.dy.y),N,around,V,lamp);
+                scarred(w,dense,dot(own.xz,over),own.y,bare,float2(dot(at.dx.xz,over),at.dx.y),
+                        float2(dot(at.dy.xz,over),at.dy.y),N,around,V,lamp,f.skylight.w);
             }
         }
     } else if(foot<1.f) {
@@ -544,7 +561,14 @@ inline void barkWet(thread Surface& s,thread Wetness& w,Raster i,Spot at,constan
     float wet=f.weather.y;
     float4 g=grain.sample(tile,i.uv.xy,gradient2d(at.tx,at.ty));
     // What the open sky hardly reaches is a furrow, and there the water stands.
-    float moss=smoothstep(.66f,.95f,g.a), pool=(1.f-smoothstep(.30f,.6f,s.ao))*(1.f-moss);
+    float moss=smoothstep(.66f,.95f,g.a);
+    // That chart knows nothing of a scar. No moss grows on its bare wood or on its lips.
+    float bare=i.kind<.5f ? length(i.uv.zw) : 0.f;
+    if(bare>.001f) {
+        float2 middle=i.uv.zw/bare;
+        if(dot(at.own.xz,middle)>0.f)moss*=smoothstep(bare+.012f,bare+.026f,abs(dot(at.own.xz,float2(middle.y,-middle.x))));
+    }
+    float pool=(1.f-smoothstep(.30f,.6f,s.ao))*(1.f-moss);
     // The film breaks up over the grain, and only the wettest crests shine. The rest stays rough.
     // The chart is as long as it is wide on the bark, or the wet would be combed into strands.
     constexpr float2 chart=float2(8.f,76.4f);

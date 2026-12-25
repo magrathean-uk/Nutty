@@ -80,7 +80,7 @@ vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f
 // before it works out any light.
 inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<float> bark,texture2d<float> grain,
     texture2d<float> detail,texture2d<float> coat,depth2d<float> shadows,texture3d<float> field,
-    texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,bool solid) {
+    texture2d<float> plates,texture2d<float> form,texture2d<float> cushion,texture2d<float> bare,bool solid) {
     #if defined(CHECK_CULLING)
     if(f.feedback.w>0){
         return half4(0,0,0,half(i.collar/255.f));
@@ -123,7 +123,7 @@ inline half4 sceneLight(Raster i,constant Frame& f,constant Place& at,texture2d<
         s.rough=look.rough;
         s.transmission=look.transmission;
         s.glow=look.glow;
-    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail});
+    } else if(wood) barkSurface(s,i,spot,f,at.tone.xyz,at.spin,bark,grain,DenseBark{plates,form,cushion,detail,bare});
     else if(arm) armSurface(s,i,f,coat);
     else tornSurface(s,i,spot,detail);
     // Rain soaks what it reaches: deeper colour, a tighter shine and water held in the furrows.
@@ -208,16 +208,18 @@ fragment half4 scenePixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],
     texture2d<float> detail [[texture(2)]],
     texture2d<float> coat [[texture(5)]],
     depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
-    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
-    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,false);
+    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
+    texture2d<float> bare [[texture(12)]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,false);
 }
 fragment half4 solidPixel(Raster i [[stage_in]],constant Frame& f [[buffer(1)]],constant Place& at [[buffer(2)]],
     texture2d<float> bark [[texture(0)]],texture2d<float> grain [[texture(1)]],
     texture2d<float> detail [[texture(2)]],
     texture2d<float> coat [[texture(5)]],
     depth2d<float> shadows [[texture(6)]],texture3d<float> field [[texture(8)]],
-    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]]) {
-    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,true);
+    texture2d<float> plates [[texture(13)]],texture2d<float> form [[texture(14)]],texture2d<float> cushion [[texture(15)]],
+    texture2d<float> bare [[texture(12)]]) {
+    return sceneLight(i,f,at,bark,grain,detail,coat,shadows,field,plates,form,cushion,bare,true);
 }
 
 // MetalFX writes perceptual BGRA8 into private storage. Read its sRGB view

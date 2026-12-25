@@ -68,7 +68,7 @@ struct Habit {
         girth = between(0.90,1.08)
         twigs = 4+Int(random.next()*6)
         switch mark {
-        case .scarred: scar = between(0.040,0.055); plates = 2
+        case .scarred: scar = between(0.026,0.034); plates = 2
         case .burred: burrs = between(5,7); plates = 2
         case .spiral: grain = (random.next() < 0.5 ? -1 : 1)*between(0.24,0.36)
         case .fluted: flutes = 0.0075; girth = 1.08
@@ -79,7 +79,7 @@ struct Habit {
         }
         // Now and then a second mark, smaller than the first.
         let more = random.next()
-        if scar == 0 && more < 0.10 {scar = 0.030}
+        if scar == 0 && more < 0.10 {scar = 0.020}
         if burrs == 0 && more > 0.86 {burrs = 1.2}
     }
 }
@@ -281,11 +281,14 @@ struct Bark {
             if way[mid].x <= height {low = mid} else {high = mid}
         }
         let a = way[low], b = way[high], t = min(1,max(0,(height-a.x)/max(0.01,b.x-a.x)))
-        let angle = a.y+(b.y-a.y)*t*t*(3-2*t)+0.055*sin(1.7*height)+0.024*sin(5.3*height+1)
+        let own = Float(course.seed%61)
+        let angle = a.y+(b.y-a.y)*t*t*(3-2*t)+0.075*sin(1.3*height+own)+0.028*sin(4.3*height+1)
         var room: Float = 1
         for limb in boughs where abs(height-limb.height) < 0.7 {room = min(room,gap(limb,angle,height))}
-        // Here and there the bark has all but closed over it.
-        let healed = min(1,0.80+0.42*sin(0.83*height+1.9)+0.10*sin(3.1*height))
+        // Every few metres the bark has closed over it for a metre or two. Each stretch of bare wood
+        // begins and ends in a long point.
+        let along = height/5.6+0.37*own+0.11*sin(0.9*height+own), part = along-floor(along)
+        let healed = ease(0,0.24,part)*(1-ease(0.54,0.80,part))*(0.84+0.16*sin(2.3*height+own))
         return SIMD2(angle,a.z*healed*ease(0.075,0.20,room))
     }
     /// How much of a burr stands there, 0 to 1. `near` are the ones that reach this height.
