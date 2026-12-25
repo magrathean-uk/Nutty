@@ -194,7 +194,7 @@ final class FoliageModel: ScenePart {
             }
         }
         for (i,(level,parts)) in zip(levels,groups).enumerated() {
-            send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y == TreeKind.birch.rawValue ? birch[i] : level.pipeline)
+            send(e,leaves,level,parts.flatMap {$0},place,pipeline:place.part.y>>4 == TreeKind.birch.rawValue ? birch[i] : level.pipeline)
         }
         e.pipeline(colour)
     }

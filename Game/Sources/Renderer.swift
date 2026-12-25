@@ -291,7 +291,8 @@ struct Placement {
     /// Turn about the trunk, size, and for flying chips the seconds since the break.
     var spin = F4(0,1,0,0)
     /// 0 for trees, 1 and 2 for the paws, 3 for finds, 4 for chips. For a tree the second says which kind it
-    /// is, and the third where the light that was traced for it begins.
+    /// is, from the fifth bit on, and its lowest bit is set for the packed corners of a trunk. The third says
+    /// where the light that was traced for it begins.
     var part = SIMD4<UInt32>(0,0,0,0)
     /// The colour of this tree's bark, as a share of the scanned one, and how far its leaves
     /// have turned.
@@ -299,7 +300,7 @@ struct Placement {
     static func tree(_ course: Course, _ foot: SIMD3<Float> = .zero, _ shown: Float = 1, autumn: Float) -> Placement {
         var tone = course.tone
         tone.w = autumn
-        return Placement(origin:F4(foot,shown),spin:course.habit.shown,part:[0,course.kind.rawValue,0,0],tone:tone)
+        return Placement(origin:F4(foot,shown),spin:course.habit.shown,part:[0,course.kind.rawValue<<4,0,0],tone:tone)
     }
     static func paw(_ index: UInt32) -> Placement {Placement(part:[index,0,0,0])}
 }
@@ -579,7 +580,7 @@ private struct TrunkStrips {
     /// Every triangle of the grid, on the very vertices of play. What differs then was left out.
     func whole(_ e: some ForestDrawing, _ all: MTLBuffer, span: Range<Int>, place: Placement) {
         var packed = place
-        packed.part.y = 1
+        packed.part.y |= 1
         e.mesh(vertices, offset: 0, place: packed, wind: nil)
         e.indexed(all, count: span.count, type: .uint32, offset: span.lowerBound*4, base: 0)
     }
@@ -591,7 +592,7 @@ private struct TrunkStrips {
               hides:Bool = true, every:Bool = false) {
         // Tells the vertex shaders of the wood that the vertices are packed.
         var packed = place
-        packed.part.y = 1
+        packed.part.y |= 1
         packed.part.z = 4
         e.mesh(vertices, offset: 0, place: packed, wind: light)
         let lowerEye = self.base + Float(bottom)/TrunkGrid.perMetre

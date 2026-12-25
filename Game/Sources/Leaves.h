@@ -267,7 +267,7 @@ inline Blade unfold(int stage,uint id,uint corner,device const Vertex* list,cons
     if(l.slot>0 && length(f.eyeTime.xyz-still)>leaves0(l.slot)+1.f)return o;
     float4 weight=weights[id];
     float3 foot=still+bendOak(weight,f.breeze);
-    const bool birch=at.part.y==2;
+    const bool birch=at.part.y>>4==2;
     if(birch)foot+=birchHang(weight,l.age,f);
     float3 toEye=f.eyeTime.xyz-foot;
     float far=length(toEye);
@@ -390,7 +390,7 @@ vertex float4 leafShadowVertex(device const Vertex* v [[buffer(0)]],constant Fra
     Leaf l=openLeaf(v,id);
     float4 weight=weights[id];
     float3 foot=l.anchor+at.origin.xyz+bendOak(weight,f.breeze);
-    if(at.part.y==2)foot+=birchHang(weight,l.age,f);
+    if(at.part.y>>4==2)foot+=birchHang(weight,l.age,f);
     float far=length(f.eyeTime.xyz-foot), shown=throws(far);
     float3 L=f.light.xyz, A=normalize(cross(float3(0,1,0),L)), B=cross(L,A);
     float3 middle=l.anchor+turned(l.turn,float3(0,l.length*.5f,0));
@@ -460,7 +460,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         float x=i.crease.x;
         N=normalize(N*sqrt(max(.02f,1.f-x*x))+T*x);
         float3 base=mix(mix(float3(.105f,.105f,.045f),float3(.12f,.088f,.058f),float(i.kind.z)),float3(.17f,.085f,.040f),float(i.crease.y));
-        if(at.part.y==2)base=birchTwig(i.kind.z,float2(i.uv.x,x),i.uv.y);
+        if(at.part.y>>4==2)base=birchTwig(i.kind.z,float2(i.uv.x,x),i.uv.y);
         lit*=visibility(p+N*.002f,f,shadows);
         c=base*(mix(f.ground.rgb,f.skylight.rgb,saturate(.5f+.5f*N.y))*open+f.sun.rgb*(lit*saturate(dot(N,f.light.xyz))));
         return half4(half3(finishLight(leafAir(c,i.air,f),f.ground.w)),f.feedback.w<0 ? half(there)*i.kind.w : 1.h);
@@ -490,7 +490,7 @@ inline half4 bladePixel(bool close,Blade i,constant Frame& f,constant Place& at,
         open*=1.f-.3f*near*r.z*(dot(N,V)>0 ? 1.f : .3f);
         lit=mix(plain,lit,near);
     }
-    Tissue t=at.part.y==2 && i.kind.x<.5h ? birchTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)))
+    Tissue t=at.part.y>>4==2 && i.kind.x<.5h ? birchTissue(colour.rgb,r.z,r.w,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)))
         : tissue(colour.rgb,r.z,r.w,i.kind.x>.5h,i.kind.y,i.kind.z,i.kind.w,fract(i.uv*float2(8,6)),worn);
     // Each tree has a green of its own, out of the number that its bark colour is.
     if(i.kind.x<.5h) {

@@ -64,12 +64,15 @@ inline Raster put(Vertex v,constant Frame& f,constant Place& at,device const flo
     v=moveOak(v,f,weights,i);
     return seenAt(v.p.xyz+at.origin.xyz,v.n.xyz,v,f);
 }
+// For wood `part.y` holds two things: its lowest bit is set for the packed corners of a trunk, and from the
+// fifth bit on it says which kind of tree it is. See Placement.
+inline bool packedTrunk(constant Place& at) {return at.part.x==0 && (at.part.y&1u);}
 vertex Raster sceneVertex(device const Vertex* v [[buffer(0)]], constant Frame& f [[buffer(1)]],
                           constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
                           device const float4* weights [[buffer(4)]],texture2d<float> sky [[texture(3)]],
                           uint i [[vertex_id]]) {
     // The climbed trunk has a tighter vertex of its own.
-    Raster o=put(at.part.y==1 ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
+    Raster o=put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i);
     o.light=at.part.x==0 && at.part.z>0 ? openLight(((device const uint*)weights)[at.part.z+i]) : half3(1,0,0);
     o.air=half4(airAt(o.world,f));
     o.broad=half(crownBroad(at.part.x==0 ? o.world-at.origin.xyz : o.world,f,sky));
@@ -79,7 +82,7 @@ vertex float4 depthVertex(device const Vertex* v [[buffer(0)]],constant Frame& f
                            constant Place& at [[buffer(2)]], device const float* radii [[buffer(3)]],
                           device const float4* weights [[buffer(4)]],
                           uint i [[vertex_id]]) {
-    return float4(shadowNdc(put(at.part.y==1 ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i).world,f),1);
+    return float4(shadowNdc(put(packedTrunk(at) ? unpacked(((device const TrunkPoint*)v)[i]) : v[i],f,at,radii,weights,i).world,f),1);
 }
 
 // Open sky and open sun, as far as the animal goes.
