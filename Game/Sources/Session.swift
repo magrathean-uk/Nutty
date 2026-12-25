@@ -436,6 +436,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                     #endif
                     self.loaded = true
                     self.readDisplay()
+                    self.listen()
                     #if os(macOS) && !PRESENTATION_TEST
                     if self.capture?.unfocusedTrial == true {
                         self.isActive = true
@@ -576,6 +577,11 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         record = false
         counter.show(0)
         showState()
+        listen()
+    }
+    /// The wood is heard on the start screen, before anything climbs.
+    private func listen() {
+        if loaded && isActive && phase == .ready && hasMenu {audio.start()}
     }
     #if PANEL_CHECK
     /// Back to the squirrel on the start screen, as after a launch.
@@ -699,7 +705,9 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         isActive = active
         if active {
             readDisplay()
+            listen()
         } else {
+            if phase == .ready {audio.pause()}
             pause()
             // The release of a held key goes to another app.
             hand.stop()
@@ -876,7 +884,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
                 }
                 hear(news)
                 for event in events {
-                    audio.play(event, surface: ContactSurface(event, in:run.climb, growth:bark.growth))
+                    audio.play(event, surface: ContactSurface(event, in:run.climb, growth:bark.growth, relief:bark.radius), tick: run.ticks)
                     if event == .collision {tap(0.66)}
                 }
             }
@@ -949,6 +957,7 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         // keep their own time through ready, result and retry transitions.
         pose.time = forestTime
         look(&pose,at:now,after:frame)
+        if phase == .ready {audio.move(run.climb,forestTime:forestTime)}
         let around = Surroundings(pose)
         audio.surroundings(rain:around.rain,wet:around.wet,night:around.night)
         #if PANEL_CHECK

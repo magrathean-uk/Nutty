@@ -277,6 +277,21 @@ extension SoundChecks {
         expect(turned.right>1.5*turned.left,"\(name): a cue on the right is not heard there")
     }
 
+    /// Finds `width` samples of a sound in what was heard, up to 1,024 samples late.
+    static func place(_ sound:UnsafePointer<Float>,volume:Float,energy:Float,width:Int,
+                      in heard:UnsafePointer<Float>) -> (gain:Float,lag:Int) {
+        var gain:Float = 0, lag = 0
+        for delay in 0...1024 {
+            var dot:Float=0
+            vDSP_dotpr(heard+delay,1,sound,1,&dot,vDSP_Length(width))
+            let scale = dot/max(1e-12,energy*volume)
+            // An exact match is the place, even if a smooth thud matched itself more strongly before it.
+            if abs(scale-1)<0.0001 {return (scale,delay)}
+            if scale>gain { gain=scale;lag=delay }
+        }
+        return (gain,lag)
+    }
+
     /// Keep the actual node layout, volumes, queues of reusable players and
     /// loops. Only the last output is replaced by AVAudioEngine's software
     /// renderer. Advance the game mix at 50 Hz and schedule at 120 Hz.
@@ -377,15 +392,8 @@ extension SoundChecks {
                 let j = entry.start+mark+k
                 return live[channel][j]-bed[channel][j]
             }
-            var gain:Float = 0, lag = 0
-            observed.withUnsafeBufferPointer { ptr in
-                for delay in 0...1024 {
-                    var dot:Float=0
-                    vDSP_dotpr(ptr.baseAddress!+delay,1,source[channel]+mark,1,&dot,vDSP_Length(width))
-                    let scale = dot/max(1e-12,energy*entry.cue.volume)
-                    if scale>gain { gain=scale;lag=delay }
-                    if abs(scale-1)<0.0001 {break}
-                }
+            let (gain,lag) = observed.withUnsafeBufferPointer {
+                place(source[channel]+mark,volume:entry.cue.volume,energy:energy,width:width,in:$0.baseAddress!)
             }
             if gain<0.66 || gain>1.34 {
                 if missed<5 {print("Miss",entry.start,entry.cue.voice,gain,lag)}

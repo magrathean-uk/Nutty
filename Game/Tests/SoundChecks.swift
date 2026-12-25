@@ -15,7 +15,7 @@ struct SoundChecks {
         if !condition { failures += 1; print("FAIL line \(line): \(message)") }
     }
 
-    static let clips = ["forest", "crack", "friction", "grip1", "grip2", "grip3", "grip4"]
+    static let clips = ["forest", "crack", "friction", "grip1", "grip2", "grip3", "grip4", "claws", "leaves", "creak", "birds"]
     static let paws = [false, true]
 
     static func main() throws {
@@ -39,6 +39,9 @@ struct SoundChecks {
         surfaces()
         branchDistances()
         flights()
+        winds()
+        clocks()
+        plates(Bark(real))
         weatherLevels()
         #if AUDIO_PROOF
         passages()
@@ -62,7 +65,9 @@ struct SoundChecks {
             try runs(name, bank, Bark(real))
             runSounds(name, bank)
             try busiest(name, bank)
+            steps(name, bank)
             wetClaws(name, bank)
+            farCalls(name, bank)
             weatherBeds(name, bank, weather)
             try busiestWeather(name, bank, weather)
             #if AUDIO_PROOF
@@ -120,9 +125,12 @@ struct SoundChecks {
     static func grips(_ bank: SoundBank, right: Bool, growth: Int) -> [AVAudioPCMBuffer] {
         (0 ..< SoundBank.gripTakes).map { bank.grip(right: right, take: $0, growth: growth) }
     }
+    static func feet(_ bank: SoundBank) -> [AVAudioPCMBuffer] {
+        (0 ..< SoundBank.footTakes).flatMap { take in SoundBank.growthLevels.indices.map { bank.foot(take: take, growth: $0) } }
+    }
     static func contacts(_ bank: SoundBank) -> [AVAudioPCMBuffer] {
         paws.flatMap { right in SoundBank.growthLevels.indices.flatMap { grips(bank, right: right, growth: $0) } }
-            + bank.scrapesLeft + bank.scrapesCentre + bank.scrapesRight + bank.collisions + bank.clears + [bank.finish]
+            + feet(bank) + bank.scrapesLeft + bank.scrapesCentre + bank.scrapesRight + bank.collisions + bank.clears + [bank.finish]
     }
     static func all(_ bank: SoundBank) -> [AVAudioPCMBuffer] { bank.beds + contacts(bank) }
     /// The run cues and the boosted steps.
@@ -236,10 +244,13 @@ struct SoundChecks {
                   let same = second.cue(right ? .right : .left, ContactSurface(), at: now, speed: 1, from: bank) else {
                 expect(false, "\(name): a grip is missing"); return
             }
-            expect(cue.buffer === same.buffer && cue.volume == same.volume, "\(name): one seed gives two climbs")
-            expect(!recent[n % 2].contains { $0 === cue.buffer }, "\(name): a grip repeats too soon")
-            recent[n % 2] = (recent[n % 2] + [cue.buffer]).suffix(ContactCues.memory)
-            heard.insert(ObjectIdentifier(cue.buffer))
+            // Every step is made afresh, so the take it came from is what must not come back.
+            guard let source = cue.source else { expect(false, "\(name): a grip has no take"); return }
+            expect(source === same.source && cue.volume == same.volume, "\(name): one seed gives two climbs")
+            if n % 40 < 2 { expect(samples(cue.buffer) == samples(same.buffer), "\(name): one seed gives two steps") }
+            expect(!recent[n % 2].contains { $0 === source }, "\(name): a grip repeats too soon")
+            recent[n % 2] = (recent[n % 2] + [source]).suffix(ContactCues.memory)
+            heard.insert(ObjectIdentifier(source))
             volumes.append(cue.volume)
         }
         expect(heard.count == 2 * SoundBank.gripTakes, "\(name): only \(heard.count) grips are used")
@@ -250,7 +261,7 @@ struct SoundChecks {
             for n in 0 ..< 2_000 {
                 guard let cue = chooser.cue(.left, ContactSurface(moss: moss), at: Double(n), speed: 1, from: bank),
                       let level = SoundBank.growthLevels.indices.first(where: { growth in
-                          grips(bank, right: false, growth: growth).contains { $0 === cue.buffer }
+                          grips(bank, right: false, growth: growth).contains { $0 === cue.source }
                       }) else { expect(false, "\(name): a mossy grip is missing"); return }
                 sum += Float(level)
             }
@@ -278,7 +289,7 @@ struct SoundChecks {
         for contact in [Contact.collision,.clear] {
             var tones = Set<ObjectIdentifier>()
             var leanRange = [Float]()
-            for seed:UInt64 in 1...12 {
+            for seed:UInt64 in 1...24 {
                 let left = choose(contact,side:-0.8,seed:seed), right = choose(contact,side:0.8,seed:seed)
                 let mid = choose(contact,side:0,seed:seed)
                 let l = samples(left.buffer), r = samples(right.buffer)
@@ -290,7 +301,7 @@ struct SoundChecks {
                 expect(abs(lean(mid.buffer))<0.01,"\(name) \(contact) off centre")
                 expect(left.volume==right.volume,"\(name) \(contact) changes loudness between sides")
             }
-            expect(tones.count==2,"\(name) \(contact) should have two variations on each side")
+            expect(tones.count==(contact == .clear ? SoundBank.swishes : 2),"\(name) \(contact) should have several variations on each side")
             let loud = choose(contact,side:0.7), soft = choose(contact,side:0.7,strength:0.4)
             expect(loud.buffer===soft.buffer && soft.volume<0.6*loud.volume,"\(name) \(contact) ignored intensity")
             print(name,contact,"directional difference dB",leanRange.min()!,leanRange.max()!)
@@ -369,7 +380,7 @@ struct SoundChecks {
 
     static func runSounds(_ name: String, _ bank: SoundBank) {
         let seconds: [ClosedRange<Double>] = Array(repeating: 0.08...0.2, count: RunCue.acornSteps) + [
-            0.4...0.7, 0.45...0.75, 0.4...0.75, 0.8...1.2, 0.9...0.9, 0.9...0.9, 0.12...0.3, 0.3...0.6, 0.6...0.9, 1.2...2.5]
+            0.4...0.7, 0.45...0.75, 1.0...1.7, 0.8...1.2, 0.9...0.9, 0.9...0.9, 0.12...0.3, 0.3...0.6, 1.0...1.6, 1.2...2.5]
         for (cue, range) in zip(RunCue.all, seconds) {
             var takes = [[[Float]]]()
             for take in 0 ..< RunCue.takes {
@@ -430,7 +441,7 @@ struct SoundChecks {
         }
         var chooser = ContactCues(seed: 2)
         let step = chooser.cue(.left, ContactSurface(), at: 0, speed: 1, boosted: true, from: bank)!
-        expect((0 ..< SoundBank.gripTakes).contains { bank.grip(right: false, take: $0, growth: 0, boosted: true) === step.buffer },
+        expect((0 ..< SoundBank.gripTakes).contains { bank.grip(right: false, take: $0, growth: 0, boosted: true) === step.source },
                "\(name): a boost does not reach the steps")
     }
 
@@ -465,7 +476,7 @@ struct SoundChecks {
     // MARK: - Weather and night
 
     static func newBeds(_ levels: MixLevels) -> [Float] {
-        [levels.dusk, levels.nightBed, levels.patter, levels.downpour, levels.wash, levels.drips]
+        [levels.dusk, levels.nightBed, levels.patter, levels.downpour, levels.wash, levels.drips, levels.leaves, levels.crowns]
     }
     static func gains(_ levels: MixLevels) -> [Float] {
         [levels.forest, levels.lowAir, levels.highAir] + newBeds(levels)
@@ -519,7 +530,128 @@ struct SoundChecks {
 
         levels = settled(Surroundings(rain: 1, wet: 1, night: 1))
         for n in 0 ..< 70 { tick(Surroundings(rain: 1, wet: 1, night: 1), flight: Float(n) / 69) }
-        expect(newBeds(levels).allSatisfy { $0 == 0 }, "the weather follows a leap into the air")
+        expect(newBeds(levels).dropLast().allSatisfy { $0 == 0 }, "the weather follows a leap into the air")
+        // Only the crowns of the wood far below are left, and they are faint.
+        expect(levels.crowns > 0 && levels.crowns < 0.12, "the wood below is \(levels.crowns) in mid air")
+    }
+
+    /// Steps as they are really played: each its own, light, dry and short, with a clear attack.
+    static func steps(_ name: String, _ bank: SoundBank) {
+        var chooser = ContactCues(seed: 21), openings = [[Float]](), rattled = 0, plain = 0
+        for n in 0 ..< 600 {
+            let loose: Float = n % 2 == 0 ? 1 : 0, contact = [Contact.left, .right, .hind][n % 3]
+            guard let cue = chooser.cue(contact, ContactSurface(loose: loose), at: Double(n) * 0.2, speed: 1, rush: 1, from: bank),
+                  let source = cue.source else { expect(false, "\(name): a step is missing"); return }
+            let x = samples(cue.buffer), take = samples(source), top = max(peak(x[0]), peak(x[1]))
+            expect(x.allSatisfy { $0.allSatisfy(\.isFinite) && abs($0[0]) < 0.001 && abs($0[$0.count - 1]) < 0.001 },
+                   "\(name): a step clicks")
+            expect(top < 1.5 * max(peak(take[0]), peak(take[1])), "\(name): a step is louder than its take")
+            expect(length(cue.buffer) < 0.5, "\(name): a step lasts \(length(cue.buffer)) s")
+            // Only a crumb still falls after a fifth of a second.
+            if cue.buffer.frameLength > 10_000 { if loose > 0 { rattled += 1 } else { plain += 1 } }
+            if n < 90 { openings.append(zip(x[0], x[1]).map { $0 + $1 }) }
+        }
+        expect(rattled > plain * 3 / 2 && plain > 0, "\(name): loose bark drops \(rattled) crumbs and firm bark \(plain)")
+        var alike: Float = 0
+        for i in openings.indices { for j in max(0, i - 24) ..< i { alike = max(alike, likeness(openings[i], openings[j])) } }
+        expect(alike < 0.95, "\(name): two steps close together are \(alike) alike")
+        for take in 0 ..< SoundBank.footTakes {
+            let foot = samples(bank.foot(take: take, growth: 0)), moss = samples(bank.foot(take: take, growth: 2))
+            expect(peak(moss[0]) < 0.8 * peak(foot[0]) && brightness(moss[0]) < 0.85 * brightness(foot[0]),
+                   "\(name): moss does not soften the feet")
+        }
+        func middle(_ x: [AVAudioPCMBuffer]) -> Float {
+            let all = x.map { buffer in brightness(zip(samples(buffer)[0], samples(buffer)[1]).map { $0 + $1 }) }.sorted()
+            return all[all.count / 2]
+        }
+        let hands = paws.flatMap { grips(bank, right: $0, growth: 0) }
+        let hind = (0 ..< SoundBank.footTakes).map { bank.foot(take: $0, growth: 0) }
+        expect(middle(hind) < 0.9 * middle(hands), "\(name): the feet are no duller than the hands")
+        print("\(name): steps most alike \(alike), with crumbs \(rattled) loose and \(plain) firm,",
+              "brightness of hands \(middle(hands)) and feet \(middle(hind))")
+    }
+
+    /// A gust is heard in the far crowns first, then in the leaves here. Turning puts one ear into
+    /// the wind, and rain drums on the crown before it drips through.
+    static func winds() {
+        var levels = MixLevels(), far = [Float](), near = [Float]()
+        for tick in 0 ..< 3_000 {
+            levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: Passage(Climb(), forestTime: Float(tick) / 50))
+            if tick > 100 { far.append(levels.crowns); near.append(levels.leaves) }
+        }
+        func rise(_ x: [Float]) -> Int { let half = (x.max()! + x.min()!) / 2; return x.firstIndex { $0 > half } ?? 0 }
+        // Compare the first time both have been low and come up again.
+        let quiet = near.indices.first { near[$0] < near.min()! * 1.2 + 0.002 } ?? 0
+        let lead = Float(rise(Array(near[quiet...])) - rise(Array(far[quiet...]))) / 50
+        expect(lead > 0.4 && lead < 4, "the crowns lead the leaves by \(lead) s")
+        expect(near.max()! > 3 * near.min()! && far.max()! > 1.5 * far.min()!, "a gust cannot be heard")
+
+        var rain = MixLevels(), first = (crown: -1, drop: -1)
+        for tick in 0 ..< 600 {
+            rain.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still,
+                         surroundings: Surroundings(rain: tick < 100 ? 0 : min(1, Float(tick - 100) / 200)))
+            if first.crown < 0 && rain.wash > 0.03 { first.crown = tick }
+            if first.drop < 0 && rain.patter > 0.03 { first.drop = tick }
+        }
+        let wait = Float(first.drop - first.crown) / 50
+        expect(first.crown > 0 && wait > 0.2 && wait < 3, "drops arrive \(wait) s after the crown")
+        print("The crowns lead the leaves by", lead, "s, the crown leads the drops by", wait, "s")
+    }
+
+    static func clocks() {
+        var clock = ContactClock()
+        expect(clock.wait(10, now: 5) == 0, "the first contact waits")
+        let second = clock.wait(12, now: 5.0001)
+        expect(abs(second - 0.0161) < 0.0005, "two ticks of one frame are \(second) s apart")
+        expect(clock.wait(40, now: 5.24) < 0.012 && clock.wait(3, now: 9) == 0, "a contact is held back")
+        var worst = 0.0
+        for n in 0 ..< 2_000 {
+            // Frames of 60 a second that arrive up to 4 ms late.
+            let tick = 50 + n * 7, frame = (Double(tick) / 120 * 60).rounded(.up) / 60 + Double(n % 5) / 1_000
+            worst = max(worst, clock.wait(tick, now: 20 + frame))
+        }
+        expect(worst <= ContactClock.most, "a contact waits \(worst) s")
+    }
+
+    /// The edges of plates are read from the bark itself. Most of it must be firm.
+    static func plates(_ bark: Bark) {
+        var loose = [Float]()
+        for n in 0 ..< 4_000 {
+            let angle = Float(n % 63) * 0.1 - 3.1, height = 0.5 + Float(n) * 0.004
+            var run = Climb()
+            run.start()
+            run.land(at: .init(height: height, angle: angle), speed: 1, ticks: 0)
+            loose.append(ContactSurface(.right, in: run, growth: bark.growth, relief: bark.radius).loose)
+        }
+        let share = Float(loose.filter { $0 > 0.3 }.count) / Float(loose.count)
+        expect(share > 0.04 && share < 0.5, "\(share) of the bark is loose")
+        print("Loose plates under", share, "of the grips")
+    }
+
+    static func farCalls(_ name: String, _ bank: SoundBank) {
+        // Real birds or none.
+        expect(bank.calls.count == (name == "assets" ? 5 : 0), "\(name): \(bank.calls.count) far calls")
+        func count(_ around: Surroundings, _ seconds: Int) -> (times: [Float], quiet: Bool) {
+            var birds = FarCalls(seed: 3), levels = settled(around), times = [Float](), quiet = true, last: AVAudioPCMBuffer?
+            for tick in 0 ..< seconds * 50 {
+                levels.advance(0.02, running: true, ducked: false, contactsOpen: true, air: .still, surroundings: around)
+                if let call = birds.cue(0.02, levels, from: bank) {
+                    times.append(Float(tick) / 50)
+                    quiet = quiet && call.volume <= 0.13 && call.buffer !== last
+                    last = call.buffer
+                }
+            }
+            return (times, quiet)
+        }
+        let day = count(Surroundings(), 600), night = count(Surroundings(night: 1), 600), rain = count(Surroundings(rain: 1, wet: 1), 600)
+        expect(night.times.isEmpty && rain.times.isEmpty, "\(name): birds sing in the dark or the rain")
+        if name == "assets" {
+            let gaps = zip(day.times.dropFirst(), day.times).map { $0 - $1 }
+            expect(day.quiet && day.times.count > 12 && gaps.min()! > 10, "\(name): far calls are \(gaps) s apart")
+        }
+        for call in bank.calls {
+            for x in samples(call) { expect(abs(x[0]) < 0.001 && abs(x[x.count - 1]) < 0.001 && peak(x) <= 0.905, "\(name): a call clicks") }
+        }
     }
 
     static func wetClaws(_ name: String, _ bank: SoundBank) {
@@ -563,7 +695,7 @@ struct SoundChecks {
                 expect(abs(x[0] - x[x.count - 1]) <= peak(steps), "\(name): a weather loop jumps at its seam")
             }
         }
-        for loop in [weather.dusk, weather.night, weather.downpour, weather.wash] {
+        for loop in [weather.dusk, weather.night, weather.downpour, weather.wash, weather.leaves, weather.crowns] {
             for x in samples(loop) {
                 // Only the dense loops: a single drop may rightly fall beside a seam.
                 let edge = rms(x.prefix(4_800) + x.suffix(4_800)), whole = rms(x)
@@ -623,7 +755,7 @@ struct SoundChecks {
                 for n in 0 ..< 8 {
                     let right = n % 2 == 1
                     let grip = bank.grip(right: right, take: n, growth: 0, boosted: true)
-                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right), 0.28 * 1.18,
+                    lay(bank.damped(grip, wet: around.wet, tick: n % SoundBank.wetTicks, right: right), 0.41 * 1.18,
                         at: 0.112 * Double(n), into: &claws)
                 }
                 let steps = claws
@@ -663,7 +795,8 @@ struct SoundChecks {
                 let grips = (0 ..< SoundBank.gripTakes).map { bank.grip(right: paw, take: $0, growth: 0, boosted: true) }
                 let grip = around.wet > 0 ? bank.damped(grips[n], wet: around.wet, tick: n % SoundBank.wetTicks, right: paw)
                     : grips[n]
-                sounds.append((0.112 * Double(n), grip, 0.28 * 1.18))
+                sounds.append((0.112 * Double(n), grip, 0.41 * 1.18))
+                sounds.append((0.112 * Double(n) + 0.05, bank.foot(take: n, growth: 0), 0.33 * 1.22))
             }
             for step in 0 ..< 5 { sounds.append((0.1 * Double(step), loudest(.acorn(step: step)), 1)) }
             sounds.append((0.5, loudest(.trail), 1))
@@ -758,7 +891,7 @@ struct SoundChecks {
             let balance = decibels(rms(middle[1]), over: rms(middle[0]))
             expect(abs(balance) < 3, "\(name) \(route): the mix leans \(balance) dB")
             for (n, item) in sound.cues.enumerated() where item.cue.voice == .grips {
-                let later = sound.cues[(n + 1)...].filter { $0.cue.voice == .grips }.dropFirst(5).first
+                let later = sound.cues[(n + 1)...].filter { $0.cue.voice == .grips }.dropFirst(ContactCues.Voice.grips.players - 1).first
                 expect(later.map { $0.start >= item.start + Int(item.cue.buffer.frameLength) } ?? true,
                        "\(name) \(route): a grip is cut off")
             }

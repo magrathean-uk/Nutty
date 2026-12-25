@@ -208,6 +208,7 @@ enum Replay {
         var cues = [(start:Int,cue:ContactCues.Cue)](), next = 0
         levels.contacts = 1
         let weather = around.isEmpty ? nil : bank.makeWeather()
+        var birds = FarCalls(seed:seed)
 
         for start in stride(from:0,to:count,by:block) {
             let old = levels, end = min(count,start+block)
@@ -220,10 +221,13 @@ enum Replay {
                 let hit = hits[next], at = hit.tick*perTick
                 next += 1
                 guard let cue = chooser.cue(hit.contact,hit.surface,at:Double(at)/SoundBank.sampleRate,
-                                            speed:levels.speed,wet:levels.around.wet,from:bank) else { continue }
+                                            speed:levels.speed,rush:levels.haste,
+                                            boosted:!quick.isEmpty && quick[min(start/perTick,quick.count-1)],
+                                            wet:levels.around.wet,from:bank) else { continue }
                 cues.append((at,cue))
                 if hit.contact == .collision { duckUntil = at + Int(MixLevels.duck * SoundBank.sampleRate) }
             }
+            if weather != nil, let call = birds.cue(Float(MixLevels.tick),levels,from:bank) {cues.append((start,call))}
             for ch in 0..<2 {
                 for i in start..<end { data[ch][i] = 0 }
                 for (loop,from,to) in [(bank.forest,old.forest*old.ambience,levels.forest*levels.ambience),
@@ -256,7 +260,7 @@ enum Replay {
             guard start < end else { continue }
             for ch in 0..<2 {
                 let pcm = item.cue.buffer.floatChannelData![ch]
-                let ear = 1-max(0,ch == 0 ? item.cue.side : -item.cue.side)*0.55
+                let ear = AudioGraph.Voices.ear(ch,item.cue.side)
                 for i in start..<end { data[ch][i] += pcm[i-start]*item.cue.volume*ear }
             }
         }
