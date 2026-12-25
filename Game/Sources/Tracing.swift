@@ -18,8 +18,12 @@ private enum Rays {
 final class LightTracer: @unchecked Sendable {
     /// Rays for each corner. They are the same ones everywhere, so more would only smooth, not calm.
     private static let trunkRays: UInt32 = 192, limbRays: UInt32 = 96, sunRays: UInt32 = 16
-    /// Every so many rows and columns of the trunk, and corners in one go. A small go lets a picture in between.
+    /// Every so many rows and columns of the trunk, and corners in one go.
     private static let rows = 4, columns = 3, go = 16_384
+    /// While somebody plays, the chip has something better to do: it is taken for so many seconds at a stretch and then
+    /// left alone for at least so long. On an iPhone 17 Pro Max a whole go stood in the way of a picture for 70 ms, right
+    /// after a landing, and there is half a minute until the tree is needed.
+    private static let bite = 0.0015, rest = 0.004
     /// How far a ray looks, in metres. What is further away belongs to the wood round about.
     private static let reach: Float = 7
     /// All open sky, nothing thrown back.
@@ -75,8 +79,12 @@ final class LightTracer: @unchecked Sendable {
         guard let sunList = device.makeBuffer(bytes:suns,length:suns.count*16) else {return}
         (job.sun.x,job.sun.y) = (low,Float(suns.count))
         job.grid = SIMD4(UInt32(wood.rows),UInt32(span),UInt32(Self.rows),UInt32(Self.columns))
+        // Whoever waits for a tree asks at a higher class.
+        let calm = qos_class_self().rawValue <= QOS_CLASS_UTILITY.rawValue
         func run(_ state: MTLComputePipelineState, _ count: Int, _ structure: MTLAccelerationStructure, _ bind: (MTLComputeCommandEncoder) -> Void) {
-            for first in stride(from:0,to:count,by:Self.go) {
+            var first = 0, go = calm ? 512 : Self.go
+            while first < count {
+                let many = min(go,count-first)
                 autoreleasepool {
                     guard let command = queue.makeCommandBuffer(), let e = command.makeComputeCommandEncoder() else {return}
                     job.count.x = UInt32(count)
@@ -88,12 +96,19 @@ final class LightTracer: @unchecked Sendable {
                     e.setBuffer(wood.order,offset:0,index:3)
                     e.setBuffer(sunList,offset:0,index:6)
                     bind(e)
-                    e.dispatchThreads(MTLSize(width:min(Self.go,count-first),height:1,depth:1),
+                    e.dispatchThreads(MTLSize(width:many,height:1,depth:1),
                                       threadsPerThreadgroup:MTLSize(width:state.threadExecutionWidth,height:1,depth:1))
                     e.endEncoding()
                     command.commit()
                     command.waitUntilCompleted()
+                    if calm {
+                        // As many corners as the chip does in one bite. It never more than doubles.
+                        let took = max(1e-5,command.gpuEndTime-command.gpuStartTime)
+                        go = max(256,min(Self.go,2*many,Int(Double(many)*Self.bite/took)))
+                        Thread.sleep(forTimeInterval:max(Self.rest,took))
+                    }
                 }
+                first += many
             }
         }
         job.count.y = Self.trunkRays

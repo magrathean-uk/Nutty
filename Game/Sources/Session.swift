@@ -960,7 +960,8 @@ final class Session: NSObject, ObservableObject, MTKViewDelegate, @MainActor CAM
         laidOut[seed] = laidOut[seed]?.filter {$0.key > run.tree}
         for (number,course) in laidOut[seed] ?? [:] {run.expect(course,number:number)}
         let known = laidOut[seed]?[number]
-        nursery.async { [weak self] in
+        // Nobody waits for it: there is a whole tree to climb first. See LightTracer for what that means for the chip.
+        nursery.async(qos:.utility,flags:.enforceQoS) { [weak self] in
             let start = CACurrentMediaTime()
             let course = known ?? Forest(seed:seed,tempo:tempo).tree(number)
             if known == nil {DispatchQueue.main.async {self?.know(course,seed:seed,number:number)}}
