@@ -34,6 +34,7 @@
 		219BBDBC5825A891BAD25117 /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		2289CF9272BA37AA515B6C37 /* Plates.ktx in Resources */ = {isa = PBXBuildFile; fileRef = FEDC9AE95DFAD6E7A34225E6 /* Plates.ktx */; };
 		2326205DF679CB1ABEC251C9 /* FarStrip.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 5FB8F2F9A2088F652284F9B6 /* FarStrip.ktx */; };
+		2367B499F36385D8326B04C4 /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		237CD50375F1EC125B5D1A88 /* FarWoodModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7B777A2984EB7C87305824 /* FarWoodModel.swift */; };
 		259BDE32852547C8871AAD2F /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C77E2052503ACCB640277CE /* World.swift */; };
 		267F548057A7C017521EBBE7 /* Form.ktx in Resources */ = {isa = PBXBuildFile; fileRef = D59064B1A9E94C5065F2A7FE /* Form.ktx */; };
@@ -106,6 +107,7 @@
 		7BC333021910CD354F62EE48 /* Bark.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 8EBAEE9885A179AC07AEA58F /* Bark.ktx */; };
 		7C6D6175DAFC012E50979E9E /* LeafRelief.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 05E08A79ADFD523EAADD26A1 /* LeafRelief.ktx */; };
 		7E2C72B35EB8926039943BB2 /* Height.bin in Resources */ = {isa = PBXBuildFile; fileRef = C3FC738F09F16FF6B0BBAB81 /* Height.bin */; };
+		7F2AA30F8737505B01BB993D /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		7F8632A5484BC577FF932C16 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 2A397C82E94857ECFFFC5747 /* Leaf.png */; };
 		8251C031C312F0045976AE82 /* Ascent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77739C295B52645B4733AA9 /* Ascent.swift */; };
 		82DB12411BD47C9EEFB3365F /* Forest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56BD7A83BA4D4295F05E5B97 /* Forest.swift */; };
@@ -117,6 +119,7 @@
 		8ABE144979D14BC2F51B48AE /* Grain.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 23A0CA8CD27CA91FB0064998 /* Grain.ktx */; };
 		8ACF6CDFC6B1F7CD7CA008DA /* Form.ktx in Resources */ = {isa = PBXBuildFile; fileRef = D59064B1A9E94C5065F2A7FE /* Form.ktx */; };
 		8C7C9A07461C05A5F93DEF67 /* AuditDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27FB87F0795998A8E0EF1E57 /* AuditDriver.swift */; };
+		8E330F49353E0827F6920037 /* Locks.ktx in Resources */ = {isa = PBXBuildFile; fileRef = AA4C377BF5FEC554D971952A /* Locks.ktx */; };
 		90E1133EE9A306FA13F16A39 /* FarSprays.ktx in Resources */ = {isa = PBXBuildFile; fileRef = 10420C0240EA0E2D577466F4 /* FarSprays.ktx */; };
 		935C287E3FEDCF7078CE5117 /* SquirrelRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358B415EC8D717E03AB2E72A /* SquirrelRig.swift */; };
 		93F74DCA0C9ADAFDD379766F /* Squirrel.bin in Resources */ = {isa = PBXBuildFile; fileRef = C58CB1BE6FB2048F240D779A /* Squirrel.bin */; };
@@ -279,6 +282,7 @@
 		A04DC81D05BE99A440B1A126 /* Cushion.ktx */ = {isa = PBXFileReference; path = Cushion.ktx; sourceTree = "<group>"; };
 		A10EEA71C737644EBE786FEC /* FoliageModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoliageModel.swift; sourceTree = "<group>"; };
 		A88C025BEC553C654B4498CD /* Canopy.ktx */ = {isa = PBXFileReference; path = Canopy.ktx; sourceTree = "<group>"; };
+		AA4C377BF5FEC554D971952A /* Locks.ktx */ = {isa = PBXFileReference; path = Locks.ktx; sourceTree = "<group>"; };
 		AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */ = {isa = PBXFileReference; path = Sprigs.ktx; sourceTree = "<group>"; };
 		B0F32ED476DBC19C8D3AA4A7 /* Weather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Weather.swift; sourceTree = "<group>"; };
 		B14E8E751270865B6BDF9BEE /* FindModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindModels.swift; sourceTree = "<group>"; };
@@ -364,6 +368,7 @@
 				2A397C82E94857ECFFFC5747 /* Leaf.png */,
 				903BB9BC0E6E5B7B758ADDBA /* LeafColour.ktx */,
 				05E08A79ADFD523EAADD26A1 /* LeafRelief.ktx */,
+				AA4C377BF5FEC554D971952A /* Locks.ktx */,
 				FEDC9AE95DFAD6E7A34225E6 /* Plates.ktx */,
 				AE84DF5CEF354BE43C88E4B3 /* Sprigs.ktx */,
 				C58CB1BE6FB2048F240D779A /* Squirrel.bin */,
@@ -605,6 +610,7 @@
 				7447C0DCF4BD23DBF2F03207 /* Leaf.png in Resources */,
 				83A7EDC9438922E7DC8A0AA5 /* LeafColour.ktx in Resources */,
 				7C6D6175DAFC012E50979E9E /* LeafRelief.ktx in Resources */,
+				7F2AA30F8737505B01BB993D /* Locks.ktx in Resources */,
 				F496FC9127047ED77DE3F1E0 /* Plates.ktx in Resources */,
 				F74F8DF04AAF83490D6ADF1B /* PrivacyInfo.xcprivacy in Resources */,
 				06ADD28072B5173B97B12466 /* Sprigs.ktx in Resources */,
@@ -640,6 +646,7 @@
 				A784D3AAADB5777EDFED33C1 /* Leaf.png in Resources */,
 				BD1944D68B48ABC8DB4BF2CE /* LeafColour.ktx in Resources */,
 				C3CB9ACC309568FAC05E422A /* LeafRelief.ktx in Resources */,
+				8E330F49353E0827F6920037 /* Locks.ktx in Resources */,
 				2289CF9272BA37AA515B6C37 /* Plates.ktx in Resources */,
 				F8A1161ADBA5776B88D57F36 /* PrivacyInfo.xcprivacy in Resources */,
 				DE8424A87AAAAF2DF0F4D993 /* Sprigs.ktx in Resources */,
@@ -677,6 +684,7 @@
 				7F8632A5484BC577FF932C16 /* Leaf.png in Resources */,
 				C2F76AF58540F3FF3D7A9278 /* LeafColour.ktx in Resources */,
 				D5E61E8A0B564F54D2E16362 /* LeafRelief.ktx in Resources */,
+				2367B499F36385D8326B04C4 /* Locks.ktx in Resources */,
 				2C4C5C6311513C98C410AE8C /* Plates.ktx in Resources */,
 				71D79DF31313968A44A05319 /* PrivacyInfo.xcprivacy in Resources */,
 				70FB3E03E8E4AAB91B452F01 /* Sprigs.ktx in Resources */,
