@@ -343,14 +343,14 @@ inline float lensHash(uint2 p,uint n) {
     return float((x^(x>>15))>>8)/16777216.f;
 }
 
+// Compared as the film shows it, or the sky would drown everything.
+inline float lensShown(float3 v) {float y=lensLuma(v);return y/(1.f+y);}
 // With one sample to a pixel a twig is a row of dots. Where bright meets dark, the light is taken along the edge instead
 // (after Lottes, FXAA 2009), and the dots join up.
 inline float3 lensJoined(texture2d<float> scene,float2 at,float3 c) {
     float2 one=1.f/float2(scene.get_width(),scene.get_height());
-    // Compared as the film shows it, or the sky would drown everything.
-    auto shown=[](float3 v) {float y=lensLuma(v);return y/(1.f+y);};
-    float a=shown(scene.sample(lensSampler,at-one*.5f).rgb), b=shown(scene.sample(lensSampler,at+one*float2(.5f,-.5f)).rgb),
-          d=shown(scene.sample(lensSampler,at+one*float2(-.5f,.5f)).rgb), e=shown(scene.sample(lensSampler,at+one*.5f).rgb), m=shown(c);
+    float a=lensShown(scene.sample(lensSampler,at-one*.5f).rgb), b=lensShown(scene.sample(lensSampler,at+one*float2(.5f,-.5f)).rgb),
+          d=lensShown(scene.sample(lensSampler,at+one*float2(-.5f,.5f)).rgb), e=lensShown(scene.sample(lensSampler,at+one*.5f).rgb), m=lensShown(c);
     float least=min(m,min(min(a,b),min(d,e))), most=max(m,max(max(a,b),max(d,e)));
     if(most-least<max(.02f,most*.10f))return c;
     float2 way=float2((d+e)-(a+b),(a+d)-(b+e));
